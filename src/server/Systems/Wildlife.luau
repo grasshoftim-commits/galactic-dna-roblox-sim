@@ -37,7 +37,7 @@ type Handlers = {
 }
 
 local TICK = 1 / 15
-local SPAWN_TRIES = 24
+local SPAWN_TRIES = 250
 
 local Wildlife = {}
 
@@ -132,19 +132,19 @@ local function pickDef(): Types.CreatureDef
 	return Creatures.LIST[1]
 end
 
--- Rarer creatures live farther from the rockets, fanned out in front of the landing zone. Of a
--- few random spots the one farthest from all other creatures wins, so they never bunch up.
+-- Creatures live all over the plateau, rarer ones farther from the rockets. Of many random spots
+-- the one farthest from all other creatures wins, so they never bunch up.
 local function pickHome(def: Types.CreatureDef): Vector3
-	local halfAngle = math.rad(Config.SPAWN_HALF_ANGLE)
 	local best = World.LANDING + Vector3.new(0, 0, -def.minDistance)
 	local bestGap = -1
 	for _ = 1, SPAWN_TRIES do
-		local angle = rng:NextNumber(-halfAngle, halfAngle)
-		local distance = rng:NextNumber(def.minDistance, def.maxDistance)
-		local spot = World.LANDING
-			+ Vector3.new(math.sin(angle) * distance, 0, -math.cos(angle) * distance)
-		local inside = flat(spot - World.PLANET_ORIGIN).Magnitude <= World.WILD_RADIUS
-		if inside and isDry(spot, def) then
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local radius = World.WILD_RADIUS * math.sqrt(rng:NextNumber()) -- even over the whole area
+		local spot = World.PLANET_ORIGIN
+			+ Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
+		local distance = flat(spot - World.LANDING).Magnitude
+		local inRange = distance >= def.minDistance and distance <= def.maxDistance
+		if inRange and isDry(spot, def) then
 			local gap = Config.SPAWN_SPACING
 			for _, other in wilds do
 				gap = math.min(gap, flat(other.home - spot).Magnitude)

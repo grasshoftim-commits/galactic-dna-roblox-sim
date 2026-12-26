@@ -241,11 +241,7 @@ function Lab.setLevel(lab: Lab, level: number)
 	end
 	lab.back:PivotTo(lab.origin * CFrame.new(0, 0, Lab.depth(level) - END_LENGTH))
 
-	local cost = Balance.labCost(level)
-	local title = if cost
-		then `LABOR VERGRÖSSERN\n{Balance.penCount(level + 1)} Gehege`
-		else `LABOR: {Balance.penCount(level)} GEHEGE`
-	UpgradeButton.show(lab.upgrade, title, cost)
+	UpgradeButton.show(lab.upgrade, "UPGRADE\nLABOR", Balance.labCost(level), true)
 end
 
 -- Entrance hall with open front, sign and beams. Returns the sign.

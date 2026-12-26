@@ -14,6 +14,7 @@ local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 local TreadmillSkins = require(script.Parent.Parent.Build.TreadmillSkins)
+local Types = require(ReplicatedStorage.Shared.Types)
 local World = require(script.Parent.World)
 
 local SelfTest = {}
@@ -192,6 +193,22 @@ local tests: { [string]: () -> () } = {
 		assert(escapes("solar_phoenix", "quantum", 15, 0), "phoenix must be possible")
 	end,
 
+	["rarer creatures live farther back, up to the far end"] = function()
+		local farthest = PlanetMap.LANDING.Z + PlanetMap.RADIUS
+		local last: Types.CreatureDef? = nil
+		for _, def in Creatures.LIST do
+			if def.spawnWeight > 0 then
+				if last then
+					assert(def.minDistance > last.minDistance, `{def.id} starts too close`)
+					assert(def.maxDistance > last.maxDistance, `{def.id} ends too close`)
+					assert(def.minDistance < last.maxDistance, `gap in front of {def.id}`)
+				end
+				last = def
+			end
+		end
+		assert(last and farthest - last.maxDistance < 40, "the far end is empty")
+	end,
+
 	["bridges cross the lava and both ends are dry"] = function()
 		for index, frame in PlanetMap.BRIDGES do
 			assert(PlanetMap.isLava(frame.Position), `bridge {index} crosses nothing`)
@@ -238,8 +255,11 @@ local tests: { [string]: () -> () } = {
 	["bridges keep the way home short"] = function()
 		local home = PlanetMap.LANDING
 		for x = -150, 150, 10 do
-			for z = -120, -20, 10 do
+			for z = -180, -20, 10 do
 				local from = Vector3.new(x, 0, z)
+				if from.Magnitude > World.WILD_RADIUS then
+					continue
+				end
 				local best = math.huge
 				for index = 3, #PlanetMap.BRIDGES do -- the ones across the two arms
 					local at = PlanetMap.BRIDGES[index].Position

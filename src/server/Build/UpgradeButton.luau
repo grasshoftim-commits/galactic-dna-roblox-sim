@@ -17,14 +17,20 @@ local UpgradeButton = {}
 local METAL = Enum.Material.Metal
 local GREEN = Color3.fromRGB(70, 230, 100)
 
--- Shows what the next level brings and costs; without a cost the maximum is reached.
-function UpgradeButton.show(button: Button, title: string, cost: number?)
+-- Shows what the next level costs; without a cost the maximum is reached. With `short` the sign
+-- shows only the title, and the price appears just at the prompt.
+function UpgradeButton.show(button: Button, title: string, cost: number?, short: boolean?)
+	button.label.Text = title
 	if cost then
 		local price = string.gsub(string.gsub(Balance.formatMoney(cost), "%.0", ""), "%.", ",")
-		button.label.Text = `{title}: {price} $`
+		if not short then
+			button.label.Text = `{title}: {price} $`
+		end
 		button.prompt.ActionText = `Upgraden für {price} $`
 	else
-		button.label.Text = `{title}\nMaximum erreicht`
+		if not short then
+			button.label.Text = `{title}\nMaximum erreicht`
+		end
 		button.prompt.ActionText = "Maximum erreicht"
 	end
 end
@@ -51,7 +57,7 @@ function UpgradeButton.build(folder: Folder, at: CFrame, object: string, signSiz
 	local sign = Kit.part(
 		folder,
 		Vector3.new(signSize.X, signSize.Y, 0.3),
-		post * CFrame.new(0, 2.8 + signSize.Y / 2, 0) * CFrame.Angles(math.rad(-10), 0, 0),
+		post * CFrame.new(0, 2.8 + signSize.Y / 2, 0),
 		Kit.DARK,
 		METAL
 	)

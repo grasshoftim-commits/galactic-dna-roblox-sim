@@ -67,12 +67,11 @@ return table.freeze({
 	SECURE_RANGE = 14, -- distance to your rocket at which DNA counts as safe
 
 	-- Creatures on the planet
-	MAX_WILD_CREATURES = 22,
+	MAX_WILD_CREATURES = 30,
 	RESPAWN_SECONDS = 4,
 	WANDER_SPEED = 5,
 	WANDER_RADIUS = 12,
-	SPAWN_HALF_ANGLE = 80, -- degrees; the fan in front of the landing zone
-	SPAWN_SPACING = 34, -- wanted distance between two creatures
+	SPAWN_SPACING = 45, -- wanted distance between two creatures
 
 	-- Mutation
 	MUTATION_SECONDS = 4,
