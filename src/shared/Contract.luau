@@ -13,7 +13,7 @@
 --                (Menu set = triggering it opens that menu on the client; the prompt of the
 --                trader has Menu = "Shop" but no tag and no owner, everyone may use it)
 -- TAG_TREADMILL  Model, one per lab. Parts named "Stripe" move while the attribute
---                Active: boolean is true.
+--                Active: boolean is true, faster with a higher Level: number.
 -- TAG_TRADER     Model, the gun trader. Parts have the attribute Group: "Body" | "Head" |
 --                "ArmL" | "ArmR"; its PrimaryPart marks where he stands.
 -- TAG_SPINNER    Model that slowly turns around its pivot (guns on the stands).
@@ -24,7 +24,8 @@
 --   Flight(userId: number, rocket: Model?, seconds: number)
 --                                             to everyone; rocket has a PrimaryPart and
 --                                             disabled ParticleEmitters named "Flame";
---                                             attribute PadOffset: pivot height above the pad
+--                                             attributes PadOffset: pivot height above the pad,
+--                                             Facing: Vector3 towards the free side
 --   Shot(from: Vector3, to: Vector3, hit: boolean, gunId: string)   to everyone
 --   MutationResult(creatureId: string, quality: number, trait: string)
 -- Remotes, client -> server:

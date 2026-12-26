@@ -98,6 +98,20 @@ local tests: { [string]: () -> () } = {
 		end
 	end,
 
+	["every treadmill level costs more and trains faster"] = function()
+		local costs = Config.TREADMILL_COSTS
+		for level = 1, #costs do
+			assert(Balance.treadmillCost(level) == costs[level], `cost of level {level}`)
+			assert(level == 1 or costs[level] > costs[level - 1], `level {level} is too cheap`)
+			assert(
+				Balance.treadmillMultiplier(level + 1) > Balance.treadmillMultiplier(level),
+				`level {level + 1} does not help`
+			)
+		end
+		assert(Balance.treadmillMultiplier(1) == 1, "level 1 must be the basic gain")
+		assert(Balance.treadmillCost(#costs + 1) == nil, "there must be a maximum")
+	end,
+
 	["every sweep of the timing game can be hit exactly once"] = function()
 		for sweep = 0, 200 do
 			local target = TrainingLogic.target(sweep)

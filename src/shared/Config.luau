@@ -48,6 +48,9 @@ return table.freeze({
 	TRAIN_HIT_BONUS = 6, -- for a press inside the green target
 	TRAIN_SWEEP_SECONDS = 1.3,
 	TRAIN_TARGET_WIDTH = 0.2,
+	TREADMILL_BONUS = 0.5, -- every level adds this share of the basic gain
+	-- Price of level 2, 3, ...; the last one leads to the maximum level.
+	TREADMILL_COSTS = { 100, 250, 600, 1500, 4000, 10000, 25000, 60000, 150000 },
 
 	-- Stun gun
 	GUN_AIM_ASSIST = 2.5, -- extra studs around a creature that still count as a hit

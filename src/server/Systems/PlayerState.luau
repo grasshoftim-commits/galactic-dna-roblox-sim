@@ -12,6 +12,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 export type Profile = {
 	money: number,
 	speed: number,
+	treadmillLevel: number,
 	trainingSince: number?,
 	gun: string,
 	guns: { string },
@@ -30,6 +31,7 @@ function PlayerState.create(player: Player): Profile
 	local profile: Profile = {
 		money = 0,
 		speed = Config.SPEED_START,
+		treadmillLevel = 1,
 		gun = Guns.STARTER,
 		guns = { Guns.STARTER },
 		location = "Lab",
@@ -74,6 +76,7 @@ function PlayerState.push(player: Player)
 		money = profile.money,
 		income = PlayerState.incomeOf(profile),
 		speed = profile.speed,
+		treadmillLevel = profile.treadmillLevel,
 		trainingSince = profile.trainingSince,
 		gun = profile.gun,
 		guns = profile.guns,

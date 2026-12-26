@@ -35,6 +35,7 @@ local since: number? = nil -- server time at which the local training began
 local track: AnimationTrack? = nil
 local lastSweep = -1
 local walkingFor = 0
+local multiplier = 1 -- of the own treadmill
 
 local context: InputContext
 local gui: ScreenGui
@@ -57,6 +58,9 @@ local function moveBelts(dt: number)
 		if not model:GetAttribute("Active") or not camera then
 			continue
 		end
+		local level = model:GetAttribute("Level")
+		local speed = BELT_SPEED
+			* (1 + 0.15 * ((if typeof(level) == "number" then level else 1) - 1))
 		local pivot = model:GetPivot()
 		if (pivot.Position - camera.CFrame.Position).Magnitude > VISIBLE_DISTANCE then
 			continue
@@ -64,7 +68,7 @@ local function moveBelts(dt: number)
 		for _, child in model:GetChildren() do
 			if child.Name == "Stripe" and child:IsA("BasePart") then
 				local offset = pivot:ToObjectSpace(child.CFrame)
-				local z = offset.Z + BELT_SPEED * dt
+				local z = offset.Z + speed * dt
 				if z > BELT_HALF then
 					z -= BELT_HALF * 2
 				end
@@ -111,7 +115,7 @@ local function press()
 	Net.event("TrainPress"):FireServer(seconds)
 	local hit = TrainingLogic.isHit(seconds)
 	if hit then
-		showFeedback(`Perfekt! +{Config.TRAIN_HIT_BONUS}`, COLORS.green)
+		showFeedback(`Perfekt! +{Config.TRAIN_HIT_BONUS * multiplier}`, COLORS.green)
 	else
 		showFeedback("Daneben!", COLORS.red)
 	end
@@ -274,8 +278,10 @@ function Treadmill.start()
 	end
 
 	ClientState.observe(function(snapshot)
+		multiplier = Balance.treadmillMultiplier(snapshot.treadmillLevel)
 		setTraining(snapshot.trainingSince, snapshot.speed)
-		speedLabel.Text = `Tempo-Training: {Ui.money(snapshot.speed)}`
+		speedLabel.Text =
+			`Tempo: {Ui.money(snapshot.speed)}  |  Laufband Stufe {snapshot.treadmillLevel}`
 	end)
 	RunService.PreRender:Connect(update)
 end

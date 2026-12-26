@@ -154,11 +154,11 @@ local function window(model: Model, at: CFrame, radius: number)
 	shine.CastShadow = false
 end
 
--- `position` is the centre of the launch pad. The hatch faces -Z.
-function Rocket.build(position: Vector3, color: Color3, action: string): (Model, ProximityPrompt)
+-- `base` is the centre of the launch pad. The hatch faces its -Z side.
+function Rocket.build(base: CFrame, color: Color3, action: string): (Model, ProximityPrompt)
 	local model = Instance.new("Model")
 	model.Name = "Rocket"
-	local base = CFrame.new(position)
+	local position = base.Position
 	local deep = color:Lerp(Color3.new(0, 0, 0), 0.35)
 	local function up(y: number): Vector3
 		return position + Vector3.new(0, y, 0)
@@ -302,6 +302,7 @@ function Rocket.build(position: Vector3, color: Color3, action: string): (Model,
 	model.PrimaryPart = body
 	-- Clients need the ground below the rocket for the launch cloud.
 	model:SetAttribute("PadOffset", BODY_BOTTOM + BODY_HEIGHT / 2)
+	model:SetAttribute("Facing", base.LookVector)
 	return model, Kit.ownedPrompt(hatch, action, "Rakete")
 end
 

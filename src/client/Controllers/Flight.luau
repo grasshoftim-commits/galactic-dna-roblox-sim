@@ -21,7 +21,7 @@ local FADE_OUT_SECONDS = 0.6
 local FADE_IN_SECONDS = 0.7
 local ARRIVAL_TIMEOUT = 4 -- give up waiting for the server after this
 local CAMERA_BLEND = 0.6
--- In front of the rocket: the only side free of walls at both ends of the trip.
+-- In front of the hatch: the only side free of walls at both ends of the trip.
 local CAMERA_OFFSET = Vector3.new(16, -5, -44)
 local SHAKE = 0.7
 
@@ -35,6 +35,7 @@ type Flight = {
 	parts: { [BasePart]: CFrame }, -- start position of every part
 	flames: { ParticleEmitter },
 	origin: Vector3?,
+	facing: Vector3,
 	effects: LaunchFx.LaunchFx?,
 	-- Traveller
 	player: Player?,
@@ -59,9 +60,9 @@ type Mood = {
 }
 
 local LAB_MOOD: Mood = {
-	ambient = Color3.fromRGB(135, 140, 185),
-	outdoor = Color3.fromRGB(135, 140, 185),
-	brightness = 2,
+	ambient = Color3.fromRGB(178, 168, 225),
+	outdoor = Color3.fromRGB(178, 168, 225),
+	brightness = 2.4,
 	fogColor = Color3.fromRGB(10, 12, 30),
 	fogEnd = 100000,
 	tint = Color3.new(1, 1, 1),
@@ -117,9 +118,8 @@ local function restoreCamera(resetView: boolean)
 	end
 	if resetView then
 		-- The default camera keeps the current direction; face away from the rocket instead of
-		-- staring up at it. Both landing spots look towards -Z.
-		local position = camera.CFrame.Position
-		camera.CFrame = CFrame.lookAt(position, position + Vector3.new(0, -0.3, -1))
+		-- staring up at it.
+		ClientState.lookAhead()
 	end
 	camera.CameraType = Enum.CameraType.Custom
 	local humanoid = humanoidOf(localPlayer.Character)
@@ -184,6 +184,7 @@ local function onFlight(userId: number, rocket: Model?, seconds: number)
 		parts = {},
 		flames = {},
 		origin = nil,
+		facing = Vector3.new(0, 0, -1),
 		effects = nil,
 		player = Players:GetPlayerByUserId(userId),
 		character = nil,
@@ -208,6 +209,10 @@ local function onFlight(userId: number, rocket: Model?, seconds: number)
 		if next(flight.parts) then
 			local origin = rocket:GetPivot().Position
 			local padOffset = rocket:GetAttribute("PadOffset")
+			local facing = rocket:GetAttribute("Facing")
+			if typeof(facing) == "Vector3" then
+				flight.facing = facing
+			end
 			flight.origin = origin
 			if typeof(padOffset) == "number" then
 				flight.effects = LaunchFx.create(origin - Vector3.new(0, padOffset, 0))
@@ -279,7 +284,8 @@ local function moveCamera(flight: Flight, origin: Vector3, lift: number, elapsed
 		return
 	end
 	-- The camera trails a little behind, so the rocket visibly pulls away.
-	local eye = origin + CAMERA_OFFSET + Vector3.new(0, lift * 0.85, 0)
+	local turn = CFrame.lookAt(Vector3.zero, flight.facing)
+	local eye = origin + turn * CAMERA_OFFSET + Vector3.new(0, lift * 0.85, 0)
 	-- Strongest at the moment of lift-off.
 	local shake = SHAKE
 		* math.clamp(elapsed / Config.IGNITION_SECONDS, 0, 1)

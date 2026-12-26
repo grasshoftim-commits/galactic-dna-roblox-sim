@@ -4,6 +4,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -32,6 +33,17 @@ function ClientState.nearTrader(): boolean
 	end
 	local distance = (character:GetPivot().Position - trader:GetPivot().Position).Magnitude
 	return distance <= Config.SHOP_RANGE
+end
+
+-- Turns the camera to where the character looks, e.g. after a teleport.
+function ClientState.lookAhead()
+	local camera = Workspace.CurrentCamera
+	local character = Players.LocalPlayer.Character
+	if camera and character then
+		local look = character:GetPivot().LookVector
+		local position = camera.CFrame.Position
+		camera.CFrame = CFrame.lookAt(position, position + Vector3.new(look.X, -0.3, look.Z))
+	end
 end
 
 -- Runs the listener now if a snapshot exists, then on every update.

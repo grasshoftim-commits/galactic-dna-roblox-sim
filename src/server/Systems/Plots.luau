@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local PlayerState = require(script.Parent.PlayerState)
+local Treadmill = require(script.Parent.Parent.Build.Treadmill)
 local World = require(script.Parent.World)
 
 local RESPAWN_DELAY = 2
@@ -25,7 +26,8 @@ end
 
 local function setOwner(lab: World.Lab, player: Player?)
 	local userId = if player then player.UserId else 0
-	lab.sign.Text = if player then player.DisplayName else "Freies Labor"
+	lab.sign.Text = `Labor {lab.index}\n{if player then player.DisplayName else "frei"}`
+	Treadmill.showLevel(lab.treadmill, 1) -- a new owner starts from scratch
 	lab.machine:SetAttribute("OwnerUserId", userId)
 	lab.machine:SetAttribute("ActiveUntil", nil)
 	for _, prompt in lab.prompts do

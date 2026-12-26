@@ -71,6 +71,7 @@ export type Snapshot = {
 	money: number,
 	income: number,
 	speed: number, -- training value; Balance.walkSpeed turns it into studs per second
+	treadmillLevel: number,
 	trainingSince: number?, -- server time, while on the treadmill
 	gun: string,
 	guns: { string }, -- owned

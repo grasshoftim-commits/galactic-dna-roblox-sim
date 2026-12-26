@@ -9,7 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Contract = require(ReplicatedStorage:WaitForChild("Shared").Contract)
 
-local VISIBLE_DISTANCE = 160
+local VISIBLE_DISTANCE = 300
 local WAVE_DISTANCE = 45
 local TURN_SPEED = 0.8
 

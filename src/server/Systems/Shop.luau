@@ -61,7 +61,9 @@ local function onTeleport(player: Player, target: unknown)
 	if character then
 		local destination = if target == "Shop"
 			then World.shop.arrival
-			else lab.spawn.CFrame + Vector3.new(0, 4, 0)
+			else lab.spawn.CFrame
+				* CFrame.new(0, 4, 0)
+				* CFrame.Angles(0, math.pi, 0) -- into the lab
 		character:PivotTo(destination)
 		task.spawn(function()
 			pcall(function()

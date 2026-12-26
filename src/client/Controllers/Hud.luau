@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Balance = require(Shared.Util.Balance)
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Guns = require(Shared.Guns)
@@ -93,12 +94,7 @@ local function teleport(target: "Shop" | "Lab")
 	repeat
 		task.wait()
 	until ClientState.nearTrader() == (target == "Shop") or os.clock() > deadline
-	local camera = Workspace.CurrentCamera
-	if camera then
-		local position = camera.CFrame.Position
-		local ahead = Vector3.new(0, -0.3, if target == "Shop" then -1 else 1)
-		camera.CFrame = CFrame.lookAt(position, position + ahead)
-	end
+	ClientState.lookAhead()
 end
 
 local function updateTeleport()
@@ -114,7 +110,8 @@ end
 
 local function render(snapshot: Snapshot, previous: Snapshot?)
 	speedLabel.Text = Ui.money(snapshot.speed)
-	if previous and snapshot.speed - previous.speed >= Config.TRAIN_HIT_BONUS then
+	local hitBonus = Config.TRAIN_HIT_BONUS * Balance.treadmillMultiplier(snapshot.treadmillLevel)
+	if previous and snapshot.speed - previous.speed >= hitBonus then
 		Ui.popIn(speedLabel, 1.3)
 	end
 	moneyLabel.Text = Ui.money(snapshot.money)

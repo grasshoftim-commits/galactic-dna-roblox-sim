@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
 local Plots = require(script.Parent.Plots)
+local Treadmill = require(script.Parent.Parent.Build.Treadmill)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 local World = require(script.Parent.World)
 
@@ -37,7 +38,7 @@ function Training.stop(player: Player)
 		return
 	end
 	sessions[player] = nil
-	session.lab.treadmill:SetAttribute("Active", false)
+	session.lab.treadmill.model:SetAttribute("Active", false)
 	if session.root.Parent then
 		session.root.Anchored = false
 	end
@@ -63,17 +64,48 @@ local function begin(player: Player, lab: World.Lab)
 	if not root or not root:IsA("BasePart") then
 		return
 	end
-	if (root.Position - lab.treadmillStand.Position).Magnitude > MOUNT_RANGE then
+	if (root.Position - lab.treadmill.stand.Position).Magnitude > MOUNT_RANGE then
 		return
 	end
 
 	local height = humanoid.HipHeight + root.Size.Y / 2
-	character:PivotTo(lab.treadmillStand * CFrame.new(0, height, 0))
+	character:PivotTo(lab.treadmill.stand * CFrame.new(0, height, 0))
 	root.Anchored = true
 	sessions[player] = { character = character, root = root, lab = lab, lastSweep = -1 }
 	profile.trainingSince = Workspace:GetServerTimeNow()
-	lab.treadmill:SetAttribute("Active", true)
+	lab.treadmill.model:SetAttribute("Active", true)
 	PlayerState.push(player)
+end
+
+local function upgrade(player: Player, lab: World.Lab)
+	local profile = PlayerState.get(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not profile or profile.location ~= "Lab" or not root or not root:IsA("BasePart") then
+		return
+	end
+	-- Never trust the prompt alone: exploiters can trigger it from anywhere.
+	if (root.Position - lab.treadmill.upgradeSpot).Magnitude > MOUNT_RANGE then
+		return
+	end
+	local cost = Balance.treadmillCost(profile.treadmillLevel)
+	if not cost then
+		PlayerState.notify(player, "Dein Laufband hat schon die höchste Stufe.", "Info")
+		return
+	end
+	if profile.money < cost then
+		PlayerState.notify(player, "Dafür reicht dein Geld noch nicht.", "Bad")
+		return
+	end
+	profile.money -= cost
+	profile.treadmillLevel += 1
+	Treadmill.showLevel(lab.treadmill, profile.treadmillLevel)
+	PlayerState.push(player)
+	PlayerState.notify(
+		player,
+		`Laufband auf Stufe {profile.treadmillLevel}! Du trainierst jetzt schneller.`,
+		"Good"
+	)
 end
 
 local function onPress(player: Player, seconds: unknown)
@@ -98,16 +130,23 @@ local function onPress(player: Player, seconds: unknown)
 	end
 	session.lastSweep = sweep
 	if TrainingLogic.isHit(seconds) then
-		profile.speed += Config.TRAIN_HIT_BONUS
+		profile.speed += Config.TRAIN_HIT_BONUS * Balance.treadmillMultiplier(
+			profile.treadmillLevel
+		)
 		PlayerState.push(player)
 	end
 end
 
 function Training.start()
 	for _, lab in World.labs do
-		lab.treadmillPrompt.Triggered:Connect(function(player)
+		lab.treadmill.prompt.Triggered:Connect(function(player)
 			if Plots.labOf(player) == lab then
 				begin(player, lab)
+			end
+		end)
+		lab.treadmill.upgradePrompt.Triggered:Connect(function(player)
+			if Plots.labOf(player) == lab then
+				upgrade(player, lab)
 			end
 		end)
 	end
@@ -133,7 +172,9 @@ function Training.start()
 			then
 				Training.stop(player)
 			else
-				profile.speed += Config.TRAIN_PER_SECOND * elapsed
+				profile.speed += Config.TRAIN_PER_SECOND * Balance.treadmillMultiplier(
+					profile.treadmillLevel
+				) * elapsed
 			end
 		end
 	end

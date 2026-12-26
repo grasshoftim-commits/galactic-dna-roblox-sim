@@ -18,7 +18,7 @@ local Training = require(script.Parent.Training)
 local Wildlife = require(script.Parent.Wildlife)
 local World = require(script.Parent.World)
 
-local PAD_EXIT = Vector3.new(0, 4, -9) -- where the player stands next to the rocket
+local PAD_EXIT = CFrame.new(0, 4, -9) -- where the player stands next to the rocket
 
 local BOARD_RANGE = 18 -- prompt distance plus some tolerance for latency
 local FALL_HEIGHT = -40
@@ -128,7 +128,7 @@ local function fly(player: Player, toPlanet: boolean)
 
 	-- Never trust the prompt alone: exploiters can trigger it from anywhere.
 	local pad = if toPlanet then lab.labPad else lab.planetPad
-	local offset = root.Position - pad
+	local offset = root.Position - pad.Position
 	if Vector3.new(offset.X, 0, offset.Z).Magnitude > BOARD_RANGE then
 		return
 	end
@@ -152,7 +152,7 @@ local function fly(player: Player, toPlanet: boolean)
 
 	task.spawn(function()
 		pcall(function()
-			player:RequestStreamAroundAsync(destination, Config.FLIGHT_SECONDS)
+			player:RequestStreamAroundAsync(destination.Position, Config.FLIGHT_SECONDS)
 		end)
 	end)
 
@@ -164,7 +164,7 @@ local function fly(player: Player, toPlanet: boolean)
 	end
 	showRockets(lab, toPlanet)
 	profile.location = if toPlanet then "Planet" else "Lab"
-	character:PivotTo(CFrame.new(destination + PAD_EXIT))
+	character:PivotTo(destination * PAD_EXIT)
 	root.Anchored = false
 	if toPlanet then
 		giveGun(player, character, profile.gun)
@@ -304,7 +304,7 @@ function Expedition.start()
 			if root and root.Position.Y < FALL_HEIGHT then
 				sendHome(player)
 			elseif carrying and lab and root and profile.location == "Planet" then
-				local offset = root.Position - lab.planetPad
+				local offset = root.Position - lab.planetPad.Position
 				if Vector3.new(offset.X, 0, offset.Z).Magnitude <= Config.SECURE_RANGE then
 					secure(player, profile, carrying)
 				end

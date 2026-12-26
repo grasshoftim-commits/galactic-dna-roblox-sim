@@ -25,6 +25,16 @@ function Balance.walkSpeed(speed: number): number
 	return Config.WALK_SPEED + bonus * speed / (speed + Config.SPEED_HALFWAY)
 end
 
+-- How much more a treadmill of this level trains than a new one.
+function Balance.treadmillMultiplier(level: number): number
+	return 1 + Config.TREADMILL_BONUS * (level - 1)
+end
+
+-- Price of the next level, or nil at the maximum.
+function Balance.treadmillCost(level: number): number?
+	return Config.TREADMILL_COSTS[level]
+end
+
 -- Can a player who shoots from `range`, grabs the DNA and runs straight home make it?
 function Balance.canEscape(
 	homeDistance: number,

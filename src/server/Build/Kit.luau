@@ -8,9 +8,9 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 
 local Kit = {}
 
-Kit.METAL = Color3.fromRGB(52, 60, 88)
+Kit.METAL = Color3.fromRGB(66, 72, 108)
 Kit.PANEL = Color3.fromRGB(225, 232, 245)
-Kit.FLOOR = Color3.fromRGB(120, 130, 160)
+Kit.FLOOR = Color3.fromRGB(104, 108, 150)
 Kit.DARK = Color3.fromRGB(30, 34, 50)
 Kit.CYAN = Color3.fromRGB(70, 225, 255)
 Kit.VIOLET = Color3.fromRGB(165, 95, 255)
@@ -19,6 +19,15 @@ Kit.GOLD = Color3.fromRGB(255, 200, 70)
 Kit.FIRE = "rbxasset://textures/particles/fire_main.dds"
 Kit.SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 Kit.SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
+
+-- Neon is drawn much brighter than its colour, which turns orange into yellow and violet into
+-- pink. Darker, purer colours come out as intended.
+local function neonColor(color: Color3): Color3
+	local function channel(value: number): number
+		return value ^ 1.6 * 0.78
+	end
+	return Color3.new(channel(color.R), channel(color.G), channel(color.B))
+end
 
 function Kit.part(
 	parent: Instance,
@@ -31,7 +40,7 @@ function Kit.part(
 	p.Anchored = true
 	p.Size = size
 	p.CFrame = cframe
-	p.Color = color
+	p.Color = if material == Enum.Material.Neon then neonColor(color) else color
 	p.Material = material or Enum.Material.SmoothPlastic
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
@@ -97,6 +106,92 @@ function Kit.wedge(
 	p.Material = material or Enum.Material.SmoothPlastic
 	p.Parent = parent
 	return p
+end
+
+-- Straight bar between two points.
+function Kit.beam(
+	parent: Instance,
+	from: Vector3,
+	to: Vector3,
+	thickness: number,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local size = Vector3.new(thickness, thickness, (to - from).Magnitude)
+	-- lookAt needs another up vector for upright bars.
+	local up = if math.abs((to - from).Unit.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis
+	local p = Kit.part(parent, size, CFrame.lookAt((from + to) / 2, to, up), color, material)
+	if material == Enum.Material.Neon then
+		p.CanCollide = false
+		p.CastShadow = false
+	end
+	return p
+end
+
+-- Railing with posts and a glowing handrail; `from` and `to` lie on the floor.
+function Kit.rail(parent: Instance, from: Vector3, to: Vector3, color: Color3)
+	local up = Vector3.yAxis
+	local count = math.max(1, math.round((to - from).Magnitude / 12))
+	for i = 0, count do
+		local foot = from:Lerp(to, i / count)
+		Kit.beam(parent, foot, foot + up * 3, 0.5, Kit.DARK, Enum.Material.Metal)
+	end
+	Kit.beam(parent, from + up * 3, to + up * 3, 0.3, color, Enum.Material.Neon)
+	Kit.beam(parent, from + up * 1.6, to + up * 1.6, 0.25, Kit.METAL, Enum.Material.Metal)
+	local barrier = Kit.beam(parent, from + up * 1.7, to + up * 1.7, 0.4, Kit.METAL)
+	barrier.Size = Vector3.new(0.4, 3.4, barrier.Size.Z)
+	barrier.Transparency = 1
+	barrier.CanQuery = false
+end
+
+-- Flat ring made of straight pieces.
+function Kit.ring(
+	parent: Instance,
+	centre: Vector3,
+	radius: number,
+	segments: number,
+	height: number,
+	depth: number,
+	color: Color3,
+	material: Enum.Material
+)
+	local width = 2 * math.pi * (radius + depth / 2) / segments + 0.1
+	for i = 1, segments do
+		local at = CFrame.new(centre)
+			* CFrame.Angles(0, i / segments * math.pi * 2, 0)
+			* CFrame.new(0, 0, -radius)
+		local p = Kit.part(parent, Vector3.new(width, height, depth), at, color, material)
+		p.CanCollide = false
+		p.CastShadow = false
+	end
+end
+
+-- Upright DNA double helix standing on `base`.
+function Kit.helix(
+	parent: Instance,
+	base: Vector3,
+	height: number,
+	radius: number,
+	steps: number,
+	thickness: number,
+	colorA: Color3,
+	colorB: Color3
+)
+	local function point(i: number, side: number): Vector3
+		local angle = i * 0.45
+		local x, z = math.cos(angle) * radius * side, math.sin(angle) * radius * side
+		return base + Vector3.new(x, height * i / steps, z)
+	end
+	for i = 0, steps do
+		if i > 0 then
+			Kit.beam(parent, point(i - 1, 1), point(i, 1), thickness, colorA, Enum.Material.Neon)
+			Kit.beam(parent, point(i - 1, -1), point(i, -1), thickness, colorB, Enum.Material.Neon)
+		end
+		if i % 2 == 0 then
+			local a, b = point(i, 1), point(i, -1)
+			Kit.beam(parent, a, b, thickness * 0.5, Kit.PANEL).CanCollide = false
+		end
+	end
 end
 
 function Kit.light(parent: Instance, color: Color3, range: number, brightness: number): PointLight
