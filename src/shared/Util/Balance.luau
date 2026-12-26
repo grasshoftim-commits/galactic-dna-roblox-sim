@@ -35,6 +35,16 @@ function Balance.treadmillCost(level: number): number?
 	return Config.TREADMILL_COSTS[level]
 end
 
+-- Pens of a lab of this level.
+function Balance.penCount(labLevel: number): number
+	return (Config.PEN_ROWS + labLevel - 1) * 2
+end
+
+-- Price of the next lab level, or nil at the maximum.
+function Balance.labCost(labLevel: number): number?
+	return Config.LAB_COSTS[labLevel]
+end
+
 -- Can a player who shoots from `range`, grabs the DNA and runs straight home make it?
 function Balance.canEscape(
 	homeDistance: number,

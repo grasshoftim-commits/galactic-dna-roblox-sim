@@ -1,5 +1,6 @@
 --!strict
--- Mutant enclosure: a glass cage whose creature feeds an energy tank through a glowing tube.
+-- Mutant enclosure: a glass cage with a walk-in door. Its creature feeds an energy tank through a
+-- glowing tube.
 -- Energy is the income of the lab, so an empty cage has a dark tank and no flow.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,7 +9,7 @@ local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Kit = require(script.Parent.Kit)
 
 export type Pen = {
-	floor: CFrame, -- where the creature stands, facing the lab entrance
+	floor: CFrame, -- where the creature stands, facing the corridor
 	label: TextLabel,
 	charge: BasePart, -- glowing content of the tank
 	flow: { Beam | ParticleEmitter },
@@ -22,7 +23,8 @@ local GLASS = Enum.Material.Glass
 local DARK, METAL = Kit.DARK, Kit.METAL
 
 local WIDTH, DEPTH, HEIGHT = 12.6, 11, 10
-local TANK = Vector3.new(4.6, 0, -DEPTH / 2 - 2.3) -- in front of the cage, next to its middle
+local TANK = Vector3.new(4.6, 0, -DEPTH / 2 - 2.3) -- in front of the cage, beside the door
+local DOOR_X, DOOR_WIDTH, DOOR_HEIGHT = -3.1, 4.8, 7
 local ENERGY = Color3.fromRGB(90, 200, 255)
 
 -- Shows what the creature delivers; nil means the cage is empty.
@@ -35,7 +37,7 @@ function Pen.showEnergy(pen: Pen, income: number?)
 	end
 end
 
-local function buildCage(folder: Folder, floor: CFrame, height: number, color: Color3)
+local function buildCage(folder: Instance, floor: CFrame, height: number, color: Color3)
 	local function block(size: Vector3, x: number, y: number, z: number): Part
 		return Kit.part(folder, size, floor * CFrame.new(x, y, z), DARK, STEEL)
 	end
@@ -51,15 +53,30 @@ local function buildCage(folder: Folder, floor: CFrame, height: number, color: C
 	glow.Transparency = 0.5
 	glow.CanCollide = false
 
-	local function glass(size: Vector3, x: number, z: number)
-		local at = floor * CFrame.new(x, height + HEIGHT / 2, z)
+	local function glass(size: Vector3, x: number, z: number, y: number?)
+		local at = floor * CFrame.new(x, height + (y or HEIGHT / 2), z)
 		local pane = Kit.part(folder, size, at, color, GLASS)
 		pane.Transparency = 0.86
 		pane.CanQuery = false
 		pane.CastShadow = false
 	end
 	local halfWidth, halfDepth = WIDTH / 2 - 0.4, DEPTH / 2 - 0.4
-	glass(Vector3.new(WIDTH - 1, HEIGHT, 0.15), 0, -halfDepth)
+	-- Front: glass beside and above the door. The curtain only looks solid.
+	local edgeX = DOOR_X + DOOR_WIDTH / 2 + 0.2
+	glass(Vector3.new(halfWidth - edgeX, HEIGHT, 0.15), (halfWidth + edgeX) / 2, -halfDepth)
+	local above = HEIGHT - DOOR_HEIGHT
+	glass(Vector3.new(DOOR_WIDTH, above, 0.15), DOOR_X, -halfDepth, HEIGHT - above / 2)
+	block(Vector3.new(0.5, DOOR_HEIGHT, 0.7), edgeX, height + DOOR_HEIGHT / 2, -halfDepth)
+	block(Vector3.new(DOOR_WIDTH + 0.6, 0.5, 0.7), DOOR_X, height + DOOR_HEIGHT, -halfDepth)
+	local doorway = floor * CFrame.new(DOOR_X, height + DOOR_HEIGHT / 2, -halfDepth)
+	local curtain = Kit.neon(folder, Vector3.new(DOOR_WIDTH, DOOR_HEIGHT, 0.1), doorway, color)
+	curtain.Name = "Door"
+	curtain.Transparency = 0.8
+	curtain.CanQuery = false
+	for _, side in { -1, 1 } do
+		local strip = doorway * CFrame.new(side * (DOOR_WIDTH / 2 - 0.1), 0, -0.35)
+		Kit.neon(folder, Vector3.new(0.2, DOOR_HEIGHT, 0.15), strip, ENERGY)
+	end
 	for _, side in { -1, 1 } do
 		glass(Vector3.new(0.15, HEIGHT, DEPTH - 1), side * halfWidth, 0)
 		-- Front pillar with a light strip and glowing blocks at both ends, plain one at the back.
@@ -80,7 +97,7 @@ end
 
 -- Returns the glowing content and everything that only runs while energy flows.
 local function buildTank(
-	folder: Folder,
+	folder: Instance,
 	floor: CFrame,
 	height: number,
 	color: Color3
@@ -107,7 +124,7 @@ local function buildTank(
 	Kit.beam(folder, bend, roof, 0.5, METAL, STEEL)
 
 	-- Energy tube: from a flange on the front glass in a bow to one on the tank.
-	local outlet = floor * CFrame.new(-0.6, height + 2.4, -DEPTH / 2)
+	local outlet = floor * CFrame.new(1.2, height + 2.4, -DEPTH / 2)
 	local inlet = CFrame.lookAt(up(height + 4.4), up(height + 4.4) - floor.RightVector)
 		* CFrame.new(0, 0, -1.3)
 	for _, flange in { outlet, inlet } do
@@ -127,7 +144,7 @@ local function buildTank(
 	local function tube(width: number, tint: Color3, transparency: number, texture: string?)
 		local beam = Instance.new("Beam")
 		beam.Attachment0, beam.Attachment1 = from, to
-		beam.CurveSize0, beam.CurveSize1 = 2.6, 1.6
+		beam.CurveSize0, beam.CurveSize1 = 2, 1.2
 		beam.Width0, beam.Width1 = width, width
 		beam.Color = ColorSequence.new(tint, color)
 		beam.Transparency = NumberSequence.new(transparency)
@@ -163,11 +180,11 @@ local function buildTank(
 end
 
 -- `floor` is the centre of the cage on the ground, the front looks to -Z.
-function Pen.build(folder: Folder, floor: CFrame, height: number, color: Color3): Pen
+function Pen.build(folder: Instance, floor: CFrame, height: number, color: Color3): Pen
 	buildCage(folder, floor, height, color)
 	local charge, flow = buildTank(folder, floor, height, color)
 
-	local plate = floor * CFrame.new(-1.8, height - 0.9, -DEPTH / 2 - 0.25)
+	local plate = floor * CFrame.new(-1.8, height + DOOR_HEIGHT + 1.5, -DEPTH / 2 - 0.25)
 	local sign = Kit.part(folder, Vector3.new(7.6, 1.5, 0.4), plate, DARK, STEEL)
 	Kit.neon(folder, Vector3.new(7.8, 0.12, 0.45), plate * CFrame.new(0, -0.8, 0), color)
 

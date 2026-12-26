@@ -85,7 +85,7 @@ local function upgrade(player: Player, lab: World.Lab)
 		return
 	end
 	-- Never trust the prompt alone: exploiters can trigger it from anywhere.
-	if (root.Position - lab.treadmill.upgradeSpot).Magnitude > MOUNT_RANGE then
+	if (root.Position - lab.treadmill.upgrade.spot).Magnitude > MOUNT_RANGE then
 		return
 	end
 	local cost = Balance.treadmillCost(profile.treadmillLevel)
@@ -144,7 +144,7 @@ function Training.start()
 				begin(player, lab)
 			end
 		end)
-		lab.treadmill.upgradePrompt.Triggered:Connect(function(player)
+		lab.treadmill.upgrade.prompt.Triggered:Connect(function(player)
 			if Plots.labOf(player) == lab then
 				upgrade(player, lab)
 			end

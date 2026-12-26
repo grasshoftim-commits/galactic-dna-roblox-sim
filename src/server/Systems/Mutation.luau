@@ -43,7 +43,11 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 	end
 	local pen = Plots.freePen(profile)
 	if not pen then
-		PlayerState.notify(player, "Alle Gehege sind belegt. Lass zuerst eine Kreatur frei.", "Bad")
+		PlayerState.notify(
+			player,
+			"Alle Gehege sind belegt. Vergrößere dein Labor oder lass eine Kreatur frei.",
+			"Bad"
+		)
 		return
 	end
 

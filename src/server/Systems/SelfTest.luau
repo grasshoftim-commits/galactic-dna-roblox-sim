@@ -8,10 +8,13 @@ local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local Guns = require(ReplicatedStorage.Shared.Guns)
+local Hub = require(script.Parent.Parent.Build.Hub)
+local Lab = require(script.Parent.Parent.Build.Lab)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 local TreadmillSkins = require(script.Parent.Parent.Build.TreadmillSkins)
+local World = require(script.Parent.World)
 
 local SelfTest = {}
 
@@ -112,6 +115,20 @@ local tests: { [string]: () -> () } = {
 		end
 		assert(Balance.treadmillMultiplier(1) == 1, "level 1 must be the basic gain")
 		assert(Balance.treadmillCost(#costs + 1) == nil, "there must be a maximum")
+	end,
+
+	["every lab level costs more, adds pens and fits on the station"] = function()
+		local costs = Config.LAB_COSTS
+		for level = 1, #costs do
+			assert(level == 1 or costs[level] > costs[level - 1], `level {level} is too cheap`)
+			assert(
+				Balance.penCount(level + 1) > Balance.penCount(level),
+				`level {level} adds no pens`
+			)
+		end
+		assert(Balance.labCost(#costs + 1) == nil, "there must be a maximum")
+		local back = World.LAB_DISTANCE + Lab.depth(#costs + 1)
+		assert(back + 4 < Hub.HALF_WIDTH, "the largest lab does not fit")
 	end,
 
 	["every treadmill level looks mightier than the one before"] = function()

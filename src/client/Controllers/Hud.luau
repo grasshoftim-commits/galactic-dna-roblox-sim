@@ -71,8 +71,10 @@ local function nextStep(snapshot: Snapshot): string
 		return "Die Mutation läuft. Gleich schlüpft etwas Neues!"
 	end
 	if samples >= 2 then
-		if #snapshot.creatures >= Config.PEN_COUNT then
-			return "Alle Gehege sind belegt. Lass unter Kreaturen eine frei."
+		if #snapshot.creatures >= Balance.penCount(snapshot.labLevel) then
+			return if Balance.labCost(snapshot.labLevel)
+				then "Alle Gehege sind belegt. Vergrößere dein Labor am Schild vor dem Eingang."
+				else "Alle Gehege sind belegt. Lass unter Kreaturen eine frei."
 		end
 		return "Öffne das Mutationsmenü und kombiniere zwei DNA-Proben."
 	end

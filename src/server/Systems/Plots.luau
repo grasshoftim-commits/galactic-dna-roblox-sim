@@ -6,9 +6,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
-local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local Lab = require(script.Parent.Parent.Build.Lab)
 local PlayerState = require(script.Parent.PlayerState)
 local Pen = require(script.Parent.Parent.Build.Pen)
 local Treadmill = require(script.Parent.Parent.Build.Treadmill)
@@ -28,7 +28,9 @@ end
 local function setOwner(lab: World.Lab, player: Player?)
 	local userId = if player then player.UserId else 0
 	lab.sign.Text = `Labor {lab.index}\n{if player then player.DisplayName else "frei"}`
-	Treadmill.showLevel(lab.treadmill, 1) -- a new owner starts from scratch
+	-- A new owner starts from scratch.
+	Treadmill.showLevel(lab.treadmill, 1)
+	Lab.setLevel(lab, 1)
 	lab.machine:SetAttribute("OwnerUserId", userId)
 	lab.machine:SetAttribute("ActiveUntil", nil)
 	for _, prompt in lab.prompts do
@@ -109,7 +111,7 @@ function Plots.freePen(profile: PlayerState.Profile): number?
 	for _, creature in profile.creatures do
 		used[creature.pen] = true
 	end
-	for pen = 1, Config.PEN_COUNT do
+	for pen = 1, Balance.penCount(profile.labLevel) do
 		if not used[pen] then
 			return pen
 		end

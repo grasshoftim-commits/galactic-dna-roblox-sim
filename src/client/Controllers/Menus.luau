@@ -263,7 +263,7 @@ local function buildMutation(tab: UIStroke): Menu
 			return "Maschine startet ...", true
 		elseif snapshot.location ~= "Lab" then
 			return "Nur im Labor möglich", false
-		elseif #snapshot.creatures >= Config.PEN_COUNT then
+		elseif #snapshot.creatures >= Balance.penCount(snapshot.labLevel) then
 			return "Alle Gehege sind belegt", false
 		elseif #selected < 2 then
 			return "Wähle zwei Proben aus", false
@@ -578,7 +578,8 @@ local function buildCreatures(tab: UIStroke): Menu
 				rows[uid] = nil
 			end
 		end
-		countLabel.Text = `Belegte Gehege: {#snapshot.creatures}/{Config.PEN_COUNT}`
+		countLabel.Text =
+			`Belegte Gehege: {#snapshot.creatures}/{Balance.penCount(snapshot.labLevel)}`
 		emptyLabel.Visible = #snapshot.creatures == 0
 	end
 

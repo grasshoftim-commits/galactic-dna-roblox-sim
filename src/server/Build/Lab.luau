@@ -1,18 +1,25 @@
 --!strict
--- One lab on its terrace: sign, glass pens, mutation machine, treadmill, shelf and rocket pad.
+-- One lab on its terrace: sign, mutation machine, treadmill, shelf, rocket pad, and a corridor
+-- with pens on both sides. Every lab level adds a row of pens and moves the back wall.
 -- Built in local space: the open front looks to -Z, the main avenue lies beyond it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Kit = require(script.Parent.Kit)
 local Machine = require(script.Parent.Machine)
 local Pen = require(script.Parent.Pen)
 local Rocket = require(script.Parent.Rocket)
 local Treadmill = require(script.Parent.Treadmill)
+local UpgradeButton = require(script.Parent.UpgradeButton)
 
 export type Lab = {
 	index: number,
+	origin: CFrame,
+	height: number, -- of the terrace
+	color: Color3,
+	folder: Folder,
 	spawn: SpawnLocation,
 	sign: TextLabel,
 	labPad: CFrame, -- both pads look to the side where the rocket hatch is
@@ -24,6 +31,9 @@ export type Lab = {
 	machine: BasePart,
 	treadmill: Treadmill.Treadmill,
 	prompts: { ProximityPrompt },
+	upgrade: UpgradeButton.Button,
+	rows: { Model }, -- two pens each, the first row is next to the entrance
+	back: Model, -- end of the corridor with the back wall
 	pens: { Pen.Pen },
 	jars: { CFrame },
 	props: Folder, -- runtime contents: jars and pen creatures
@@ -33,7 +43,19 @@ local Lab = {}
 
 -- Local measures; the hub needs them to place the labs.
 Lab.FRONT = -42 -- edge of the terrace towards the avenue
-Lab.BACK = 43
+
+-- The corridor starts behind the machine; every row of pens is one segment of it.
+local PENS_START = 9.5
+local ROW_LENGTH = 14
+local END_LENGTH = 8 -- free space between the last row and the back wall
+local PEN_X = 15.4
+
+-- Where the inside of a lab of this level ends.
+function Lab.depth(level: number): number
+	return PENS_START + (Config.PEN_ROWS + level - 1) * ROW_LENGTH + END_LENGTH
+end
+
+Lab.BACK = Lab.depth(1) + 2 -- edge of the terrace; larger labs reach beyond it
 Lab.RAMP = 20 -- length of the ramp in front of the terrace
 
 local METAL, PANEL, DARK, FLOOR = Kit.METAL, Kit.PANEL, Kit.DARK, Kit.FLOOR
@@ -89,36 +111,130 @@ local function buildTerrace(
 	rail(Vector3.new(to, 0, Lab.FRONT + 0.5), Vector3.new(to, 0, Lab.BACK))
 	rail(Vector3.new(from, 0, Lab.FRONT + 0.5), Vector3.new(from, 0, Lab.BACK))
 	rail(Vector3.new(side * 23, 0, Lab.BACK - 0.5), Vector3.new(to, 0, Lab.BACK - 0.5))
+	rail(Vector3.new(from, 0, Lab.BACK - 0.5), Vector3.new(side * -23, 0, Lab.BACK - 0.5))
 end
 
--- Room with open front, sign, beams and the helix on the back wall. Returns the sign.
-local function buildShell(folder: Folder, origin: CFrame, color: Color3): TextLabel
-	part(folder, Vector3.new(44, 0.4, 74), origin * CFrame.new(0, 0.2, 4), FLOOR)
-	part(folder, Vector3.new(44, 15, 1), origin * CFrame.new(0, 7.5, 41), DARK, STEEL)
-	for i = -2, 2 do
-		local panel = part(
-			folder,
-			Vector3.new(7.6, 11, 0.4),
-			origin * CFrame.new(i * 8.6, 7, 40.4),
-			color:Lerp(DARK, 0.75),
-			STEEL
-		)
-		panel.CanCollide = false
-		neon(folder, Vector3.new(0.25, 11, 0.3), origin * CFrame.new(i * 8.6 + 4.1, 7, 40.2), color)
+-- Piece of the room: floor with tiles and both glass walls. It starts at `at` and runs to +Z.
+local function buildSegment(parent: Instance, at: CFrame, length: number, color: Color3)
+	local middle = at * CFrame.new(0, 0, length / 2)
+	part(parent, Vector3.new(44, 0.4, length), middle * CFrame.new(0, 0.2, 0), FLOOR)
+	for x = -2, 2 do
+		part(parent, Vector3.new(0.12, 0.04, length), middle * CFrame.new(x * 8, 0.4, 0), METAL)
+	end
+	for z = 4, length, 8 do
+		part(parent, Vector3.new(43, 0.04, 0.12), at * CFrame.new(0, 0.4, z), METAL)
 	end
 	for _, side in { -1, 1 } do
-		local glass = part(
-			folder,
-			Vector3.new(0.6, 11, 74),
-			origin * CFrame.new(side * 22, 5.5, 4),
-			color,
-			GLASS
-		)
+		local wall = middle * CFrame.new(side * 22, 0, 0)
+		local glass =
+			part(parent, Vector3.new(0.6, 11, length), wall * CFrame.new(0, 5.5, 0), color, GLASS)
 		glass.Transparency = 0.75
-		neon(folder, Vector3.new(0.8, 0.5, 74), origin * CFrame.new(side * 22, 11.2, 4), color)
-		neon(folder, Vector3.new(0.3, 0.2, 74), origin * CFrame.new(side * 21.4, 0.5, 4), color)
-		part(folder, Vector3.new(1.4, 1.2, 74), origin * CFrame.new(side * 22, 0.6, 4), DARK, STEEL)
+		neon(parent, Vector3.new(0.8, 0.5, length), wall * CFrame.new(0, 11.2, 0), color)
+		neon(parent, Vector3.new(0.3, 0.2, length), wall * CFrame.new(side * -0.6, 0.5, 0), color)
+		part(parent, Vector3.new(1.4, 1.2, length), wall * CFrame.new(0, 0.6, 0), DARK, STEEL)
 	end
+end
+
+-- Ceiling beam with a lamp, carried by two posts.
+local function buildBeam(parent: Instance, at: CFrame, color: Color3)
+	part(parent, Vector3.new(45, 0.8, 1.4), at * CFrame.new(0, 14, 0), DARK, STEEL)
+	local lamp = neon(parent, Vector3.new(26, 0.3, 0.7), at * CFrame.new(0, 13.5, 0), color)
+	Kit.light(lamp, color:Lerp(Color3.new(1, 1, 1), 0.55), 34, 0.45)
+	for _, side in { -1, 1 } do
+		part(parent, Vector3.new(0.9, 14, 0.9), at * CFrame.new(side * 22, 7, 0), DARK, STEEL)
+	end
+end
+
+-- Block that carries the floor where the lab is longer than its terrace.
+local function buildBase(parent: Instance, at: CFrame, length: number, height: number)
+	local size = Vector3.new(45, height + 2, length)
+	part(parent, size, at * CFrame.new(0, -height / 2 - 0.95, length / 2), METAL, STEEL)
+end
+
+-- End of the corridor: free space, back wall and a big DNA helix. Moves when the lab grows.
+local function buildBack(folder: Folder, origin: CFrame, height: number, color: Color3): Model
+	local model = Instance.new("Model")
+	model.Name = "Back"
+	model.WorldPivot = origin
+	buildSegment(model, origin, END_LENGTH, color)
+	buildBase(model, origin, END_LENGTH + 1.9, height)
+	local wall = origin * CFrame.new(0, 0, END_LENGTH)
+	part(model, Vector3.new(44, 15, 1), wall * CFrame.new(0, 7.5, 0), DARK, STEEL)
+	for i = -2, 2 do
+		local at = wall * CFrame.new(i * 8.6, 7, -0.6)
+		local panel = part(model, Vector3.new(7.6, 11, 0.4), at, color:Lerp(DARK, 0.75), STEEL)
+		panel.CanCollide = false
+		neon(model, Vector3.new(0.25, 11, 0.3), at * CFrame.new(4.1, 0, -0.2), color)
+	end
+	for i = 0, 18 do
+		local x, angle = -18 + i * 2, i * 0.55
+		local rise = math.sin(angle) * 1.7
+		for _, side in { -1, 1 } do
+			Kit.ellipsoid(
+				model,
+				Vector3.one * 0.9,
+				wall * CFrame.new(x, 10.8 + rise * side, -1.4 + math.cos(angle) * 0.4 * side),
+				if side < 0 then Kit.CYAN else color,
+				NEON
+			)
+		end
+		local rung = Vector3.new(0.2, math.abs(rise) * 2 + 0.1, 0.2)
+		part(model, rung, wall * CFrame.new(x, 10.8, -1.4), PANEL)
+	end
+	model.Parent = folder
+	return model
+end
+
+-- Adds a piece of corridor with a pen on either side, both open to the corridor.
+local function addRow(lab: Lab)
+	local index = #lab.rows + 1
+	local at = lab.origin * CFrame.new(0, 0, PENS_START + (index - 1) * ROW_LENGTH)
+	local model = Instance.new("Model")
+	model.Name = `Row{index}`
+	buildSegment(model, at, ROW_LENGTH, lab.color)
+	if index > Config.PEN_ROWS then
+		buildBase(model, at, ROW_LENGTH, lab.height)
+	end
+	local middle = at * CFrame.new(0, 0, ROW_LENGTH / 2)
+	buildBeam(model, middle, lab.color)
+	for _, side in { -1, 1 } do
+		local strip = middle * CFrame.new(side * 5.4, 0.42, 0)
+		neon(model, Vector3.new(0.3, 0.1, ROW_LENGTH), strip, lab.color)
+		local floor = middle
+			* CFrame.new(side * PEN_X, 0.4, 0)
+			* CFrame.Angles(0, math.rad(side * 90), 0)
+		table.insert(lab.pens, Pen.build(model, floor, 0.6, lab.color))
+	end
+	model.Parent = lab.folder
+	table.insert(lab.rows, model)
+end
+
+-- Grows or shrinks the lab to a level and shows the price of the next one.
+function Lab.setLevel(lab: Lab, level: number)
+	local rows = Config.PEN_ROWS + level - 1
+	while #lab.rows < rows do
+		addRow(lab)
+	end
+	while #lab.rows > rows do
+		local row = table.remove(lab.rows)
+		if row then
+			row:Destroy()
+		end
+		table.remove(lab.pens)
+		table.remove(lab.pens)
+	end
+	lab.back:PivotTo(lab.origin * CFrame.new(0, 0, Lab.depth(level) - END_LENGTH))
+
+	local cost = Balance.labCost(level)
+	local title = if cost
+		then `LABOR VERGRÖSSERN\n{Balance.penCount(level + 1)} Gehege`
+		else `LABOR: {Balance.penCount(level)} GEHEGE`
+	UpgradeButton.show(lab.upgrade, title, cost)
+end
+
+-- Entrance hall with open front, sign and beams. Returns the sign.
+local function buildShell(folder: Folder, origin: CFrame, color: Color3): TextLabel
+	buildSegment(folder, origin * CFrame.new(0, 0, -33), PENS_START + 33, color)
 	neon(folder, Vector3.new(44, 0.15, 0.8), origin * CFrame.new(0, 0.42, ENTRANCE), color)
 
 	-- Portal with slanted corners around the entrance.
@@ -141,41 +257,8 @@ local function buildShell(folder: Folder, origin: CFrame, color: Color3): TextLa
 		Kit.beam(folder, a + out, b + out, 0.4, color, NEON)
 	end
 
-	-- Floor tiles, ceiling beams with lamps, and a big DNA helix on the back wall.
-	for x = -2, 2 do
-		part(folder, Vector3.new(0.12, 0.04, 73), origin * CFrame.new(x * 8, 0.4, 4), METAL)
-	end
-	for z = -3, 5 do
-		part(folder, Vector3.new(43, 0.04, 0.12), origin * CFrame.new(0, 0.4, z * 8), METAL)
-	end
-	for _, z in { -14, 9, 25 } do
-		part(folder, Vector3.new(45, 0.8, 1.4), origin * CFrame.new(0, 14, z), DARK, STEEL)
-		local lamp = neon(folder, Vector3.new(26, 0.3, 0.7), origin * CFrame.new(0, 13.5, z), color)
-		Kit.light(lamp, color:Lerp(Color3.new(1, 1, 1), 0.55), 34, 0.45)
-		for _, side in { -1, 1 } do
-			part(
-				folder,
-				Vector3.new(0.9, 14, 0.9),
-				origin * CFrame.new(side * 22, 7, z),
-				DARK,
-				STEEL
-			)
-		end
-	end
-	for i = 0, 18 do
-		local x, angle = -18 + i * 2, i * 0.55
-		local rise = math.sin(angle) * 1.7
-		for _, side in { -1, 1 } do
-			Kit.ellipsoid(
-				folder,
-				Vector3.one * 0.9,
-				origin * CFrame.new(x, 10.8 + rise * side, 39.6 + math.cos(angle) * 0.4 * side),
-				if side < 0 then Kit.CYAN else color,
-				NEON
-			)
-		end
-		local rung = Vector3.new(0.2, math.abs(rise) * 2 + 0.1, 0.2)
-		part(folder, rung, origin * CFrame.new(x, 10.8, 39.6), PANEL)
+	for _, z in { -14, 9 } do
+		buildBeam(folder, origin * CFrame.new(0, 0, z), color)
 	end
 	return sign
 end
@@ -229,12 +312,14 @@ function Lab.build(
 		end
 	end
 
-	local pens: { Pen.Pen } = {}
-	for i = 0, Config.PEN_COUNT - 1 do
-		local row = i // 3
-		local floor = origin * CFrame.new(-14 + (i % 3) * 14, 0.4, 16.5 + row * 17)
-		table.insert(pens, Pen.build(folder, floor, 2 + row * 2.5, color))
-	end
+	-- Beside the ramp, on the side without the rocket.
+	local upgrade = UpgradeButton.build(
+		folder,
+		origin * CFrame.new(side * -18, 0.05, -38.6),
+		"Labor",
+		Vector2.new(8, 4)
+	)
+
 	local penSign = origin * CFrame.new(0, 15.8, 8.6)
 	local penSignPart = part(folder, Vector3.new(20, 2.6, 0.6), penSign, DARK, STEEL)
 	Kit.text(penSignPart, "MUTANTEN-GEHEGE", Color3.new(1, 1, 1), true)
@@ -259,8 +344,12 @@ function Lab.build(
 	props.Name = "Props"
 	props.Parent = folder
 
-	return {
+	local lab: Lab = {
 		index = index,
+		origin = origin,
+		height = height,
+		color = color,
+		folder = folder,
 		spawn = spawn,
 		sign = sign,
 		labPad = labPad,
@@ -271,17 +360,23 @@ function Lab.build(
 		returnPrompt = returnPrompt,
 		machine = machine,
 		treadmill = treadmill,
+		upgrade = upgrade,
 		prompts = {
+			upgrade.prompt,
 			mutatePrompt,
 			treadmill.prompt,
-			treadmill.upgradePrompt,
+			treadmill.upgrade.prompt,
 			launchPrompt,
 			returnPrompt,
 		},
-		pens = pens,
+		rows = {},
+		back = buildBack(folder, origin, height, color),
+		pens = {},
 		jars = jars,
 		props = props,
 	}
+	Lab.setLevel(lab, 1)
+	return lab
 end
 
 return Lab

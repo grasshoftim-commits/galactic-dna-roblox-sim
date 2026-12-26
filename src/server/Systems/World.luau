@@ -20,7 +20,7 @@ local PLANET_ORIGIN = PlanetMap.ORIGIN
 local LANDING = PLANET_ORIGIN + PlanetMap.LANDING
 
 -- Labs stand in pairs on both sides of the avenue; the pairs further back stand higher.
-local LAB_DISTANCE = 84
+local LAB_DISTANCE = 84 -- from the middle of the avenue
 local ROWS = {
 	{ z = -84, height = 8 },
 	{ z = 0, height = 4 },
@@ -39,6 +39,7 @@ local LAB_COLORS = {
 
 local World = {}
 
+World.LAB_DISTANCE = LAB_DISTANCE
 World.LANDING = LANDING
 World.PLANET_ORIGIN = PLANET_ORIGIN
 World.WILD_RADIUS = PlanetMap.RADIUS - 25 -- creatures stay clear of the rock rim

@@ -9,7 +9,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local Hub = {}
 
 -- Extent of the deck; the avenue runs along Z through X = 0.
-Hub.HALF_WIDTH = 134
+Hub.HALF_WIDTH = 194 -- the largest labs must fit, see the self test
 Hub.NORTH = -168
 Hub.SOUTH = 146
 
@@ -155,11 +155,12 @@ local function buildTower(folder: Folder)
 	Kit.ring(folder, at(20), 38, 44, 0.5, 0.5, CYAN, NEON)
 end
 
--- Planets and asteroids. Only the first planet can be visited yet.
+-- Planets and asteroids; clients turn them and add stars and comets. Only the first planet can be
+-- visited yet.
 local function buildSky(root: Folder)
 	-- Always replicated, no matter how far away, even with StreamingEnabled.
 	local sky = Instance.new("Model")
-	sky.Name = "Backdrop"
+	sky.Name = Contract.BACKDROP
 	sky.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	sky.Parent = root
 	local planets = {
@@ -171,22 +172,16 @@ local function buildSky(root: Folder)
 	}
 	for _, planet in planets do
 		local ball = Kit.part(sky, Vector3.one * planet.size, CFrame.new(planet.at), planet.color)
+		ball.Name = "Planet"
 		ball.Shape = Enum.PartType.Ball
 		ball.Material = Enum.Material.Slate
 		ball.CanCollide = false
 		ball.CastShadow = false
 	end
 	local random = Random.new(7)
-	for i = 1, 160 do
-		local direction = random:NextUnitVector()
-		local up = Vector3.new(direction.X, math.abs(direction.Y) * 0.9 + 0.02, direction.Z)
-		local color = if i % 4 == 0 then VIOLET elseif i % 4 == 1 then CYAN else PANEL
-		local size = Vector3.one * random:NextNumber(3, 8)
-		Kit.neon(sky, size, CFrame.new(up.Unit * 1700), color).Shape = Enum.PartType.Ball
-	end
 	for i = 1, 26 do
 		local angle = i / 26 * math.pi * 2 + random:NextNumber(-0.1, 0.1)
-		local distance = random:NextNumber(220, 360)
+		local distance = random:NextNumber(275, 400)
 		local centre = Vector3.new(
 			math.cos(angle) * distance,
 			random:NextNumber(15, 140),
@@ -202,6 +197,7 @@ local function buildSky(root: Folder)
 				Color3.fromRGB(105, 95, 140),
 				Enum.Material.Slate
 			)
+			rock.Name = "Asteroid"
 			rock.CanCollide = false
 			rock.CastShadow = false
 		end

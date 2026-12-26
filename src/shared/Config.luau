@@ -32,7 +32,9 @@ local SECRET_RECIPES: { Types.Recipe } = {
 return table.freeze({
 	-- World
 	LAB_COUNT = 6,
-	PEN_COUNT = 6,
+	PEN_ROWS = 3, -- of a new lab; every row has a pen on both sides of the corridor
+	-- Price of lab level 2, 3, ...; every level adds one row.
+	LAB_COSTS = { 1000, 10000, 75000 },
 	DNA_CAPACITY = 12,
 
 	-- Movement

@@ -47,5 +47,6 @@ return table.freeze({
 	TAG_TRADER = "GunTrader",
 	TAG_SPINNER = "Spinner",
 	IN_LAVA = "InLava",
+	BACKDROP = "Backdrop", -- model with parts named Planet and Asteroid, turned by clients
 	TOOL_NAME = "StunGun",
 })

@@ -7,15 +7,14 @@ local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Kit = require(script.Parent.Kit)
 local TreadmillSkins = require(script.Parent.TreadmillSkins)
+local UpgradeButton = require(script.Parent.UpgradeButton)
 
 export type Treadmill = {
 	model: Model,
 	floor: CFrame, -- below the middle of the belt
 	stand: CFrame, -- on the belt, looking in running direction
 	prompt: ProximityPrompt,
-	upgradePrompt: ProximityPrompt,
-	upgradeSpot: Vector3,
-	upgradeLabel: TextLabel,
+	upgrade: UpgradeButton.Button,
 }
 
 local Treadmill = {}
@@ -42,48 +41,8 @@ function Treadmill.showLevel(treadmill: Treadmill, level: number)
 	end
 	model:SetAttribute("Level", level)
 	local cost = Balance.treadmillCost(level)
-	if cost then
-		local price = string.gsub(string.gsub(Balance.formatMoney(cost), "%.0", ""), "%.", ",")
-		treadmill.upgradeLabel.Text = `UPGRADEN\nStufe {level + 1}: {price} $`
-		treadmill.upgradePrompt.ActionText = `Upgraden für {price} $`
-	else
-		treadmill.upgradeLabel.Text = `STUFE {level}\nMaximum erreicht`
-		treadmill.upgradePrompt.ActionText = "Maximum erreicht"
-	end
-end
-
-local function buildButton(folder: Folder, at: CFrame): (ProximityPrompt, TextLabel)
-	local floor = at.Position
-	Kit.disc(folder, 2.4, 0.3, floor + Vector3.new(0, 0.15, 0), Kit.DARK, METAL)
-	local button =
-		Kit.disc(folder, 2, 0.3, floor + Vector3.new(0, 0.25, 0), GREEN, Enum.Material.Neon)
-	button.Name = "UpgradeButton"
-	-- White arrow on the button, pointing at the sign.
-	local function stroke(from: Vector3, to: Vector3)
-		local a, b = at:PointToWorldSpace(from), at:PointToWorldSpace(to)
-		Kit.beam(folder, a, b, 0.4, Color3.new(1, 1, 1), Enum.Material.Neon)
-	end
-	stroke(Vector3.new(0, 0.3, -1.2), Vector3.new(0, 0.3, 1.1))
-	stroke(Vector3.new(-0.95, 0.3, 0.25), Vector3.new(0, 0.3, 1.25))
-	stroke(Vector3.new(0.95, 0.3, 0.25), Vector3.new(0, 0.3, 1.25))
-
-	local post = at * CFrame.new(0, 0, 3)
-	Kit.part(folder, Vector3.new(0.5, 3, 0.4), post * CFrame.new(0, 1.5, 0.2), Kit.METAL, METAL)
-	local sign = Kit.part(
-		folder,
-		Vector3.new(5, 2.2, 0.3),
-		post * CFrame.new(0, 3.9, 0) * CFrame.Angles(math.rad(-10), 0, 0),
-		Kit.DARK,
-		METAL
-	)
-	Kit.neon(folder, Vector3.new(5.2, 0.15, 0.4), sign.CFrame * CFrame.new(0, 1.15, 0), GREEN)
-	Kit.neon(folder, Vector3.new(5.2, 0.15, 0.4), sign.CFrame * CFrame.new(0, -1.15, 0), GREEN)
-	local label = Kit.text(sign, "", GREEN, true)
-
-	local prompt = Kit.ownedPrompt(button, "Upgraden", "Laufband")
-	prompt.HoldDuration = 1
-	prompt.MaxActivationDistance = 7
-	return prompt, label
+	local title = if cost then `UPGRADEN\nStufe {level + 1}` else `STUFE {level}`
+	UpgradeButton.show(treadmill.upgrade, title, cost)
 end
 
 -- Running direction is -Z, out of the open lab front. The belt stripes are moved by clients.
@@ -107,15 +66,12 @@ function Treadmill.build(folder: Folder, at: CFrame, buttonAt: CFrame): Treadmil
 	local prompt = Kit.ownedPrompt(base, "Laufband starten", "Tempo-Training")
 	prompt.HoldDuration = 0.4
 
-	local upgradePrompt, upgradeLabel = buildButton(folder, buttonAt)
 	local treadmill: Treadmill = {
 		model = model,
 		floor = at,
 		stand = at * CFrame.new(0, 1.2, 0.5),
 		prompt = prompt,
-		upgradePrompt = upgradePrompt,
-		upgradeSpot = buttonAt.Position,
-		upgradeLabel = upgradeLabel,
+		upgrade = UpgradeButton.build(folder, buttonAt, "Laufband", Vector2.new(5, 2.2)),
 	}
 	Treadmill.showLevel(treadmill, 1)
 	return treadmill
