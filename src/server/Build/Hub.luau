@@ -10,7 +10,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local Hub = {}
 
 -- Extent of the deck; the avenue runs along Z through X = 0.
-Hub.HALF_WIDTH = 194 -- the largest labs must fit, see the self test
+Hub.HALF_WIDTH = 212 -- the largest labs must fit, see the self test
 Hub.NORTH = -168
 Hub.SOUTH = 146
 

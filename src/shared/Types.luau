@@ -24,11 +24,13 @@ export type CreatureDef = {
 	motion: string, -- "Walk" | "Hop" | "Stomp" | "Float"
 	main: Color3,
 	accent: Color3,
-	material: Enum.Material?, -- of the main and dark parts
+	material: Enum.Material?, -- of the main, light and dark parts
+	gloss: number?, -- how much they reflect
 	body: { BodyPart },
 	-- Mixed creatures only:
-	second: { main: Color3, accent: Color3, material: Enum.Material? }?, -- of the other parent
+	second: { main: Color3, accent: Color3, material: Enum.Material?, gloss: number? }?, -- of the other parent
 	ultra: boolean?,
+	strongBody: boolean?, -- the body comes from the rarer parent
 }
 
 export type GunDef = {
@@ -51,6 +53,7 @@ export type Trait = {
 	multiplier: number,
 	scale: number,
 	color: Color3?,
+	look: string?, -- "Gold" | "Rainbow" | "Shiny": repaints the whole creature
 }
 
 export type Recipe = { a: string, b: string, result: string, chance: number }

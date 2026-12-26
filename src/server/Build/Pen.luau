@@ -22,9 +22,9 @@ local NEON = Enum.Material.Neon
 local GLASS = Enum.Material.Glass
 local DARK, METAL = Kit.DARK, Kit.METAL
 
-local WIDTH, DEPTH, HEIGHT = 12.6, 11, 10
-local TANK = Vector3.new(4.6, 0, -DEPTH / 2 - 2.3) -- in front of the cage, beside the door
-local DOOR_X, DOOR_WIDTH, DOOR_HEIGHT = -3.1, 4.8, 7
+local WIDTH, DEPTH, HEIGHT = 15, 12, 11
+local TANK = Vector3.new(5.6, 0, -DEPTH / 2 - 2.3) -- in front of the cage, beside the door
+local DOOR_X, DOOR_WIDTH, DOOR_HEIGHT = -3.9, 5.2, 7.6
 local ENERGY = Color3.fromRGB(90, 200, 255)
 local YELLOW = Color3.fromRGB(240, 180, 25)
 
@@ -127,7 +127,7 @@ local function buildTank(
 	Kit.beam(folder, bend, roof, 0.5, METAL, STEEL)
 
 	-- Energy tube: from a flange on the front glass in a bow to one on the tank.
-	local outlet = floor * CFrame.new(1.2, height + 2.4, -DEPTH / 2)
+	local outlet = floor * CFrame.new(1.8, height + 2.4, -DEPTH / 2)
 	local inlet = CFrame.lookAt(up(height + 4.4), up(height + 4.4) - floor.RightVector)
 		* CFrame.new(0, 0, -1.3)
 	for _, flange in { outlet, inlet } do
@@ -187,7 +187,7 @@ function Pen.build(folder: Instance, floor: CFrame, height: number, color: Color
 	buildCage(folder, floor, height, color)
 	local charge, flow = buildTank(folder, floor, height, color)
 
-	local plate = floor * CFrame.new(-1.8, height + DOOR_HEIGHT + 1.5, -DEPTH / 2 - 0.25)
+	local plate = floor * CFrame.new(-2.6, height + DOOR_HEIGHT + 1.5, -DEPTH / 2 - 0.25)
 	local sign = Kit.part(folder, Vector3.new(7.6, 1.5, 0.4), plate, DARK, STEEL)
 	Kit.neon(folder, Vector3.new(7.8, 0.12, 0.45), plate * CFrame.new(0, -0.8, 0), color)
 

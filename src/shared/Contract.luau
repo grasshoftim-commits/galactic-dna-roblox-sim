@@ -37,7 +37,7 @@
 --   Teleport(target: "Shop" | "Lab")
 --   TrainPress(seconds: number)   seconds since trainingSince at the moment of the press
 --   TrainStop()
---   Cheat(command: "Money" | "Dna" | "Speed" | "ClearCreatures" | "Ultra")   Studio only
+--   Cheat(command: "Money" | "Dna" | "Speed" | "ClearCreatures" | "Ultra" | "Look")   Studio only
 
 return table.freeze({
 	TAG_CREATURE = "Creature",

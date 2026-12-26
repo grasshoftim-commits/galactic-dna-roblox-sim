@@ -61,10 +61,30 @@ function Mutation.giveUltra(player: Player)
 	end
 	local a, b = parents[random:NextInteger(1, #parents)], parents[random:NextInteger(1, #parents)]
 	deliver(player, profile, pen, {
-		creatureId = Hybrids.id(a, b, Hybrids.ULTRA_TIER),
+		creatureId = Hybrids.id(a, b, Hybrids.ULTRA_TIER, MutationLogic.rollParts(rng)),
 		quality = 1,
 		trait = "None",
 	})
+end
+
+-- For the test panel: Gold, Rainbow and Shiny in turn.
+local nextLook = 0
+function Mutation.giveLook(player: Player)
+	local profile = PlayerState.get(player)
+	local pen = profile and Plots.freePen(profile)
+	if not profile or not pen then
+		return
+	end
+	local looks: { string } = {}
+	for _, trait in Config.TRAITS do
+		if trait.look then
+			table.insert(looks, trait.id)
+		end
+	end
+	nextLook = nextLook % #looks + 1
+	local result = MutationLogic.mutate("lava_wolf", "solar_phoenix", rng)
+	result.trait = looks[nextLook]
+	deliver(player, profile, pen, result)
 end
 
 local function onMutate(player: Player, uidA: unknown, uidB: unknown)

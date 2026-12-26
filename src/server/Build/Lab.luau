@@ -49,9 +49,9 @@ Lab.FRONT = -42 -- edge of the terrace towards the avenue
 
 -- The corridor starts behind the machine; every row of pens is one segment of it.
 local PENS_START = 13.5
-local ROW_LENGTH = 14
+local ROW_LENGTH = 16.5
 local END_LENGTH = 8 -- free space between the last row and the back wall
-local PEN_X = 19.4
+local PEN_X = 19.3
 local HALF = Reactor.HALF_WIDTH
 local WALL, ROOF = Reactor.WALL_HEIGHT, Reactor.ROOF_HEIGHT
 

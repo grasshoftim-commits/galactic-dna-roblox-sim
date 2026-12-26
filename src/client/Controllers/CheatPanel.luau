@@ -15,6 +15,7 @@ local COMMANDS = {
 	{ command = "Speed", text = "Tempo" },
 	{ command = "ClearCreatures", text = "Gehege leeren" },
 	{ command = "Ultra", text = "Ultra-Pet" },
+	{ command = "Look", text = "Gold & Co." },
 }
 
 local CheatPanel = {}
@@ -27,7 +28,7 @@ function CheatPanel.init()
 	local gui = Ui.screen("CheatPanel", 5)
 	local column = Ui.new("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(226, 140),
+		Size = UDim2.fromOffset(226, 184),
 		Parent = gui,
 	}, {
 		Ui.new("UIListLayout", {

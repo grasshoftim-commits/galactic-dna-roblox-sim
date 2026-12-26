@@ -46,6 +46,7 @@ local RIGHT = Enum.TextXAlignment.Right
 local REQUEST_TIMEOUT = 2 -- seconds until an unanswered request may be repeated
 local CONFIRM_SECONDS = 4
 local ODDS_TIERS = 5
+local ODDS_ROW = 1 / (ODDS_TIERS + 4.8) -- height: all tiers, ultra, secret and the texts below
 local SPIN = TweenInfo.new(14, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1)
 
 local Menus = {}
@@ -198,7 +199,7 @@ local function buildMutation(tab: UIStroke): Menu
 		local row = Ui.new("Frame", {
 			BackgroundTransparency = 1,
 			LayoutOrder = order,
-			Size = UDim2.fromScale(1, 1 / (ODDS_TIERS + 2)),
+			Size = UDim2.fromScale(1, ODDS_ROW),
 			Parent = oddsList,
 		}, { Ui.sizeLimit(Vector2.zero, Vector2.new(math.huge, 34)) })
 		Ui.label(name, 15, {
@@ -239,6 +240,33 @@ local function buildMutation(tab: UIStroke): Menu
 		Creatures.RARITY_COLORS[ultraTier]
 	)
 	buildOddsRow(ultraTier + 1, "???", COLORS.violet).percent.Text = "?"
+
+	-- Extra mutations have the same chance for every pair.
+	local looks: { string } = {}
+	for _, trait in Config.TRAITS do
+		if trait.look then
+			local color = (trait.color or COLORS.text):ToHex()
+			table.insert(
+				looks,
+				1,
+				`<font color="#{color}">{trait.name} {Ui.percent(trait.chance)}</font>`
+			)
+		end
+	end
+	Ui.label(table.concat(looks, "  "), 14, {
+		LayoutOrder = ultraTier + 2,
+		RichText = true,
+		Size = UDim2.fromScale(1, ODDS_ROW),
+		TextXAlignment = CENTER,
+		Parent = oddsList,
+	})
+	local bodyLabel = Ui.label("", 14, {
+		LayoutOrder = ultraTier + 3,
+		Size = UDim2.fromScale(1, ODDS_ROW * 1.7),
+		TextColor3 = COLORS.gold,
+		TextXAlignment = CENTER,
+		Parent = oddsList,
+	})
 
 	-- One strip for both the progress bar and the reason why the button is disabled.
 	local strip = Ui.new("Frame", {
@@ -426,24 +454,20 @@ local function buildMutation(tab: UIStroke): Menu
 			table.insert(names, Creatures.get(present[uid].creatureId).name)
 		end
 		local ready = #selected == 2
-		if ready then
-			local mixed = Hybrids.id(
-				present[selected[1]].creatureId,
-				present[selected[2]].creatureId,
-				1 -- the name is the same for every tier but ultra
-			)
-			pairLabel.Text = `{names[1]} + {names[2]} = {Creatures.get(mixed).name}`
-		else
-			pairLabel.Text = `{names[1] or "Körper"} + Kopf`
-		end
+		pairLabel.Text = `{names[1] or "Probe 1"} + {names[2] or "Probe 2"}`
 
 		oddsHint.Visible = not ready
 		oddsList.Visible = ready
 		if ready then
-			local odds = MutationLogic.odds(
-				Creatures.get(present[selected[1]].creatureId).tier,
-				Creatures.get(present[selected[2]].creatureId).tier
-			)
+			local a = Creatures.get(present[selected[1]].creatureId)
+			local b = Creatures.get(present[selected[2]].creatureId)
+			local odds = MutationLogic.odds(a.tier, b.tier)
+			local better = if a.tier > b.tier then a else b
+			bodyLabel.Text = if a.tier == b.tier
+				then "Der Zufall wählt die Körperteile."
+				else `Der Zufall wählt die Körperteile. Kommt der Körper vom {better.name}: x{Ui.income(
+					Config.MUTATION_BODY_BONUS
+				)} Geld!`
 			for tier, row in oddsRows do
 				local chance = odds[tier] or 0
 				row.frame.Visible = chance > 0
@@ -829,7 +853,7 @@ local function creaturePicture(def: Types.CreatureDef, trait: Types.Trait?, card
 		Size = UDim2.fromScale(0.8, 0.44),
 		Parent = card,
 	})
-	local model = CreatureModel.build(def, 1, if trait then trait.color else nil)
+	local model = CreatureModel.build(def, 1, trait)
 	model.Parent = viewport
 	local middle, size = model:GetBoundingBox()
 	local camera = Instance.new("Camera")
@@ -934,21 +958,32 @@ local function showResult(creatureId: string, quality: number, traitId: string)
 	creaturePicture(def, trait, card)
 	local title = if def.ultra
 		then "ULTRA-PET!!!"
+		elseif trait and trait.look then `{trait.name:upper()}-MUTATION!`
 		elseif def.tier >= 5 then "UNGLAUBLICH!"
 		else "Neues Mutanten-Pet!"
-	line(title, 0.03, 0.08, if def.ultra then 34 else 24, if def.ultra then color else COLORS.text)
-	line(def.name, 0.57, 0.12, 40, color)
-	line(Creatures.RARITY_NAMES[def.tier], 0.69, 0.06, 20, color)
+	local titleColor = if def.ultra
+		then color
+		elseif trait and trait.look then traitColor
+		else COLORS.text
+	line(title, 0.03, 0.08, if titleColor == COLORS.text then 24 else 34, titleColor)
+	line(def.name, 0.56, 0.11, 40, color)
+	line(Creatures.RARITY_NAMES[def.tier], 0.66, 0.055, 20, color)
 	line(
-		if trait then `Merkmal: {trait.name} (x{Ui.income(trait.multiplier)})` else "Kein Merkmal",
-		0.76,
-		0.06,
+		if trait
+			then `Mutation: {trait.name} (x{Ui.income(trait.multiplier)})`
+			else "Keine Extra-Mutation",
+		0.72,
+		0.055,
 		20,
 		if trait then traitColor else COLORS.muted
 	)
+	if def.strongBody then
+		local bonus = Ui.income(Config.MUTATION_BODY_BONUS)
+		line(`Körper vom besseren Tier (x{bonus})`, 0.78, 0.055, 18, COLORS.green)
+	end
 	line(
 		`Qualität {Ui.percent(quality)} | +{Ui.income(income)} pro Sekunde`,
-		0.83,
+		0.845,
 		0.06,
 		18,
 		COLORS.gold

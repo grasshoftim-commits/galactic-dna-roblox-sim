@@ -96,7 +96,12 @@ local function findRecipe(idA: string, idB: string): Types.Recipe?
 	return nil
 end
 
--- `idA` gives the body, `idB` the head and the extras; both give their tier to the odds.
+-- Which parts come from the second creature: any mix, but never none.
+function MutationLogic.rollParts(rng: Rng): number
+	return math.min(1 + math.floor(rng() * Hybrids.ALL_PARTS), Hybrids.ALL_PARTS)
+end
+
+-- Chance decides which of the two gives the body and which parts the other one adds.
 function MutationLogic.mutate(idA: string, idB: string, rng: Rng): Result
 	local a, b = Creatures.get(idA), Creatures.get(idB)
 
@@ -110,7 +115,12 @@ function MutationLogic.mutate(idA: string, idB: string, rng: Rng): Result
 	end
 
 	local tier = MutationLogic.rollTier(a.tier, b.tier, rng)
-	return { creatureId = Hybrids.id(idA, idB, tier), quality = quality, trait = trait }
+	local bodyId, otherId = idA, idB
+	if rng() < 0.5 then
+		bodyId, otherId = idB, idA
+	end
+	local creatureId = Hybrids.id(bodyId, otherId, tier, MutationLogic.rollParts(rng))
+	return { creatureId = creatureId, quality = quality, trait = trait }
 end
 
 return MutationLogic

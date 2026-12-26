@@ -18,11 +18,15 @@ local FOLLOW_RATE = 14 -- higher = tighter to the hitbox, lower = smoother
 local SNAP_DISTANCE = 25
 local FAR_DISTANCE = 170 -- beyond this a creature only updates a few times per second
 local FAR_INTERVAL = 0.25
+local BEHIND_INTERVAL = 0.1 -- behind the camera
+-- Creatures that stand still move so little that fewer updates look the same from a distance.
+local CALM_SPEED = 0.5
+local CALM_NEAR, CALM_MIDDLE = 28, 60
+local CALM_MIDDLE_INTERVAL, CALM_INTERVAL = 0.03, 0.06
 local LIMB_DISTANCE = 110 -- beyond this legs and wings stand still
+local RAINBOW_INTERVAL = 0.1
 local WILD_LABEL_DISTANCE = 130
 local PEN_LABEL_DISTANCE = 60
-
-local RAINBOW_SLOTS = { accent = true, accent2 = true, rainbow = true }
 
 local ANGRY_RED = Color3.fromRGB(255, 35, 25)
 local STAR_YELLOW = Color3.fromRGB(255, 225, 80)
@@ -40,7 +44,7 @@ type Visual = {
 	model: Model?,
 	core: BasePart?,
 	limbs: { CreatureModel.Limb },
-	rainbow: { BasePart }, -- parts of an ultra creature that change their colour
+	rainbow: { BasePart }, -- parts that change their colour all the time
 	label: TextLabel?,
 	header: string,
 	baseColors: { [BasePart]: Color3 },
@@ -56,6 +60,7 @@ type Visual = {
 	tip: number, -- 0 upright, 1 knocked over
 	elapsed: number, -- time since the last animation update
 	seed: number,
+	nextRainbow: number, -- time of the next colour change
 }
 
 local CreatureVisuals = {}
@@ -131,14 +136,14 @@ local function buildModel(visual: Visual)
 
 	local trait = if visual.trait then MutationLogic.traitInfo(visual.trait) else nil
 	local scale = if trait then trait.scale else 1
-	local model, limbs = CreatureModel.build(def, scale, if trait then trait.color else nil)
+	local model, limbs = CreatureModel.build(def, scale, trait)
 	local core = model.PrimaryPart :: BasePart
 	local extents = model:GetExtentsSize()
 
 	for _, child in model:GetChildren() do
-		if child:IsA("BasePart") and child ~= core then
+		if child:IsA("BasePart") and child ~= core and child.Name ~= CreatureModel.JOINT then
 			visual.baseColors[child] = child.Color
-			if def.ultra and RAINBOW_SLOTS[child.Name] then
+			if CreatureModel.isRainbow(child.Name, def.ultra, trait) then
 				table.insert(visual.rainbow, child)
 			end
 		end
@@ -385,11 +390,22 @@ local function moveLimbs(visual: Visual, motion: string, time: number)
 		orbit = CFrame.Angles(0, t * 1.3 % (math.pi * 2), 0),
 	}
 	for _, limb in visual.limbs do
-		limb.weld.C0 = limb.pivot * angles[limb.motion] * limb.rest
+		limb.weld.C0 = limb.pivot * angles[limb.motion]
 	end
 end
 
-local function animate(visual: Visual, frameTime: number, time: number, cameraPosition: Vector3)
+local function updateInterval(visual: Visual, distance: number, behind: boolean): number
+	if distance > FAR_DISTANCE then
+		return FAR_INTERVAL
+	elseif behind then
+		return BEHIND_INTERVAL
+	elseif visual.speed > CALM_SPEED or visual.state == "Stunned" or distance < CALM_NEAR then
+		return 0
+	end
+	return if distance < CALM_MIDDLE then CALM_MIDDLE_INTERVAL else CALM_INTERVAL
+end
+
+local function animate(visual: Visual, frameTime: number, time: number, camera: CFrame)
 	local core, def = visual.core, visual.def
 	if not core or not def then
 		return
@@ -397,9 +413,11 @@ local function animate(visual: Visual, frameTime: number, time: number, cameraPo
 	local hitbox = visual.hitbox
 
 	visual.elapsed += frameTime
-	local cameraDistance = (hitbox.Position - cameraPosition).Magnitude
-	local far = cameraDistance > FAR_DISTANCE
-	if far and visual.ground and visual.elapsed < FAR_INTERVAL then
+	local cameraDistance = (hitbox.Position - camera.Position).Magnitude
+	-- Nobody sees the limbs of a creature behind the camera.
+	local behind = camera:PointToObjectSpace(hitbox.Position).Z > hitbox.Size.Magnitude
+
+	if visual.ground and visual.elapsed < updateInterval(visual, cameraDistance, behind) then
 		return
 	end
 	local dt = math.max(visual.elapsed, 1e-4)
@@ -418,10 +436,13 @@ local function animate(visual: Visual, frameTime: number, time: number, cameraPo
 
 	local offset, height = pose(visual, def.motion, dt, time)
 	core.CFrame = ground * offset
-	if cameraDistance < LIMB_DISTANCE then
+	if cameraDistance < LIMB_DISTANCE and not behind then
 		moveLimbs(visual, def.motion, time)
-		for index, part in visual.rainbow do
-			part.Color = Color3.fromHSV((time * 0.2 + index * 0.05) % 1, 0.8, 1)
+		if time >= visual.nextRainbow then
+			visual.nextRainbow = time + RAINBOW_INTERVAL
+			for index, part in visual.rainbow do
+				part.Color = Color3.fromHSV((time * 0.2 + index * 0.03) % 1, 0.8, 1)
+			end
 		end
 	end
 
@@ -464,6 +485,7 @@ local function onAdded(instance: Instance)
 		tip = 0,
 		elapsed = 0,
 		seed = math.random() * 10,
+		nextRainbow = 0,
 	}
 	-- Several attributes usually change together; apply them once in the next frame.
 	visual.connection = instance.AttributeChanged:Connect(function()
@@ -500,14 +522,14 @@ function CreatureVisuals.start()
 		if not camera then
 			return
 		end
-		local cameraPosition = camera.CFrame.Position
+		local cameraFrame = camera.CFrame
 		local time = os.clock()
 		for _, visual in visuals do
 			if visual.dirty then
 				visual.dirty = false
 				refresh(visual)
 			end
-			animate(visual, dt, time, cameraPosition)
+			animate(visual, dt, time, cameraFrame)
 		end
 	end)
 end

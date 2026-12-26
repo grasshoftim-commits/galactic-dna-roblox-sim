@@ -39,6 +39,8 @@ function Cheats.start()
 			table.clear(profile.creatures)
 		elseif command == "Ultra" then
 			Mutation.giveUltra(player)
+		elseif command == "Look" then
+			Mutation.giveLook(player)
 		else
 			return
 		end

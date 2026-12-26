@@ -79,29 +79,60 @@ local tests: { [string]: () -> () } = {
 					continue
 				end
 				mixed += 1
-				local id = Hybrids.id(base.id, other.id, 3)
-				local def = Creatures.get(id)
-				assert(def.id == id and def.tier == 3, `{id} is wrong`)
-				assert(not names[def.name], `{def.name} exists twice`)
-				names[def.name] = true
-				local own, foreign, heads = 0, 0, 0
-				for _, part in def.body do
-					if (part[4] :: string):sub(-1) == "2" then
-						foreign += 1
-						heads += if part[6] == "head" then 1 else 0
-					else
-						own += 1
+				local all = Hybrids.ALL_PARTS
+				local name = Creatures.get(Hybrids.id(base.id, other.id, 3, all)).name
+				assert(not names[name], `{name} exists twice`)
+				names[name] = true
+				for parts = 1, all do
+					local id = Hybrids.id(base.id, other.id, 3, parts)
+					local def = Creatures.get(id)
+					assert(def.id == id and def.tier == 3, `{id} is wrong`)
+					local own, foreign = 0, 0
+					for _, part in def.body do
+						if (part[4] :: string):sub(-1) == "2" then
+							foreign += 1
+						else
+							own += 1
+						end
 					end
+					assert(own >= 5 and foreign >= 3, `{id} is not mixed: {own} + {foreign}`)
 				end
-				assert(own >= 5 and foreign >= 5 and heads >= 3, `{def.name} is not mixed`)
-				local ultra = Creatures.get(Hybrids.id(base.id, other.id, Hybrids.ULTRA_TIER))
+				local def = Creatures.get(Hybrids.id(base.id, other.id, 3, all))
+				local ultra = Creatures.get(Hybrids.id(base.id, other.id, Hybrids.ULTRA_TIER, all))
 				assert(ultra.ultra and #ultra.body > #def.body, `{ultra.name} looks ordinary`)
 				assert(ultra.income > def.income, `{ultra.name} earns too little`)
 			end
 		end
 		assert(mixed == 25, `{mixed} pairs`)
-		assert(Creatures.find("lava_wolf*nobody*3") == nil, "unknown parent")
-		assert(Creatures.find("lava_wolf*lava_wolf*99") == nil, "unknown tier")
+		assert(Creatures.find("lava_wolf*nobody*3*15") == nil, "unknown parent")
+		assert(Creatures.find("lava_wolf*lava_wolf*99*15") == nil, "unknown tier")
+		assert(Creatures.find("lava_wolf*lava_wolf*3*0") == nil, "no parts")
+		assert(Creatures.find("lava_wolf*lava_wolf*3*16") == nil, "unknown parts")
+	end,
+
+	["the body of the better parent earns more"] = function()
+		local all = Hybrids.ALL_PARTS
+		local strong = Creatures.get(Hybrids.id("solar_phoenix", "ember_beetle", 3, all))
+		local weak = Creatures.get(Hybrids.id("ember_beetle", "solar_phoenix", 3, all))
+		local same = Creatures.get(Hybrids.id("ember_beetle", "ember_beetle", 3, all))
+		assert(near(strong.income, weak.income * Config.MUTATION_BODY_BONUS, 1e-6), "no bonus")
+		assert(same.income == weak.income and not same.strongBody, "bonus for equal parents")
+	end,
+
+	["rarer extra mutations earn more"] = function()
+		local sum = 0
+		local looks = 0
+		for index, trait in Config.TRAITS do
+			sum += trait.chance
+			looks += if trait.look then 1 else 0
+			local rarer = Config.TRAITS[index - 1]
+			assert(
+				not rarer or (rarer.chance <= trait.chance and rarer.multiplier >= trait.multiplier),
+				`{trait.id} is in the wrong place`
+			)
+		end
+		assert(sum < 1, `chances add up to {sum}`)
+		assert(looks == 3, "Gold, Rainbow and Shiny")
 	end,
 
 	["mutation always mixes both parents"] = function()
@@ -109,15 +140,28 @@ local tests: { [string]: () -> () } = {
 		local function rng(): number
 			return random:NextNumber()
 		end
+		local bodies: { [string]: number } = {}
+		local masks: { [number]: boolean } = {}
 		for _ = 1, 3000 do
 			local result = MutationLogic.mutate("ember_beetle", "solar_phoenix", rng)
-			local body, head = Hybrids.parse(result.creatureId)
-			assert(body == "ember_beetle" and head == "solar_phoenix", "wrong parents")
+			local body, other, _, parts = Hybrids.parse(result.creatureId)
+			assert(body and other and parts, "not mixed")
+			assert(
+				(body == "ember_beetle" and other == "solar_phoenix")
+					or (body == "solar_phoenix" and other == "ember_beetle"),
+				"wrong parents"
+			)
+			bodies[body] = (bodies[body] or 0) + 1
+			masks[parts] = true
 			assert(Creatures.find(result.creatureId), "unknown creature")
 			assert(
 				result.quality >= Config.QUALITY_MIN and result.quality <= Config.QUALITY_MAX,
 				"quality out of range"
 			)
+		end
+		assert(near(bodies.ember_beetle / 3000, 0.5, 0.05), "body is not random")
+		for parts = 1, Hybrids.ALL_PARTS do
+			assert(masks[parts], `parts {parts} never happen`)
 		end
 	end,
 

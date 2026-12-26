@@ -5,7 +5,16 @@
 local Types = require(script.Parent.Types)
 
 local TRAITS: { Types.Trait } = {
-	-- Share of all mutations; whatever is left over has no trait.
+	-- Share of all mutations; whatever is left over has no trait. Rarest first.
+	{
+		id = "Rainbow",
+		name = "Rainbow",
+		chance = 0.01,
+		multiplier = 6,
+		scale = 1.1,
+		color = Color3.fromRGB(255, 120, 215),
+		look = "Rainbow",
+	},
 	{
 		id = "Cosmic",
 		name = "Kosmisch",
@@ -14,11 +23,29 @@ local TRAITS: { Types.Trait } = {
 		scale = 1.15,
 		color = Color3.fromRGB(190, 90, 255),
 	},
-	{ id = "Giant", name = "Riesig", chance = 0.08, multiplier = 2, scale = 1.35 },
+	{
+		id = "Gold",
+		name = "Gold",
+		chance = 0.04,
+		multiplier = 3,
+		scale = 1.05,
+		color = Color3.fromRGB(255, 205, 60),
+		look = "Gold",
+	},
+	{ id = "Giant", name = "Riesig", chance = 0.07, multiplier = 2, scale = 1.35 },
+	{
+		id = "Shiny",
+		name = "Shiny",
+		chance = 0.1,
+		multiplier = 1.8,
+		scale = 1,
+		color = Color3.fromRGB(170, 240, 255),
+		look = "Shiny",
+	},
 	{
 		id = "Glowing",
 		name = "Leuchtend",
-		chance = 0.2,
+		chance = 0.12,
 		multiplier = 1.5,
 		scale = 1,
 		color = Color3.fromRGB(255, 240, 150),
@@ -84,6 +111,8 @@ return table.freeze({
 	MUTATION_KEEP_HIGH_CHANCE = 0.35, -- mixed tiers: chance to get the better one
 	-- Chance of an ultra creature by the sum of both tiers: 1 + 1, 1 + 2, ... up to 5 + 5.
 	MUTATION_ULTRA_CHANCE = { 0.001, 0.002, 0.003, 0.005, 0.008, 0.012, 0.02, 0.03, 0.05 },
+	-- Income factor when the body, the biggest part, comes from the rarer parent.
+	MUTATION_BODY_BONUS = 1.5,
 	QUALITY_MIN = 0.8,
 	QUALITY_MAX = 1.5,
 	TRAITS = TRAITS,
