@@ -17,7 +17,8 @@
 -- TAG_TRADER     Model, the gun trader. Parts have the attribute Group: "Body" | "Head" |
 --                "ArmL" | "ArmR"; its PrimaryPart marks where he stands.
 -- TAG_SPINNER    Model that slowly turns around its pivot (guns, helices). Attribute
---                Range: number? = distance up to which it turns.
+--                Range: number? = distance up to which it turns,
+--                Speed: number? = radians per second.
 -- IN_LAVA        attribute on a character: true while it burns.
 --
 -- Remotes, server -> client:

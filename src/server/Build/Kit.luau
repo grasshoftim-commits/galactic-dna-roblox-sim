@@ -22,7 +22,7 @@ Kit.SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 
 -- Neon is drawn much brighter than its colour, which turns orange into yellow and violet into
 -- pink. Darker, purer colours come out as intended.
-local function neonColor(color: Color3): Color3
+function Kit.neonColor(color: Color3): Color3
 	local function channel(value: number): number
 		return value ^ 1.6 * 0.78
 	end
@@ -40,7 +40,7 @@ function Kit.part(
 	p.Anchored = true
 	p.Size = size
 	p.CFrame = cframe
-	p.Color = if material == Enum.Material.Neon then neonColor(color) else color
+	p.Color = if material == Enum.Material.Neon then Kit.neonColor(color) else color
 	p.Material = material or Enum.Material.SmoothPlastic
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth

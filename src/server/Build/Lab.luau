@@ -217,8 +217,7 @@ function Lab.build(
 	local treadmill = Treadmill.build(
 		folder,
 		origin * CFrame.new(-15, 0.4, -22),
-		origin * CFrame.new(-7, 0.4, -23),
-		color
+		origin * CFrame.new(-7, 0.4, -23)
 	)
 
 	-- DNA shelf: three boards with four slots each.

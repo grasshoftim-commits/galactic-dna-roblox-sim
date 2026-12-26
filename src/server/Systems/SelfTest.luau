@@ -11,6 +11,7 @@ local Guns = require(ReplicatedStorage.Shared.Guns)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
+local TreadmillSkins = require(script.Parent.Parent.Build.TreadmillSkins)
 
 local SelfTest = {}
 
@@ -111,6 +112,26 @@ local tests: { [string]: () -> () } = {
 		end
 		assert(Balance.treadmillMultiplier(1) == 1, "level 1 must be the basic gain")
 		assert(Balance.treadmillCost(#costs + 1) == nil, "there must be a maximum")
+	end,
+
+	["every treadmill level looks mightier than the one before"] = function()
+		local levels = #Config.TREADMILL_COSTS + 1
+		assert(#TreadmillSkins.LIST == levels, "every level needs its own look")
+		local height, parts = 0, 0
+		for level = 1, levels do
+			local skin = TreadmillSkins.build(level, CFrame.identity)
+			local top, count = 0, 0
+			for _, piece in skin:GetDescendants() do
+				if piece:IsA("BasePart") then
+					top = math.max(top, piece.Position.Y)
+					count += 1
+				end
+			end
+			skin:Destroy()
+			assert(top > height, `level {level} is not taller`)
+			assert(count > parts, `level {level} has fewer parts`)
+			height, parts = top, count
+		end
 	end,
 
 	["every sweep of the timing game can be hit exactly once"] = function()

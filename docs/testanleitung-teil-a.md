@@ -6,7 +6,7 @@ Dauer: etwa 15 Minuten.
 
 1. `rojo build --output game.rbxl` ausführen und `game.rbxl` in Roblox Studio öffnen.
 2. Auf **Play** (F5) klicken.
-3. Im Fenster **Output** muss `[SelfTest] 14 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
+3. Im Fenster **Output** muss `[SelfTest] 15 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
 
 ## Durchspielen
 
@@ -24,7 +24,7 @@ Dauer: etwa 15 Minuten.
 | 10 | **Kreaturen** öffnen, zweimal **Freilassen** | Das Gehege ist wieder frei |
 | 11 | Im Labor zum Laufband, **E** kurz halten, dann im grünen Feld die **Leertaste** drücken | Das Tempo über dem Geld steigt, bei einem Treffer um 6 extra |
 | 12 | Loslaufen oder **Absteigen** | Du verlässt das Laufband und läufst etwas schneller |
-| 13 | Auf den grünen Knopf neben dem Laufband stellen, **E** eine Sekunde halten (Stufe 2: 100 $) | Das Laufband steigt eine Stufe auf und trainiert 50 % mehr, höchstens bis Stufe 10 |
+| 13 | Auf den grünen Knopf neben dem Laufband stellen, **E** eine Sekunde halten (Stufe 2: 100 $) | Es blitzt, und das Laufband sieht anders und mächtiger aus. Es trainiert 50 % mehr. Es gibt zehn Laufbänder, vom STARTER (Stufe 1) bis zum KOSMOS (Stufe 10) |
 | 14 | Auf dem Planeten in die Lava laufen und stehen bleiben | Du brennst und verlierst jede Sekunde etwa ein Fünftel deines Lebens. Nach gut 5 Sekunden wachst du ohne ungesicherte DNA im Labor auf |
 | 15 | Den Lavafluss über eine Steinbrücke überqueren | Du verlierst kein Leben. Auch auf den flachen Steinen im Fluss bist du sicher |
 
