@@ -1,0 +1,90 @@
+--!strict
+-- Pure economy and chase math shared by server (authoritative) and UI (display).
+
+local Shared = script.Parent.Parent
+local Config = require(Shared.Config)
+local Creatures = require(Shared.Creatures)
+local Guns = require(Shared.Guns)
+local MutationLogic = require(script.Parent.MutationLogic)
+
+local Balance = {}
+
+function Balance.income(creatureId: string, quality: number, trait: string): number
+	local info = MutationLogic.traitInfo(trait)
+	local multiplier = if info then info.multiplier else 1
+	return math.floor(Creatures.get(creatureId).income * quality * multiplier * 10 + 0.5) / 10
+end
+
+function Balance.stunSeconds(creatureId: string, gunId: string): number
+	return Creatures.get(creatureId).stunSeconds * Guns.get(gunId).power
+end
+
+-- Quick gains at first, then flatter and flatter, so the character always stays controllable.
+function Balance.walkSpeed(speed: number): number
+	local bonus = Config.WALK_SPEED_MAX - Config.WALK_SPEED
+	return Config.WALK_SPEED + bonus * speed / (speed + Config.SPEED_HALFWAY)
+end
+
+-- How much more a treadmill of this level trains than a new one.
+function Balance.treadmillMultiplier(level: number): number
+	return 1 + Config.TREADMILL_BONUS * (level - 1)
+end
+
+-- Price of the next level, or nil at the maximum.
+function Balance.treadmillCost(level: number): number?
+	return Config.TREADMILL_COSTS[level]
+end
+
+-- Pens of a lab of this level.
+function Balance.penCount(labLevel: number): number
+	return (Config.PEN_ROWS + labLevel - 1) * 2
+end
+
+-- Price of the next lab level, or nil at the maximum.
+function Balance.labCost(labLevel: number): number?
+	return Config.LAB_COSTS[labLevel]
+end
+
+-- Can a player who shoots from `range`, grabs the DNA and runs straight home make it?
+function Balance.canEscape(
+	homeDistance: number,
+	range: number,
+	runSpeed: number,
+	stunSeconds: number,
+	chaseSpeed: number
+): boolean
+	local headStart = runSpeed * stunSeconds - range
+	if headStart < 0 then
+		return false
+	end
+	if headStart >= homeDistance or chaseSpeed <= runSpeed then
+		return true
+	end
+	local secondsHome = (homeDistance - headStart) / runSpeed
+	local secondsToCatch = headStart / (chaseSpeed - runSpeed)
+	return secondsToCatch >= secondsHome
+end
+
+-- Income per second, with one decimal while it is small.
+function Balance.formatIncome(income: number): string
+	if income >= 1000 then
+		return Balance.formatMoney(income)
+	end
+	local text = string.format("%.1f", income):gsub("%.0$", ""):gsub("%.", ",")
+	return text
+end
+
+function Balance.formatMoney(amount: number): string
+	local suffixes = { "", "K", "M", "B", "T" }
+	local index = 1
+	while amount >= 1000 and index < #suffixes do
+		amount /= 1000
+		index += 1
+	end
+	if index == 1 then
+		return tostring(math.floor(amount))
+	end
+	return string.format("%.1f%s", math.floor(amount * 10) / 10, suffixes[index])
+end
+
+return Balance

@@ -1,0 +1,57 @@
+--!strict
+-- Music and shot sounds. All of them come from the libraries that Roblox licensed for every
+-- experience: APM Music and Pro Sound Effects.
+
+export type Layer = {
+	asset: string,
+	start: number, -- seconds of silence at the beginning that are skipped
+	volume: number, -- the recordings differ a lot in loudness, this evens them out
+	speed: number, -- below 1 sounds deeper and heavier
+}
+
+export type Track = { asset: string, volume: number }
+
+local Sounds = {}
+
+-- By location, see Types.Snapshot. During a flight the last track goes on.
+local MUSIC: { [string]: Track } = {
+	Lab = { asset = "rbxassetid://9038191756", volume = 0.45 }, -- Laboratory Research
+	Planet = { asset = "rbxassetid://9042558268", volume = 0.6 }, -- Toxic Space
+}
+
+-- By gun id. The layers of a gun play at the same time.
+local SHOTS: { [string]: { Layer } } = {
+	-- Short, bright crack.
+	spark = {
+		{ asset = "rbxassetid://9118782788", start = 0.19, volume = 1.7, speed = 1.2 },
+	},
+	-- Electric arc with a small blast.
+	volt = {
+		{ asset = "rbxassetid://9114277757", start = 0, volume = 1.5, speed = 1.15 },
+		{ asset = "rbxassetid://9118801637", start = 0.16, volume = 1.5, speed = 1.5 },
+	},
+	-- High ray, then breaking ice.
+	frost = {
+		{ asset = "rbxassetid://9118792593", start = 0.2, volume = 0.7, speed = 1.45 },
+		{ asset = "rbxassetid://9114857058", start = 0.38, volume = 1, speed = 1.3 },
+	},
+	-- Wobbling blast with a springy ring.
+	plasma = {
+		{ asset = "rbxassetid://9118784956", start = 0.17, volume = 1.5, speed = 0.85 },
+	},
+	-- Deep cannon with a long laser tail.
+	photon = {
+		{ asset = "rbxassetid://9118792735", start = 0.2, volume = 1.1, speed = 0.7 },
+		{ asset = "rbxassetid://9116225841", start = 0.22, volume = 1.2, speed = 0.85 },
+	},
+	-- Space bends: falling metallic tone over a slow torpedo.
+	quantum = {
+		{ asset = "rbxassetid://9116226996", start = 0.14, volume = 0.75, speed = 0.8 },
+		{ asset = "rbxassetid://9118789193", start = 0.21, volume = 0.9, speed = 0.75 },
+	},
+}
+
+Sounds.MUSIC = MUSIC
+Sounds.SHOTS = SHOTS
+
+return Sounds

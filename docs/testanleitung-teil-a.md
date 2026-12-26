@@ -1,0 +1,62 @@
+# Testanleitung Teil A: der Spielkreislauf
+
+Dauer: etwa 15 Minuten.
+
+## Starten
+
+1. `rojo build --output game.rbxl` ausführen und `game.rbxl` in Roblox Studio öffnen.
+2. Auf **Play** (F5) klicken.
+3. Im Fenster **Output** muss `[SelfTest] 23 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
+
+## Durchspielen
+
+| Schritt | Was du tust | Was passieren soll |
+| --- | --- | --- |
+| 1 | Zur Rakete laufen, **E** drücken | Triebwerke zünden mit viel Feuer und Rauch, dann hebt die Rakete ab. Du landest auf dem Magma-Planeten und hältst das Betäubungsgewehr |
+| 2 | Auf eine Kreatur klicken (Reichweite 70) | Sie kippt um, darüber läuft ein Countdown |
+| 3 | Hingehen, **E** halten | Rotes Banner „UNGESICHERTE DNA“ |
+| 4 | Zur Rakete zurücklaufen | Meldung „DNA ist gesichert!“ |
+| 5 | Noch einmal stehlen, aber stehen bleiben | Die Kreatur wacht auf, erwischt dich, du bist ohne diese DNA im Labor |
+| 6 | Zwei Proben sammeln, an der Rakete **E** drücken | Rückflug ins Labor (die Rakete muss im Bild sein) |
+| 7 | **Mutation** öffnen, zwei Proben wählen, **MUTIEREN** | Vorher stehen dort alle Chancen, auch für Shiny, Gold und Rainbow. Nach 4 Sekunden erscheint ein Bild deines Mutanten-Pets, und es steht im Gehege. Der Zufall wählt, welches Tier den Körper gibt und ob Kopf, Rücken, Seiten oder Schwanz vom anderen kommen |
+| 8 | Kurz warten | Aus dem Gehege fließt Energie durch das Rohr in den Tank, das Schild zeigt die Energie pro Sekunde, und das Geld steigt genauso schnell |
+| 9 | Oben in der Mitte auf **Zum Waffenhändler** tippen, dort **E** drücken, ein Gewehr kaufen | Du stehst vor Zorp, das neue Gewehr ist ausgerüstet und betäubt länger |
+| 10 | **Kreaturen** öffnen, zweimal **Freilassen** | Das Gehege ist wieder frei |
+| 11 | Im Labor zum Laufband, **E** kurz halten, dann im grünen Feld die **Leertaste** drücken | Das Tempo über dem Geld steigt, bei einem Treffer um 6 extra |
+| 12 | Loslaufen oder **Absteigen** | Du verlässt das Laufband und läufst etwas schneller |
+| 13 | Auf den grünen Knopf neben dem Laufband stellen, **E** eine Sekunde halten (Stufe 2: 100 $) | Es blitzt, und das Laufband sieht anders und mächtiger aus. Es trainiert 50 % mehr. Es gibt zehn Laufbänder, vom STARTER (Stufe 1) bis zum KOSMOS (Stufe 10) |
+| 14 | Auf dem Planeten in die Lava laufen und stehen bleiben | Du brennst und verlierst jede Sekunde etwa ein Fünftel deines Lebens. Nach gut 5 Sekunden wachst du ohne ungesicherte DNA im Labor auf |
+| 15 | Den Lavafluss über eine Steinbrücke überqueren | Du verlierst kein Leben. Auch auf den flachen Steinen im Fluss bist du sicher |
+| 16 | Im Labor um die Maschine herum nach hinten durch den Gang gehen und durch die leuchtende Tür in ein Gehege treten | Jedes Gehege hat eine eigene Tür zum Gang, du kommst hinein und wieder heraus |
+| 17 | Vor dem Labor auf den grünen Knopf am Schild **UPGRADE LABOR** stellen, **E** eine Sekunde halten (1.000 $) | Das Labor wird hinten länger und hat zwei Gehege mehr. Das geht dreimal, bis zu zwölf Gehegen |
+| 18 | Etwa anderthalb Minuten in den Himmel schauen | Sterne funkeln, alle 14 Sekunden kommt ein Komet, dazwischen Sternschnuppen. Seltener fliegen Raumschiffe, ein UFO oder ein Sternschnuppen-Regen vorbei |
+| 19 | Im Labor umschauen | Ein Mutanten-Reaktor: Stahlwände mit Fensterband, Dach mit Glas in der Mitte, die Maschine steht zwischen Warnstreifen. Dicke Rohre führen grüne Flüssigkeit aus zwei großen Tanks in ihren Deckel. Dazu Dampf, Funken und hinten ein rundes Reaktorfenster. Die Leuchtlinien haben die Farbe deines Labors |
+| 20 | Auf Boden, Schatten und Planeten achten | Der Boden besteht aus einzelnen Platten mit Riffelblech, Stein und leuchtenden Gittern. Figuren und Maschinen werfen Schatten, die Planeten haben Landmassen, und am Himmel leuchtet Nebel |
+| 21 | Beim Waffenhändler die sechs Gewehre in den Glasvitrinen ansehen | Jedes sieht ganz anders aus: Funkenblaster mit Messingringen, Voltpistole mit Blitz, Frostgewehr mit Eiskristallen, Plasmawerfer mit Tank, Photonenkanone mit Lichtstrahl, Quantenbrecher mit schwarzem Loch |
+| 22 | Auf dem Planeten von der Rakete bis ganz nach hinten zum Vulkan laufen | Überall leben Tiere. Vorne sind es Glutkäfer, danach Aschehopser und Lavawölfe, weit hinten Magmagolems und selten ein Sonnenphönix |
+| 23 | Auf die Musik achten, zum Planeten fliegen, dann links auf **♪ Musik an** tippen | Im Labor läuft ruhige Labormusik, auf dem Planeten eine düsterere. Der Knopf schaltet die Musik aus und wieder ein, die Schüsse bleiben hörbar |
+| 24 | Mit jedem der sechs Gewehre schießen | Jedes klingt anders: Knall, Stromschlag, Eis, wabernder Plasmaschuss, tiefe Kanone, metallischer Weltraumton. Schüsse in der Ferne sind leiser |
+| 25 | Im Mutationsmenü verschiedene Paare wählen und auf die Zeile **Ultra** achten, dann **TEST** und **Ultra-Pet** drücken | Zwei Glutkäfer haben 0,1 % Chance, zwei Sonnenphönixe 5 %. Ein Ultra-Pet trägt eine goldene Krone, leuchtet in Regenbogenfarben, hat einen Lichtring und bringt viel mehr Geld |
+| 26 | Vom Waffenhändler die Allee bis ans andere Ende laufen, dann **TEST** und **Ultra-Pet** drücken | Dort steht die Bestenliste mit goldenem Pokal. Dein höchster Verdienst pro Sekunde erscheint nach etwa einer Sekunde und bleibt stehen, auch wenn du Kreaturen freilässt |
+| 27 | Dasselbe Paar mehrmals mutieren, zum Beispiel Glutkäfer und Sonnenphönix | Die Pets sehen verschieden aus. Kommt der Körper vom besseren Tier, zeigt das Bild **Körper vom besseren Tier (x1,5)**, und das Pet bringt anderthalbmal so viel Geld |
+| 28 | Dreimal **TEST** und **Gold & Co.** drücken | Nacheinander kommen ein Rainbow-, ein Gold- und ein Shiny-Pet (Geld x6, x3 und x1,8). Rainbow wechselt ständig die Farben |
+| 29 | Die Tiere auf dem Planeten und in den größeren Gehegen aus der Nähe ansehen | Sie haben glänzende Augen, Krallen, Zähne, Fell, Federn oder Gesteinsplatten, Wolf und Phönix brennen am Schwanz |
+
+Die Bestenliste zählt erst weltweit und mit Spielern, die offline sind, wenn der Place in Roblox
+veröffentlicht ist. In einer lokalen Datei zeigt sie nur die Spieler dieser Runde. Werte aus Studio
+landen nie auf der echten Liste.
+
+Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA, Tempo, ein Ultra-Pet oder ein Pet in Gold, Rainbow oder Shiny oder leert die Gehege.
+
+## Zu zweit testen
+
+In Studio unter **Test** einen lokalen Server mit 2 Spielern starten. Prüfen: Jeder hat ein eigenes
+Labor, beide sehen dieselben Kreaturen, und wer zuerst betäubt, hat 3 Sekunden Vorrang bei der DNA.
+
+## Rückmeldung
+
+- Ist die Flucht zu leicht oder zu schwer? Bei welcher Kreatur?
+- Dauert es zu lange bis zum ersten neuen Gewehr?
+- Was war unklar, ohne dass es jemand erklärt hat?
+
+Der Fortschritt wird noch nicht gespeichert, nur der Rekord für die Bestenliste.

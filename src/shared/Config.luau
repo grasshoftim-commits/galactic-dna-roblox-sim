@@ -1,7 +1,120 @@
 --!strict
 -- Tunable gameplay values. Replicated to clients: nothing secret here,
--- and the server never trusts a client-reported value from this file.
+-- and the server never trusts a client-reported value.
+
+local Types = require(script.Parent.Types)
+
+local TRAITS: { Types.Trait } = {
+	-- Share of all mutations; whatever is left over has no trait. Rarest first.
+	{
+		id = "Rainbow",
+		name = "Rainbow",
+		chance = 0.01,
+		multiplier = 6,
+		scale = 1.1,
+		color = Color3.fromRGB(255, 120, 215),
+		look = "Rainbow",
+	},
+	{
+		id = "Cosmic",
+		name = "Kosmisch",
+		chance = 0.02,
+		multiplier = 4,
+		scale = 1.15,
+		color = Color3.fromRGB(190, 90, 255),
+	},
+	{
+		id = "Gold",
+		name = "Gold",
+		chance = 0.04,
+		multiplier = 3,
+		scale = 1.05,
+		color = Color3.fromRGB(255, 205, 60),
+		look = "Gold",
+	},
+	{ id = "Giant", name = "Riesig", chance = 0.07, multiplier = 2, scale = 1.35 },
+	{
+		id = "Shiny",
+		name = "Shiny",
+		chance = 0.1,
+		multiplier = 1.8,
+		scale = 1,
+		color = Color3.fromRGB(170, 240, 255),
+		look = "Shiny",
+	},
+	{
+		id = "Glowing",
+		name = "Leuchtend",
+		chance = 0.12,
+		multiplier = 1.5,
+		scale = 1,
+		color = Color3.fromRGB(255, 240, 150),
+	},
+}
+
+local SECRET_RECIPES: { Types.Recipe } = {
+	{ a = "lava_wolf", b = "ash_hopper", result = "ember_cerberus", chance = 0.05 },
+}
 
 return table.freeze({
-	AUTOSAVE_INTERVAL = 60,
+	-- World
+	LAB_COUNT = 6,
+	PEN_ROWS = 3, -- of a new lab; every row has a pen on both sides of the corridor
+	-- Price of lab level 2, 3, ...; every level adds one row.
+	LAB_COSTS = { 1000, 10000, 75000 },
+	DNA_CAPACITY = 12,
+
+	-- Movement
+	WALK_SPEED = 18, -- without any training
+	WALK_SPEED_MAX = 48, -- never quite reached
+	SPEED_HALFWAY = 4000, -- training value that gives half of the possible bonus
+	SPEED_START = 10,
+	FLIGHT_SECONDS = 5.5,
+	IGNITION_SECONDS = 1.6, -- part of the flight: engines burn, rocket still on the pad
+
+	-- Treadmill
+	TRAIN_PER_SECOND = 1, -- just by running
+	TRAIN_HIT_BONUS = 6, -- for a press inside the green target
+	TRAIN_SWEEP_SECONDS = 1.3,
+	TRAIN_TARGET_WIDTH = 0.2,
+	TREADMILL_BONUS = 0.5, -- every level adds this share of the basic gain
+	-- Price of level 2, 3, ...; the last one leads to the maximum level.
+	TREADMILL_COSTS = { 100, 250, 600, 1500, 4000, 10000, 25000, 60000, 150000 },
+
+	-- Stun gun
+	GUN_AIM_ASSIST = 2.5, -- extra studs around a creature that still count as a hit
+	SHOP_RANGE = 30, -- how close to the trader you must be to buy
+
+	-- Leaderboard
+	LEADERBOARD_SIZE = 10,
+	LEADERBOARD_SYNC_SECONDS = 60, -- between two looks at the worldwide list
+
+	LAVA_DAMAGE_SHARE = 0.2, -- of the full health, for every second in lava
+
+	-- Stealing DNA
+	PICKUP_RANGE = 14,
+	PICKUP_PRIORITY_SECONDS = 3, -- only the shooter may grab the DNA for this long
+	CATCH_RANGE = 3, -- added to the creature's own radius
+	SECURE_RANGE = 14, -- distance to your rocket at which DNA counts as safe
+
+	-- Creatures on the planet
+	MAX_WILD_CREATURES = 30,
+	RESPAWN_SECONDS = 4,
+	WANDER_SPEED = 5,
+	WANDER_RADIUS = 12,
+	SPAWN_SPACING = 45, -- wanted distance between two creatures
+
+	-- Mutation
+	MUTATION_SECONDS = 4,
+	MUTATION_UPGRADE_CHANCE = { 0, 0.2, 0.14, 0.08, 0.04 }, -- chance to reach tier N
+	MUTATION_MIXED_UPGRADE_FACTOR = 0.5, -- applied when the two tiers differ
+	MUTATION_KEEP_HIGH_CHANCE = 0.35, -- mixed tiers: chance to get the better one
+	-- Chance of an ultra creature by the sum of both tiers: 1 + 1, 1 + 2, ... up to 5 + 5.
+	MUTATION_ULTRA_CHANCE = { 0.001, 0.002, 0.003, 0.005, 0.008, 0.012, 0.02, 0.03, 0.05 },
+	-- Income factor when the body, the biggest part, comes from the rarer parent.
+	MUTATION_BODY_BONUS = 1.5,
+	QUALITY_MIN = 0.8,
+	QUALITY_MAX = 1.5,
+	TRAITS = TRAITS,
+	SECRET_RECIPES = SECRET_RECIPES,
 })

@@ -9,6 +9,8 @@ Roblox-Spiel, gebaut mit [Rojo](https://rojo.space).
 3. Synchronisierung starten: `rojo serve`
 4. In Roblox Studio das Rojo-Plugin öffnen und verbinden.
 
+Einmalig in Studio einstellen: maximal **6 Spieler** pro Server (es gibt sechs Labore).
+
 ## Struktur
 
 - `src/shared` → ReplicatedStorage/Shared: Typen, Konfiguration, Hilfsfunktionen

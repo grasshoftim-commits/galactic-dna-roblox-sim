@@ -2,6 +2,22 @@
   "name": "galactic-dna-roblox-sim",
   "tree": {
     "$className": "DataModel",
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "LightingStyle": "Realistic",
+        "Technology": "Future"
+      }
+    },
+    "SoundService": {
+      "$properties": {
+        "DefaultListenerLocation": "Camera"
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"

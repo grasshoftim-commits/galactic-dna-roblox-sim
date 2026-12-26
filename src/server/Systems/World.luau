@@ -1,0 +1,120 @@
+--!strict
+-- Builds the world from code: station with six labs around an avenue, and the magma planet.
+-- Geometry only. Other systems read positions from here in their start() phase.
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Build = script.Parent.Parent.Build
+local Board = require(Build.Board)
+local Hub = require(Build.Hub)
+local Lab = require(Build.Lab)
+local Planet = require(Build.Planet)
+local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
+local Plaza = require(Build.Plaza)
+
+export type Lab = Lab.Lab
+
+local PLANET_ORIGIN = PlanetMap.ORIGIN
+local LANDING = PLANET_ORIGIN + PlanetMap.LANDING
+
+-- Labs stand in pairs on both sides of the avenue; the pairs further back stand higher.
+local LAB_DISTANCE = 84 -- from the middle of the avenue
+local ROWS = {
+	{ z = -84, height = 8 },
+	{ z = 0, height = 4 },
+	{ z = 84, height = 0 },
+}
+local PLAZA_CENTRE = Vector3.new(0, 0, -28)
+local BOARD = CFrame.new(0, 0, 138) -- other end of the avenue, looks at the gun trader
+
+local BLACK_SKY = "rbxasset://textures/blackBkg_square.png"
+local LAB_COLORS = {
+	Color3.fromRGB(165, 60, 255),
+	Color3.fromRGB(50, 140, 255),
+	Color3.fromRGB(60, 235, 90),
+	Color3.fromRGB(255, 210, 50),
+	Color3.fromRGB(255, 55, 75),
+	Color3.fromRGB(255, 155, 40),
+}
+
+local World = {}
+
+World.LAB_DISTANCE = LAB_DISTANCE
+World.LANDING = LANDING
+World.PLANET_ORIGIN = PLANET_ORIGIN
+World.WILD_RADIUS = PlanetMap.RADIUS - 25 -- creatures stay clear of the rock rim
+World.shop = (nil :: any) :: Plaza.Shop -- set in init()
+World.board = (nil :: any) :: Board.Board -- set in init()
+World.labs = {} :: { Lab }
+World.creatureFolder = Instance.new("Folder")
+
+local function buildLab(root: Folder, index: number): Lab
+	local row = ROWS[(index - 1) // 2 + 1]
+	local side = if index % 2 == 1 then -1 else 1 -- odd numbers on the left
+	local color = LAB_COLORS[index]
+	local origin = CFrame.new(side * LAB_DISTANCE, row.height, row.z)
+		* CFrame.Angles(0, math.rad(side * 90), 0)
+	Hub.buildPath(root, side * (LAB_DISTANCE + Lab.FRONT - Lab.RAMP), row.z, color)
+
+	-- Two rows of three keep every pad about equally far from the creatures.
+	local column, line = (index - 1) % 3, (index - 1) // 3
+	local planetPad = CFrame.new(LANDING + Vector3.new((column - 1) * 24, 0, line * 24))
+	-- All rockets stand on the side of the lab that is closer to the southern end.
+	return Lab.build(root, index, origin, -side, row.height, color, planetPad)
+end
+function World.init()
+	local root = Instance.new("Folder")
+	root.Name = "GameWorld"
+
+	-- The default baseplate and spawn of a Studio template would sit inside the station.
+	for _, name in { "Baseplate", "SpawnLocation" } do
+		local existing = Workspace:FindFirstChild(name)
+		if existing then
+			existing:Destroy()
+		end
+	end
+
+	-- A sun below a black sky: only direct light brings out materials, edges and shadows. The mood
+	-- of station and planet is set by the clients, see Flight. LightingStyle cannot be set by
+	-- scripts, it is in default.project.json.
+	Lighting.GlobalShadows = true
+	Lighting.ClockTime = 9.5
+	Lighting.GeographicLatitude = 25
+	Lighting.Brightness = 3
+	Lighting.ExposureCompensation = 0.25
+	Lighting.Ambient = Color3.fromRGB(104, 102, 146)
+	Lighting.OutdoorAmbient = Color3.fromRGB(116, 112, 160)
+	Lighting.EnvironmentDiffuseScale = 0.4
+	Lighting.EnvironmentSpecularScale = 1
+	Lighting.FogEnd = 100000
+	for _, class in { "Atmosphere", "Sky", "Clouds" } do
+		local existing = Lighting:FindFirstChildOfClass(class)
+		if existing then
+			existing:Destroy()
+		end
+	end
+	local sky = Instance.new("Sky")
+	sky.StarCount = 0 -- SkyFx has its own stars
+	for _, face in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
+		(sky :: any)[`Skybox{face}`] = BLACK_SKY
+	end
+	sky.CelestialBodiesShown = false
+	sky.Parent = Lighting
+
+	Hub.build(root)
+	World.shop = Plaza.build(root, PLAZA_CENTRE)
+	World.board = Board.build(root, BOARD, Config.LEADERBOARD_SIZE)
+	for index = 1, Config.LAB_COUNT do
+		table.insert(World.labs, buildLab(root, index))
+	end
+	Planet.build(root)
+
+	World.creatureFolder.Name = "Creatures"
+	World.creatureFolder.Parent = root
+	root.Parent = Workspace
+end
+
+return World

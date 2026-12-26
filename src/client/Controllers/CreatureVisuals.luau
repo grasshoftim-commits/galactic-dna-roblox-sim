@@ -1,0 +1,537 @@
+--!strict
+-- Draws a model for every creature hitbox the server owns and animates it by code.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Balance = require(Shared.Util.Balance)
+local Contract = require(Shared.Contract)
+local CreatureModel = require(script.Parent.Parent.CreatureModel)
+local Creatures = require(Shared.Creatures)
+local MutationLogic = require(Shared.Util.MutationLogic)
+local Types = require(Shared.Types)
+
+local FOLLOW_RATE = 14 -- higher = tighter to the hitbox, lower = smoother
+local SNAP_DISTANCE = 25
+local FAR_DISTANCE = 170 -- beyond this a creature only updates a few times per second
+local FAR_INTERVAL = 0.25
+local BEHIND_INTERVAL = 0.1 -- behind the camera
+-- Creatures that stand still move so little that fewer updates look the same from a distance.
+local CALM_SPEED = 0.5
+local CALM_NEAR, CALM_MIDDLE = 28, 60
+local CALM_MIDDLE_INTERVAL, CALM_INTERVAL = 0.03, 0.06
+local LIMB_DISTANCE = 110 -- beyond this legs and wings stand still
+local RAINBOW_INTERVAL = 0.1
+local WILD_LABEL_DISTANCE = 130
+local PEN_LABEL_DISTANCE = 60
+
+local ANGRY_RED = Color3.fromRGB(255, 35, 25)
+local STAR_YELLOW = Color3.fromRGB(255, 225, 80)
+
+type Visual = {
+	hitbox: BasePart,
+	connection: RBXScriptConnection?,
+	dirty: boolean,
+	creatureId: string?,
+	trait: string?,
+	state: string?,
+	wakeAt: number?,
+	-- Only set while a model exists:
+	def: Types.CreatureDef?,
+	model: Model?,
+	core: BasePart?,
+	limbs: { CreatureModel.Limb },
+	rainbow: { BasePart }, -- parts that change their colour all the time
+	label: TextLabel?,
+	header: string,
+	baseColors: { [BasePart]: Color3 },
+	halfHeight: number,
+	halfWidth: number,
+	-- State effects:
+	angryEffects: { Instance },
+	stars: BasePart?,
+	-- Animation:
+	ground: CFrame?,
+	speed: number,
+	phase: number,
+	tip: number, -- 0 upright, 1 knocked over
+	elapsed: number, -- time since the last animation update
+	seed: number,
+	nextRainbow: number, -- time of the next colour change
+}
+
+local CreatureVisuals = {}
+
+local visuals: { [BasePart]: Visual } = {}
+local folder: Folder
+
+local function clearStateEffects(visual: Visual)
+	for _, effect in visual.angryEffects do
+		effect:Destroy()
+	end
+	table.clear(visual.angryEffects)
+	for part, color in visual.baseColors do
+		part.Color = color
+	end
+	if visual.stars then
+		visual.stars:Destroy()
+		visual.stars = nil
+	end
+end
+
+local function clearModel(visual: Visual)
+	clearStateEffects(visual)
+	table.clear(visual.baseColors)
+	if visual.model then
+		visual.model:Destroy()
+	end
+	visual.def = nil
+	visual.model = nil
+	visual.core = nil
+	visual.limbs = {}
+	visual.rainbow = {}
+	visual.label = nil
+end
+
+local function createLabel(core: BasePart, top: number, maxDistance: number): TextLabel
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "Info"
+	billboard.Size = UDim2.fromOffset(220, 100)
+	billboard.SizeOffset = Vector2.new(0, 0.5) -- text grows upwards from the anchor point
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, top + 1, 0)
+	billboard.MaxDistance = maxDistance
+	billboard.LightInfluence = 0
+	billboard.ResetOnSpawn = false
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 15
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextYAlignment = Enum.TextYAlignment.Bottom
+	label.RichText = true
+	label.Text = ""
+	label.Parent = billboard
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 1.5
+	stroke.Transparency = 0.3
+	stroke.Parent = label
+
+	billboard.Parent = core
+	return label
+end
+
+local function buildModel(visual: Visual)
+	clearModel(visual)
+	local id = visual.creatureId
+	local def = id and Creatures.find(id)
+	if not def then
+		return -- attributes have not arrived yet
+	end
+
+	local trait = if visual.trait then MutationLogic.traitInfo(visual.trait) else nil
+	local scale = if trait then trait.scale else 1
+	local model, limbs = CreatureModel.build(def, scale, trait)
+	local core = model.PrimaryPart :: BasePart
+	local extents = model:GetExtentsSize()
+
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") and child ~= core and child.Name ~= CreatureModel.JOINT then
+			visual.baseColors[child] = child.Color
+			if CreatureModel.isRainbow(child.Name, def.ultra, trait) then
+				table.insert(visual.rainbow, child)
+			end
+		end
+	end
+
+	visual.def = def
+	visual.model = model
+	visual.core = core
+	visual.limbs = limbs
+	visual.halfHeight = def.size.Y * scale / 2
+	visual.halfWidth = extents.X / 2
+	visual.header = string.format(
+		'%s\n<font color="#%s">%s</font>',
+		def.name,
+		Creatures.RARITY_COLORS[def.tier]:ToHex(),
+		Creatures.RARITY_NAMES[def.tier]
+	)
+	visual.label = createLabel(
+		core,
+		extents.Y / 2,
+		if visual.state == "Pen" then PEN_LABEL_DISTANCE else WILD_LABEL_DISTANCE
+	)
+	visual.ground = nil
+	model.Parent = folder
+end
+
+local function addAngryEffects(visual: Visual, core: BasePart)
+	for part, color in visual.baseColors do
+		part.Color = color:Lerp(ANGRY_RED, if part.Name == "accent" then 0.85 else 0.5)
+	end
+
+	local light = Instance.new("PointLight")
+	light.Color = ANGRY_RED
+	light.Brightness = 4
+	light.Range = 20
+	light.Parent = core
+
+	local steam = Instance.new("ParticleEmitter")
+	steam.Texture = "rbxasset://textures/particles/fire_main.dds"
+	steam.Color = ColorSequence.new(Color3.fromRGB(255, 130, 60), ANGRY_RED)
+	steam.LightEmission = 0.8
+	steam.Rate = 25
+	steam.Lifetime = NumberRange.new(0.3, 0.6)
+	steam.Speed = NumberRange.new(4, 7)
+	steam.SpreadAngle = Vector2.new(25, 25)
+	steam.Size = NumberSequence.new(1.8, 0)
+	steam.Transparency = NumberSequence.new(0.2, 1)
+	steam.Parent = core
+
+	table.insert(visual.angryEffects, light)
+	table.insert(visual.angryEffects, steam)
+end
+
+-- Three small stars welded to an invisible hub; spinning the hub moves all of them.
+local function createStars(radius: number): BasePart
+	local hub = Instance.new("Part")
+	hub.Name = "DizzyStars"
+	hub.Size = Vector3.one * 0.2
+	hub.Transparency = 1
+	hub.Anchored = true
+	hub.CanCollide = false
+	hub.CanTouch = false
+	hub.CanQuery = false
+	hub.CFrame = CFrame.identity
+	for index = 1, 3 do
+		local relative = CFrame.Angles(0, index / 3 * math.pi * 2, 0)
+			* CFrame.new(0, 0, -radius)
+			* CFrame.Angles(math.rad(45), 0, math.rad(45))
+		local star = Instance.new("Part")
+		star.Size = Vector3.one * 0.55
+		star.Color = STAR_YELLOW
+		star.Material = Enum.Material.Neon
+		star.Massless = true
+		star.CanCollide = false
+		star.CanTouch = false
+		star.CanQuery = false
+		star.CastShadow = false
+		star.CFrame = relative
+		star.Parent = hub
+		local weld = Instance.new("Weld")
+		weld.Part0 = hub
+		weld.Part1 = star
+		weld.C0 = relative
+		weld.Parent = star
+	end
+	return hub
+end
+
+local function updateText(visual: Visual)
+	local label = visual.label
+	if not label then
+		return
+	end
+	local text = visual.header
+	if visual.state == "Stunned" and visual.wakeAt then
+		local left = math.max(0, visual.wakeAt - Workspace:GetServerTimeNow())
+		local seconds = string.format("%.1f", left):gsub("%.", ",")
+		local color = if left < 1.5 then "#FF5A46" else "#FFE150"
+		text ..= `\n<font color="{color}" size="22">{seconds} s</font>`
+	elseif visual.state == "Chase" then
+		text = `<font color="#FF3A2A" size="24">WÜTEND!</font>\n{text}`
+	elseif visual.state == "Pen" then
+		local trait = if visual.trait then MutationLogic.traitInfo(visual.trait) else nil
+		if trait then
+			local color = (trait.color or Color3.new(1, 1, 1)):ToHex()
+			text ..= `\n<font color="#{color}">{trait.name}</font>`
+		end
+		local quality = visual.hitbox:GetAttribute("Quality")
+		if typeof(quality) == "number" then
+			text ..= `\nQualität {math.round(quality * 100)} %`
+		end
+		local income = visual.hitbox:GetAttribute("Income")
+		if typeof(income) == "number" then
+			text ..= `\n<font color="#7CFF8A">+{Balance.formatIncome(income)} $/s</font>`
+		end
+	end
+	if label.Text ~= text then
+		label.Text = text
+	end
+end
+
+-- Applies the current attributes. Safe to call at any time, in any attribute order.
+local function refresh(visual: Visual)
+	local hitbox = visual.hitbox
+	local id = hitbox:GetAttribute("CreatureId")
+	local trait = hitbox:GetAttribute("Trait")
+	local state = hitbox:GetAttribute("State")
+	local wakeAt = hitbox:GetAttribute("WakeAt")
+
+	local creatureId = if typeof(id) == "string" then id else nil
+	local traitId = if typeof(trait) == "string" then trait else nil
+	local newState = if typeof(state) == "string" then state else nil
+	local stateChanged = newState ~= visual.state
+	local lookChanged = creatureId ~= visual.creatureId or traitId ~= visual.trait
+
+	visual.creatureId = creatureId
+	visual.trait = traitId
+	visual.state = newState
+	visual.wakeAt = if typeof(wakeAt) == "number" then wakeAt else nil
+
+	if lookChanged or not visual.model then
+		buildModel(visual)
+		stateChanged = true
+	end
+
+	local core = visual.core
+	if core and stateChanged then
+		clearStateEffects(visual)
+		local billboard = core:FindFirstChild("Info")
+		if billboard and billboard:IsA("BillboardGui") then
+			billboard.MaxDistance = if newState == "Pen"
+				then PEN_LABEL_DISTANCE
+				else WILD_LABEL_DISTANCE
+		end
+		if newState == "Chase" then
+			addAngryEffects(visual, core)
+		elseif newState == "Stunned" then
+			local stars = createStars(math.clamp(visual.halfHeight * 0.7, 1.4, 3.5))
+			stars.Parent = folder
+			visual.stars = stars
+		end
+	end
+	updateText(visual)
+end
+
+-- Offset of the core from the ground point below the creature.
+local function pose(visual: Visual, motion: string, dt: number, time: number): (CFrame, number)
+	local chasing = visual.state == "Chase"
+	local stunned = visual.state == "Stunned"
+	local moving = math.clamp(visual.speed / 4, 0, 1)
+	local t = time + visual.seed
+
+	local lift, pitch, yaw, roll = 0, 0, 0, 0
+	if motion == "Hop" then
+		visual.phase += dt * (4 + visual.speed * 0.25)
+		local jump = math.abs(math.sin(visual.phase))
+		local idle = math.max(0, math.sin(t * 2.2)) ^ 2 * 0.4
+		lift = idle * (1 - moving) + jump * moving * (if chasing then 2.4 else 1.4)
+		pitch = math.sin(visual.phase * 2) * 9 * moving
+	elseif motion == "Stomp" then
+		visual.phase += dt * (3 + visual.speed * 0.25)
+		lift = math.abs(math.sin(visual.phase)) * 0.45 * moving
+		roll = math.sin(visual.phase) * 7 * moving + math.sin(t * 1.2) * 1.2
+		yaw = math.cos(visual.phase) * 6 * moving
+	elseif motion == "Float" then
+		visual.phase += dt * (if chasing then 7 else 2)
+		lift = 1.4 + math.sin(visual.phase) * 0.6
+		roll = math.sin(visual.phase * 0.5) * 6
+		pitch = -8 * moving
+	else -- Walk
+		visual.phase += dt * (5 + visual.speed * 0.45)
+		lift = math.abs(math.sin(visual.phase)) * 0.3 * moving
+			+ (0.5 + 0.5 * math.sin(t * 2)) * 0.1 * (1 - moving)
+		roll = math.sin(visual.phase) * 4 * moving
+		pitch = math.cos(visual.phase * 2) * 2.5 * moving
+	end
+	if chasing then
+		pitch -= 6
+		yaw += math.sin(t * 25) * 2.5
+	end
+
+	visual.tip += ((if stunned then 1 else 0) - visual.tip) * (1 - math.exp(-9 * dt))
+	local tip = visual.tip
+	local upright = 1 - tip
+	-- Wings would dig into the ground, so flyers only sink down and lean.
+	local tipAngle = math.rad(if motion == "Float" then 15 else 82) * tip
+	local height = visual.halfHeight
+	if motion ~= "Float" then
+		height = height * math.cos(tipAngle) + visual.halfWidth * math.sin(tipAngle)
+	end
+
+	local offset = CFrame.new(0, height + lift * upright, 0)
+		* CFrame.Angles(
+			math.rad(pitch) * upright,
+			math.rad(yaw) * upright,
+			math.rad(roll) * upright + tipAngle
+		)
+	return offset, height
+end
+
+-- Legs, wings, tail, ears and head. The phase is the one of the body, so steps and bobbing match.
+local function moveLimbs(visual: Visual, motion: string, time: number)
+	local t = time + visual.seed
+	local moving = math.clamp(visual.speed / 4, 0, 1)
+	local awake = 1 - visual.tip
+	local swing = math.sin(visual.phase) * moving * awake
+	-- Mixed creatures may have wings without flying; they move them slowly.
+	local flap = (if motion == "Float" then math.sin(visual.phase * 2.5) else math.sin(t * 3) * 0.4)
+		* awake
+	local angles: { [string]: CFrame } = {
+		legA = CFrame.Angles(swing * 0.6, 0, 0),
+		legB = CFrame.Angles(-swing * 0.6, 0, 0),
+		crawlA = CFrame.Angles(0, swing * 0.45, math.abs(swing) * 0.15),
+		crawlB = CFrame.Angles(0, -swing * 0.45, math.abs(swing) * 0.15),
+		wingL = CFrame.Angles(0, 0, -flap * 0.5 - 0.05),
+		wingR = CFrame.Angles(0, 0, flap * 0.5 + 0.05),
+		tail = CFrame.Angles(
+			math.sin(t * 1.7) * 0.12,
+			math.sin(t * (2.5 + 5 * moving)) * 0.3 * awake,
+			0
+		),
+		ear = CFrame.Angles((0.12 + 0.45 * moving) * awake + math.sin(t * 3.1) * 0.05, 0, 0),
+		head = CFrame.Angles(math.sin(t * 1.4) * 0.05 * awake, math.sin(t * 0.7) * 0.14 * awake, 0),
+		orbit = CFrame.Angles(0, t * 1.3 % (math.pi * 2), 0),
+	}
+	for _, limb in visual.limbs do
+		limb.weld.C0 = limb.pivot * angles[limb.motion]
+	end
+end
+
+local function updateInterval(visual: Visual, distance: number, behind: boolean): number
+	if distance > FAR_DISTANCE then
+		return FAR_INTERVAL
+	elseif behind then
+		return BEHIND_INTERVAL
+	elseif visual.speed > CALM_SPEED or visual.state == "Stunned" or distance < CALM_NEAR then
+		return 0
+	end
+	return if distance < CALM_MIDDLE then CALM_MIDDLE_INTERVAL else CALM_INTERVAL
+end
+
+local function animate(visual: Visual, frameTime: number, time: number, camera: CFrame)
+	local core, def = visual.core, visual.def
+	if not core or not def then
+		return
+	end
+	local hitbox = visual.hitbox
+
+	visual.elapsed += frameTime
+	local cameraDistance = (hitbox.Position - camera.Position).Magnitude
+	-- Nobody sees the limbs of a creature behind the camera.
+	local behind = camera:PointToObjectSpace(hitbox.Position).Z > hitbox.Size.Magnitude
+
+	if visual.ground and visual.elapsed < updateInterval(visual, cameraDistance, behind) then
+		return
+	end
+	local dt = math.max(visual.elapsed, 1e-4)
+	visual.elapsed = 0
+
+	local target = hitbox.CFrame * CFrame.new(0, -hitbox.Size.Y / 2, 0)
+	local current = visual.ground
+	local ground = target
+	local speed = 0
+	if current and (target.Position - current.Position).Magnitude <= SNAP_DISTANCE then
+		ground = current:Lerp(target, 1 - math.exp(-FOLLOW_RATE * dt))
+		speed = (ground.Position - current.Position).Magnitude / dt
+	end
+	visual.ground = ground
+	visual.speed += (speed - visual.speed) * (1 - math.exp(-8 * dt))
+
+	local offset, height = pose(visual, def.motion, dt, time)
+	core.CFrame = ground * offset
+	if cameraDistance < LIMB_DISTANCE and not behind then
+		moveLimbs(visual, def.motion, time)
+		if time >= visual.nextRainbow then
+			visual.nextRainbow = time + RAINBOW_INTERVAL
+			for index, part in visual.rainbow do
+				part.Color = Color3.fromHSV((time * 0.2 + index * 0.03) % 1, 0.8, 1)
+			end
+		end
+	end
+
+	if visual.stars then
+		visual.stars.CFrame = CFrame.new(ground.Position + Vector3.new(0, height * 2 + 0.6, 0))
+			* CFrame.Angles(0, time * 4 % (math.pi * 2), 0)
+	end
+	if visual.state == "Stunned" then
+		updateText(visual) -- countdown
+	end
+end
+
+local function onAdded(instance: Instance)
+	if not instance:IsA("BasePart") or visuals[instance] then
+		return
+	end
+	local visual: Visual = {
+		hitbox = instance,
+		connection = nil,
+		dirty = true,
+		creatureId = nil,
+		trait = nil,
+		state = nil,
+		wakeAt = nil,
+		def = nil,
+		model = nil,
+		core = nil,
+		limbs = {},
+		rainbow = {},
+		label = nil,
+		header = "",
+		baseColors = {},
+		halfHeight = 0,
+		halfWidth = 0,
+		angryEffects = {},
+		stars = nil,
+		ground = nil,
+		speed = 0,
+		phase = math.random() * math.pi * 2,
+		tip = 0,
+		elapsed = 0,
+		seed = math.random() * 10,
+		nextRainbow = 0,
+	}
+	-- Several attributes usually change together; apply them once in the next frame.
+	visual.connection = instance.AttributeChanged:Connect(function()
+		visual.dirty = true
+	end)
+	visuals[instance] = visual
+end
+
+local function onRemoved(instance: Instance)
+	local visual = visuals[instance :: BasePart]
+	if not visual then
+		return
+	end
+	visuals[instance :: BasePart] = nil
+	if visual.connection then
+		visual.connection:Disconnect()
+	end
+	clearModel(visual)
+end
+
+function CreatureVisuals.start()
+	folder = Instance.new("Folder")
+	folder.Name = "CreatureVisuals"
+	folder.Parent = Workspace
+
+	CollectionService:GetInstanceAddedSignal(Contract.TAG_CREATURE):Connect(onAdded)
+	CollectionService:GetInstanceRemovedSignal(Contract.TAG_CREATURE):Connect(onRemoved)
+	for _, instance in CollectionService:GetTagged(Contract.TAG_CREATURE) do
+		onAdded(instance)
+	end
+
+	RunService.PreRender:Connect(function(dt)
+		local camera = Workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local cameraFrame = camera.CFrame
+		local time = os.clock()
+		for _, visual in visuals do
+			if visual.dirty then
+				visual.dirty = false
+				refresh(visual)
+			end
+			animate(visual, dt, time, cameraFrame)
+		end
+	end)
+end
+
+return CreatureVisuals

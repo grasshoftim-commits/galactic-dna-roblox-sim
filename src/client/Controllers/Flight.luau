@@ -1,0 +1,392 @@
+--!strict
+-- Rocket launches as seen by everyone, plus camera, fade and lighting mood for the traveller.
+-- Purely visual: the server anchors and teleports the character.
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ClientState = require(script.Parent.Parent.ClientState)
+local Config = require(Shared.Config)
+local LaunchFx = require(script.Parent.Parent.LaunchFx)
+local Net = require(Shared.Net)
+
+local LIFT_HEIGHT = 300
+local LIFT_POWER = 2.6 -- > 1 means the rocket accelerates
+local FADE_LEAD = 0.75 -- the screen starts to darken this long before arrival
+local FADE_OUT_SECONDS = 0.6
+local FADE_IN_SECONDS = 0.7
+local ARRIVAL_TIMEOUT = 4 -- give up waiting for the server after this
+local CAMERA_BLEND = 0.6
+-- In front of the hatch: the only side free of walls at both ends of the trip.
+local CAMERA_OFFSET = Vector3.new(16, -5, -44)
+local SHAKE = 0.7
+
+local localPlayer = Players.LocalPlayer
+
+type Flight = {
+	userId: number,
+	started: number,
+	seconds: number,
+	-- Rocket
+	parts: { [BasePart]: CFrame }, -- start position of every part
+	flames: { ParticleEmitter },
+	origin: Vector3?,
+	facing: Vector3,
+	effects: LaunchFx.LaunchFx?,
+	-- Traveller
+	player: Player?,
+	character: Model?,
+	hidden: { [Instance]: boolean }, -- parts and decals
+	hiddenConnection: RBXScriptConnection?,
+	nameDisplay: Enum.HumanoidDisplayDistanceType?,
+	sawAnchored: boolean,
+	sawFlying: boolean,
+	cameraStart: CFrame?,
+}
+
+type Mood = {
+	ambient: Color3,
+	outdoor: Color3,
+	brightness: number,
+	shift: Color3, -- tint of everything the sun shines on
+	fogColor: Color3,
+	fogEnd: number,
+	tint: Color3,
+	contrast: number,
+	saturation: number,
+}
+
+local LAB_MOOD: Mood = {
+	ambient = Color3.fromRGB(104, 102, 146),
+	outdoor = Color3.fromRGB(116, 112, 160),
+	brightness = 3,
+	shift = Color3.fromRGB(30, 20, 60),
+	fogColor = Color3.fromRGB(10, 12, 30),
+	fogEnd = 100000,
+	tint = Color3.new(1, 1, 1),
+	contrast = 0,
+	saturation = 0,
+}
+
+local PLANET_MOOD: Mood = {
+	ambient = Color3.fromRGB(118, 78, 68),
+	outdoor = Color3.fromRGB(132, 86, 72),
+	brightness = 2.4,
+	shift = Color3.fromRGB(70, 25, 5),
+	fogColor = Color3.fromRGB(120, 38, 18),
+	fogEnd = 1100,
+	tint = Color3.fromRGB(255, 232, 218),
+	contrast = 0.06,
+	saturation = 0.08,
+}
+
+local Flight = {}
+
+local flights: { [number]: Flight } = {} -- by user id
+local fade = 0 -- 0 clear, 1 black
+local fadeGui: ScreenGui
+local fadeFrame: Frame
+local colorCorrection: ColorCorrectionEffect
+local currentMood: Mood? = nil
+
+local function applyMood(mood: Mood)
+	if currentMood == mood then
+		return
+	end
+	currentMood = mood
+	Lighting.Ambient = mood.ambient
+	Lighting.OutdoorAmbient = mood.outdoor
+	Lighting.Brightness = mood.brightness
+	Lighting.ColorShift_Top = mood.shift
+	Lighting.FogColor = mood.fogColor
+	Lighting.FogStart = 0
+	Lighting.FogEnd = mood.fogEnd
+	colorCorrection.TintColor = mood.tint
+	colorCorrection.Contrast = mood.contrast
+	colorCorrection.Saturation = mood.saturation
+end
+
+local function humanoidOf(character: Model?): Humanoid?
+	return if character then character:FindFirstChildOfClass("Humanoid") else nil
+end
+
+local function restoreCamera(resetView: boolean)
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	if resetView then
+		-- The default camera keeps the current direction; face away from the rocket instead of
+		-- staring up at it.
+		ClientState.lookAhead()
+	end
+	camera.CameraType = Enum.CameraType.Custom
+	local humanoid = humanoidOf(localPlayer.Character)
+	if humanoid then
+		camera.CameraSubject = humanoid
+	end
+end
+
+local function hide(flight: Flight, instance: Instance)
+	if instance:IsA("BasePart") or instance:IsA("Decal") then
+		flight.hidden[instance] = true
+	end
+end
+
+local function applyHidden(flight: Flight, amount: number)
+	for instance in flight.hidden do
+		(instance :: any).LocalTransparencyModifier = amount
+	end
+end
+
+local function finish(flight: Flight)
+	if flights[flight.userId] ~= flight then
+		return
+	end
+	flights[flight.userId] = nil
+
+	for part, cframe in flight.parts do
+		part.CFrame = cframe
+	end
+	for _, flame in flight.flames do
+		flame.Enabled = false
+	end
+	if flight.effects then
+		LaunchFx.stop(flight.effects)
+		flight.effects = nil
+	end
+
+	if flight.hiddenConnection then
+		flight.hiddenConnection:Disconnect()
+	end
+	applyHidden(flight, 0)
+	local humanoid = humanoidOf(flight.character)
+	if humanoid and flight.nameDisplay then
+		humanoid.DisplayDistanceType = flight.nameDisplay
+	end
+
+	if flight.userId == localPlayer.UserId then
+		restoreCamera(flight.cameraStart ~= nil)
+	end
+end
+
+local function onFlight(userId: number, rocket: Model?, seconds: number)
+	local previous = flights[userId]
+	if previous then
+		finish(previous)
+	end
+
+	local flight: Flight = {
+		userId = userId,
+		started = os.clock(),
+		seconds = math.max(seconds, 0.1),
+		parts = {},
+		flames = {},
+		origin = nil,
+		facing = Vector3.new(0, 0, -1),
+		effects = nil,
+		player = Players:GetPlayerByUserId(userId),
+		character = nil,
+		hidden = {},
+		hiddenConnection = nil,
+		nameDisplay = nil,
+		sawAnchored = false,
+		sawFlying = false,
+		cameraStart = nil,
+	}
+	flights[userId] = flight
+
+	if rocket then
+		for _, descendant in rocket:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				flight.parts[descendant] = descendant.CFrame
+			elseif descendant:IsA("ParticleEmitter") and descendant.Name == "Flame" then
+				descendant.Enabled = true
+				table.insert(flight.flames, descendant)
+			end
+		end
+		if next(flight.parts) then
+			local origin = rocket:GetPivot().Position
+			local padOffset = rocket:GetAttribute("PadOffset")
+			local facing = rocket:GetAttribute("Facing")
+			if typeof(facing) == "Vector3" then
+				flight.facing = facing
+			end
+			flight.origin = origin
+			if typeof(padOffset) == "number" then
+				flight.effects = LaunchFx.create(origin - Vector3.new(0, padOffset, 0))
+			end
+		end
+	end
+
+	local character = flight.player and flight.player.Character
+	if character then
+		flight.character = character
+		for _, descendant in character:GetDescendants() do
+			hide(flight, descendant)
+		end
+		flight.hiddenConnection = character.DescendantAdded:Connect(function(descendant)
+			hide(flight, descendant)
+		end)
+		local humanoid = humanoidOf(character)
+		if humanoid then
+			flight.nameDisplay = humanoid.DisplayDistanceType
+			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		end
+	end
+
+	local camera = Workspace.CurrentCamera
+	if userId == localPlayer.UserId and flight.origin and camera then
+		flight.cameraStart = camera.CFrame
+		camera.CameraType = Enum.CameraType.Scriptable
+	end
+end
+
+local function isOver(flight: Flight, elapsed: number): boolean
+	if elapsed >= flight.seconds + ARRIVAL_TIMEOUT then
+		return true
+	end
+	local player = flight.player
+	if player and (player.Parent ~= Players or player.Character ~= flight.character) then
+		return true -- left or respawned
+	end
+	local humanoid = humanoidOf(flight.character)
+	if humanoid and humanoid.Health <= 0 then
+		return true
+	end
+
+	if flight.userId == localPlayer.UserId then
+		local snapshot = ClientState.get()
+		if snapshot and snapshot.location == "Flying" then
+			flight.sawFlying = true
+			return false
+		end
+		return flight.sawFlying or elapsed >= flight.seconds
+	end
+
+	-- Other players: the server unanchors the character when it has been teleported.
+	local root = flight.character and flight.character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		if root.Anchored then
+			flight.sawAnchored = true
+			return false
+		end
+		return flight.sawAnchored or elapsed >= flight.seconds
+	end
+	return elapsed >= flight.seconds
+end
+
+local function moveCamera(flight: Flight, origin: Vector3, lift: number, elapsed: number)
+	local start = flight.cameraStart
+	local camera = Workspace.CurrentCamera
+	if not start or not camera then
+		return
+	end
+	-- The camera trails a little behind, so the rocket visibly pulls away.
+	local turn = CFrame.lookAt(Vector3.zero, flight.facing)
+	local eye = origin + turn * CAMERA_OFFSET + Vector3.new(0, lift * 0.85, 0)
+	-- Strongest at the moment of lift-off.
+	local shake = SHAKE
+		* math.clamp(elapsed / Config.IGNITION_SECONDS, 0, 1)
+		/ (1 + math.max(0, elapsed - Config.IGNITION_SECONDS))
+	local wobble = Vector3.new(math.noise(elapsed * 12, 1), math.noise(elapsed * 12, 2), 0) * shake
+	local goal = CFrame.lookAt(eye + wobble, origin + Vector3.new(0, lift + 2, 0))
+	local blend = math.clamp(elapsed / CAMERA_BLEND, 0, 1)
+	blend = blend * blend * (3 - 2 * blend)
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.CFrame = start:Lerp(goal, blend)
+	camera.Focus = CFrame.new(origin + Vector3.new(0, lift, 0))
+end
+
+local function update(dt: number)
+	local now = os.clock()
+	for _, flight in table.clone(flights) do
+		local elapsed = now - flight.started
+		if isOver(flight, elapsed) then
+			finish(flight)
+			continue
+		end
+		-- Engines burn first, then the rocket rises.
+		local ignition = math.min(Config.IGNITION_SECONDS, flight.seconds * 0.5)
+		local power = math.clamp(elapsed / ignition, 0, 1)
+		local progress = math.clamp((elapsed - ignition) / (flight.seconds - ignition), 0, 1)
+		local lift = LIFT_HEIGHT * progress ^ LIFT_POWER
+		local rattle = 0.18 * power * (1 - progress)
+		local offset = Vector3.new(
+			math.noise(elapsed * 20, 5) * rattle,
+			lift,
+			math.noise(elapsed * 20, 8) * rattle
+		)
+		if flight.effects then
+			LaunchFx.update(flight.effects, lift, power)
+		end
+		for part, cframe in flight.parts do
+			part.CFrame = cframe + offset
+		end
+		applyHidden(flight, 1)
+		if flight.origin then
+			moveCamera(flight, flight.origin, lift, elapsed)
+		end
+	end
+
+	-- Darkness only exists as long as a local flight does, so it can never get stuck.
+	local own = flights[localPlayer.UserId]
+	local dark = own ~= nil and now - own.started >= own.seconds - FADE_LEAD
+	local before = fade
+	if dark then
+		fade = math.min(1, fade + dt / FADE_OUT_SECONDS)
+	else
+		fade = math.max(0, fade - dt / FADE_IN_SECONDS)
+	end
+	if fade ~= before then
+		fadeFrame.BackgroundTransparency = 1 - fade
+		fadeGui.Enabled = fade > 0
+	end
+end
+
+function Flight.init()
+	fadeGui = Instance.new("ScreenGui")
+	fadeGui.Name = "FlightFade"
+	fadeGui.IgnoreGuiInset = true
+	fadeGui.ResetOnSpawn = false
+	fadeGui.DisplayOrder = 1000
+	fadeGui.Enabled = false
+	fadeFrame = Instance.new("Frame")
+	fadeFrame.Size = UDim2.fromScale(1, 1)
+	fadeFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+	fadeFrame.BackgroundTransparency = 1
+	fadeFrame.BorderSizePixel = 0
+	fadeFrame.Parent = fadeGui
+	fadeGui.Parent = localPlayer:WaitForChild("PlayerGui")
+
+	colorCorrection = Instance.new("ColorCorrectionEffect")
+	colorCorrection.Name = "PlanetMood"
+	colorCorrection.Parent = Lighting
+
+	-- Soft glow around everything neon: fire, lava, lamps.
+	local bloom = Instance.new("BloomEffect")
+	bloom.Name = "Glow"
+	bloom.Intensity = 0.3
+	bloom.Size = 18
+	bloom.Threshold = 1.5
+	bloom.Parent = Lighting
+end
+
+function Flight.start()
+	ClientState.observe(function(snapshot)
+		-- While flying the old mood stays until the screen is dark and the player has arrived.
+		if snapshot.location == "Planet" then
+			applyMood(PLANET_MOOD)
+		elseif snapshot.location == "Lab" then
+			applyMood(LAB_MOOD)
+		end
+	end)
+	Net.event("Flight").OnClientEvent:Connect(onFlight)
+	RunService.PreRender:Connect(update)
+end
+
+return Flight
