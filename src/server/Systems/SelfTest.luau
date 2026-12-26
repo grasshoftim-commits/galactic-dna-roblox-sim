@@ -12,6 +12,7 @@ local Hub = require(script.Parent.Parent.Build.Hub)
 local Lab = require(script.Parent.Parent.Build.Lab)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 local TreadmillSkins = require(script.Parent.Parent.Build.TreadmillSkins)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -191,6 +192,18 @@ local tests: { [string]: () -> () } = {
 		assert(escapes("magma_golem", "spark", 30, 3000), "golem must work with training")
 		assert(not escapes("solar_phoenix", "frost", 30, 0), "phoenix must stay hard")
 		assert(escapes("solar_phoenix", "quantum", 15, 0), "phoenix must be possible")
+	end,
+
+	["every gun has its own shot sound"] = function()
+		local seen: { [string]: string } = {}
+		for _, gun in Guns.LIST do
+			local layers = Sounds.SHOTS[gun.id]
+			assert(layers and #layers > 0, `{gun.id} is silent`)
+			for _, layer in layers do
+				assert(not seen[layer.asset], `{gun.id} sounds like {seen[layer.asset]}`)
+				seen[layer.asset] = gun.id
+			end
+		end
 	end,
 
 	["rarer creatures live farther back, up to the far end"] = function()

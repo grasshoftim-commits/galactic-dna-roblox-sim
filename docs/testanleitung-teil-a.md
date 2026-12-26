@@ -6,7 +6,7 @@ Dauer: etwa 15 Minuten.
 
 1. `rojo build --output game.rbxl` ausführen und `game.rbxl` in Roblox Studio öffnen.
 2. Auf **Play** (F5) klicken.
-3. Im Fenster **Output** muss `[SelfTest] 16 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
+3. Im Fenster **Output** muss `[SelfTest] 18 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
 
 ## Durchspielen
 
@@ -27,13 +27,15 @@ Dauer: etwa 15 Minuten.
 | 13 | Auf den grünen Knopf neben dem Laufband stellen, **E** eine Sekunde halten (Stufe 2: 100 $) | Es blitzt, und das Laufband sieht anders und mächtiger aus. Es trainiert 50 % mehr. Es gibt zehn Laufbänder, vom STARTER (Stufe 1) bis zum KOSMOS (Stufe 10) |
 | 14 | Auf dem Planeten in die Lava laufen und stehen bleiben | Du brennst und verlierst jede Sekunde etwa ein Fünftel deines Lebens. Nach gut 5 Sekunden wachst du ohne ungesicherte DNA im Labor auf |
 | 15 | Den Lavafluss über eine Steinbrücke überqueren | Du verlierst kein Leben. Auch auf den flachen Steinen im Fluss bist du sicher |
-| 16 | Im Labor hinter der Maschine durch den Gang gehen und durch die leuchtende Tür in ein Gehege treten | Jedes Gehege hat eine eigene Tür zum Gang, du kommst hinein und wieder heraus |
+| 16 | Im Labor um die Maschine herum nach hinten durch den Gang gehen und durch die leuchtende Tür in ein Gehege treten | Jedes Gehege hat eine eigene Tür zum Gang, du kommst hinein und wieder heraus |
 | 17 | Vor dem Labor auf den grünen Knopf am Schild **UPGRADE LABOR** stellen, **E** eine Sekunde halten (1.000 $) | Das Labor wird hinten länger und hat zwei Gehege mehr. Das geht dreimal, bis zu zwölf Gehegen |
 | 18 | Etwa anderthalb Minuten in den Himmel schauen | Sterne funkeln, alle 14 Sekunden kommt ein Komet, dazwischen Sternschnuppen. Seltener fliegen Raumschiffe, ein UFO oder ein Sternschnuppen-Regen vorbei |
-| 19 | Im Labor umschauen | Dunkler Boden mit Leuchtlinien, ein Planeten-Hologramm am Eingang, drei Alien-Tanks hinter der Maschine, ein Schreibtisch mit Bildschirmen, Pflanzen und eine Drohne, die ihre Runden fliegt |
+| 19 | Im Labor umschauen | Ein Mutanten-Reaktor: Stahlwände mit Fensterband, Dach mit Glas in der Mitte, die Maschine steht zwischen Warnstreifen. Dicke Rohre führen grüne Flüssigkeit aus zwei großen Tanks in ihren Deckel. Dazu Dampf, Funken und hinten ein rundes Reaktorfenster. Die Leuchtlinien haben die Farbe deines Labors |
 | 20 | Auf Boden, Schatten und Planeten achten | Der Boden besteht aus einzelnen Platten mit Riffelblech, Stein und leuchtenden Gittern. Figuren und Maschinen werfen Schatten, die Planeten haben Landmassen, und am Himmel leuchtet Nebel |
 | 21 | Beim Waffenhändler die sechs Gewehre in den Glasvitrinen ansehen | Jedes sieht ganz anders aus: Funkenblaster mit Messingringen, Voltpistole mit Blitz, Frostgewehr mit Eiskristallen, Plasmawerfer mit Tank, Photonenkanone mit Lichtstrahl, Quantenbrecher mit schwarzem Loch |
 | 22 | Auf dem Planeten von der Rakete bis ganz nach hinten zum Vulkan laufen | Überall leben Tiere. Vorne sind es Glutkäfer, danach Aschehopser und Lavawölfe, weit hinten Magmagolems und selten ein Sonnenphönix |
+| 23 | Auf die Musik achten, zum Planeten fliegen, dann links auf **♪ Musik an** tippen | Im Labor läuft ruhige Labormusik, auf dem Planeten eine düsterere. Der Knopf schaltet die Musik aus und wieder ein, die Schüsse bleiben hörbar |
+| 24 | Mit jedem der sechs Gewehre schießen | Jedes klingt anders: Knall, Stromschlag, Eis, wabernder Plasmaschuss, tiefe Kanone, metallischer Weltraumton. Schüsse in der Ferne sind leiser |
 
 Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA und Tempo oder leert die Gehege.
 

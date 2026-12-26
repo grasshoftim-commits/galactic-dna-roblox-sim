@@ -24,11 +24,11 @@ Paving.LAB = {
 	tile = 5.5,
 	depth = 0.18,
 	mix = {
-		{ material = Enum.Material.Granite, color = Color3.fromRGB(66, 68, 100), weight = 5 },
-		{ material = DIAMOND, color = Color3.fromRGB(70, 74, 108), weight = 3 },
-		{ material = Enum.Material.CeramicTiles, color = Color3.fromRGB(60, 63, 96), weight = 2 },
+		{ material = DIAMOND, color = Color3.fromRGB(66, 70, 86), weight = 5 },
+		{ material = STEEL, color = Color3.fromRGB(56, 60, 74), weight = 4 },
+		{ material = Enum.Material.Granite, color = Color3.fromRGB(62, 64, 80), weight = 2 },
 	},
-	vents = 0.07,
+	vents = 0.1,
 	bolts = true,
 } :: Style
 
@@ -86,12 +86,12 @@ local function vent(
 	for i = 1, count - 1 do
 		local z = -length / 2 + 0.4 + i * (length - 0.8) / count
 		local slat = Vector3.new(width - 0.8, depth, 0.32)
-		Kit.part(parent, slat, middle * CFrame.new(0, 0, z), DARK, STEEL)
+		Kit.part(parent, slat, middle * CFrame.new(0, 0, z), DARK, STEEL).CastShadow = false
 	end
 end
 
 -- Covers a rectangle whose top centre line starts at `at` and runs to +Z. `skip` gets the centre of
--- a plate in the space of `at` and leaves out what nobody can see.
+-- a plate in the space of `at` and leaves out what nobody can see, `grate` makes it a vent.
 function Paving.lay(
 	parent: Instance,
 	at: CFrame,
@@ -99,7 +99,8 @@ function Paving.lay(
 	length: number,
 	style: Style,
 	seed: number,
-	skip: ((x: number, z: number) -> boolean)?
+	skip: ((x: number, z: number) -> boolean)?,
+	grate: ((x: number, z: number) -> boolean)?
 )
 	local random = Random.new(seed)
 	local total = 0
@@ -130,7 +131,7 @@ function Paving.lay(
 				continue
 			end
 			local top = at * CFrame.new(x, 0, z)
-			if style.glow and special < style.vents then
+			if style.glow and (special < style.vents or (grate and grate(x, z))) then
 				vent(parent, top, plateWidth, style.depth, plateLength, style.glow)
 				continue
 			end
@@ -146,7 +147,7 @@ function Paving.lay(
 				then chosen.color:Lerp(Color3.new(), -shade)
 				else chosen.color:Lerp(Color3.new(1, 1, 1), shade * 0.6)
 			local middle = top * CFrame.new(0, -style.depth / 2, 0)
-			Kit.part(parent, size, middle, color, chosen.material)
+			Kit.part(parent, size, middle, color, chosen.material).CastShadow = false
 			if style.bolts and chosen.material == DIAMOND then
 				for _, sideX in { -1, 1 } do
 					for _, sideZ in { -1, 1 } do

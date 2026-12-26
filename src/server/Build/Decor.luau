@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Kit = require(script.Parent.Kit)
+local Reactor = require(script.Parent.Reactor)
 
 local Decor = {}
 
@@ -24,7 +25,8 @@ local WHITE = Color3.new(1, 1, 1)
 
 local GROUND = 0.4 -- top of the floor
 local SPIN_RANGE = 90
-local PIPE_X, PIPE_Y = 19.6, 12.9
+local PIPE_Y = 14.4 -- where the pipes on the walls of the reactor run
+local LAMP_CABLE = 7.8
 
 local part, neon, disc = Kit.part, Kit.neon, Kit.disc
 
@@ -232,15 +234,6 @@ local function plant(folder: Instance, at: CFrame, color: Color3, size: number)
 	end
 end
 
-local function crate(folder: Instance, at: CFrame, size: number, color: Color3)
-	local middle = at * CFrame.new(0, size / 2, 0)
-	part(folder, Vector3.one * size, middle, METAL, STEEL)
-	for _, y in { -0.36, 0.36 } do
-		local band = Vector3.new(size + 0.08, 0.14, size + 0.08)
-		neon(folder, band, middle * CFrame.new(0, y * size, 0), color)
-	end
-end
-
 -- Little helper robot that circles around `centre`.
 local function drone(folder: Instance, centre: CFrame, radius: number, color: Color3)
 	spinning(folder, "Drone", centre, 0.55, function(model)
@@ -259,71 +252,78 @@ local function drone(folder: Instance, centre: CFrame, radius: number, color: Co
 	end)
 end
 
--- Two coloured pipes along each wall, right below the ceiling beams.
-local function pipes(folder: Instance, at: CFrame, length: number, color: Color3)
-	for _, side in { -1, 1 } do
-		for i, tint in { color, METAL } do
-			local from = at * Vector3.new(side * (PIPE_X - (i - 1) * 0.9), PIPE_Y, 0)
-			local pipe = Kit.beam(folder, from, from + at.LookVector * -length, 0.55, tint, STEEL)
-			ghost(pipe)
-		end
-	end
-end
-
--- Hexagonal lamp hanging from the ridge bar under the ceiling.
+-- Hexagonal lamp hanging from the bars of the skylight.
 local function hexLamp(folder: Instance, at: CFrame, color: Color3)
 	Kit.ring(folder, at.Position, 2.5, 6, 0.3, 0.35, color, NEON)
 	Kit.ring(folder, at.Position, 1.5, 6, 0.2, 0.25, CYAN, NEON)
 	for _, z in { -2.5, 2.5 } do
 		local foot = at * Vector3.new(0, 0, z)
-		ghost(Kit.beam(folder, foot, foot + Vector3.new(0, 1.9, 0), 0.12, DARK, STEEL))
+		ghost(Kit.beam(folder, foot, foot + Vector3.new(0, LAMP_CABLE, 0), 0.12, DARK, STEEL))
 	end
 end
 
-local function ridge(folder: Instance, at: CFrame, length: number)
-	local bar = Vector3.new(0.6, 0.4, length)
-	ghost(part(folder, bar, at * CFrame.new(0, 14.2, length / 2), DARK, STEEL))
-end
-
--- Entrance hall; `front` and `back` are the Z where it begins and ends.
-function Decor.hall(parent: Instance, origin: CFrame, front: number, back: number, color: Color3)
+-- Entrance hall with the machine as the heart of the reactor. `machineAt` is in the space of the
+-- lab.
+function Decor.hall(parent: Instance, origin: CFrame, machineAt: CFrame, color: Color3)
 	local folder = Instance.new("Folder")
 	folder.Name = "Decor"
 	local ground = origin * CFrame.new(0, GROUND, 0)
 
-	-- Light rings around the machine and lines that lead to the other stations.
-	local machine = ground * CFrame.new(-8, 0.03, -4)
-	halo(folder, machine, 11.2, 0.12, color)
-	halo(folder, machine, 11.8, 0.08, CYAN)
-	neon(folder, Vector3.new(13.2, 0.12, 0.2), ground * CFrame.new(10.4, 0.03, -4), CYAN)
-	neon(folder, Vector3.new(0.2, 0.12, 9.5), ground * CFrame.new(6, 0.03, -11.2), color)
+	-- Octagon of warning stripes around the machine, and a line that leads to the shelf.
+	local machine = origin * machineAt
+	for i = 1, 8 do
+		local turn = machine * CFrame.Angles(0, i * math.pi / 4, 0)
+		Reactor.hazard(
+			folder,
+			turn * CFrame.new(0, 0, -11.4) * CFrame.Angles(0, math.rad(90), 0),
+			9.2
+		)
+	end
+	halo(folder, machine * CFrame.new(0, 0.03, 0), 10.5, 0.12, color)
+	neon(folder, Vector3.new(9, 0.12, 0.2), machine * CFrame.new(16.6, 0.03, 0), CYAN)
 
-	pipes(folder, origin * CFrame.new(0, 0, front), back - front, color)
+	-- Pipes carry the liquid from two big tanks over the hall into the lid of the machine.
+	for _, side in { -1, 1 } do
+		local lid = Reactor.tank(folder, ground * Vector3.new(side * 21.4, 0, 9.9))
+		local function point(x: number, y: number, z: number): Vector3
+			return machine * Vector3.new(side * x, y, z)
+		end
+		local route = {
+			point(2.2, 13.8, 0),
+			point(2.2, 18.4, 0),
+			point(8.5, 18.4, 3),
+			point(15.5, 16.4, 9),
+			lid + Vector3.new(0, 3, 0),
+			lid,
+		}
+		Reactor.pipeline(folder, route, { false, true, true, false, false }, 1)
+		disc(folder, 1.6, 0.9, route[1] + Vector3.new(0, 0.5, 0), METAL, STEEL)
+		Reactor.steam(folder, point(9, 0.3, -9.5))
+		Reactor.steam(folder, point(20.5, 12, 6))
+		Reactor.sparks(folder, point(12.5, 0.4, 9.5))
+	end
 
-	holoTable(folder, ground * CFrame.new(14.5, 0, -25), color)
+	holoTable(folder, ground * CFrame.new(18.5, 0, -20.3), color)
 	chartScreen(
 		folder,
-		origin * CFrame.new(21.2, 6.6, -25) * CFrame.Angles(0, math.rad(90), 0),
+		origin * CFrame.new(25, 6.6, -21) * CFrame.Angles(0, math.rad(90), 0),
 		Vector2.new(9, 5),
 		"MUTANTEN-FORSCHUNG",
 		color,
 		{ 0.3, 0.55, 0.4, 0.75, 0.6, 0.9, 0.7, 1 }
 	)
 
-	-- Along the left wall, behind the machine.
-	specimen(folder, ground * CFrame.new(-19.4, 0, -11.5), GREEN, Color3.fromRGB(120, 190, 130))
-	specimen(folder, ground * CFrame.new(-19.4, 0, -4), PINK, Color3.fromRGB(190, 130, 200))
-	specimen(folder, ground * CFrame.new(-19.4, 0, 3.5), CYAN, Color3.fromRGB(130, 170, 215))
+	-- Along the left wall, beside the machine.
+	specimen(folder, ground * CFrame.new(-23, 0, -8.5), GREEN, Color3.fromRGB(120, 190, 130))
+	specimen(folder, ground * CFrame.new(-23, 0, -2.2), PINK, Color3.fromRGB(190, 130, 200))
+	specimen(folder, ground * CFrame.new(-23, 0, 4.1), CYAN, Color3.fromRGB(130, 170, 215))
 
-	desk(folder, ground * CFrame.new(12, 0, 7.4), color)
-	crate(folder, ground * CFrame.new(19.4, 0, 7), 2.4, ORANGE)
-	crate(folder, ground * CFrame.new(19.3, 2.4, 7.1) * CFrame.Angles(0, 0.4, 0), 1.6, GREEN)
-
-	plant(folder, ground * CFrame.new(19.6, 0, -17.5), PINK, 1)
-	plant(folder, ground * CFrame.new(-10, 0, 8), VIOLET, 0.8)
+	-- In the corner beside the entrance, facing the front wall.
+	desk(folder, ground * CFrame.new(19.5, 0, -29.2) * CFrame.Angles(0, math.pi, 0), color)
+	plant(folder, ground * CFrame.new(24, 0, -16.6), VIOLET, 0.8)
 
 	-- Chandelier: a lying DNA ring, the drone flies around it.
-	local lamp = origin * CFrame.new(9.5, 11.4, -4.5)
+	local lamp = origin * CFrame.new(0, 15.2, -23.5)
 	spinning(folder, "Chandelier", lamp, 0.35, function(model)
 		local count = 18
 		for i = 0, count - 1 do
@@ -337,16 +337,15 @@ function Decor.hall(parent: Instance, origin: CFrame, front: number, back: numbe
 			ghost(Kit.beam(model, a.Position, b.Position, 0.14, PANEL))
 		end
 	end)
-	drone(folder, origin * CFrame.new(9.5, 8.4, -4.5), 5, color)
+	drone(folder, origin * CFrame.new(0, 12.4, -23.5), 5, color)
 
 	folder.Parent = parent
 end
 
--- Floor arrows, pipes and lamp of one corridor row; `at` is its start.
+-- Floor arrows, lamp and steam of one corridor row; `at` is its start.
 function Decor.row(parent: Instance, at: CFrame, length: number, color: Color3)
-	pipes(parent, at, length, color)
-	ridge(parent, at, length)
-	hexLamp(parent, at * CFrame.new(0, 12.3, 0.9), color)
+	hexLamp(parent, at * CFrame.new(0, 14, 1.2), color)
+	Reactor.steam(parent, at * Vector3.new(0, GROUND, length * 0.8))
 	for i = 0, 2 do
 		local tip = at * CFrame.new(0, GROUND + 0.03, length / 2 + i * 1.3)
 		for _, side in { -1, 1 } do
@@ -358,13 +357,14 @@ end
 
 -- Free space in front of the back wall.
 function Decor.back(parent: Instance, at: CFrame, length: number, color: Color3)
-	pipes(parent, at, length, color)
-	ridge(parent, at, length)
 	local ground = at * CFrame.new(0, GROUND, 0)
 	halo(parent, ground * CFrame.new(0, 0.03, 3.4), 2.6, 0.12, color)
 	halo(parent, ground * CFrame.new(0, 0.03, 3.4), 1.7, 0.12, CYAN)
 	for _, side in { -1, 1 } do
-		plant(parent, ground * CFrame.new(side * 19, 0, 5), PINK, 1.2)
+		plant(parent, ground * CFrame.new(side * 23, 0, 5), PINK, 1.1)
+		Reactor.barrel(parent, ground * Vector3.new(side * 18.6, 0, 5.6))
+		Reactor.barrel(parent, ground * Vector3.new(side * 20.2, 0, 3.6))
+		Reactor.sparks(parent, ground * Vector3.new(side * 6, 5, length - 1.4))
 		plant(parent, ground * CFrame.new(side * 8, 0, 5.6), GREEN, 0.9)
 		-- Bench between the plants.
 		local bench = ground * CFrame.new(side * 13.4, 0, 5.6)

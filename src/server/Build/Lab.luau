@@ -12,6 +12,7 @@ local Kit = require(script.Parent.Kit)
 local Machine = require(script.Parent.Machine)
 local Paving = require(script.Parent.Paving)
 local Pen = require(script.Parent.Pen)
+local Reactor = require(script.Parent.Reactor)
 local Rocket = require(script.Parent.Rocket)
 local Treadmill = require(script.Parent.Treadmill)
 local UpgradeButton = require(script.Parent.UpgradeButton)
@@ -47,10 +48,12 @@ local Lab = {}
 Lab.FRONT = -42 -- edge of the terrace towards the avenue
 
 -- The corridor starts behind the machine; every row of pens is one segment of it.
-local PENS_START = 9.5
+local PENS_START = 13.5
 local ROW_LENGTH = 14
 local END_LENGTH = 8 -- free space between the last row and the back wall
-local PEN_X = 15.4
+local PEN_X = 19.4
+local HALF = Reactor.HALF_WIDTH
+local WALL, ROOF = Reactor.WALL_HEIGHT, Reactor.ROOF_HEIGHT
 
 -- Where the inside of a lab of this level ends.
 function Lab.depth(level: number): number
@@ -61,12 +64,16 @@ Lab.BACK = Lab.depth(1) + 2 -- edge of the terrace; larger labs reach beyond it
 Lab.RAMP = 20 -- length of the ramp in front of the terrace
 
 local METAL, PANEL, DARK, FLOOR = Kit.METAL, Kit.PANEL, Kit.DARK, Kit.FLOOR
+local PLATE = Color3.fromRGB(104, 110, 132)
+local HULL = Color3.fromRGB(70, 75, 94)
 local part, neon, disc = Kit.part, Kit.neon, Kit.disc
 local STEEL = Enum.Material.Metal
 local NEON = Enum.Material.Neon
-local GLASS = Enum.Material.Glass
 
 local ENTRANCE = -32
+local GATE = 14 -- half width of the entrance
+local GATE_HEIGHT = 12.2
+local MACHINE = CFrame.new(0, 0.4, -4)
 local PAD = 40 -- sideways distance of the rocket pad
 
 -- Raised platform with railing and a ramp down to the avenue.
@@ -77,7 +84,7 @@ local function buildTerrace(
 	height: number,
 	color: Color3
 )
-	local from, to = side * -24, side * 52 -- the rocket side is wider
+	local from, to = side * -(HALF + 2), side * 52 -- the rocket side is wider
 	local width, depth = math.abs(to - from), Lab.BACK - Lab.FRONT
 	local middle = (from + to) / 2
 	local centre = origin * CFrame.new(middle, 0, (Lab.FRONT + Lab.BACK) / 2)
@@ -92,7 +99,7 @@ local function buildTerrace(
 	local start = origin * CFrame.new(middle, 0.05, Lab.FRONT)
 	local seed = math.round(math.abs(origin.X * 3 + origin.Z * 7)) + height
 	Paving.lay(folder, start, width, depth, Paving.DECK, seed, function(x, z)
-		return math.abs(x + middle) < 15 and z > ENTRANCE - Lab.FRONT + 7
+		return math.abs(x + middle) < HALF - 7 and z > ENTRANCE - Lab.FRONT + 7
 	end)
 
 	-- Light strips on the front wall and along the edge.
@@ -118,11 +125,13 @@ local function buildTerrace(
 	rail(Vector3.new(side * 14.5, 0, Lab.FRONT + 0.5), Vector3.new(to, 0, Lab.FRONT + 0.5))
 	rail(Vector3.new(to, 0, Lab.FRONT + 0.5), Vector3.new(to, 0, Lab.BACK))
 	rail(Vector3.new(from, 0, Lab.FRONT + 0.5), Vector3.new(from, 0, Lab.BACK))
-	rail(Vector3.new(side * 23, 0, Lab.BACK - 0.5), Vector3.new(to, 0, Lab.BACK - 0.5))
-	rail(Vector3.new(from, 0, Lab.BACK - 0.5), Vector3.new(side * -23, 0, Lab.BACK - 0.5))
+	local corner = side * (HALF + 1)
+	rail(Vector3.new(corner, 0, Lab.BACK - 0.5), Vector3.new(to, 0, Lab.BACK - 0.5))
+	rail(Vector3.new(from, 0, Lab.BACK - 0.5), Vector3.new(-corner, 0, Lab.BACK - 0.5))
 end
 
--- Piece of the room: floor with tiles and both glass walls. It starts at `at` and runs to +Z.
+-- Piece of the room: floor with tiles, both side walls and the roof. It starts at `at` and runs
+-- to +Z.
 -- `halfVisible`: nothing beyond this distance from the middle can be seen, pens stand there.
 local function buildSegment(
 	parent: Instance,
@@ -131,37 +140,22 @@ local function buildSegment(
 	color: Color3,
 	halfVisible: number?
 )
+	local width = HALF * 2
 	local middle = at * CFrame.new(0, 0, length / 2)
-	part(parent, Vector3.new(44, 0.22, length), middle * CFrame.new(0, 0.11, 0), DARK, STEEL)
-	local paving = Paving.glowing(Paving.LAB, color)
+	part(parent, Vector3.new(width, 0.22, length), middle * CFrame.new(0, 0.11, 0), DARK, STEEL)
+	local paving = Paving.glowing(Paving.LAB, Reactor.LIQUID)
 	local seed = math.round(math.abs(at.X * 3 + at.Z * 7))
-	Paving.lay(parent, at * CFrame.new(0, 0.4, 0), 44, length, paving, seed, function(x)
+	Paving.lay(parent, at * CFrame.new(0, 0.4, 0), width, length, paving, seed, function(x)
 		return halfVisible ~= nil and math.abs(x) > halfVisible
+	end, function(x)
+		return math.abs(x) < 1 -- grates all along the middle
 	end)
-	for _, side in { -1, 1 } do
-		local wall = middle * CFrame.new(side * 22, 0, 0)
-		local glass =
-			part(parent, Vector3.new(0.6, 11, length), wall * CFrame.new(0, 5.5, 0), color, GLASS)
-		glass.Transparency = 0.75
-		neon(parent, Vector3.new(0.8, 0.5, length), wall * CFrame.new(0, 11.2, 0), color)
-		neon(parent, Vector3.new(0.3, 0.2, length), wall * CFrame.new(side * -0.6, 0.5, 0), color)
-		part(parent, Vector3.new(1.4, 1.2, length), wall * CFrame.new(0, 0.6, 0), DARK, STEEL)
-	end
-end
-
--- Ceiling beam with a lamp, carried by two posts.
-local function buildBeam(parent: Instance, at: CFrame, color: Color3)
-	part(parent, Vector3.new(45, 0.8, 1.4), at * CFrame.new(0, 14, 0), DARK, STEEL)
-	local lamp = neon(parent, Vector3.new(26, 0.3, 0.7), at * CFrame.new(0, 13.5, 0), color)
-	Kit.light(lamp, color:Lerp(Color3.new(1, 1, 1), 0.55), 34, 0.45)
-	for _, side in { -1, 1 } do
-		part(parent, Vector3.new(0.9, 14, 0.9), at * CFrame.new(side * 22, 7, 0), DARK, STEEL)
-	end
+	Reactor.walls(parent, at, length, color)
 end
 
 -- Block that carries the floor where the lab is longer than its terrace.
 local function buildBase(parent: Instance, at: CFrame, length: number, height: number)
-	local size = Vector3.new(45, height + 2, length)
+	local size = Vector3.new(HALF * 2 + 1, height + 2, length)
 	part(parent, size, at * CFrame.new(0, -height / 2 - 0.95, length / 2), METAL, STEEL)
 end
 
@@ -171,16 +165,21 @@ local function buildBack(folder: Folder, origin: CFrame, height: number, color: 
 	model.Name = "Back"
 	model.WorldPivot = origin
 	buildSegment(model, origin, END_LENGTH, color)
+	Reactor.roof(model, origin, END_LENGTH, color)
 	buildBase(model, origin, END_LENGTH + 1.9, height)
 	Decor.back(model, origin, END_LENGTH, color)
 	local wall = origin * CFrame.new(0, 0, END_LENGTH)
-	part(model, Vector3.new(44, 15, 1), wall * CFrame.new(0, 7.5, 0), DARK, STEEL)
+	local shell = part(model, Vector3.new(HALF * 2, WALL, 1), wall, HULL, STEEL)
+	shell.CFrame = wall * CFrame.new(0, WALL / 2, 0)
+	shell.CastShadow = false
+	Reactor.gable(model, wall)
 	for i = -2, 2 do
-		local at = wall * CFrame.new(i * 8.6, 7, -0.6)
-		local panel = part(model, Vector3.new(7.6, 11, 0.4), at, color:Lerp(DARK, 0.75), STEEL)
+		local at = wall * CFrame.new(i * 10, 7, -0.6)
+		local panel = part(model, Vector3.new(9, 11, 0.4), at, PLATE, Enum.Material.DiamondPlate)
 		panel.CanCollide = false
-		neon(model, Vector3.new(0.25, 11, 0.3), at * CFrame.new(4.1, 0, -0.2), color)
+		neon(model, Vector3.new(0.25, 11, 0.3), at * CFrame.new(4.9, 0, -0.2), color)
 	end
+	Reactor.window(model, wall * CFrame.new(0, 6, -1), 3.4)
 	for i = 0, 18 do
 		local x, angle = -18 + i * 2, i * 0.55
 		local rise = math.sin(angle) * 1.7
@@ -188,13 +187,13 @@ local function buildBack(folder: Folder, origin: CFrame, height: number, color: 
 			Kit.ellipsoid(
 				model,
 				Vector3.one * 0.9,
-				wall * CFrame.new(x, 10.8 + rise * side, -1.4 + math.cos(angle) * 0.4 * side),
+				wall * CFrame.new(x, 13.6 + rise * side, -1.4 + math.cos(angle) * 0.4 * side),
 				if side < 0 then Kit.CYAN else color,
 				NEON
 			)
 		end
 		local rung = Vector3.new(0.2, math.abs(rise) * 2 + 0.1, 0.2)
-		part(model, rung, wall * CFrame.new(x, 10.8, -1.4), PANEL)
+		part(model, rung, wall * CFrame.new(x, 13.6, -1.4), PANEL)
 	end
 	model.Parent = folder
 	return model
@@ -206,16 +205,18 @@ local function addRow(lab: Lab)
 	local at = lab.origin * CFrame.new(0, 0, PENS_START + (index - 1) * ROW_LENGTH)
 	local model = Instance.new("Model")
 	model.Name = `Row{index}`
-	buildSegment(model, at, ROW_LENGTH, lab.color, 11)
+	buildSegment(model, at, ROW_LENGTH, lab.color, 15)
+	Reactor.roof(model, at, ROW_LENGTH, lab.color)
 	if index > Config.PEN_ROWS then
 		buildBase(model, at, ROW_LENGTH, lab.height)
 	end
 	local middle = at * CFrame.new(0, 0, ROW_LENGTH / 2)
-	buildBeam(model, middle, lab.color)
+	Reactor.crossbeam(model, middle, lab.color)
 	Decor.row(model, at, ROW_LENGTH, lab.color)
 	for _, side in { -1, 1 } do
-		local strip = middle * CFrame.new(side * 5.4, 0.42, 0)
+		local strip = middle * CFrame.new(side * 7.2, 0.42, 0)
 		neon(model, Vector3.new(0.3, 0.1, ROW_LENGTH), strip, lab.color)
+		Reactor.hazard(model, middle * CFrame.new(side * 8.4, 0.4, 0), ROW_LENGTH)
 		local floor = middle
 			* CFrame.new(side * PEN_X, 0.4, 0)
 			* CFrame.Angles(0, math.rad(side * 90), 0)
@@ -244,38 +245,64 @@ function Lab.setLevel(lab: Lab, level: number)
 	UpgradeButton.show(lab.upgrade, "UPGRADE\nLABOR", Balance.labCost(level), true)
 end
 
--- Entrance hall with open front, sign and beams. Returns the sign.
+-- Entrance hall with front wall, sign and beams. Returns the sign.
 local function buildShell(folder: Folder, origin: CFrame, color: Color3): TextLabel
-	buildSegment(folder, origin * CFrame.new(0, 0, -33), PENS_START + 33, color)
-	neon(folder, Vector3.new(44, 0.15, 0.8), origin * CFrame.new(0, 0.42, ENTRANCE), color)
-	-- The light lines of the corridor continue in the grooves of the hall.
-	for _, x in { -5.5, 5.5 } do
-		local groove = origin * CFrame.new(x, 0.34, (ENTRANCE + PENS_START) / 2)
-		neon(folder, Vector3.new(0.14, 0.1, PENS_START - ENTRANCE), groove, color)
-	end
+	local start = -33
+	buildSegment(folder, origin * CFrame.new(0, 0, start), PENS_START - start, color)
+	-- The tallest treadmills need the glass above them.
+	local glassEnd = -9
+	Reactor.roof(folder, origin * CFrame.new(0, 0, start), glassEnd - start, color, -1)
+	Reactor.roof(folder, origin * CFrame.new(0, 0, glassEnd), PENS_START - glassEnd, color)
 
-	-- Portal with slanted corners around the entrance.
+	-- Walkway from the entrance to the machine.
+	local walkway = MACHINE.Z - 11.4 - ENTRANCE
+	local path = origin * CFrame.new(0, 0.4, ENTRANCE + walkway / 2)
+	for _, side in { -1, 1 } do
+		Reactor.hazard(folder, path * CFrame.new(side * 3.5, 0, 0), walkway)
+	end
+	neon(folder, Vector3.new(0.2, 0.1, walkway), path * CFrame.new(0, 0.03, 0), color)
+	local threshold = origin
+		* CFrame.new(0, 0.4, ENTRANCE - 1.2)
+		* CFrame.Angles(0, math.rad(90), 0)
+	Reactor.hazard(folder, threshold, GATE * 2)
+
+	-- Front wall around the entrance.
 	local gate = origin * CFrame.new(0, 0, ENTRANCE)
+	local function slab(size: Vector3, at: CFrame, tint: Color3, material: Enum.Material?): Part
+		local p = part(folder, size, gate * at, tint, material or STEEL)
+		p.CastShadow = false
+		return p
+	end
+	Reactor.gable(folder, gate)
+	local above = WALL - GATE_HEIGHT
+	slab(Vector3.new(GATE * 2, above, 1), CFrame.new(0, WALL - above / 2, 0), HULL)
+	for _, side in { -1, 1 } do
+		local width = HALF - GATE
+		local at = CFrame.new(side * (GATE + width / 2), WALL / 2, 0)
+		slab(Vector3.new(width, WALL, 1), at, HULL)
+		slab(Vector3.new(width - 3, 8, 1.3), at, PLATE, Enum.Material.DiamondPlate)
+		neon(folder, Vector3.new(width - 3, 0.25, 1.4), gate * at * CFrame.new(0, 4.4, 0), color)
+		neon(folder, Vector3.new(width - 3, 0.25, 1.4), gate * at * CFrame.new(0, -4.4, 0), color)
+		-- Warning stripes beside the entrance, readable from the avenue.
+		local post = gate * CFrame.new(side * (GATE + 0.8), 6, -0.55)
+		Reactor.hazard(folder, post * CFrame.Angles(math.rad(-90), 0, 0), 11.6)
+	end
 	local signPart =
-		part(folder, Vector3.new(27, 6.4, 0.8), gate * CFrame.new(0, 15.6, 0), DARK, STEEL)
+		part(folder, Vector3.new(27, 6.4, 1.8), gate * CFrame.new(0, 15.6, 0), DARK, STEEL)
 	local sign = Kit.text(signPart, "", color:Lerp(Color3.new(1, 1, 1), 0.25), true)
-	for _, y in { 12.2, 19 } do
-		neon(folder, Vector3.new(28, 0.4, 1.1), gate * CFrame.new(0, y, 0), color)
+	for _, y in { GATE_HEIGHT, 19 } do
+		neon(folder, Vector3.new(28, 0.4, 2.1), gate * CFrame.new(0, y, 0), color)
 	end
 	for _, side in { -1, 1 } do
-		neon(folder, Vector3.new(0.4, 7.2, 1.1), gate * CFrame.new(side * 13.8, 15.6, 0), color)
-		part(folder, Vector3.new(2.4, 11, 2.4), gate * CFrame.new(side * 22, 5.5, 0), DARK, STEEL)
-		neon(folder, Vector3.new(0.5, 9.4, 0.3), gate * CFrame.new(side * 22, 5.5, -1.3), color)
-		part(folder, Vector3.new(3.4, 1.2, 3.4), gate * CFrame.new(side * 22, 0.6, 0), METAL, STEEL)
-		local a = gate * Vector3.new(side * 22, 11, 0)
-		local b = gate * Vector3.new(side * 14, 17, 0)
-		Kit.beam(folder, a, b, 1.8, DARK, STEEL)
-		local out = gate:VectorToWorldSpace(Vector3.new(0, 0, -1))
-		Kit.beam(folder, a + out, b + out, 0.4, color, NEON)
+		neon(folder, Vector3.new(0.4, 7.2, 2.1), gate * CFrame.new(side * 13.8, 15.6, 0), color)
+		-- The edges of the roof glow, so that the lab can be seen from far away.
+		local a = gate * Vector3.new(side * HALF, WALL + 0.4, -0.7)
+		local b = gate * Vector3.new(side * 8, ROOF + 0.4, -0.7)
+		Kit.beam(folder, a, b, 0.4, color, NEON)
 	end
 
-	for _, z in { -14, 9 } do
-		buildBeam(folder, origin * CFrame.new(0, 0, z), color)
+	for _, z in { -16.5, PENS_START - 0.8 } do
+		Reactor.crossbeam(folder, origin * CFrame.new(0, 0, z), color)
 	end
 	return sign
 end
@@ -296,7 +323,7 @@ function Lab.build(
 
 	buildTerrace(folder, origin, side, height, color)
 	local sign = buildShell(folder, origin, color)
-	Decor.hall(folder, origin, ENTRANCE, PENS_START, color)
+	Decor.hall(folder, origin, MACHINE, color)
 	sign.Text = `Labor {index}\nfrei`
 
 	-- New arrivals look out over the avenue.
@@ -308,25 +335,32 @@ function Lab.build(
 	spawn.Size = Vector3.new(7, 0.3, 7)
 	spawn.Color = color
 	spawn.Material = NEON
-	spawn.CFrame = origin * CFrame.new(6, 0.5, -20)
+	spawn.CFrame = origin * CFrame.new(8.6, 0.5, -22)
 	spawn.Parent = folder
 
-	local machine = Machine.build(folder, origin * CFrame.new(-8, 0.4, -4))
+	local machine = Machine.build(folder, origin * MACHINE)
 	local mutatePrompt =
 		Kit.ownedPrompt(machine, "DNA verschmelzen", "Verschmelzungsmaschine", "Mutation")
 	mutatePrompt.MaxActivationDistance = 16
 	local treadmill = Treadmill.build(
 		folder,
-		origin * CFrame.new(-15, 0.4, -22),
-		origin * CFrame.new(-7, 0.4, -23)
+		origin * CFrame.new(-17.2, 0.4, -18.5),
+		origin * CFrame.new(-7, 0.4, -21.5)
 	)
 
 	-- DNA shelf: three boards with four slots each.
 	local jars: { CFrame } = {}
 	for row = 0, 2 do
-		part(folder, Vector3.new(3, 0.4, 19), origin * CFrame.new(19, 1.8 + row * 3, -5), METAL)
+		local y = 1.8 + row * 3
+		part(folder, Vector3.new(3, 0.4, 19), origin * CFrame.new(23, y, -5), PLATE, STEEL)
+		neon(folder, Vector3.new(0.1, 0.12, 19), origin * CFrame.new(21.45, y, -5), color)
 		for column = 0, 3 do
-			table.insert(jars, origin * CFrame.new(19, 3.1 + row * 3, -12 + column * 4.6))
+			table.insert(jars, origin * CFrame.new(23, y + 1.3, -12 + column * 4.6))
+		end
+	end
+	for _, z in { -14.6, 4.6 } do
+		for _, x in { 21.7, 24.3 } do
+			part(folder, Vector3.new(0.4, 10, 0.4), origin * CFrame.new(x, 5.2, z), DARK, STEEL)
 		end
 	end
 
@@ -338,7 +372,7 @@ function Lab.build(
 		Vector2.new(8, 4)
 	)
 
-	local penSign = origin * CFrame.new(0, 15.8, 8.6)
+	local penSign = origin * CFrame.new(0, 14.4, PENS_START - 1.6)
 	local penSignPart = part(folder, Vector3.new(20, 2.6, 0.6), penSign, DARK, STEEL)
 	Kit.text(penSignPart, "MUTANTEN-GEHEGE", Color3.new(1, 1, 1), true)
 	for _, y in { -1.4, 1.4 } do

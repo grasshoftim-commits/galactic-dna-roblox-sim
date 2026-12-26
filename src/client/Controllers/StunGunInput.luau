@@ -15,6 +15,7 @@ local ClientState = require(script.Parent.Parent.ClientState)
 local Contract = require(Shared.Contract)
 local Guns = require(Shared.Guns)
 local Net = require(Shared.Net)
+local ShotSound = require(script.Parent.Parent.ShotSound)
 
 local SHOT_VISIBLE_DISTANCE = 300
 local TRACER_SECONDS = 0.18
@@ -138,6 +139,11 @@ local function onShot(from: Vector3, to: Vector3, hit: boolean, gunId: string)
 		return
 	end
 
+	local muzzle = effectPart("ShotSound", Vector3.one * 0.2, CFrame.new(from))
+	muzzle.Transparency = 1
+	muzzle.Parent = Workspace
+	ShotSound.play(muzzle, gunId)
+
 	local gun = Guns.find(gunId)
 	local glow = if gun then gun.glow else READY_COLOR
 	local color = if hit then glow else MISS_COLOR:Lerp(glow, 0.4)
@@ -241,6 +247,7 @@ function StunGunInput.start()
 	UserInputService.TouchTapInWorld:Connect(onTap)
 	Net.event("Shot").OnClientEvent:Connect(onShot)
 	RunService.PreRender:Connect(updateCooldownBar)
+	ShotSound.preload()
 end
 
 return StunGunInput

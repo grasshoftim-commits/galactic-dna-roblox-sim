@@ -36,7 +36,7 @@ function CheatPanel.init()
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	Ui.pinLeft(column, 164)
+	Ui.pinLeft(column, 206) -- below the music button
 
 	local commandButtons: { TextButton } = {}
 	Ui.button("TEST", Ui.COLORS.raised, {

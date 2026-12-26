@@ -13,6 +13,11 @@
         "Technology": "Future"
       }
     },
+    "SoundService": {
+      "$properties": {
+        "DefaultListenerLocation": "Camera"
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"

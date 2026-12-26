@@ -26,6 +26,7 @@ local WIDTH, DEPTH, HEIGHT = 12.6, 11, 10
 local TANK = Vector3.new(4.6, 0, -DEPTH / 2 - 2.3) -- in front of the cage, beside the door
 local DOOR_X, DOOR_WIDTH, DOOR_HEIGHT = -3.1, 4.8, 7
 local ENERGY = Color3.fromRGB(90, 200, 255)
+local YELLOW = Color3.fromRGB(240, 180, 25)
 
 -- Shows what the creature delivers; nil means the cage is empty.
 function Pen.showEnergy(pen: Pen, income: number?)
@@ -90,6 +91,8 @@ local function buildCage(folder: Instance, floor: CFrame, height: number, color:
 		block(Vector3.new(1, 1, DEPTH), side * halfWidth, height + HEIGHT + 0.5, 0)
 	end
 	block(Vector3.new(WIDTH, 1, 1), 0, height + HEIGHT + 0.5, -halfDepth)
+	local trim = floor * CFrame.new(0, height + HEIGHT + 0.15, -halfDepth - 0.53)
+	Kit.part(folder, Vector3.new(WIDTH - 2, 0.25, 0.1), trim, YELLOW).CanCollide = false
 	block(Vector3.new(WIDTH, 1, 1), 0, height + HEIGHT + 0.5, halfDepth)
 	local edge = floor * CFrame.new(0, height + 0.05, -DEPTH / 2)
 	Kit.neon(folder, Vector3.new(WIDTH, 0.2, 0.2), edge, color)
