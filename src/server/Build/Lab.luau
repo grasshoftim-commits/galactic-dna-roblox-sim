@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Decor = require(script.Parent.Decor)
 local Kit = require(script.Parent.Kit)
 local Machine = require(script.Parent.Machine)
 local Pen = require(script.Parent.Pen)
@@ -64,6 +65,8 @@ local STEEL = Enum.Material.Metal
 local NEON = Enum.Material.Neon
 local GLASS = Enum.Material.Glass
 
+local TILES = Color3.fromRGB(50, 52, 84) -- dark, so that the light lines stand out
+local SEAM = Color3.fromRGB(92, 98, 150)
 local ENTRANCE = -32
 local PAD = 40 -- sideways distance of the rocket pad
 
@@ -117,12 +120,13 @@ end
 -- Piece of the room: floor with tiles and both glass walls. It starts at `at` and runs to +Z.
 local function buildSegment(parent: Instance, at: CFrame, length: number, color: Color3)
 	local middle = at * CFrame.new(0, 0, length / 2)
-	part(parent, Vector3.new(44, 0.4, length), middle * CFrame.new(0, 0.2, 0), FLOOR)
+	local floor = part(parent, Vector3.new(44, 0.4, length), middle * CFrame.new(0, 0.2, 0), TILES)
+	floor.Reflectance = 0.06
 	for x = -2, 2 do
-		part(parent, Vector3.new(0.12, 0.04, length), middle * CFrame.new(x * 8, 0.4, 0), METAL)
+		part(parent, Vector3.new(0.12, 0.04, length), middle * CFrame.new(x * 8, 0.4, 0), SEAM)
 	end
 	for z = 4, length, 8 do
-		part(parent, Vector3.new(43, 0.04, 0.12), at * CFrame.new(0, 0.4, z), METAL)
+		part(parent, Vector3.new(43, 0.04, 0.12), at * CFrame.new(0, 0.4, z), SEAM)
 	end
 	for _, side in { -1, 1 } do
 		local wall = middle * CFrame.new(side * 22, 0, 0)
@@ -158,6 +162,7 @@ local function buildBack(folder: Folder, origin: CFrame, height: number, color: 
 	model.WorldPivot = origin
 	buildSegment(model, origin, END_LENGTH, color)
 	buildBase(model, origin, END_LENGTH + 1.9, height)
+	Decor.back(model, origin, END_LENGTH, color)
 	local wall = origin * CFrame.new(0, 0, END_LENGTH)
 	part(model, Vector3.new(44, 15, 1), wall * CFrame.new(0, 7.5, 0), DARK, STEEL)
 	for i = -2, 2 do
@@ -197,6 +202,7 @@ local function addRow(lab: Lab)
 	end
 	local middle = at * CFrame.new(0, 0, ROW_LENGTH / 2)
 	buildBeam(model, middle, lab.color)
+	Decor.row(model, at, ROW_LENGTH, lab.color)
 	for _, side in { -1, 1 } do
 		local strip = middle * CFrame.new(side * 5.4, 0.42, 0)
 		neon(model, Vector3.new(0.3, 0.1, ROW_LENGTH), strip, lab.color)
@@ -279,6 +285,7 @@ function Lab.build(
 
 	buildTerrace(folder, origin, side, height, color)
 	local sign = buildShell(folder, origin, color)
+	Decor.hall(folder, origin, ENTRANCE, PENS_START, color)
 	sign.Text = `Labor {index}\nfrei`
 
 	-- New arrivals look out over the avenue.
