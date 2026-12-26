@@ -13,6 +13,7 @@ local Hub = require(script.Parent.Parent.Build.Hub)
 local Lab = require(script.Parent.Parent.Build.Lab)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
+local Ranking = require(ReplicatedStorage.Shared.Util.Ranking)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 local TreadmillSkins = require(script.Parent.Parent.Build.TreadmillSkins)
@@ -334,6 +335,22 @@ local tests: { [string]: () -> () } = {
 				assert(detour < 15, `detour of {math.round(detour)} studs from {x}, {z}`)
 			end
 		end
+	end,
+
+	["leaderboard keeps the better score of every player"] = function()
+		local saved = { { userId = 1, score = 500 }, { userId = 2, score = 90 } }
+		local live = {
+			{ userId = 2, score = 700 },
+			{ userId = 1, score = 3 },
+			{ userId = 3, score = 0 },
+			{ userId = 4, score = 90 },
+		}
+		local top = Ranking.merge(saved, live, 10)
+		assert(#top == 3, `{#top} entries`)
+		assert(top[1].userId == 2 and top[1].score == 700, "new record is not first")
+		assert(top[2].userId == 1 and top[2].score == 500, "offline record was lost")
+		assert(#Ranking.merge(saved, live, 2) == 2, "limit")
+		assert(#Ranking.merge({}, {}, 10) == 0, "empty board")
 	end,
 
 	["money is formatted"] = function()

@@ -6,7 +6,7 @@ Dauer: etwa 15 Minuten.
 
 1. `rojo build --output game.rbxl` ausführen und `game.rbxl` in Roblox Studio öffnen.
 2. Auf **Play** (F5) klicken.
-3. Im Fenster **Output** muss `[SelfTest] 20 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
+3. Im Fenster **Output** muss `[SelfTest] 21 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
 
 ## Durchspielen
 
@@ -37,6 +37,11 @@ Dauer: etwa 15 Minuten.
 | 23 | Auf die Musik achten, zum Planeten fliegen, dann links auf **♪ Musik an** tippen | Im Labor läuft ruhige Labormusik, auf dem Planeten eine düsterere. Der Knopf schaltet die Musik aus und wieder ein, die Schüsse bleiben hörbar |
 | 24 | Mit jedem der sechs Gewehre schießen | Jedes klingt anders: Knall, Stromschlag, Eis, wabernder Plasmaschuss, tiefe Kanone, metallischer Weltraumton. Schüsse in der Ferne sind leiser |
 | 25 | Im Mutationsmenü verschiedene Paare wählen und auf die Zeile **Ultra** achten, dann **TEST** und **Ultra-Pet** drücken | Zwei Glutkäfer haben 0,1 % Chance, zwei Sonnenphönixe 5 %. Ein Ultra-Pet trägt eine goldene Krone, leuchtet in Regenbogenfarben, hat einen Lichtring und bringt viel mehr Geld |
+| 26 | Vom Waffenhändler die Allee bis ans andere Ende laufen, dann **TEST** und **Ultra-Pet** drücken | Dort steht die Bestenliste mit goldenem Pokal. Dein höchster Verdienst pro Sekunde erscheint nach etwa einer Sekunde und bleibt stehen, auch wenn du Kreaturen freilässt |
+
+Die Bestenliste zählt erst weltweit und mit Spielern, die offline sind, wenn der Place in Roblox
+veröffentlicht ist. In einer lokalen Datei zeigt sie nur die Spieler dieser Runde. Werte aus Studio
+landen nie auf der echten Liste.
 
 Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA, Tempo oder ein Ultra-Pet oder leert die Gehege.
 
@@ -51,4 +56,4 @@ Labor, beide sehen dieselben Kreaturen, und wer zuerst betäubt, hat 3 Sekunden 
 - Dauert es zu lange bis zum ersten neuen Gewehr?
 - Was war unklar, ohne dass es jemand erklärt hat?
 
-Der Fortschritt wird noch nicht gespeichert.
+Der Fortschritt wird noch nicht gespeichert, nur der Rekord für die Bestenliste.

@@ -58,6 +58,10 @@ return table.freeze({
 	GUN_AIM_ASSIST = 2.5, -- extra studs around a creature that still count as a hit
 	SHOP_RANGE = 30, -- how close to the trader you must be to buy
 
+	-- Leaderboard
+	LEADERBOARD_SIZE = 10,
+	LEADERBOARD_SYNC_SECONDS = 60, -- between two looks at the worldwide list
+
 	LAVA_DAMAGE_SHARE = 0.2, -- of the full health, for every second in lava
 
 	-- Stealing DNA

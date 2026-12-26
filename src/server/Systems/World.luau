@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = script.Parent.Parent.Build
+local Board = require(Build.Board)
 local Hub = require(Build.Hub)
 local Lab = require(Build.Lab)
 local Planet = require(Build.Planet)
@@ -27,6 +28,7 @@ local ROWS = {
 	{ z = 84, height = 0 },
 }
 local PLAZA_CENTRE = Vector3.new(0, 0, -28)
+local BOARD = CFrame.new(0, 0, 138) -- other end of the avenue, looks at the gun trader
 
 local BLACK_SKY = "rbxasset://textures/blackBkg_square.png"
 local LAB_COLORS = {
@@ -45,6 +47,7 @@ World.LANDING = LANDING
 World.PLANET_ORIGIN = PLANET_ORIGIN
 World.WILD_RADIUS = PlanetMap.RADIUS - 25 -- creatures stay clear of the rock rim
 World.shop = (nil :: any) :: Plaza.Shop -- set in init()
+World.board = (nil :: any) :: Board.Board -- set in init()
 World.labs = {} :: { Lab }
 World.creatureFolder = Instance.new("Folder")
 
@@ -103,6 +106,7 @@ function World.init()
 
 	Hub.build(root)
 	World.shop = Plaza.build(root, PLAZA_CENTRE)
+	World.board = Board.build(root, BOARD, Config.LEADERBOARD_SIZE)
 	for index = 1, Config.LAB_COUNT do
 		table.insert(World.labs, buildLab(root, index))
 	end
