@@ -10,7 +10,23 @@ local Types = require(Shared.Types)
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local BLACK = Color3.new(0, 0, 0)
 
+-- Part that moves relative to the body. `pivot` is the joint, `rest` the part, both seen from the core.
+export type Limb = { weld: Weld, motion: string, pivot: CFrame, rest: CFrame }
+
 local CreatureModel = {}
+
+-- Joint of parts that do not name one: legs hang from their top, crawling legs start at the inner end.
+local function defaultJoint(motion: string, size: Vector3, offset: Vector3): Vector3
+	if motion == "legA" or motion == "legB" or motion == "ear" then
+		local half = if motion == "ear" then -size.Y / 2 else size.Y / 2
+		return offset + Vector3.new(0, half, 0)
+	elseif motion == "crawlA" or motion == "crawlB" then
+		return offset - Vector3.new(math.sign(offset.X) * size.X / 2, 0, 0)
+	elseif motion == "tail" then
+		return offset - Vector3.new(0, 0, size.Z / 2)
+	end
+	return Vector3.new(0, offset.Y * 0.5, -1.5) -- head: nods around the neck
+end
 
 local function createPart(shape: string): BasePart
 	if shape == "Wedge" then
@@ -56,7 +72,11 @@ local function addGlow(core: BasePart, size: Vector3, color: Color3)
 	sparkles.Parent = core
 end
 
-function CreatureModel.build(def: Types.CreatureDef, scale: number, traitColor: Color3?): Model
+function CreatureModel.build(
+	def: Types.CreatureDef,
+	scale: number,
+	traitColor: Color3?
+): (Model, { Limb })
 	local model = Instance.new("Model")
 	model.Name = def.id
 
@@ -78,6 +98,8 @@ function CreatureModel.build(def: Types.CreatureDef, scale: number, traitColor: 
 	local main = if traitColor then def.main:Lerp(traitColor, 0.2) else def.main
 	local dark = def.main:Lerp(BLACK, 0.55)
 
+	local limbs: { Limb } = {}
+	local material = def.material or Enum.Material.SmoothPlastic
 	for _, entry in def.body do
 		local shape = entry[1] :: string
 		local size = entry[2] :: Vector3
@@ -89,7 +111,7 @@ function CreatureModel.build(def: Types.CreatureDef, scale: number, traitColor: 
 		part.Name = slot
 		part.Size = size * scale
 		part.Color = if slot == "accent" then accent elseif slot == "dark" then dark else main
-		part.Material = if slot == "accent" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		part.Material = if slot == "accent" then Enum.Material.Neon else material
 		part.Anchored = false
 		part.Massless = true
 		part.CanCollide = false
@@ -106,12 +128,24 @@ function CreatureModel.build(def: Types.CreatureDef, scale: number, traitColor: 
 		weld.Part1 = part
 		weld.C0 = relative
 		weld.Parent = part
+
+		local motion = entry[6] :: string?
+		if motion then
+			local joint = (entry[7] or defaultJoint(motion, size, offset)) :: Vector3
+			local pivot = CFrame.new(joint * scale)
+			table.insert(limbs, {
+				weld = weld,
+				motion = motion,
+				pivot = pivot,
+				rest = pivot:Inverse() * relative,
+			})
+		end
 	end
 
 	if traitColor then
 		addGlow(core, core.Size, traitColor)
 	end
-	return model
+	return model, limbs
 end
 
 return CreatureModel

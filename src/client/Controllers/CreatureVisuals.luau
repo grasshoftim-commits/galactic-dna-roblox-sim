@@ -18,6 +18,7 @@ local FOLLOW_RATE = 14 -- higher = tighter to the hitbox, lower = smoother
 local SNAP_DISTANCE = 25
 local FAR_DISTANCE = 170 -- beyond this a creature only updates a few times per second
 local FAR_INTERVAL = 0.25
+local LIMB_DISTANCE = 110 -- beyond this legs and wings stand still
 local WILD_LABEL_DISTANCE = 130
 local PEN_LABEL_DISTANCE = 60
 
@@ -36,6 +37,7 @@ type Visual = {
 	def: Types.CreatureDef?,
 	model: Model?,
 	core: BasePart?,
+	limbs: { CreatureModel.Limb },
 	label: TextLabel?,
 	header: string,
 	baseColors: { [BasePart]: Color3 },
@@ -81,6 +83,7 @@ local function clearModel(visual: Visual)
 	visual.def = nil
 	visual.model = nil
 	visual.core = nil
+	visual.limbs = {}
 	visual.label = nil
 end
 
@@ -124,7 +127,7 @@ local function buildModel(visual: Visual)
 
 	local trait = if visual.trait then MutationLogic.traitInfo(visual.trait) else nil
 	local scale = if trait then trait.scale else 1
-	local model = CreatureModel.build(def, scale, if trait then trait.color else nil)
+	local model, limbs = CreatureModel.build(def, scale, if trait then trait.color else nil)
 	local core = model.PrimaryPart :: BasePart
 	local extents = model:GetExtentsSize()
 
@@ -137,6 +140,7 @@ local function buildModel(visual: Visual)
 	visual.def = def
 	visual.model = model
 	visual.core = core
+	visual.limbs = limbs
 	visual.halfHeight = def.size.Y * scale / 2
 	visual.halfWidth = extents.X / 2
 	visual.header = string.format(
@@ -356,6 +360,33 @@ local function pose(visual: Visual, motion: string, dt: number, time: number): (
 	return offset, height
 end
 
+-- Legs, wings, tail, ears and head. The phase is the one of the body, so steps and bobbing match.
+local function moveLimbs(visual: Visual, motion: string, time: number)
+	local t = time + visual.seed
+	local moving = math.clamp(visual.speed / 4, 0, 1)
+	local awake = 1 - visual.tip
+	local swing = math.sin(visual.phase) * moving * awake
+	local flap = if motion == "Float" then math.sin(visual.phase * 2.5) * awake else 0
+	local angles: { [string]: CFrame } = {
+		legA = CFrame.Angles(swing * 0.6, 0, 0),
+		legB = CFrame.Angles(-swing * 0.6, 0, 0),
+		crawlA = CFrame.Angles(0, swing * 0.45, math.abs(swing) * 0.15),
+		crawlB = CFrame.Angles(0, -swing * 0.45, math.abs(swing) * 0.15),
+		wingL = CFrame.Angles(0, 0, -flap * 0.5 - 0.05),
+		wingR = CFrame.Angles(0, 0, flap * 0.5 + 0.05),
+		tail = CFrame.Angles(
+			math.sin(t * 1.7) * 0.12,
+			math.sin(t * (2.5 + 5 * moving)) * 0.3 * awake,
+			0
+		),
+		ear = CFrame.Angles((0.12 + 0.45 * moving) * awake + math.sin(t * 3.1) * 0.05, 0, 0),
+		head = CFrame.Angles(math.sin(t * 1.4) * 0.05 * awake, math.sin(t * 0.7) * 0.14 * awake, 0),
+	}
+	for _, limb in visual.limbs do
+		limb.weld.C0 = limb.pivot * angles[limb.motion] * limb.rest
+	end
+end
+
 local function animate(visual: Visual, frameTime: number, time: number, cameraPosition: Vector3)
 	local core, def = visual.core, visual.def
 	if not core or not def then
@@ -364,7 +395,8 @@ local function animate(visual: Visual, frameTime: number, time: number, cameraPo
 	local hitbox = visual.hitbox
 
 	visual.elapsed += frameTime
-	local far = (hitbox.Position - cameraPosition).Magnitude > FAR_DISTANCE
+	local cameraDistance = (hitbox.Position - cameraPosition).Magnitude
+	local far = cameraDistance > FAR_DISTANCE
 	if far and visual.ground and visual.elapsed < FAR_INTERVAL then
 		return
 	end
@@ -384,6 +416,9 @@ local function animate(visual: Visual, frameTime: number, time: number, cameraPo
 
 	local offset, height = pose(visual, def.motion, dt, time)
 	core.CFrame = ground * offset
+	if cameraDistance < LIMB_DISTANCE then
+		moveLimbs(visual, def.motion, time)
+	end
 
 	if visual.stars then
 		visual.stars.CFrame = CFrame.new(ground.Position + Vector3.new(0, height * 2 + 0.6, 0))
@@ -409,6 +444,7 @@ local function onAdded(instance: Instance)
 		def = nil,
 		model = nil,
 		core = nil,
+		limbs = {},
 		label = nil,
 		header = "",
 		baseColors = {},

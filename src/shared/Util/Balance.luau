@@ -4,6 +4,7 @@
 local Shared = script.Parent.Parent
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
+local Guns = require(Shared.Guns)
 local MutationLogic = require(script.Parent.MutationLogic)
 
 local Balance = {}
@@ -14,15 +15,14 @@ function Balance.income(creatureId: string, quality: number, trait: string): num
 	return math.floor(Creatures.get(creatureId).income * quality * multiplier * 10 + 0.5) / 10
 end
 
-function Balance.stunCost(level: number): number?
-	if level >= Config.STUN_MAX_LEVEL then
-		return nil
-	end
-	return math.floor(Config.STUN_BASE_COST * Config.STUN_COST_GROWTH ^ level)
+function Balance.stunSeconds(creatureId: string, gunId: string): number
+	return Creatures.get(creatureId).stunSeconds * Guns.get(gunId).power
 end
 
-function Balance.stunSeconds(creatureId: string, level: number): number
-	return Creatures.get(creatureId).stunSeconds * (1 + Config.STUN_BONUS_PER_LEVEL * level)
+-- Quick gains at first, then flatter and flatter, so the character always stays controllable.
+function Balance.walkSpeed(speed: number): number
+	local bonus = Config.WALK_SPEED_MAX - Config.WALK_SPEED
+	return Config.WALK_SPEED + bonus * speed / (speed + Config.SPEED_HALFWAY)
 end
 
 -- Can a player who shoots from `range`, grabs the DNA and runs straight home make it?

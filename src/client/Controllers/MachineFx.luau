@@ -37,7 +37,7 @@ local MachineFx = {}
 
 local machines: { [BasePart]: Machine } = {}
 local prompts: { [ProximityPrompt]: RBXScriptConnection } = {}
-local flying = false
+local busy = false -- flying or training
 
 local function effectPart(name: string, size: Vector3, color: Color3): Part
 	local part = Instance.new("Part")
@@ -201,8 +201,8 @@ local function onMachineRemoved(instance: Instance)
 end
 
 local function updatePrompt(prompt: ProximityPrompt)
-	-- Also hidden in flight: the traveller sits right inside the rocket's own prompt.
-	prompt.Enabled = not flying and prompt:GetAttribute("OwnerUserId") == localPlayer.UserId
+	-- Also hidden in flight and on the treadmill, where the player stands right inside the prompt.
+	prompt.Enabled = not busy and prompt:GetAttribute("OwnerUserId") == localPlayer.UserId
 end
 
 local function onPromptAdded(instance: Instance)
@@ -240,9 +240,9 @@ function MachineFx.start()
 	observeTag(Contract.TAG_PROMPT, onPromptAdded, onPromptRemoved)
 
 	ClientState.observe(function(snapshot)
-		local nowFlying = snapshot.location == "Flying"
-		if nowFlying ~= flying then
-			flying = nowFlying
+		local nowBusy = snapshot.location == "Flying" or snapshot.trainingSince ~= nil
+		if nowBusy ~= busy then
+			busy = nowBusy
 			for prompt in prompts do
 				updatePrompt(prompt)
 			end

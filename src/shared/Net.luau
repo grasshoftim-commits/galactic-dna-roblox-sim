@@ -14,7 +14,10 @@ export type RemoteName =
 	| "Shoot"
 	| "Mutate"
 	| "ReleaseCreature"
-	| "UpgradeStun"
+	| "SelectGun"
+	| "Teleport"
+	| "TrainPress"
+	| "TrainStop"
 	| "Cheat"
 
 local NAMES: { RemoteName } = {
@@ -28,7 +31,10 @@ local NAMES: { RemoteName } = {
 	"Shoot",
 	"Mutate",
 	"ReleaseCreature",
-	"UpgradeStun",
+	"SelectGun",
+	"Teleport",
+	"TrainPress",
+	"TrainStop",
 	"Cheat",
 }
 

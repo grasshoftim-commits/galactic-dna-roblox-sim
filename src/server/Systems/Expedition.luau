@@ -9,9 +9,12 @@ local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local GunModel = require(ReplicatedStorage.Shared.GunModel)
+local Guns = require(ReplicatedStorage.Shared.Guns)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
 local Plots = require(script.Parent.Plots)
+local Training = require(script.Parent.Training)
 local Wildlife = require(script.Parent.Wildlife)
 local World = require(script.Parent.World)
 
@@ -49,21 +52,15 @@ local function removeGun(player: Player)
 	end
 end
 
-local function giveGun(player: Player, character: Model)
+local function giveGun(player: Player, character: Model, gunId: string)
 	removeGun(player)
 	local tool = Instance.new("Tool")
 	tool.Name = Contract.TOOL_NAME
 	tool.ToolTip = "Betäubungsgewehr"
 	tool.CanBeDropped = false
-	tool.GripPos = Vector3.new(0, -0.3, 0.6)
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.5, 0.8, 2.8)
-	handle.Color = Color3.fromRGB(70, 225, 255)
-	handle.Material = Enum.Material.Neon
-	handle.CanCollide = false
-	handle.Massless = true
-	handle.Parent = tool
+	for _, piece in GunModel.build(Guns.get(gunId)):GetChildren() do
+		piece.Parent = tool
+	end
 
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	tool.Parent = player:FindFirstChildOfClass("Backpack")
@@ -92,6 +89,7 @@ local function sendHome(player: Player)
 	if not profile or not lab then
 		return
 	end
+	Training.stop(player)
 	dropDna(player, profile)
 	profile.location = "Lab"
 	removeGun(player)
@@ -135,6 +133,8 @@ local function fly(player: Player, toPlanet: boolean)
 		return
 	end
 
+	Training.stop(player)
+
 	-- Reaching the rocket secures the DNA, even if the zone check has not run yet.
 	if profile.carrying then
 		secure(player, profile, profile.carrying)
@@ -167,7 +167,7 @@ local function fly(player: Player, toPlanet: boolean)
 	character:PivotTo(CFrame.new(destination + PAD_EXIT))
 	root.Anchored = false
 	if toPlanet then
-		giveGun(player, character)
+		giveGun(player, character, profile.gun)
 	end
 	PlayerState.push(player)
 end
@@ -211,9 +211,10 @@ local function onShoot(player: Player, target: unknown)
 	if not character:FindFirstChild(Contract.TOOL_NAME) then
 		return
 	end
+	local gun = Guns.get(profile.gun)
 	local time = os.clock()
 	-- Slightly lenient so latency jitter never eats a legitimate shot.
-	if time - (lastShot[player] or 0) < Config.GUN_COOLDOWN * 0.9 then
+	if time - (lastShot[player] or 0) < gun.cooldown * 0.9 then
 		return
 	end
 
@@ -236,20 +237,20 @@ local function onShoot(player: Player, target: unknown)
 	end
 	params.FilterDescendantsInstances = characters
 
-	local wild, distance = Wildlife.hitTest(from, direction, Config.GUN_RANGE)
+	local wild, distance = Wildlife.hitTest(from, direction, gun.range)
 	local wall = Workspace:Raycast(from, direction * distance, params)
 	local hit = false
 	local impact = from + direction * distance
 	if
 		wild and (not wall or wall.Distance > distance - math.max(wild.def.size.X, wild.def.size.Z))
 	then
-		local seconds = Balance.stunSeconds(wild.def.id, profile.stunLevel)
+		local seconds = Balance.stunSeconds(wild.def.id, profile.gun)
 		hit = Wildlife.stun(wild, player, seconds)
 		impact = wild.root.Position
 	elseif wall then
 		impact = wall.Position
 	end
-	Net.event("Shot"):FireAllClients(from, impact, hit)
+	Net.event("Shot"):FireAllClients(from, impact, hit, profile.gun)
 end
 
 function Expedition.start()

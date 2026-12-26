@@ -9,6 +9,7 @@ local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
 local Plots = require(script.Parent.Plots)
+local Training = require(script.Parent.Training)
 
 local Cheats = {}
 
@@ -23,6 +24,9 @@ function Cheats.start()
 		end
 		if command == "Money" then
 			profile.money += 1000
+		elseif command == "Speed" then
+			profile.speed += 1000
+			Training.applySpeed(player)
 		elseif command == "Dna" then
 			-- One sample of every spawnable creature, as far as the shelf has room.
 			for _, def in Creatures.LIST do

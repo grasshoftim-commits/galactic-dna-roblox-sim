@@ -1,5 +1,5 @@
 --!strict
--- Mutation, creature and upgrade menus plus the mutation result popup.
+-- Mutation, creature and gun shop menus plus the mutation result popup.
 -- Everything here is a request or a preview; the server decides.
 
 local Players = game:GetService("Players")
@@ -12,6 +12,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Util.Balance)
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
+local GunModel = require(Shared.GunModel)
+local Guns = require(Shared.Guns)
 local MutationLogic = require(Shared.Util.MutationLogic)
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
@@ -20,8 +22,9 @@ local ClientState = require(script.Parent.Parent.ClientState)
 local Ui = require(script.Parent.Parent.Ui)
 
 type Snapshot = Types.Snapshot
-type MenuName = "Mutation" | "Creatures" | "Upgrade"
-type Menu = { frame: Frame, tab: UIStroke, refresh: (Snapshot) -> (), onClose: (() -> ())? }
+type MenuName = "Mutation" | "Creatures" | "Shop"
+-- The shop has no tab: it only opens at the trader.
+type Menu = { frame: Frame, tab: UIStroke?, refresh: (Snapshot) -> (), onClose: (() -> ())? }
 type SampleRow = { button: TextButton, stroke: UIStroke, mark: TextLabel }
 type OddsRow = { frame: Frame, fill: Frame, percent: TextLabel }
 type CreatureRow = {
@@ -58,8 +61,10 @@ local function closeMenu()
 	openName = nil
 	local menu = menus[name]
 	menu.frame.Visible = false
-	menu.tab.Color = Color3.new(1, 1, 1)
-	menu.tab.Transparency = 0.65
+	if menu.tab then
+		menu.tab.Color = Color3.new(1, 1, 1)
+		menu.tab.Transparency = 0.65
+	end
 	if menu.onClose then
 		menu.onClose()
 	end
@@ -76,8 +81,10 @@ local function openMenu(name: MenuName)
 	if snapshot then
 		menu.refresh(snapshot)
 	end
-	menu.tab.Color = COLORS.gold
-	menu.tab.Transparency = 0
+	if menu.tab then
+		menu.tab.Color = COLORS.gold
+		menu.tab.Transparency = 0
+	end
 	menu.frame.Visible = true
 	Ui.popIn(menu.frame, 0.85)
 end
@@ -587,104 +594,103 @@ local function buildCreatures(tab: UIStroke): Menu
 end
 
 ---------------------------------------------------------------------------
--- Upgrade
+-- Gun shop
 
-local function buildUpgrade(tab: UIStroke): Menu
-	local frame, content = buildPanel("Upgrade", COLORS.gold)
+local function gunPicture(gun: Types.GunDef, parent: Instance)
+	local viewport = Ui.new("ViewportFrame", {
+		Ambient = Color3.fromRGB(170, 175, 200),
+		BackgroundColor3 = COLORS.background,
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(-1, -1, 0.4),
+		Position = UDim2.fromOffset(8, 8),
+		Size = UDim2.new(0.26, 0, 1, -16),
+		Parent = parent,
+	}, { Ui.corner(8), Ui.stroke(gun.glow, 1.5, 0.3) })
+	local model = GunModel.build(gun)
+	GunModel.anchor(model)
+	model.Parent = viewport
 
-	Ui.label("Betäubungsgewehr", 22, {
-		Size = UDim2.fromScale(1, 0.13),
-		TextXAlignment = CENTER,
+	-- Seen from the side, slightly from the front and above.
+	local middle = Vector3.new(0, 0.55, (0.05 - gun.length) / 2)
+	local distance = (gun.length + 2.4) / 1.2
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 40
+	camera.CFrame = CFrame.lookAt(middle + Vector3.new(0.9, 0.3, -0.35).Unit * distance, middle)
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+end
+
+local function buildShop(): Menu
+	local frame, content = buildPanel("Waffenhändler", COLORS.gold)
+	local moneyLabel = Ui.label("", 16, {
+		Size = UDim2.new(1, 0, 0, 20),
+		TextColor3 = COLORS.gold,
 		Parent = content,
 	})
-	local levelLabel = Ui.label("", 16, {
-		Position = UDim2.fromScale(0, 0.13),
-		Size = UDim2.fromScale(1, 0.1),
-		TextColor3 = COLORS.muted,
-		TextXAlignment = CENTER,
+	local list = Ui.list({
+		Position = UDim2.fromOffset(0, 26),
+		Size = UDim2.new(1, 0, 1, -26),
 		Parent = content,
 	})
 
-	local function buildBonus(title: string, x: number, color: Color3): TextLabel
-		local box = Ui.new("Frame", {
-			BackgroundColor3 = COLORS.surface,
-			Position = UDim2.fromScale(x, 0.26),
-			Size = UDim2.fromScale(0.47, 0.34),
-			Parent = content,
-		}, { Ui.corner(12), Ui.stroke(color, 2, 0.3) })
-		Ui.label(title, 15, {
-			Position = UDim2.fromScale(0.05, 0.08),
-			Size = UDim2.fromScale(0.9, 0.3),
-			TextColor3 = COLORS.muted,
-			TextXAlignment = CENTER,
-			Parent = box,
-		})
-		return Ui.label("", 32, {
-			Position = UDim2.fromScale(0.05, 0.4),
-			Size = UDim2.fromScale(0.9, 0.5),
-			TextColor3 = color,
-			TextXAlignment = CENTER,
-			Parent = box,
-		})
-	end
-	local currentLabel = buildBonus("Betäubungsdauer jetzt", 0.01, COLORS.cyan)
-	local nextLabel = buildBonus("Nächste Stufe", 0.52, COLORS.green)
-
-	local reasonLabel = Ui.label("", 17, {
-		Position = UDim2.fromScale(0, 0.62),
-		Size = UDim2.fromScale(1, 0.12),
-		TextXAlignment = CENTER,
-		Parent = content,
-	})
+	local buttons: { [string]: TextButton } = {}
 	local pendingUntil = 0
-	local shownLevel = -1
-	local button = Ui.button("", COLORS.green, {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.fromScale(0.5, 1),
-		Size = UDim2.new(0.8, 0, 0, 50),
-		Parent = content,
-	}, function()
-		-- One purchase per answer, so a double tap never buys a level at an unseen price.
-		if os.clock() < pendingUntil then
-			return
+	local shownGun: string? = nil
+	for order, gun in Guns.LIST do
+		local row = Ui.new("Frame", {
+			BackgroundColor3 = COLORS.surface,
+			LayoutOrder = order,
+			Size = UDim2.new(1, 0, 0, 84),
+			Parent = list,
+		}, { Ui.corner(10), Ui.stroke(gun.glow, 1.5, 0.5) })
+		gunPicture(gun, row)
+		local function line(text: string, y: number, height: number, size: number, color: Color3)
+			Ui.label(text, size, {
+				Position = UDim2.new(0.26, 20, 0, y),
+				Size = UDim2.new(0.44, -20, 0, height),
+				TextColor3 = color,
+				Parent = row,
+			})
 		end
-		pendingUntil = os.clock() + REQUEST_TIMEOUT
-		Net.event("UpgradeStun"):FireServer()
-	end)
+		line(gun.name, 7, 23, 19, gun.glow)
+		line(`Betäubung +{Ui.percent(gun.power - 1)}`, 31, 15, 14, COLORS.text)
+		line(`Reichweite {gun.range}`, 46, 15, 14, COLORS.muted)
+		line(`Lädt in {Ui.income(gun.cooldown)} s nach`, 61, 15, 14, COLORS.muted)
 
-	local function bonus(level: number): string
-		return `+{Ui.percent(level * Config.STUN_BONUS_PER_LEVEL)}`
+		buttons[gun.id] = Ui.button("", COLORS.green, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -8, 0.5, 0),
+			Size = UDim2.new(0.3, -12, 0, 50),
+			Parent = row,
+		}, function()
+			-- One request per answer, so a double tap cannot buy twice.
+			if os.clock() >= pendingUntil then
+				pendingUntil = os.clock() + REQUEST_TIMEOUT
+				Net.event("SelectGun"):FireServer(gun.id)
+			end
+		end)
 	end
 
 	local function refresh(snapshot: Snapshot)
-		local level = snapshot.stunLevel
-		if level ~= shownLevel then
-			shownLevel = level
+		if snapshot.gun ~= shownGun then
+			shownGun = snapshot.gun
 			pendingUntil = 0
 		end
-		local cost = Balance.stunCost(level)
-		levelLabel.Text = `Stufe {level} von {Config.STUN_MAX_LEVEL}`
-		currentLabel.Text = bonus(level)
-		if not cost then
-			nextLabel.Text = "MAX"
-			reasonLabel.Text = "Höchste Stufe erreicht!"
-			reasonLabel.TextColor3 = COLORS.gold
-			Ui.setButton(button, false, "Voll ausgebaut", COLORS.green)
-			return
+		moneyLabel.Text = `Dein Geld: {Ui.money(snapshot.money)} $`
+		for _, gun in Guns.LIST do
+			local button = buttons[gun.id]
+			if gun.id == snapshot.gun then
+				Ui.setButton(button, false, "Ausgerüstet", COLORS.green)
+			elseif table.find(snapshot.guns, gun.id) then
+				Ui.setButton(button, true, "Ausrüsten", COLORS.cyan:Lerp(COLORS.dark, 0.4))
+			else
+				local enough = snapshot.money >= gun.cost
+				Ui.setButton(button, enough, `Kaufen: {Ui.money(gun.cost)} $`, COLORS.green)
+			end
 		end
-		nextLabel.Text = bonus(level + 1)
-		local missing = cost - snapshot.money
-		if missing > 0 then
-			reasonLabel.Text = `Dir fehlen noch {Ui.money(math.ceil(missing))} $`
-			reasonLabel.TextColor3 = COLORS.gold
-		else
-			reasonLabel.Text = "Kreaturen bleiben länger betäubt."
-			reasonLabel.TextColor3 = COLORS.text
-		end
-		Ui.setButton(button, missing <= 0, `Verbessern für {Ui.money(cost)} $`, COLORS.green)
 	end
 
-	return { frame = frame, tab = tab, refresh = refresh }
+	return { frame = frame, refresh = refresh }
 end
 
 ---------------------------------------------------------------------------
@@ -699,15 +705,6 @@ local function dot(x: number, y: number, size: number, color: Color3): Frame
 	}, { Ui.round() })
 end
 
-local function bar(x: number, height: number): Frame
-	return Ui.new("Frame", {
-		AnchorPoint = Vector2.new(0, 1),
-		BackgroundColor3 = COLORS.gold,
-		Position = UDim2.fromScale(x, 1),
-		Size = UDim2.fromScale(0.24, height),
-	}, { Ui.corner(2) })
-end
-
 -- Returns the outline, which lights up while the menu is open.
 local function buildMenuButton(
 	column: Frame,
@@ -719,7 +716,7 @@ local function buildMenuButton(
 	local button = Ui.button("", COLORS.raised, {
 		Name = text,
 		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 1 / 3, -6),
+		Size = UDim2.new(1, 0, 0.5, -4),
 		Parent = column,
 	}, function()
 		if openName == name then
@@ -750,10 +747,10 @@ local function buildMenuButtons(gui: ScreenGui): { [MenuName]: UIStroke }
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 1,
 		Position = UDim2.new(1, -10, 0.4, 0),
-		Size = UDim2.fromScale(0.16, 0.46),
+		Size = UDim2.fromScale(0.16, 0.3),
 		Parent = gui,
 	}, {
-		Ui.sizeLimit(Vector2.new(112, 126), Vector2.new(170, 200)),
+		Ui.sizeLimit(Vector2.new(112, 84), Vector2.new(170, 132)),
 		Ui.new("UIListLayout", {
 			Padding = UDim.new(0, 8),
 			SortOrder = Enum.SortOrder.LayoutOrder,
@@ -768,11 +765,6 @@ local function buildMenuButtons(gui: ScreenGui): { [MenuName]: UIStroke }
 			dot(0.5, 0.5, 1, COLORS.green),
 			dot(0.32, 0.42, 0.2, COLORS.dark),
 			dot(0.68, 0.42, 0.2, COLORS.dark),
-		}),
-		Upgrade = buildMenuButton(column, 3, "Upgrade", "Upgrade", {
-			bar(0.04, 0.4),
-			bar(0.38, 0.7),
-			bar(0.72, 1),
 		}),
 	}
 end
@@ -945,13 +937,20 @@ function Menus.init()
 	local tabs = buildMenuButtons(buttonGui)
 	menus.Mutation = buildMutation(tabs.Mutation)
 	menus.Creatures = buildCreatures(tabs.Creatures)
-	menus.Upgrade = buildUpgrade(tabs.Upgrade)
+	menus.Shop = buildShop()
 end
 
 function Menus.start()
 	ClientState.observe(function(snapshot, previous)
 		-- Running for your life: get the menu out of the way.
 		if snapshot.carrying and previous and not previous.carrying then
+			closeMenu()
+		end
+		-- Walked or teleported away from the trader, or started running on the treadmill.
+		if
+			(openName == "Shop" and not ClientState.nearTrader())
+			or (snapshot.trainingSince and previous and not previous.trainingSince)
+		then
 			closeMenu()
 		end
 		if openName then
@@ -963,7 +962,7 @@ function Menus.start()
 
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		local menu = prompt:GetAttribute("Menu")
-		if menu ~= "Mutation" and menu ~= "Upgrade" then
+		if menu ~= "Mutation" and menu ~= "Shop" then
 			return
 		end
 		local owner = prompt:GetAttribute("OwnerUserId")

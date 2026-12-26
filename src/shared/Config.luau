@@ -36,17 +36,22 @@ return table.freeze({
 	DNA_CAPACITY = 12,
 
 	-- Movement
-	WALK_SPEED = 18,
-	FLIGHT_SECONDS = 3.5,
+	WALK_SPEED = 18, -- without any training
+	WALK_SPEED_MAX = 48, -- never quite reached
+	SPEED_HALFWAY = 4000, -- training value that gives half of the possible bonus
+	SPEED_START = 10,
+	FLIGHT_SECONDS = 5.5,
+	IGNITION_SECONDS = 1.6, -- part of the flight: engines burn, rocket still on the pad
+
+	-- Treadmill
+	TRAIN_PER_SECOND = 1, -- just by running
+	TRAIN_HIT_BONUS = 6, -- for a press inside the green target
+	TRAIN_SWEEP_SECONDS = 1.3,
+	TRAIN_TARGET_WIDTH = 0.2,
 
 	-- Stun gun
-	GUN_RANGE = 70,
-	GUN_COOLDOWN = 1,
 	GUN_AIM_ASSIST = 2.5, -- extra studs around a creature that still count as a hit
-	STUN_MAX_LEVEL = 10,
-	STUN_BONUS_PER_LEVEL = 0.1, -- +10 % stun time per level
-	STUN_BASE_COST = 60,
-	STUN_COST_GROWTH = 2,
+	SHOP_RANGE = 30, -- how close to the trader you must be to buy
 
 	-- Stealing DNA
 	PICKUP_RANGE = 14,
@@ -55,10 +60,12 @@ return table.freeze({
 	SECURE_RANGE = 14, -- distance to your rocket at which DNA counts as safe
 
 	-- Creatures on the planet
-	MAX_WILD_CREATURES = 16,
-	RESPAWN_SECONDS = 5,
+	MAX_WILD_CREATURES = 22,
+	RESPAWN_SECONDS = 4,
 	WANDER_SPEED = 5,
-	WANDER_RADIUS = 14,
+	WANDER_RADIUS = 12,
+	SPAWN_HALF_ANGLE = 80, -- degrees; the fan in front of the landing zone
+	SPAWN_SPACING = 34, -- wanted distance between two creatures
 
 	-- Mutation
 	MUTATION_SECONDS = 4,

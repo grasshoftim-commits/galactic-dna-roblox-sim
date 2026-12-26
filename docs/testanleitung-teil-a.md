@@ -1,18 +1,18 @@
 # Testanleitung Teil A: der Spielkreislauf
 
-Dauer: etwa 10 Minuten.
+Dauer: etwa 15 Minuten.
 
 ## Starten
 
 1. `rojo build --output game.rbxl` ausführen und `game.rbxl` in Roblox Studio öffnen.
 2. Auf **Play** (F5) klicken.
-3. Im Fenster **Output** muss `[SelfTest] 7 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
+3. Im Fenster **Output** muss `[SelfTest] 9 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
 
 ## Durchspielen
 
 | Schritt | Was du tust | Was passieren soll |
 | --- | --- | --- |
-| 1 | Zur Rakete laufen, **E** drücken | Rakete hebt ab, du landest auf dem Magma-Planeten und hältst das Betäubungsgewehr |
+| 1 | Zur Rakete laufen, **E** drücken | Triebwerke zünden mit viel Feuer und Rauch, dann hebt die Rakete ab. Du landest auf dem Magma-Planeten und hältst das Betäubungsgewehr |
 | 2 | Auf eine Kreatur klicken (Reichweite 70) | Sie kippt um, darüber läuft ein Countdown |
 | 3 | Hingehen, **E** halten | Rotes Banner „UNGESICHERTE DNA“ |
 | 4 | Zur Rakete zurücklaufen | Meldung „DNA ist gesichert!“ |
@@ -20,10 +20,12 @@ Dauer: etwa 10 Minuten.
 | 6 | Zwei Proben sammeln, an der Rakete **E** drücken | Rückflug ins Labor (die Rakete muss im Bild sein) |
 | 7 | **Mutation** öffnen, zwei Proben wählen, **MUTIEREN** | Nach 4 Sekunden erscheint eine neue Kreatur und steht im Gehege |
 | 8 | Kurz warten | Das Geld steigt jede Sekunde |
-| 9 | **Upgrade** öffnen und kaufen | Kreaturen bleiben 10 % länger betäubt |
+| 9 | Oben in der Mitte auf **Zum Waffenhändler** tippen, dort **E** drücken, ein Gewehr kaufen | Du stehst vor Zorp, das neue Gewehr ist ausgerüstet und betäubt länger |
 | 10 | **Kreaturen** öffnen, zweimal **Freilassen** | Das Gehege ist wieder frei |
+| 11 | Im Labor auf das Laufband, **E**, dann im grünen Feld die **Leertaste** drücken | Das Tempo über dem Geld steigt, bei einem Treffer um 6 extra |
+| 12 | Loslaufen oder **Absteigen** | Du verlässt das Laufband und läufst etwas schneller |
 
-Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld und DNA oder leert die Gehege.
+Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA und Tempo oder leert die Gehege.
 
 ## Zu zweit testen
 
@@ -33,7 +35,7 @@ Labor, beide sehen dieselben Kreaturen, und wer zuerst betäubt, hat 3 Sekunden 
 ## Rückmeldung
 
 - Ist die Flucht zu leicht oder zu schwer? Bei welcher Kreatur?
-- Dauert es zu lange bis zum ersten Upgrade?
+- Dauert es zu lange bis zum ersten neuen Gewehr?
 - Was war unklar, ohne dass es jemand erklärt hat?
 
 Der Fortschritt wird noch nicht gespeichert.

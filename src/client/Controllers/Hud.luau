@@ -6,9 +6,9 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Balance = require(Shared.Util.Balance)
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
+local Guns = require(Shared.Guns)
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 
@@ -37,7 +37,9 @@ local TOAST_COLORS: { [string]: Color3 } = {
 
 local Hud = {}
 
+local speedLabel: TextLabel
 local moneyLabel: TextLabel
+local teleportButton: TextButton
 local incomeLabel: TextLabel
 local locationLabel: TextLabel
 local hintLabel: TextLabel
@@ -73,15 +75,50 @@ local function nextStep(snapshot: Snapshot): string
 		end
 		return "Öffne das Mutationsmenü und kombiniere zwei DNA-Proben."
 	end
-	local cost = Balance.stunCost(snapshot.stunLevel)
-	if cost and snapshot.money >= cost then
-		return "Du kannst dein Betäubungsgewehr verbessern!"
+	for _, gun in Guns.LIST do
+		if not table.find(snapshot.guns, gun.id) then
+			if snapshot.money >= gun.cost then
+				return `Du kannst dir beim Waffenhändler etwas Neues leisten: {gun.name}!`
+			end
+			break
+		end
 	end
 	return "Steig in deine Rakete und flieg zum Magma-Planeten."
 end
 
+-- Turns the camera on arrival: towards the trader, or into the lab.
+local function teleport(target: "Shop" | "Lab")
+	Net.event("Teleport"):FireServer(target)
+	local deadline = os.clock() + 2
+	repeat
+		task.wait()
+	until ClientState.nearTrader() == (target == "Shop") or os.clock() > deadline
+	local camera = Workspace.CurrentCamera
+	if camera then
+		local position = camera.CFrame.Position
+		local ahead = Vector3.new(0, -0.3, if target == "Shop" then -1 else 1)
+		camera.CFrame = CFrame.lookAt(position, position + ahead)
+	end
+end
+
+local function updateTeleport()
+	local snapshot = ClientState.get()
+	local visible = snapshot ~= nil and snapshot.location == "Lab"
+	teleportButton.Visible = visible
+	if visible then
+		teleportButton.Text = if ClientState.nearTrader()
+			then "Zurück ins Labor"
+			else "Zum Waffenhändler"
+	end
+end
+
 local function render(snapshot: Snapshot, previous: Snapshot?)
+	speedLabel.Text = Ui.money(snapshot.speed)
+	if previous and snapshot.speed - previous.speed >= Config.TRAIN_HIT_BONUS then
+		Ui.popIn(speedLabel, 1.3)
+	end
 	moneyLabel.Text = Ui.money(snapshot.money)
+	updateTeleport()
 	incomeLabel.Text = `+{Ui.income(snapshot.income)} pro Sekunde`
 	locationLabel.Text = LOCATION_NAMES[snapshot.location] or ""
 
@@ -149,8 +186,42 @@ local function buildMoney(gui: ScreenGui)
 		Size = UDim2.fromScale(0.22, 0.12),
 		Parent = gui,
 	}, COLORS.cyan)
-	Ui.pinLeft(panel, 8)
+	Ui.pinLeft(panel, 58)
 	Ui.sizeLimit(Vector2.new(150, 50), Vector2.new(250, 72)).Parent = panel
+
+	-- Speed sits right above the money.
+	local speedPanel = Ui.panel({
+		Name = "Speed",
+		Size = UDim2.new(0.22, 0, 0, 42),
+		Parent = gui,
+	}, COLORS.green)
+	Ui.pinLeft(speedPanel, 8)
+	Ui.sizeLimit(Vector2.new(150, 42), Vector2.new(250, 42)).Parent = speedPanel
+	local icon = Ui.label(">>", 18, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = COLORS.green,
+		BackgroundTransparency = 0,
+		Position = UDim2.new(0, 8, 0.5, 0),
+		Size = UDim2.fromOffset(30, 30),
+		TextColor3 = COLORS.dark,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = speedPanel,
+	})
+	Ui.round().Parent = icon
+	speedLabel = Ui.label("0", 24, {
+		Position = UDim2.new(0, 56, 0.12, 0),
+		Size = UDim2.new(0.55, -56, 0.76, 0),
+		TextColor3 = COLORS.green,
+		Parent = speedPanel,
+	})
+	Ui.label("Tempo", 15, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0.2, 0),
+		Size = UDim2.fromScale(0.4, 0.6),
+		TextColor3 = COLORS.muted,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = speedPanel,
+	})
 
 	local coin = Ui.label("$", 26, {
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -197,10 +268,21 @@ local function buildCenter(gui: ScreenGui)
 	}, {
 		Ui.new("UIListLayout", {
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			Padding = UDim.new(0, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		Ui.sizeLimit(Vector2.zero, Vector2.new(640, math.huge)),
 	})
+
+	teleportButton = Ui.button("Zum Waffenhändler", COLORS.violet, {
+		Name = "Teleport",
+		LayoutOrder = 0,
+		Size = UDim2.fromOffset(220, 42),
+		Visible = false,
+		Parent = column,
+	}, function()
+		teleport(if ClientState.nearTrader() then "Lab" else "Shop")
+	end)
 
 	banner = Ui.new("Frame", {
 		Name = "DnaWarning",
@@ -240,7 +322,7 @@ local function buildCenter(gui: ScreenGui)
 
 	-- Money sits beside the column in landscape, but above it in portrait.
 	Ui.onOrientation(gui, function(portrait)
-		column.Position = if portrait then UDim2.new(0.5, 0, 0, 100) else UDim2.new(0.5, 0, 0, 8)
+		column.Position = if portrait then UDim2.new(0.5, 0, 0, 160) else UDim2.new(0.5, 0, 0, 8)
 		column.Size = if portrait then UDim2.fromScale(0.92, 0.5) else UDim2.fromScale(0.44, 1)
 	end)
 end
@@ -262,8 +344,8 @@ local function buildToasts()
 	})
 	Ui.onOrientation(gui, function(portrait)
 		toastHolder.Position = if portrait
-			then UDim2.new(0.5, 0, 0, 190)
-			else UDim2.new(0.5, 0, 0, 96)
+			then UDim2.new(0.5, 0, 0, 260)
+			else UDim2.new(0.5, 0, 0, 106)
 		toastHolder.Size = if portrait
 			then UDim2.fromScale(0.9, 0.4)
 			else UDim2.fromScale(0.42, 0.6)
@@ -280,6 +362,10 @@ end
 function Hud.start()
 	ClientState.observe(render)
 	Net.event("Notify").OnClientEvent:Connect(showToast)
+	while true do
+		task.wait(0.25)
+		updateTeleport()
+	end
 end
 
 return Hud

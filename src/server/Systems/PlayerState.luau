@@ -4,14 +4,17 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Guns = require(ReplicatedStorage.Shared.Guns)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 export type Profile = {
 	money: number,
-	stunLevel: number,
+	speed: number,
+	trainingSince: number?,
+	gun: string,
+	guns: { string },
 	location: Types.Location,
 	carrying: string?,
 	mutatingUntil: number?,
@@ -26,7 +29,9 @@ local profiles: { [Player]: Profile } = {}
 function PlayerState.create(player: Player): Profile
 	local profile: Profile = {
 		money = 0,
-		stunLevel = 0,
+		speed = Config.SPEED_START,
+		gun = Guns.STARTER,
+		guns = { Guns.STARTER },
 		location = "Lab",
 		dna = {},
 		creatures = {},
@@ -68,7 +73,10 @@ function PlayerState.push(player: Player)
 	local snapshot: Types.Snapshot = {
 		money = profile.money,
 		income = PlayerState.incomeOf(profile),
-		stunLevel = profile.stunLevel,
+		speed = profile.speed,
+		trainingSince = profile.trainingSince,
+		gun = profile.gun,
+		guns = profile.guns,
 		location = profile.location,
 		carrying = profile.carrying,
 		mutatingUntil = profile.mutatingUntil,
@@ -83,30 +91,6 @@ function PlayerState.notify(player: Player, text: string, kind: "Info" | "Good" 
 end
 
 function PlayerState.start()
-	Net.handle("UpgradeStun", 4, 4, function(player)
-		local profile = profiles[player]
-		if not profile then
-			return
-		end
-		local cost = Balance.stunCost(profile.stunLevel)
-		if not cost then
-			PlayerState.notify(player, "Dein Betäubungsgewehr ist voll ausgebaut.", "Info")
-			return
-		end
-		if profile.money < cost then
-			PlayerState.notify(player, "Dafür reicht dein Geld noch nicht.", "Bad")
-			return
-		end
-		profile.money -= cost
-		profile.stunLevel += 1
-		PlayerState.push(player)
-		PlayerState.notify(
-			player,
-			`Betäubungsgewehr auf Stufe {profile.stunLevel} von {Config.STUN_MAX_LEVEL}!`,
-			"Good"
-		)
-	end)
-
 	-- Passive income, also while travelling.
 	local last = os.clock()
 	while true do

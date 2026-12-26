@@ -9,25 +9,38 @@
 -- TAG_MACHINE    BasePart, core of a mutation machine. Attributes:
 --                OwnerUserId: number (0 = nobody), ActiveUntil: number? (server time)
 -- TAG_PROMPT     ProximityPrompt that only its owner may see. Attributes:
---                OwnerUserId: number (0 = nobody), Menu: "Mutation" | "Upgrade" | nil
---                (Menu set = triggering it opens that menu on the client)
+--                OwnerUserId: number (0 = nobody), Menu: "Mutation" | nil
+--                (Menu set = triggering it opens that menu on the client; the prompt of the
+--                trader has Menu = "Shop" but no tag and no owner, everyone may use it)
+-- TAG_TREADMILL  Model, one per lab. Parts named "Stripe" move while the attribute
+--                Active: boolean is true.
+-- TAG_TRADER     Model, the gun trader. Parts have the attribute Group: "Body" | "Head" |
+--                "ArmL" | "ArmR"; its PrimaryPart marks where he stands.
+-- TAG_SPINNER    Model that slowly turns around its pivot (guns on the stands).
 --
 -- Remotes, server -> client:
 --   State(snapshot: Types.Snapshot)           full state, at least once per second
 --   Notify(text: string, kind: "Info" | "Good" | "Bad")
 --   Flight(userId: number, rocket: Model?, seconds: number)
 --                                             to everyone; rocket has a PrimaryPart and
---                                             disabled ParticleEmitters named "Flame"
---   Shot(from: Vector3, to: Vector3, hit: boolean)   to everyone
+--                                             disabled ParticleEmitters named "Flame";
+--                                             attribute PadOffset: pivot height above the pad
+--   Shot(from: Vector3, to: Vector3, hit: boolean, gunId: string)   to everyone
 --   MutationResult(creatureId: string, quality: number, trait: string)
 -- Remotes, client -> server:
 --   Shoot(target: Vector3)   Mutate(uidA: string, uidB: string)
---   ReleaseCreature(uid: string)   UpgradeStun()
---   Cheat(command: "Money" | "Dna" | "ClearCreatures")   Studio only
+--   ReleaseCreature(uid: string)   SelectGun(id: string)   buys it, or equips an owned one
+--   Teleport(target: "Shop" | "Lab")
+--   TrainPress(seconds: number)   seconds since trainingSince at the moment of the press
+--   TrainStop()
+--   Cheat(command: "Money" | "Dna" | "Speed" | "ClearCreatures")   Studio only
 
 return table.freeze({
 	TAG_CREATURE = "Creature",
 	TAG_MACHINE = "MutationMachine",
 	TAG_PROMPT = "OwnedPrompt",
+	TAG_TREADMILL = "Treadmill",
+	TAG_TRADER = "GunTrader",
+	TAG_SPINNER = "Spinner",
 	TOOL_NAME = "StunGun",
 })

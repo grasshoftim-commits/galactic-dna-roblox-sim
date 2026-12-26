@@ -1,7 +1,9 @@
 --!strict
 -- Shared type definitions, including everything that crosses the client/server boundary.
 
--- { shape, size, offset from hitbox centre, colour slot, optional roll in degrees }
+-- { shape, size, offset from hitbox centre, colour slot, optional roll in degrees,
+--   optional motion: "legA" | "legB" | "crawlA" | "crawlB" | "wingL" | "wingR" | "tail" | "head" | "ear",
+--   optional joint that the motion turns around, relative to the hitbox centre }
 export type BodyPart = {
 	[number]: any,
 }
@@ -21,7 +23,23 @@ export type CreatureDef = {
 	motion: string, -- "Walk" | "Hop" | "Stomp" | "Float"
 	main: Color3,
 	accent: Color3,
+	material: Enum.Material?, -- of the main and dark parts
 	body: { BodyPart },
+}
+
+export type GunDef = {
+	id: string,
+	name: string,
+	cost: number,
+	power: number, -- multiplies how long creatures stay stunned
+	range: number,
+	cooldown: number,
+	-- Look:
+	body: Color3,
+	glow: Color3,
+	length: number,
+	barrels: number,
+	coils: number,
 }
 
 export type Trait = {
@@ -52,7 +70,10 @@ export type Location = "Lab" | "Flying" | "Planet"
 export type Snapshot = {
 	money: number,
 	income: number,
-	stunLevel: number,
+	speed: number, -- training value; Balance.walkSpeed turns it into studs per second
+	trainingSince: number?, -- server time, while on the treadmill
+	gun: string,
+	guns: { string }, -- owned
 	location: Location,
 	carrying: string?, -- creature id of the unsecured sample
 	mutatingUntil: number?, -- workspace:GetServerTimeNow() based

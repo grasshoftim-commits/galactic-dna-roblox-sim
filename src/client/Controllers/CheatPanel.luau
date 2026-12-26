@@ -12,6 +12,7 @@ local Ui = require(script.Parent.Parent.Ui)
 local COMMANDS = {
 	{ command = "Money", text = "Geld" },
 	{ command = "Dna", text = "DNA" },
+	{ command = "Speed", text = "Tempo" },
 	{ command = "ClearCreatures", text = "Gehege leeren" },
 }
 
@@ -25,15 +26,17 @@ function CheatPanel.init()
 	local gui = Ui.screen("CheatPanel", 5)
 	local column = Ui.new("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(110, 200),
+		Size = UDim2.fromOffset(226, 140),
 		Parent = gui,
 	}, {
 		Ui.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
 			Padding = UDim.new(0, 6),
+			Wraps = true,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	Ui.pinLeft(column, 112)
+	Ui.pinLeft(column, 164)
 
 	local commandButtons: { TextButton } = {}
 	Ui.button("TEST", Ui.COLORS.raised, {

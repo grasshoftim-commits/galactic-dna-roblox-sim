@@ -10,9 +10,11 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientState = require(script.Parent.Parent.ClientState)
+local Config = require(Shared.Config)
+local LaunchFx = require(script.Parent.Parent.LaunchFx)
 local Net = require(Shared.Net)
 
-local LIFT_HEIGHT = 260
+local LIFT_HEIGHT = 300
 local LIFT_POWER = 2.6 -- > 1 means the rocket accelerates
 local FADE_LEAD = 0.75 -- the screen starts to darken this long before arrival
 local FADE_OUT_SECONDS = 0.6
@@ -20,7 +22,8 @@ local FADE_IN_SECONDS = 0.7
 local ARRIVAL_TIMEOUT = 4 -- give up waiting for the server after this
 local CAMERA_BLEND = 0.6
 -- In front of the rocket: the only side free of walls at both ends of the trip.
-local CAMERA_OFFSET = Vector3.new(9, 12, -36)
+local CAMERA_OFFSET = Vector3.new(16, -5, -44)
+local SHAKE = 0.7
 
 local localPlayer = Players.LocalPlayer
 
@@ -32,6 +35,7 @@ type Flight = {
 	parts: { [BasePart]: CFrame }, -- start position of every part
 	flames: { ParticleEmitter },
 	origin: Vector3?,
+	effects: LaunchFx.LaunchFx?,
 	-- Traveller
 	player: Player?,
 	character: Model?,
@@ -148,6 +152,10 @@ local function finish(flight: Flight)
 	for _, flame in flight.flames do
 		flame.Enabled = false
 	end
+	if flight.effects then
+		LaunchFx.stop(flight.effects)
+		flight.effects = nil
+	end
 
 	if flight.hiddenConnection then
 		flight.hiddenConnection:Disconnect()
@@ -176,6 +184,7 @@ local function onFlight(userId: number, rocket: Model?, seconds: number)
 		parts = {},
 		flames = {},
 		origin = nil,
+		effects = nil,
 		player = Players:GetPlayerByUserId(userId),
 		character = nil,
 		hidden = {},
@@ -197,7 +206,12 @@ local function onFlight(userId: number, rocket: Model?, seconds: number)
 			end
 		end
 		if next(flight.parts) then
-			flight.origin = rocket:GetPivot().Position
+			local origin = rocket:GetPivot().Position
+			local padOffset = rocket:GetAttribute("PadOffset")
+			flight.origin = origin
+			if typeof(padOffset) == "number" then
+				flight.effects = LaunchFx.create(origin - Vector3.new(0, padOffset, 0))
+			end
 		end
 	end
 
@@ -266,8 +280,11 @@ local function moveCamera(flight: Flight, origin: Vector3, lift: number, elapsed
 	end
 	-- The camera trails a little behind, so the rocket visibly pulls away.
 	local eye = origin + CAMERA_OFFSET + Vector3.new(0, lift * 0.85, 0)
-	local shake = 0.25 * math.clamp(elapsed / flight.seconds, 0, 1)
-	local wobble = Vector3.new(math.noise(elapsed * 9, 1), math.noise(elapsed * 9, 2), 0) * shake
+	-- Strongest at the moment of lift-off.
+	local shake = SHAKE
+		* math.clamp(elapsed / Config.IGNITION_SECONDS, 0, 1)
+		/ (1 + math.max(0, elapsed - Config.IGNITION_SECONDS))
+	local wobble = Vector3.new(math.noise(elapsed * 12, 1), math.noise(elapsed * 12, 2), 0) * shake
 	local goal = CFrame.lookAt(eye + wobble, origin + Vector3.new(0, lift + 2, 0))
 	local blend = math.clamp(elapsed / CAMERA_BLEND, 0, 1)
 	blend = blend * blend * (3 - 2 * blend)
@@ -284,9 +301,20 @@ local function update(dt: number)
 			finish(flight)
 			continue
 		end
-		local progress = math.clamp(elapsed / flight.seconds, 0, 1)
+		-- Engines burn first, then the rocket rises.
+		local ignition = math.min(Config.IGNITION_SECONDS, flight.seconds * 0.5)
+		local power = math.clamp(elapsed / ignition, 0, 1)
+		local progress = math.clamp((elapsed - ignition) / (flight.seconds - ignition), 0, 1)
 		local lift = LIFT_HEIGHT * progress ^ LIFT_POWER
-		local offset = Vector3.new(0, lift, 0)
+		local rattle = 0.18 * power * (1 - progress)
+		local offset = Vector3.new(
+			math.noise(elapsed * 20, 5) * rattle,
+			lift,
+			math.noise(elapsed * 20, 8) * rattle
+		)
+		if flight.effects then
+			LaunchFx.update(flight.effects, lift, power)
+		end
 		for part, cframe in flight.parts do
 			part.CFrame = cframe + offset
 		end
@@ -329,6 +357,14 @@ function Flight.init()
 	colorCorrection = Instance.new("ColorCorrectionEffect")
 	colorCorrection.Name = "PlanetMood"
 	colorCorrection.Parent = Lighting
+
+	-- Soft glow around everything neon: fire, lava, lamps.
+	local bloom = Instance.new("BloomEffect")
+	bloom.Name = "Glow"
+	bloom.Intensity = 0.3
+	bloom.Size = 18
+	bloom.Threshold = 1.5
+	bloom.Parent = Lighting
 end
 
 function Flight.start()

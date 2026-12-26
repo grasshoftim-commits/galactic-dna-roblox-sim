@@ -11,13 +11,14 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared.Config)
+local ClientState = require(script.Parent.Parent.ClientState)
 local Contract = require(Shared.Contract)
+local Guns = require(Shared.Guns)
 local Net = require(Shared.Net)
 
 local SHOT_VISIBLE_DISTANCE = 300
 local TRACER_SECONDS = 0.18
-local HIT_COLOR = Color3.fromRGB(110, 240, 255)
+local READY_COLOR = Color3.fromRGB(110, 240, 255)
 local MISS_COLOR = Color3.fromRGB(150, 165, 190)
 local BAR_OFFSET = Vector2.new(0, 26) -- below the cursor
 
@@ -37,9 +38,15 @@ local touchPoint: Vector2? = nil -- set when the last shot was a tap
 
 local AIM_DISTANCE = 1000
 
+local function cooldown(): number
+	local snapshot = ClientState.get()
+	local gun = snapshot and Guns.find(snapshot.gun)
+	return if gun then gun.cooldown else 1
+end
+
 local function shootAt(target: Vector3, tap: Vector2?)
 	local now = os.clock()
-	if now - lastShot < Config.GUN_COOLDOWN then
+	if now - lastShot < cooldown() then
 		return
 	end
 	lastShot = now
@@ -121,7 +128,7 @@ local function effectPart(name: string, size: Vector3, cframe: CFrame): Part
 	return part
 end
 
-local function onShot(from: Vector3, to: Vector3, hit: boolean)
+local function onShot(from: Vector3, to: Vector3, hit: boolean, gunId: string)
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return
@@ -131,12 +138,15 @@ local function onShot(from: Vector3, to: Vector3, hit: boolean)
 		return
 	end
 
-	local color = if hit then HIT_COLOR else MISS_COLOR
+	local gun = Guns.find(gunId)
+	local glow = if gun then gun.glow else READY_COLOR
+	local color = if hit then glow else MISS_COLOR:Lerp(glow, 0.4)
+	local width = if gun then 0.2 + gun.power * 0.12 else 0.3
 	local length = (to - from).Magnitude
 	if length > 0.1 then
 		local tracer = effectPart(
 			"StunTracer",
-			Vector3.new(0.25, 0.25, length),
+			Vector3.new(width, width, length),
 			CFrame.lookAt(from, to) * CFrame.new(0, 0, -length / 2)
 		)
 		tracer.Material = Enum.Material.Neon
@@ -194,7 +204,7 @@ local function createCooldownBar()
 
 	fill = Instance.new("Frame")
 	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = HIT_COLOR
+	fill.BackgroundColor3 = READY_COLOR
 	fill.BackgroundTransparency = 0.15
 	fill.BorderSizePixel = 0
 	fill.Parent = bar
@@ -208,7 +218,7 @@ local function createCooldownBar()
 end
 
 local function updateCooldownBar()
-	local progress = (os.clock() - lastShot) / Config.GUN_COOLDOWN
+	local progress = (os.clock() - lastShot) / cooldown()
 	local visible = progress < 1 and toolConnection ~= nil
 	if cooldownGui.Enabled ~= visible then
 		cooldownGui.Enabled = visible

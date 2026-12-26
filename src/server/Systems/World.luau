@@ -9,6 +9,11 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local Build = script.Parent.Parent.Build
+local Kit = require(Build.Kit)
+local Planet = require(Build.Planet)
+local Plaza = require(Build.Plaza)
+local Rocket = require(Build.Rocket)
 
 export type Lab = {
 	index: number,
@@ -21,6 +26,9 @@ export type Lab = {
 	launchPrompt: ProximityPrompt,
 	returnPrompt: ProximityPrompt,
 	machine: BasePart,
+	treadmill: Model,
+	treadmillStand: CFrame, -- on the belt, looking in running direction
+	treadmillPrompt: ProximityPrompt,
 	prompts: { ProximityPrompt },
 	pens: { CFrame }, -- floor centre of each pen, facing the lab entrance
 	jars: { CFrame },
@@ -32,10 +40,14 @@ local PLANET_ORIGIN = Vector3.new(0, 0, 6000)
 local PLANET_RADIUS = 215
 local LANDING = PLANET_ORIGIN + Vector3.new(0, 0, 165)
 
-local METAL = Color3.fromRGB(52, 60, 88)
-local PANEL = Color3.fromRGB(225, 232, 245)
-local CYAN = Color3.fromRGB(70, 225, 255)
-local VIOLET = Color3.fromRGB(165, 95, 255)
+local DECK_DEPTH = 110
+local PLAZA_CENTRE = Vector3.new(0, 0, -84)
+local PLAZA_GAP = 18 -- half width of the opening between station and plaza
+
+local METAL, PANEL, DARK = Kit.METAL, Kit.PANEL, Kit.DARK
+local CYAN, VIOLET = Kit.CYAN, Kit.VIOLET
+local part, neon, disc = Kit.part, Kit.neon, Kit.disc
+
 local LAB_COLORS = {
 	Color3.fromRGB(70, 225, 255),
 	Color3.fromRGB(255, 110, 180),
@@ -48,121 +60,46 @@ local LAB_COLORS = {
 local World = {}
 
 World.LANDING = LANDING
+World.PLANET_ORIGIN = PLANET_ORIGIN
+World.WILD_RADIUS = PLANET_RADIUS - 25 -- creatures stay clear of the rock rim
+World.shop = (nil :: any) :: Plaza.Shop -- set in init()
 World.labs = {} :: { Lab }
 World.creatureFolder = Instance.new("Folder")
 
-local function part(parent: Instance, size: Vector3, cframe: CFrame, color: Color3): Part
-	local p = Instance.new("Part")
-	p.Anchored = true
-	p.Size = size
-	p.CFrame = cframe
-	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = parent
-	return p
-end
-
-local function neon(parent: Instance, size: Vector3, cframe: CFrame, color: Color3): Part
-	local p = part(parent, size, cframe, color)
-	p.Material = Enum.Material.Neon
-	p.CanCollide = false
-	return p
-end
-
--- Upright cylinder; `position` is its centre.
-local function disc(
-	parent: Instance,
-	radius: number,
-	height: number,
-	position: Vector3,
+-- Running direction is -Z, out of the open lab front. The belt stripes are moved by clients.
+local function buildTreadmill(
+	folder: Folder,
+	at: CFrame,
 	color: Color3
-): Part
-	local p = part(
-		parent,
-		Vector3.new(height, radius * 2, radius * 2),
-		CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
-		color
-	)
-	p.Shape = Enum.PartType.Cylinder
-	return p
-end
-
-local function prompt(
-	parent: Instance,
-	action: string,
-	object: string,
-	menu: string?
-): ProximityPrompt
-	local p = Instance.new("ProximityPrompt")
-	p.ActionText = action
-	p.ObjectText = object
-	p.HoldDuration = 0
-	p.MaxActivationDistance = 14
-	p.RequiresLineOfSight = false
-	p:SetAttribute("OwnerUserId", 0)
-	if menu then
-		p:SetAttribute("Menu", menu)
+): (Model, CFrame, ProximityPrompt)
+	local model = Kit.taggedModel(folder, "Treadmill", Contract.TAG_TREADMILL)
+	model:SetAttribute("Active", false)
+	local metal = Enum.Material.Metal
+	local base = part(model, Vector3.new(6, 1, 11), at * CFrame.new(0, 0.5, 0), METAL, metal)
+	model.PrimaryPart = base
+	local belt = part(model, Vector3.new(4.2, 0.2, 10), at * CFrame.new(0, 1.1, 0), DARK)
+	belt.Material = Enum.Material.Rubber
+	for i = 0, 4 do
+		local stripe =
+			neon(model, Vector3.new(4, 0.06, 0.3), at * CFrame.new(0, 1.22, -4 + i * 2), color)
+		stripe.Name = "Stripe"
 	end
-	CollectionService:AddTag(p, Contract.TAG_PROMPT)
-	p.Parent = parent
-	return p
-end
-
-local function buildRocket(
-	position: Vector3,
-	color: Color3,
-	action: string
-): (Model, ProximityPrompt)
-	local model = Instance.new("Model")
-	model.Name = "Rocket"
-	local body = disc(model, 3.5, 12, position + Vector3.new(0, 9, 0), PANEL)
-	body.Name = "Body"
-	local band = disc(model, 3.6, 1.4, position + Vector3.new(0, 11, 0), color)
-	band.Material = Enum.Material.Neon
-	disc(model, 2.7, 2, position + Vector3.new(0, 16, 0), color)
-	disc(model, 1.7, 2, position + Vector3.new(0, 18, 0), color)
-	disc(model, 0.7, 2, position + Vector3.new(0, 20, 0), color)
-	local nozzle = disc(model, 2.2, 2, position + Vector3.new(0, 2.4, 0), METAL)
-
-	local window = part(
-		model,
-		Vector3.new(2.6, 2.6, 0.6),
-		CFrame.new(position + Vector3.new(0, 13.4, -3.3)),
-		CYAN
-	)
-	window.Material = Enum.Material.Neon
-
-	for i = 0, 2 do
-		local fin = Instance.new("WedgePart")
-		fin.Anchored = true
-		fin.Size = Vector3.new(0.6, 5, 3.4)
-		fin.Color = color
-		fin.CFrame = CFrame.new(position + Vector3.new(0, 3.4, 0))
-			* CFrame.Angles(0, math.rad(120 * i), 0)
-			* CFrame.new(0, 0, -4.6)
-		fin.Parent = model
+	for _, side in { -1, 1 } do
+		neon(model, Vector3.new(0.3, 0.2, 10.6), at * CFrame.new(side * 2.5, 1.1, 0), color)
+		part(model, Vector3.new(0.4, 4, 0.4), at * CFrame.new(side * 2.6, 3, -4.8), PANEL, metal)
+		part(model, Vector3.new(0.4, 0.4, 5), at * CFrame.new(side * 2.6, 4.2, -2.5), PANEL, metal)
 	end
-
-	local attachment = Instance.new("Attachment")
-	attachment.Position = Vector3.new(-1, 0, 0) -- cylinder axis is X, so this is the bottom
-	attachment.Orientation = Vector3.new(0, 0, 90)
-	attachment.Parent = nozzle
-	local flame = Instance.new("ParticleEmitter")
-	flame.Name = "Flame"
-	flame.Enabled = false
-	flame.Rate = 120
-	flame.Lifetime = NumberRange.new(0.3, 0.6)
-	flame.Speed = NumberRange.new(22, 30)
-	flame.SpreadAngle = Vector2.new(12, 12)
-	flame.LightEmission = 1
-	flame.Size = NumberSequence.new(3.4, 0)
-	flame.Color = ColorSequence.new(Color3.fromRGB(255, 230, 130), Color3.fromRGB(255, 80, 20))
-	flame.Parent = attachment
-
-	model.PrimaryPart = body
-	return model, prompt(body, action, "Rakete")
+	local console = at * CFrame.new(0, 5, -5) * CFrame.Angles(math.rad(-20), 0, 0)
+	local screen = part(model, Vector3.new(5.4, 2, 0.4), console, DARK, metal)
+	Kit.text(screen, "TEMPO-TRAINING", color, true)
+	for _, piece in model:GetChildren() do
+		-- Only base and belt are solid, so nobody gets stuck between the handrails.
+		if piece:IsA("BasePart") and piece ~= base and piece ~= belt then
+			piece.CanCollide = false
+		end
+	end
+	local prompt = Kit.ownedPrompt(base, "Trainieren", "Laufband")
+	return model, at * CFrame.new(0, 1.2, 0.5), prompt
 end
 
 local function buildLab(root: Folder, index: number): Lab
@@ -173,7 +110,7 @@ local function buildLab(root: Folder, index: number): Lab
 	folder.Parent = root
 
 	-- Shell: open front, glass sides so neighbours can look in.
-	part(folder, Vector3.new(44, 0.4, 74), origin * CFrame.new(0, 0.2, 4), PANEL)
+	part(folder, Vector3.new(44, 0.4, 74), origin * CFrame.new(0, 0.2, 4), Kit.FLOOR)
 	part(folder, Vector3.new(44, 14, 1), origin * CFrame.new(0, 7, 41), METAL)
 	for _, side in { -1, 1 } do
 		local glass =
@@ -196,28 +133,49 @@ local function buildLab(root: Folder, index: number): Lab
 	spawn.Parent = folder
 
 	-- Owner sign above the entrance.
-	local signPart = part(folder, Vector3.new(26, 5, 0.6), origin * CFrame.new(0, 14, -32), METAL)
-	local surface = Instance.new("SurfaceGui")
-	surface.Face = Enum.NormalId.Front
-	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	surface.PixelsPerStud = 30
-	surface.Parent = signPart
-	local sign = Instance.new("TextLabel")
-	sign.Size = UDim2.fromScale(1, 1)
-	sign.BackgroundTransparency = 1
-	sign.Font = Enum.Font.GothamBold
-	sign.TextScaled = true
-	sign.TextColor3 = color
-	sign.Text = "Freies Labor"
-	sign.Parent = surface
-	local backSurface = surface:Clone()
-	backSurface.Face = Enum.NormalId.Back
-	backSurface.Parent = signPart
-	local backSign = backSurface:FindFirstChildOfClass("TextLabel") :: TextLabel
-	sign:GetPropertyChangedSignal("Text"):Connect(function()
-		backSign.Text = sign.Text
-	end)
-
+	local signPart = part(folder, Vector3.new(26, 5, 0.6), origin * CFrame.new(0, 14, -32), DARK)
+	local sign = Kit.text(signPart, "Freies Labor", color, true)
+	neon(folder, Vector3.new(26.6, 0.3, 0.8), origin * CFrame.new(0, 11.4, -32), color)
+	neon(folder, Vector3.new(26.6, 0.3, 0.8), origin * CFrame.new(0, 16.6, -32), color)
+	for _, side in { -1, 1 } do
+		part(folder, Vector3.new(1.2, 17, 1.2), origin * CFrame.new(side * 21.4, 8.5, -32), PANEL)
+		neon(folder, Vector3.new(0.3, 14, 0.2), origin * CFrame.new(side * 21.4, 8, -32.7), color)
+		part(folder, Vector3.new(8, 1, 1), origin * CFrame.new(side * 17, 14, -32), PANEL)
+	end
+	-- Floor tiles, ceiling beams with lamps, and a big DNA helix on the back wall.
+	for x = -2, 2 do
+		part(folder, Vector3.new(0.12, 0.04, 73), origin * CFrame.new(x * 8, 0.42, 4), METAL)
+	end
+	for z = -3, 5 do
+		part(folder, Vector3.new(43, 0.04, 0.12), origin * CFrame.new(0, 0.42, z * 8), METAL)
+	end
+	for _, z in { -12, 12, 34 } do
+		part(folder, Vector3.new(45, 0.8, 1.4), origin * CFrame.new(0, 14, z), PANEL)
+		local lamp = neon(folder, Vector3.new(26, 0.3, 0.7), origin * CFrame.new(0, 13.5, z), CYAN)
+		Kit.light(lamp, Color3.fromRGB(215, 235, 255), 34, 0.35)
+		for _, side in { -1, 1 } do
+			part(folder, Vector3.new(0.9, 14, 0.9), origin * CFrame.new(side * 22, 7, z), PANEL)
+		end
+	end
+	for i = 0, 18 do
+		local x, angle = -18 + i * 2, i * 0.55
+		local rise = math.sin(angle) * 1.7
+		for _, side in { -1, 1 } do
+			Kit.ellipsoid(
+				folder,
+				Vector3.one * 0.9,
+				origin * CFrame.new(x, 10.8 + rise * side, 40.2 + math.cos(angle) * 0.4 * side),
+				if side < 0 then CYAN else VIOLET,
+				Enum.Material.Neon
+			)
+		end
+		part(
+			folder,
+			Vector3.new(0.2, math.abs(rise) * 2 + 0.1, 0.2),
+			origin * CFrame.new(x, 10.8, 40.2),
+			PANEL
+		)
+	end
 	-- Mutation machine: two tubes feeding a glowing core.
 	local machineAt = origin * CFrame.new(-13, 0, -6)
 	part(folder, Vector3.new(12, 1.6, 7), machineAt * CFrame.new(0, 1.2, 0), METAL)
@@ -231,6 +189,24 @@ local function buildLab(root: Folder, index: number): Lab
 		)
 		tube.Material = Enum.Material.Glass
 		tube.Transparency = 0.45
+		local foot = (machineAt * CFrame.new(side * 4.2, 0, 0)).Position
+		disc(folder, 1.7, 0.6, foot + Vector3.new(0, 2.2, 0), PANEL, Enum.Material.Metal)
+		disc(folder, 1.7, 0.6, foot + Vector3.new(0, 8.2, 0), PANEL, Enum.Material.Metal)
+		disc(
+			folder,
+			0.5,
+			5,
+			foot + Vector3.new(0, 5, 0),
+			if side < 0 then CYAN else VIOLET,
+			Enum.Material.Neon
+		)
+		part(
+			folder,
+			Vector3.new(3.4, 0.6, 0.6),
+			machineAt * CFrame.new(side * 2.4, 8.4, 0) * CFrame.Angles(0, 0, math.rad(side * -20)),
+			PANEL,
+			Enum.Material.Metal
+		)
 	end
 	local machine =
 		neon(folder, Vector3.new(3.4, 3.4, 3.4), machineAt * CFrame.new(0, 5, 0), VIOLET)
@@ -238,12 +214,11 @@ local function buildLab(root: Folder, index: number): Lab
 	machine.Shape = Enum.PartType.Ball
 	machine:SetAttribute("OwnerUserId", 0)
 	CollectionService:AddTag(machine, Contract.TAG_MACHINE)
-	local mutatePrompt = prompt(machine, "DNA verschmelzen", "Mutationsmaschine", "Mutation")
+	local mutatePrompt =
+		Kit.ownedPrompt(machine, "DNA verschmelzen", "Mutationsmaschine", "Mutation")
 
-	-- Upgrade terminal.
-	local terminal = part(folder, Vector3.new(4, 5, 1.4), origin * CFrame.new(-14, 2.9, -25), METAL)
-	neon(folder, Vector3.new(3.4, 2.4, 0.2), origin * CFrame.new(-14, 4, -24.2), color)
-	local upgradePrompt = prompt(terminal, "Verbessern", "Betäubungsgewehr", "Upgrade")
+	local treadmill, treadmillStand, treadmillPrompt =
+		buildTreadmill(folder, origin * CFrame.new(-14, 0.4, -22), color)
 
 	-- DNA shelf: three boards with four slots each.
 	local jars: { CFrame } = {}
@@ -274,7 +249,7 @@ local function buildLab(root: Folder, index: number): Lab
 	local labPad = (origin * CFrame.new(40, 0, -14)).Position
 	disc(folder, 10, 0.6, labPad + Vector3.new(0, 0.3, 0), METAL)
 	disc(folder, 7, 0.7, labPad + Vector3.new(0, 0.35, 0), color).Material = Enum.Material.Neon
-	local labRocket, launchPrompt = buildRocket(labPad, color, "Zum Magma-Planeten")
+	local labRocket, launchPrompt = Rocket.build(labPad, color, "Zum Magma-Planeten")
 	labRocket.Parent = folder
 
 	-- Two rows of three keep every pad about equally far from the creatures.
@@ -283,7 +258,7 @@ local function buildLab(root: Folder, index: number): Lab
 	disc(folder, 10, 0.4, planetPad + Vector3.new(0, 0.2, 0), METAL)
 	disc(folder, 7, 0.5, planetPad + Vector3.new(0, 0.25, 0), color).Material = Enum.Material.Neon
 	-- Not parented until the player is on the planet.
-	local planetRocket, returnPrompt = buildRocket(planetPad, color, "Zurück zum Labor")
+	local planetRocket, returnPrompt = Rocket.build(planetPad, color, "Zurück zum Labor")
 
 	local props = Instance.new("Folder")
 	props.Name = "Props"
@@ -300,7 +275,10 @@ local function buildLab(root: Folder, index: number): Lab
 		launchPrompt = launchPrompt,
 		returnPrompt = returnPrompt,
 		machine = machine,
-		prompts = { mutatePrompt, upgradePrompt, launchPrompt, returnPrompt },
+		treadmill = treadmill,
+		treadmillStand = treadmillStand,
+		treadmillPrompt = treadmillPrompt,
+		prompts = { mutatePrompt, treadmillPrompt, launchPrompt, returnPrompt },
 		pens = pens,
 		jars = jars,
 		props = props,
@@ -328,70 +306,6 @@ local function buildBackdrop(root: Folder)
 		ball.CanCollide = false
 		ball.CastShadow = false
 	end
-end
-
-local function buildPlanet(root: Folder)
-	local basalt = Color3.fromRGB(62, 48, 52)
-	local lava = Color3.fromRGB(255, 85, 20)
-	local rng = Random.new(7)
-
-	local ground = disc(root, PLANET_RADIUS, 6, PLANET_ORIGIN - Vector3.new(0, 3, 0), basalt)
-	ground.Material = Enum.Material.Basalt
-
-	-- Rock rim keeps players on the plateau.
-	local segments = 48
-	for i = 1, segments do
-		local angle = i / segments * math.pi * 2
-		local height = rng:NextNumber(22, 40)
-		local rock = part(
-			root,
-			Vector3.new(31, height, 12),
-			CFrame.new(PLANET_ORIGIN)
-				* CFrame.Angles(0, angle, 0)
-				* CFrame.new(0, height / 2 - 1, -(PLANET_RADIUS - 5)),
-			basalt:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.35))
-		)
-		rock.Material = Enum.Material.Basalt
-	end
-
-	-- Lava pools are decoration; loose rocks give cover. Both stay clear of the landing zone.
-	for _ = 1, 16 do
-		local angle, distance = rng:NextNumber(0, math.pi * 2), rng:NextNumber(20, 185)
-		local offset = Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
-		if offset.Z < 90 then
-			local pool = disc(root, rng:NextNumber(5, 13), 0.2, PLANET_ORIGIN + offset, lava)
-			pool.Material = Enum.Material.Neon
-			pool.CanCollide = false
-		end
-	end
-	for _ = 1, 34 do
-		local angle, distance = rng:NextNumber(0, math.pi * 2), rng:NextNumber(20, 190)
-		local offset = Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
-		if offset.Z < 100 then
-			local size = rng:NextNumber(3, 8)
-			local rock = part(
-				root,
-				Vector3.new(size, size * 0.8, size),
-				CFrame.new(PLANET_ORIGIN + offset + Vector3.new(0, size * 0.25, 0))
-					* CFrame.Angles(
-						rng:NextNumber(-0.4, 0.4),
-						rng:NextNumber(0, 6),
-						rng:NextNumber(-0.4, 0.4)
-					),
-				basalt
-			)
-			rock.Material = Enum.Material.Basalt
-		end
-	end
-
-	-- Volcano behind the rim.
-	local volcano = PLANET_ORIGIN + Vector3.new(0, 0, -PLANET_RADIUS - 70)
-	for i = 0, 7 do
-		local step = disc(root, 90 - i * 10, 14, volcano + Vector3.new(0, i * 13, 0), basalt)
-		step.Material = Enum.Material.Basalt
-	end
-	local crater = disc(root, 17, 2, volcano + Vector3.new(0, 98, 0), lava)
-	crater.Material = Enum.Material.Neon
 end
 
 function World.init()
@@ -422,20 +336,31 @@ function World.init()
 	sky.CelestialBodiesShown = false
 	sky.Parent = Lighting
 
-	part(root, Vector3.new(Config.LAB_COUNT * LAB_PITCH + 40, 4, 110), CFrame.new(10, -2, 0), METAL)
-	-- Invisible railing: nobody should fall off the station by accident.
-	local halfWidth = (Config.LAB_COUNT * LAB_PITCH + 40) / 2
-	for _, side in { -1, 1 } do
-		local long = Vector3.new(halfWidth * 2, 60, 1)
-		local short = Vector3.new(1, 60, 110)
-		part(root, long, CFrame.new(10, 30, side * 55), METAL).Transparency = 1
-		part(root, short, CFrame.new(10 + side * halfWidth, 30, 0), METAL).Transparency = 1
+	local length = Config.LAB_COUNT * LAB_PITCH + 40
+	part(root, Vector3.new(length, 4, DECK_DEPTH), CFrame.new(10, -2, 0), METAL)
+	-- Invisible railing: nobody should fall off the station by accident. Open towards the plaza.
+	local left, right = 10 - length / 2, 10 + length / 2
+	local edge = DECK_DEPTH / 2
+	local function wall(fromX: number, toX: number, z: number)
+		local size = Vector3.new(toX - fromX, 60, 1)
+		part(root, size, CFrame.new((fromX + toX) / 2, 30, z), METAL).Transparency = 1
 	end
+	wall(left, right, edge)
+	wall(left, -PLAZA_GAP, -edge)
+	wall(PLAZA_GAP, right, -edge)
+	for _, x in { left, right } do
+		part(root, Vector3.new(1, 60, DECK_DEPTH), CFrame.new(x, 30, 0), METAL).Transparency = 1
+	end
+	-- Glowing edge and a path from every lab to the plaza.
+	neon(root, Vector3.new(length, 0.3, 0.5), CFrame.new(10, 0.05, -edge), CYAN)
+	neon(root, Vector3.new(length - 60, 0.1, 0.5), CFrame.new(0, 0.05, -44), VIOLET)
+	neon(root, Vector3.new(0.5, 0.1, 12), CFrame.new(0, 0.05, -50), VIOLET)
+	World.shop = Plaza.build(root, PLAZA_CENTRE, -edge)
 	for index = 1, Config.LAB_COUNT do
 		table.insert(World.labs, buildLab(root, index))
 	end
 	buildBackdrop(root)
-	buildPlanet(root)
+	Planet.build(root, PLANET_ORIGIN, PLANET_RADIUS)
 
 	World.creatureFolder.Name = "Creatures"
 	World.creatureFolder.Parent = root

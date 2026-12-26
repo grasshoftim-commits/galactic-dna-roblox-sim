@@ -36,7 +36,7 @@ type Handlers = {
 }
 
 local TICK = 1 / 15
-local SPAWN_HALF_ANGLE = math.rad(40)
+local SPAWN_TRIES = 24
 
 local Wildlife = {}
 
@@ -116,13 +116,36 @@ local function pickDef(): Types.CreatureDef
 	return Creatures.LIST[1]
 end
 
+-- Rarer creatures live farther from the rockets, fanned out in front of the landing zone. Of a
+-- few random spots the one farthest from all other creatures wins, so they never bunch up.
+local function pickHome(def: Types.CreatureDef): Vector3
+	local halfAngle = math.rad(Config.SPAWN_HALF_ANGLE)
+	local best = World.LANDING + Vector3.new(0, 0, -def.minDistance)
+	local bestGap = -1
+	for _ = 1, SPAWN_TRIES do
+		local angle = rng:NextNumber(-halfAngle, halfAngle)
+		local distance = rng:NextNumber(def.minDistance, def.maxDistance)
+		local spot = World.LANDING
+			+ Vector3.new(math.sin(angle) * distance, 0, -math.cos(angle) * distance)
+		if flat(spot - World.PLANET_ORIGIN).Magnitude <= World.WILD_RADIUS then
+			local gap = Config.SPAWN_SPACING
+			for _, other in wilds do
+				gap = math.min(gap, flat(other.home - spot).Magnitude)
+			end
+			if gap > bestGap then
+				best, bestGap = spot, gap
+			end
+			if gap >= Config.SPAWN_SPACING then
+				break
+			end
+		end
+	end
+	return best + Vector3.new(0, def.size.Y / 2, 0)
+end
+
 local function spawnOne()
 	local def = pickDef()
-	-- Rarer creatures live farther from the rockets, fanned out in front of the landing zone.
-	local angle = rng:NextNumber(-SPAWN_HALF_ANGLE, SPAWN_HALF_ANGLE)
-	local distance = rng:NextNumber(def.minDistance, def.maxDistance)
-	local home = World.LANDING
-		+ Vector3.new(math.sin(angle) * distance, def.size.Y / 2, -math.cos(angle) * distance)
+	local home = pickHome(def)
 
 	local root = Instance.new("Part")
 	root.Name = "WildCreature"

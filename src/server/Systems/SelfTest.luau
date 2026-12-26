@@ -7,7 +7,9 @@ local RunService = game:GetService("RunService")
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local Guns = require(ReplicatedStorage.Shared.Guns)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
+local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 
 local SelfTest = {}
 
@@ -75,34 +77,66 @@ local tests: { [string]: () -> () } = {
 		end
 	end,
 
-	["upgrade cost rises and ends at the maximum level"] = function()
-		local previous = 0
-		for level = 0, Config.STUN_MAX_LEVEL - 1 do
-			local cost = Balance.stunCost(level)
-			assert(cost and cost > previous, `cost at level {level}`)
-			previous = cost
+	["guns get better and more expensive"] = function()
+		assert(Guns.LIST[1].cost == 0 and Guns.STARTER == Guns.LIST[1].id, "starter must be free")
+		for index = 2, #Guns.LIST do
+			local worse, better = Guns.LIST[index - 1], Guns.LIST[index]
+			assert(better.cost > worse.cost, `{better.id} is too cheap`)
+			assert(better.power > worse.power, `{better.id} is too weak`)
+			assert(better.range >= worse.range, `{better.id} has less range`)
+			assert(better.cooldown <= worse.cooldown, `{better.id} is slower`)
 		end
-		assert(Balance.stunCost(Config.STUN_MAX_LEVEL) == nil, "max level has a cost")
 	end,
 
-	["every creature is catchable, rare ones only with upgrades"] = function()
-		local function escapes(id: string, level: number, range: number): boolean
+	["training always helps but never exceeds the maximum speed"] = function()
+		local previous = Balance.walkSpeed(0)
+		assert(near(previous, Config.WALK_SPEED, 1e-6), "untrained speed")
+		for _, speed in { 10, 100, 1000, 10000, 1e6 } do
+			local walk = Balance.walkSpeed(speed)
+			assert(walk > previous and walk < Config.WALK_SPEED_MAX, `walk speed at {speed}`)
+			previous = walk
+		end
+	end,
+
+	["every sweep of the timing game can be hit exactly once"] = function()
+		for sweep = 0, 200 do
+			local target = TrainingLogic.target(sweep)
+			local half = Config.TRAIN_TARGET_WIDTH / 2
+			assert(
+				target - half > 0 and target + half < 1,
+				`target of sweep {sweep} is off the bar`
+			)
+			local entered, inside = 0, false
+			for step = 0, 99 do
+				local hit = TrainingLogic.isHit((sweep + step / 100) * Config.TRAIN_SWEEP_SECONDS)
+				if hit and not inside then
+					entered += 1
+				end
+				inside = hit
+			end
+			assert(entered == 1, `sweep {sweep} has {entered} targets`)
+		end
+	end,
+
+	["every creature is catchable, rare ones only with better guns"] = function()
+		local function escapes(id: string, gun: string, range: number, speed: number): boolean
 			local def = Creatures.get(id)
 			local distance = (def.minDistance + def.maxDistance) / 2 - Config.SECURE_RANGE + 24 -- back row of pads
 			return Balance.canEscape(
 				distance,
 				range,
-				Config.WALK_SPEED,
-				Balance.stunSeconds(id, level),
+				Balance.walkSpeed(speed),
+				Balance.stunSeconds(id, gun),
 				def.chaseSpeed
 			)
 		end
-		assert(escapes("ember_beetle", 0, 40), "beetle must be easy")
-		assert(escapes("ash_hopper", 0, 30), "hopper must work without upgrades")
-		assert(not escapes("magma_golem", 0, 30), "golem must need upgrades")
-		assert(escapes("magma_golem", 5, 30), "golem must work at level 5")
-		assert(not escapes("solar_phoenix", 5, 30), "phoenix must stay hard")
-		assert(escapes("solar_phoenix", 10, 15), "phoenix must be possible at max level")
+		assert(escapes("ember_beetle", "spark", 40, 0), "beetle must be easy")
+		assert(escapes("ash_hopper", "spark", 30, 0), "hopper must work with the first gun")
+		assert(not escapes("magma_golem", "spark", 30, 0), "golem must need more")
+		assert(escapes("magma_golem", "plasma", 30, 0), "golem must work with the plasma gun")
+		assert(escapes("magma_golem", "spark", 30, 3000), "golem must work with training")
+		assert(not escapes("solar_phoenix", "frost", 30, 0), "phoenix must stay hard")
+		assert(escapes("solar_phoenix", "quantum", 15, 0), "phoenix must be possible")
 	end,
 
 	["money is formatted"] = function()
