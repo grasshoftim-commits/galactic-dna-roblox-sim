@@ -11,6 +11,7 @@ local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Guns = require(Shared.Guns)
 local Net = require(Shared.Net)
+local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
 
 local ClientState = require(script.Parent.Parent.ClientState)
@@ -27,7 +28,6 @@ local PULSE = TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.In
 local LOCATION_NAMES: { [string]: string } = {
 	Lab = "Dein Labor",
 	Flying = "Im Flug",
-	Planet = "Magma-Planet",
 }
 
 local TOAST_COLORS: { [string]: Color3 } = {
@@ -71,10 +71,10 @@ local function nextStep(snapshot: Snapshot): string
 		return "Die Mutation läuft. Gleich schlüpft etwas Neues!"
 	end
 	if samples >= 2 then
-		if #snapshot.creatures >= Balance.penCount(snapshot.labLevel) then
+		if #snapshot.creatures >= Balance.penCapacity(snapshot.labLevel) then
 			return if Balance.labCost(snapshot.labLevel)
-				then "Alle Gehege sind belegt. Vergrößere dein Labor am Schild vor dem Eingang."
-				else "Alle Gehege sind belegt. Lass unter Kreaturen eine frei."
+				then "Dein Gehege ist voll. Vergrößere dein Labor am Schild vor dem Eingang."
+				else "Dein Gehege ist voll. Lass unter Kreaturen eine frei."
 		end
 		return "Öffne das Mutationsmenü und kombiniere zwei DNA-Proben."
 	end
@@ -85,6 +85,12 @@ local function nextStep(snapshot: Snapshot): string
 			end
 			break
 		end
+	end
+	local rocketCost = Balance.rocketCost(snapshot.rocketLevel)
+	if not rocketCost then
+		return "Steig in deine Rakete und such dir einen Planeten aus."
+	elseif snapshot.money >= rocketCost then
+		return "Rüste deine Rakete auf! Der grüne Knopf vor ihr öffnet den Weg zum Elektro-Planeten."
 	end
 	return "Steig in deine Rakete und flieg zum Magma-Planeten."
 end
@@ -119,7 +125,10 @@ local function render(snapshot: Snapshot, previous: Snapshot?)
 	moneyLabel.Text = Ui.money(snapshot.money)
 	updateTeleport()
 	incomeLabel.Text = `⚡ Energie: +{Ui.income(snapshot.income)} $/s`
-	locationLabel.Text = LOCATION_NAMES[snapshot.location] or ""
+	local planet = Planets.find(snapshot.planet)
+	locationLabel.Text = if snapshot.location == "Planet" and planet
+		then planet.name
+		else LOCATION_NAMES[snapshot.location] or ""
 
 	local carrying = snapshot.carrying
 	banner.Visible = carrying ~= nil

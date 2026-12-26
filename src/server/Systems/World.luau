@@ -1,5 +1,5 @@
 --!strict
--- Builds the world from code: station with six labs around an avenue, and the magma planet.
+-- Builds the world from code: station with six labs around an avenue, and the planets.
 -- Geometry only. Other systems read positions from here in their start() phase.
 
 local Lighting = game:GetService("Lighting")
@@ -12,13 +12,11 @@ local Board = require(Build.Board)
 local Hub = require(Build.Hub)
 local Lab = require(Build.Lab)
 local Planet = require(Build.Planet)
-local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
+local ElectroPlanet = require(Build.ElectroPlanet)
+local Planets = require(ReplicatedStorage.Shared.Planets)
 local Plaza = require(Build.Plaza)
 
 export type Lab = Lab.Lab
-
-local PLANET_ORIGIN = PlanetMap.ORIGIN
-local LANDING = PLANET_ORIGIN + PlanetMap.LANDING
 
 -- Labs stand in pairs on both sides of the avenue; the pairs further back stand higher.
 local LAB_DISTANCE = 84 -- from the middle of the avenue
@@ -43,9 +41,7 @@ local LAB_COLORS = {
 local World = {}
 
 World.LAB_DISTANCE = LAB_DISTANCE
-World.LANDING = LANDING
-World.PLANET_ORIGIN = PLANET_ORIGIN
-World.WILD_RADIUS = PlanetMap.RADIUS - 25 -- creatures stay clear of the rock rim
+World.RIM = 25 -- creatures stay this far away from the edge of a planet
 World.shop = (nil :: any) :: Plaza.Shop -- set in init()
 World.board = (nil :: any) :: Board.Board -- set in init()
 World.labs = {} :: { Lab }
@@ -61,10 +57,15 @@ local function buildLab(root: Folder, index: number): Lab
 
 	-- Two rows of three keep every pad about equally far from the creatures.
 	local column, line = (index - 1) % 3, (index - 1) // 3
-	local planetPad = CFrame.new(LANDING + Vector3.new((column - 1) * 24, 0, line * 24))
+	local planetPads: { [string]: CFrame } = {}
+	for _, planet in Planets.LIST do
+		local landing = planet.origin + planet.landing
+		planetPads[planet.id] = CFrame.new(landing + Vector3.new((column - 1) * 24, 0, line * 24))
+	end
 	-- All rockets stand on the side of the lab that is closer to the southern end.
-	return Lab.build(root, index, origin, -side, row.height, color, planetPad)
+	return Lab.build(root, index, origin, -side, row.height, color, planetPads)
 end
+
 function World.init()
 	local root = Instance.new("Folder")
 	root.Name = "GameWorld"
@@ -111,6 +112,7 @@ function World.init()
 		table.insert(World.labs, buildLab(root, index))
 	end
 	Planet.build(root)
+	ElectroPlanet.build(root)
 
 	World.creatureFolder.Name = "Creatures"
 	World.creatureFolder.Parent = root

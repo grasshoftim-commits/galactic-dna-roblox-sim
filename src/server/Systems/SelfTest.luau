@@ -3,16 +3,20 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local ElectroMap = require(ReplicatedStorage.Shared.Util.ElectroMap)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
 local Hub = require(script.Parent.Parent.Build.Hub)
 local Lab = require(script.Parent.Parent.Build.Lab)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
+local Pen = require(script.Parent.Parent.Build.Pen)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
+local Planets = require(ReplicatedStorage.Shared.Planets)
 local Ranking = require(ReplicatedStorage.Shared.Util.Ranking)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
@@ -103,7 +107,7 @@ local tests: { [string]: () -> () } = {
 				assert(ultra.income > def.income, `{ultra.name} earns too little`)
 			end
 		end
-		assert(mixed == 25, `{mixed} pairs`)
+		assert(mixed == 100, `{mixed} pairs`)
 		assert(Creatures.find("lava_wolf*nobody*3*15") == nil, "unknown parent")
 		assert(Creatures.find("lava_wolf*lava_wolf*99*15") == nil, "unknown tier")
 		assert(Creatures.find("lava_wolf*lava_wolf*3*0") == nil, "no parts")
@@ -216,18 +220,62 @@ local tests: { [string]: () -> () } = {
 		assert(Balance.treadmillCost(#costs + 1) == nil, "there must be a maximum")
 	end,
 
-	["every lab level costs more, adds pens and fits on the station"] = function()
+	["five upgrades take the enclosure from 10 to 20 creatures"] = function()
 		local costs = Config.LAB_COSTS
+		assert(#costs == 5, `{#costs} upgrades`)
+		assert(Balance.penCapacity(1) == 10, "a new enclosure holds 10")
 		for level = 1, #costs do
 			assert(level == 1 or costs[level] > costs[level - 1], `level {level} is too cheap`)
 			assert(
-				Balance.penCount(level + 1) > Balance.penCount(level),
-				`level {level} adds no pens`
+				Balance.penCapacity(level + 1) == Balance.penCapacity(level) + 2,
+				`level {level + 1} must add 2 places`
 			)
 		end
 		assert(Balance.labCost(#costs + 1) == nil, "there must be a maximum")
 		local back = World.LAB_DISTANCE + Lab.depth(#costs + 1)
 		assert(back + 4 < Hub.HALF_WIDTH, "the largest lab does not fit")
+	end,
+
+	["every enclosure level is larger and mightier than the one before"] = function()
+		local length, parts = 0, 0
+		for level = 1, #Config.LAB_COSTS + 1 do
+			local pen = Pen.build(Workspace, CFrame.new(0, -900, 0), level, Color3.new(1, 0, 0))
+			local count = #pen.model:GetDescendants()
+			pen.model:Destroy()
+			assert(pen.areaSize.Y > length, `level {level} is not longer`)
+			assert(count > parts, `level {level} has fewer parts`)
+			length, parts = pen.areaSize.Y, count
+		end
+	end,
+
+	["the better rocket opens the electric planet"] = function()
+		assert(Planets.LIST[1].rocketLevel == 1, "the first planet must be open")
+		for _, planet in Planets.LIST do
+			assert(planet.rocketLevel <= #Config.ROCKET_COSTS + 1, `{planet.id} is out of reach`)
+			assert(Sounds.MUSIC[planet.id], `{planet.id} has no music`)
+		end
+		assert(Balance.rocketCost(#Config.ROCKET_COSTS + 1) == nil, "there must be a maximum")
+	end,
+
+	["rockets on the electric planet are safe, and nothing overlaps"] = function()
+		for x = -34, 34, 4 do
+			for z = -10, 34, 4 do
+				local spot = ElectroMap.LANDING + Vector3.new(x, 0, z)
+				assert(ElectroMap.isSafe(spot), `no shield at {x}, {z}`)
+				assert(not ElectroMap.isBlocked(spot), `machine at {x}, {z}`)
+				assert(ElectroMap.heightAt(spot) == 0, `hill at {x}, {z}`)
+			end
+		end
+		local things: { { at: Vector3, radius: number } } = { ElectroMap.TOWER }
+		table.move(ElectroMap.COILS, 1, #ElectroMap.COILS, #things + 1, things)
+		table.move(ElectroMap.HILLS, 1, #ElectroMap.HILLS, #things + 1, things)
+		for i, a in things do
+			assert(a.at.Magnitude + a.radius < ElectroMap.RADIUS - 12, `{i} touches the rim`)
+			for k = i + 1, #things do
+				local gap = (a.at - things[k].at).Magnitude - a.radius - things[k].radius
+				assert(gap > 0, `{i} and {k} overlap by {-gap}`)
+			end
+		end
 	end,
 
 	["every treadmill level looks mightier than the one before"] = function()
@@ -287,6 +335,8 @@ local tests: { [string]: () -> () } = {
 		assert(not escapes("magma_golem", "spark", 30, 0), "golem must need more")
 		assert(escapes("magma_golem", "plasma", 30, 0), "golem must work with the plasma gun")
 		assert(escapes("magma_golem", "spark", 30, 3000), "golem must work with training")
+		assert(escapes("spark_mouse", "spark", 30, 0), "mouse must be easy")
+		assert(escapes("storm_dragon", "quantum", 15, 0), "dragon must be possible")
 		assert(not escapes("solar_phoenix", "frost", 30, 0), "phoenix must stay hard")
 		assert(escapes("solar_phoenix", "quantum", 15, 0), "phoenix must be possible")
 	end,
@@ -304,19 +354,21 @@ local tests: { [string]: () -> () } = {
 	end,
 
 	["rarer creatures live farther back, up to the far end"] = function()
-		local farthest = PlanetMap.LANDING.Z + PlanetMap.RADIUS
-		local last: Types.CreatureDef? = nil
-		for _, def in Creatures.LIST do
-			if def.spawnWeight > 0 then
-				if last then
-					assert(def.minDistance > last.minDistance, `{def.id} starts too close`)
-					assert(def.maxDistance > last.maxDistance, `{def.id} ends too close`)
-					assert(def.minDistance < last.maxDistance, `gap in front of {def.id}`)
+		for _, planet in Planets.LIST do
+			local farthest = planet.landing.Z + planet.radius
+			local last: Types.CreatureDef? = nil
+			for _, def in Creatures.LIST do
+				if def.planet == planet.id and def.spawnWeight > 0 then
+					if last then
+						assert(def.minDistance > last.minDistance, `{def.id} starts too close`)
+						assert(def.maxDistance > last.maxDistance, `{def.id} ends too close`)
+						assert(def.minDistance < last.maxDistance, `gap in front of {def.id}`)
+					end
+					last = def
 				end
-				last = def
 			end
+			assert(last and farthest - last.maxDistance < 40, `far end of {planet.id} is empty`)
 		end
-		assert(last and farthest - last.maxDistance < 40, "the far end is empty")
 	end,
 
 	["bridges cross the lava and both ends are dry"] = function()
@@ -367,7 +419,7 @@ local tests: { [string]: () -> () } = {
 		for x = -150, 150, 10 do
 			for z = -180, -20, 10 do
 				local from = Vector3.new(x, 0, z)
-				if from.Magnitude > World.WILD_RADIUS then
+				if from.Magnitude > PlanetMap.RADIUS - World.RIM then
 					continue
 				end
 				local best = math.huge

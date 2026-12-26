@@ -26,7 +26,7 @@ local CALM_MIDDLE_INTERVAL, CALM_INTERVAL = 0.03, 0.06
 local LIMB_DISTANCE = 110 -- beyond this legs and wings stand still
 local RAINBOW_INTERVAL = 0.1
 local WILD_LABEL_DISTANCE = 130
-local PEN_LABEL_DISTANCE = 60
+local PEN_LABEL_DISTANCE = 34 -- up to twenty of them share one enclosure
 
 local ANGRY_RED = Color3.fromRGB(255, 35, 25)
 local STAR_YELLOW = Color3.fromRGB(255, 225, 80)

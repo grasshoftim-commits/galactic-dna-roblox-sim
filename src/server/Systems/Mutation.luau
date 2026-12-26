@@ -32,13 +32,12 @@ end
 
 type Result = { creatureId: string, quality: number, trait: string }
 
-local function deliver(player: Player, profile: PlayerState.Profile, pen: number, result: Result)
+local function deliver(player: Player, profile: PlayerState.Profile, result: Result)
 	table.insert(profile.creatures, {
 		uid = PlayerState.newUid(),
 		creatureId = result.creatureId,
 		quality = result.quality,
 		trait = result.trait,
-		pen = pen,
 		income = Balance.income(result.creatureId, result.quality, result.trait),
 	})
 	Plots.refresh(player)
@@ -49,8 +48,7 @@ end
 -- For the test panel: an ultra creature of two random parents.
 function Mutation.giveUltra(player: Player)
 	local profile = PlayerState.get(player)
-	local pen = profile and Plots.freePen(profile)
-	if not profile or not pen then
+	if not profile or not Plots.hasRoom(profile) then
 		return
 	end
 	local parents: { string } = {}
@@ -60,7 +58,7 @@ function Mutation.giveUltra(player: Player)
 		end
 	end
 	local a, b = parents[random:NextInteger(1, #parents)], parents[random:NextInteger(1, #parents)]
-	deliver(player, profile, pen, {
+	deliver(player, profile, {
 		creatureId = Hybrids.id(a, b, Hybrids.ULTRA_TIER, MutationLogic.rollParts(rng)),
 		quality = 1,
 		trait = "None",
@@ -71,8 +69,7 @@ end
 local nextLook = 0
 function Mutation.giveLook(player: Player)
 	local profile = PlayerState.get(player)
-	local pen = profile and Plots.freePen(profile)
-	if not profile or not pen then
+	if not profile or not Plots.hasRoom(profile) then
 		return
 	end
 	local looks: { string } = {}
@@ -84,7 +81,7 @@ function Mutation.giveLook(player: Player)
 	nextLook = nextLook % #looks + 1
 	local result = MutationLogic.mutate("lava_wolf", "solar_phoenix", rng)
 	result.trait = looks[nextLook]
-	deliver(player, profile, pen, result)
+	deliver(player, profile, result)
 end
 
 local function onMutate(player: Player, uidA: unknown, uidB: unknown)
@@ -100,11 +97,10 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 	if not a or not b then
 		return
 	end
-	local pen = Plots.freePen(profile)
-	if not pen then
+	if not Plots.hasRoom(profile) then
 		PlayerState.notify(
 			player,
-			"Alle Gehege sind belegt. Vergrößere dein Labor oder lass eine Kreatur frei.",
+			"Dein Gehege ist voll. Vergrößere dein Labor oder lass eine Kreatur frei.",
 			"Bad"
 		)
 		return
@@ -130,7 +126,7 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 	end
 	profile.mutatingUntil = nil
 	lab.machine:SetAttribute("ActiveUntil", nil)
-	deliver(player, profile, pen, result)
+	deliver(player, profile, result)
 end
 
 local function onRelease(player: Player, uid: unknown)

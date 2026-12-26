@@ -12,6 +12,7 @@ local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Planets = require(ReplicatedStorage.Shared.Planets)
 local PlayerState = require(script.Parent.PlayerState)
 local Plots = require(script.Parent.Plots)
 local Training = require(script.Parent.Training)
@@ -69,11 +70,14 @@ local function giveGun(player: Player, character: Model, gunId: string)
 	end
 end
 
-local function showRockets(lab: World.Lab, onPlanet: boolean)
+-- `planetId` is where the player is now, nil at home.
+local function showRockets(lab: World.Lab, planetId: string?)
 	-- Reparenting also discards whatever clients did to the rocket during the flight.
 	lab.labRocket.Parent = nil
-	lab.planetRocket.Parent = nil
-	local rocket = if onPlanet then lab.planetRocket else lab.labRocket
+	for _, rocket in lab.planetRockets do
+		rocket.Parent = nil
+	end
+	local rocket = if planetId then lab.planetRockets[planetId] else lab.labRocket
 	rocket.Parent = lab.spawn.Parent
 end
 
@@ -92,8 +96,9 @@ local function sendHome(player: Player)
 	Training.stop(player)
 	dropDna(player, profile)
 	profile.location = "Lab"
+	profile.planet = nil
 	removeGun(player)
-	showRockets(lab, false)
+	showRockets(lab, nil)
 	local character, root = aliveCharacter(player)
 	if character and root then
 		root.Anchored = false
@@ -115,19 +120,28 @@ local function secure(player: Player, profile: PlayerState.Profile, creatureId: 
 	PlayerState.notify(player, `{Creatures.get(creatureId).name}-DNA ist gesichert!`, "Good")
 end
 
-local function fly(player: Player, toPlanet: boolean)
+-- `target` is the planet to fly to, nil means home.
+local function fly(player: Player, target: Planets.Planet?)
 	local profile = PlayerState.get(player)
 	local lab = Plots.labOf(player)
 	local character, root = aliveCharacter(player)
 	if not profile or not lab or not character or not root then
 		return
 	end
-	if profile.location ~= (if toPlanet then "Lab" else "Planet") then
+	if profile.location ~= (if target then "Lab" else "Planet") then
+		return
+	end
+	if target and profile.rocketLevel < target.rocketLevel then
+		PlayerState.notify(player, "Dafür musst du erst deine Rakete aufrüsten.", "Bad")
+		return
+	end
+	local planetId = if target then target.id else profile.planet
+	if not planetId then
 		return
 	end
 
 	-- Never trust the prompt alone: exploiters can trigger it from anywhere.
-	local pad = if toPlanet then lab.labPad else lab.planetPad
+	local pad = if target then lab.labPad else lab.planetPads[planetId]
 	local offset = root.Position - pad.Position
 	if Vector3.new(offset.X, 0, offset.Z).Magnitude > BOARD_RANGE then
 		return
@@ -140,33 +154,39 @@ local function fly(player: Player, toPlanet: boolean)
 		secure(player, profile, profile.carrying)
 	end
 
-	local rocket = if toPlanet then lab.labRocket else lab.planetRocket
-	local destination = if toPlanet then lab.planetPad else lab.labPad
+	local rocket = if target then lab.labRocket else lab.planetRockets[planetId]
+	local destination = if target then lab.planetPads[planetId] else lab.labPad
+	local seconds = Config.FLIGHT_SECONDS
+	if target and target.scenic then
+		seconds += Config.SPACE_TRIP_SECONDS
+	end
 	profile.location = "Flying"
+	profile.planet = planetId
 	removeGun(player)
 	awayLab[player] = lab
 	character:PivotTo(CFrame.new(rocket:GetPivot().Position))
 	root.Anchored = true
 	PlayerState.push(player)
-	Net.event("Flight"):FireAllClients(player.UserId, rocket, Config.FLIGHT_SECONDS)
+	Net.event("Flight"):FireAllClients(player.UserId, rocket, seconds)
 
 	task.spawn(function()
 		pcall(function()
-			player:RequestStreamAroundAsync(destination.Position, Config.FLIGHT_SECONDS)
+			player:RequestStreamAroundAsync(destination.Position, seconds)
 		end)
 	end)
 
-	task.wait(Config.FLIGHT_SECONDS)
+	task.wait(seconds)
 
 	-- Died or left mid-flight: sendHome already cleaned up.
 	if profile.location ~= "Flying" or player.Character ~= character or not character.Parent then
 		return
 	end
-	showRockets(lab, toPlanet)
-	profile.location = if toPlanet then "Planet" else "Lab"
+	showRockets(lab, if target then planetId else nil)
+	profile.location = if target then "Planet" else "Lab"
+	profile.planet = if target then planetId else nil
 	character:PivotTo(destination * PAD_EXIT)
 	root.Anchored = false
-	if toPlanet then
+	if target then
 		giveGun(player, character, profile.gun)
 	end
 	PlayerState.push(player)
@@ -256,18 +276,28 @@ end
 function Expedition.start()
 	Wildlife.setHandlers({ onGrab = onGrab, onCaught = onCaught })
 	Net.handle("Shoot", 2, 3, onShoot)
+	Net.handle("Launch", 2, 3, function(player, planetId)
+		local planet = if typeof(planetId) == "string" then Planets.find(planetId) else nil
+		if planet then
+			fly(player, planet)
+		end
+	end)
 
 	for _, lab in World.labs do
 		lab.launchPrompt.Triggered:Connect(function(player)
-			if Plots.labOf(player) == lab then
-				fly(player, true)
+			local profile = PlayerState.get(player)
+			-- With a better rocket the client opens a menu instead and answers with "Launch".
+			if profile and profile.rocketLevel == 1 and Plots.labOf(player) == lab then
+				fly(player, Planets.LIST[1])
 			end
 		end)
-		lab.returnPrompt.Triggered:Connect(function(player)
-			if Plots.labOf(player) == lab then
-				fly(player, false)
-			end
-		end)
+		for _, prompt in lab.returnPrompts do
+			prompt.Triggered:Connect(function(player)
+				if Plots.labOf(player) == lab then
+					fly(player, nil)
+				end
+			end)
+		end
 	end
 
 	local function watch(player: Player)
@@ -291,7 +321,7 @@ function Expedition.start()
 		local lab = awayLab[player]
 		awayLab[player] = nil
 		if lab then
-			showRockets(lab, false)
+			showRockets(lab, nil)
 		end
 	end)
 
@@ -303,8 +333,14 @@ function Expedition.start()
 			local _, root = aliveCharacter(player)
 			if root and root.Position.Y < FALL_HEIGHT then
 				sendHome(player)
-			elseif carrying and lab and root and profile.location == "Planet" then
-				local offset = root.Position - lab.planetPad.Position
+			elseif
+				carrying
+				and lab
+				and root
+				and profile.location == "Planet"
+				and profile.planet
+			then
+				local offset = root.Position - lab.planetPads[profile.planet].Position
 				if Vector3.new(offset.X, 0, offset.Z).Magnitude <= Config.SECURE_RANGE then
 					secure(player, profile, carrying)
 				end

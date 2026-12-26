@@ -59,9 +59,12 @@ local SECRET_RECIPES: { Types.Recipe } = {
 return table.freeze({
 	-- World
 	LAB_COUNT = 6,
-	PEN_ROWS = 3, -- of a new lab; every row has a pen on both sides of the corridor
-	-- Price of lab level 2, 3, ...; every level adds one row.
-	LAB_COSTS = { 1000, 10000, 75000 },
+	PEN_CAPACITY = 10, -- creatures in the enclosure of a new lab
+	PEN_CAPACITY_STEP = 2, -- more with every level
+	-- Price of lab level 2, 3, ...
+	LAB_COSTS = { 1000, 5000, 20000, 75000, 250000 },
+	-- Price of rocket level 2, 3, ...; Planets says which level reaches which planet.
+	ROCKET_COSTS = { 5000 },
 	DNA_CAPACITY = 12,
 
 	-- Movement
@@ -71,6 +74,7 @@ return table.freeze({
 	SPEED_START = 10,
 	FLIGHT_SECONDS = 5.5,
 	IGNITION_SECONDS = 1.6, -- part of the flight: engines burn, rocket still on the pad
+	SPACE_TRIP_SECONDS = 10, -- added to flights that lead past the volcano planet
 
 	-- Treadmill
 	TRAIN_PER_SECOND = 1, -- just by running
@@ -90,6 +94,15 @@ return table.freeze({
 	LEADERBOARD_SYNC_SECONDS = 60, -- between two looks at the worldwide list
 
 	LAVA_DAMAGE_SHARE = 0.2, -- of the full health, for every second in lava
+
+	-- Lightning on the electric planet
+	LIGHTNING_WARNING_SECONDS = 2, -- the spot is marked for this long before the strike
+	LIGHTNING_DAMAGE_SHARE = 0.25, -- of the full health
+	LIGHTNING_RADIUS = 8,
+	LIGHTNING_INTERVAL = 0.45, -- between two strikes anywhere on the planet
+	LIGHTNING_NEAR_CHANCE = 0.35, -- share of the strikes that come down close to a player
+	LIGHTNING_NEAR_RANGE = 34,
+	LIGHTNING_PLAYER_PAUSE = 3, -- between two strikes close to the same player
 
 	-- Stealing DNA
 	PICKUP_RANGE = 14,

@@ -9,6 +9,7 @@ local Rocket = {}
 local WHITE = Color3.fromRGB(238, 241, 248)
 local STEEL = Color3.fromRGB(135, 142, 160)
 local SOOT = Color3.fromRGB(38, 40, 50)
+local PLASMA = Color3.fromRGB(90, 210, 255)
 local METAL = Enum.Material.Metal
 
 local RADIUS = 3.4
@@ -152,6 +153,63 @@ local function window(model: Model, at: CFrame, radius: number)
 		Enum.Material.Neon
 	)
 	shine.CastShadow = false
+end
+
+-- From level 2 on the rocket has a plasma drive: rings of light, and coils on the boosters.
+function Rocket.setLevel(rocket: Model, level: number)
+	local old = rocket:FindFirstChild("PlasmaDrive")
+	if (level > 1) == (old ~= nil) then
+		return
+	end
+	if old then
+		old:Destroy()
+		return
+	end
+	local drive = Instance.new("Model")
+	drive.Name = "PlasmaDrive"
+	local base = rocket:GetPivot().Position - Vector3.new(0, BODY_BOTTOM + BODY_HEIGHT / 2, 0)
+	local facing = rocket:GetAttribute("Facing") :: Vector3
+	local frame = CFrame.lookAt(base, base + facing)
+	local function up(y: number): Vector3
+		return base + Vector3.new(0, y, 0)
+	end
+	for index, y in { 6.6, 18.9 } do
+		Kit.ring(drive, up(y), RADIUS + 0.9, 20, 0.7, 0.6, SOOT, METAL)
+		Kit.ring(drive, up(y), RADIUS + 1.35, 20, 0.3, 0.25, PLASMA, Enum.Material.Neon)
+		for i = 0, 3 do
+			local spoke = frame * CFrame.Angles(0, math.rad(45 + 90 * i), 0)
+			local size = Vector3.new(0.5, 0.5, 1.2)
+			local at = spoke * CFrame.new(0, y, -(RADIUS + 0.5))
+			Kit.part(drive, size, at, if index == 1 then STEEL else Kit.GOLD, METAL).CanCollide =
+				false
+		end
+	end
+	for i = 0, 3 do
+		local axis = frame
+			* CFrame.Angles(0, math.rad(45 + 90 * i), 0)
+			* CFrame.new(0, 0, -(RADIUS + 1.1))
+		local at = axis.Position
+		for turn = 0, 2 do
+			Kit.disc(
+				drive,
+				1.42,
+				0.25,
+				at + Vector3.new(0, 6 + turn * 1.1, 0),
+				PLASMA,
+				Enum.Material.Neon
+			)
+		end
+		Kit.disc(drive, 0.2, 1.6, at + Vector3.new(0, 14.4, 0), Kit.GOLD, METAL)
+		local orb = CFrame.new(at + Vector3.new(0, 15.4, 0))
+		Kit.ellipsoid(drive, Vector3.one * 1.1, orb, PLASMA, Enum.Material.Neon)
+	end
+	for _, piece in drive:GetChildren() do
+		if piece:IsA("BasePart") then
+			piece.CanCollide = false
+			piece.CastShadow = false
+		end
+	end
+	drive.Parent = rocket
 end
 
 -- `base` is the centre of the launch pad. The hatch faces its -Z side.

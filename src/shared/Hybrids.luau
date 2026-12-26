@@ -225,6 +225,216 @@ local GRAFTS: { [string]: Graft } = {
 			{ "Sphere", V(0.6, 0.25, 3.8), V(-0.7, 0.1, 1.7), "accent", 0, "tail", ORIGIN },
 		}),
 	},
+	spark_mouse = {
+		first = "Funken",
+		last = "maus",
+		isHead = function(part)
+			return part[6] == "ear" or part[6] == "head"
+		end,
+		neck = V(0, 0.6, -2.2),
+		headSize = 2.6,
+		back = CFrame.new(0, 1.1, 0.6),
+		side = V(-1.4, 0.7, 0),
+		tail = V(0, -0.1, 2.3),
+		scale = 0.75,
+		headAt = V(0, 0.7, -2.2),
+		headFrom = 2.7,
+		-- Three glowing stripes with sparks on the tips of the fur.
+		onBack = Body.build({
+			{ "Sphere", V(2.4, 1, 0.8), V(0, 0.1, -1), "accent" },
+			{ "Sphere", V(2.6, 1.1, 0.8), V(0, 0.15, 0.2), "main" },
+			{ "Sphere", V(2.2, 1, 0.8), V(0, 0.1, 1.3), "accent" },
+		}, {
+			{ "Wedge", V(0.3, 1.4, 0.8), V(-0.6, 1, 0.1), "accent", 18 },
+		}),
+		-- Big round ears as sails.
+		onSide = {
+			{ "Sphere", V(2.8, 2.6, 0.5), V(-1.6, 0.9, 0), "main", 20, "wingL", ORIGIN },
+			{ "Sphere", V(1.9, 1.8, 0.3), V(-1.6, 0.9, -0.25), "accent", 20, "wingL", ORIGIN },
+			{ "Sphere", V(0.7, 0.7, 0.6), V(-2.9, 1.7, 0), "light", 0, "wingL", ORIGIN },
+		},
+		-- Tail like a flash of lightning.
+		asTail = {
+			{
+				"Block",
+				V(0.45, 2.2, 0.8),
+				V(0, 0.8, 0.7),
+				"accent",
+				CFrame.Angles(0.7, 0, 0),
+				"tail",
+				ORIGIN,
+			},
+			{
+				"Block",
+				V(0.45, 1.8, 0.8),
+				V(0, 1.7, 1.4),
+				"accent",
+				CFrame.Angles(-0.6, 0, 0),
+				"tail",
+				ORIGIN,
+			},
+			{
+				"Block",
+				V(0.45, 2.6, 1),
+				V(0, 3, 2.2),
+				"accent",
+				CFrame.Angles(0.7, 0, 0),
+				"tail",
+				ORIGIN,
+			},
+			{ "Sphere", V(0.9, 0.9, 1.2), V(0, 0.1, 0.1), "main", 0, "tail", ORIGIN },
+		},
+	},
+	shock_eel = {
+		first = "Zitter",
+		last = "aal",
+		isHead = namedHead,
+		neck = V(0, 0.5, -3.3),
+		headSize = 2.6,
+		back = CFrame.new(0, 1, -0.6),
+		side = V(-1, 0.3, -0.8),
+		tail = V(0, 0.1, 5.6),
+		scale = 0.75,
+		headAt = V(0, 0.5, -3.5),
+		headFrom = 2.7,
+		-- High fin with glowing rays.
+		onBack = {
+			{ "Sphere", V(0.35, 2.4, 3.8), V(0, 0.9, 0.2), "main" },
+			{ "Block", V(0.45, 2.2, 0.3), V(0, 1.2, -0.9), "accent" },
+			{ "Block", V(0.45, 2.4, 0.3), V(0, 1.3, 0.1), "accent" },
+			{ "Block", V(0.45, 2, 0.3), V(0, 1.1, 1.1), "accent" },
+		},
+		-- Broad fins of a ray.
+		onSide = {
+			{ "Sphere", V(3.8, 0.35, 2.4), V(-1.8, 0.2, 0.1), "main", -12, "wingL", ORIGIN },
+			{ "Sphere", V(3.4, 0.4, 0.4), V(-1.8, 0.35, -0.7), "accent", -12, "wingL", ORIGIN },
+			{ "Sphere", V(2.6, 0.4, 0.4), V(-1.8, 0.35, 0.5), "accent", -12, "wingL", ORIGIN },
+		},
+		asTail = {
+			{ "Sphere", V(1.6, 1.6, 1.9), V(0, 0.1, 0.6), "main", 0, "tail", ORIGIN },
+			{ "Sphere", V(1.7, 1.7, 0.4), V(0, 0.1, 1.1), "accent", 0, "tail", ORIGIN },
+			{ "Sphere", V(1.3, 1.3, 1.9), V(0, 0.4, 2), "main", 0, "tail", ORIGIN },
+			{ "Sphere", V(1.4, 1.4, 0.4), V(0, 0.4, 2.6), "accent", 0, "tail", ORIGIN },
+			{ "Sphere", V(0.35, 2.4, 1.8), V(0, 0.7, 3.6), "accent", 0, "tail", ORIGIN },
+		},
+	},
+	thunder_ram = {
+		first = "Donner",
+		last = "widder",
+		isHead = namedHead,
+		neck = V(0, 1.9, -3.4),
+		headSize = 2.8,
+		back = CFrame.new(0, 2.4, 0.5),
+		side = V(-1.9, 1.2, -0.4),
+		tail = V(0, 0.9, 3),
+		scale = 0.85,
+		headAt = V(0, 2, -3.4),
+		headFrom = 2.8,
+		-- A small thundercloud with a bolt.
+		onBack = Body.build({
+			{ "Sphere", V(2.4, 1.7, 2.6), V(0, 0.4, 0), "main" },
+			{ "Block", V(0.4, 1.7, 0.7), V(0, 1.7, -0.2), "accent", CFrame.Angles(0.6, 0, 0) },
+			{ "Block", V(0.4, 1.7, 0.7), V(0, 2.7, 0.2), "accent", CFrame.Angles(-0.5, 0, 0) },
+		}, {
+			{ "Sphere", V(1.7, 1.3, 1.9), V(-1, 0.2, 0.3), "light" },
+		}),
+		-- Curled horns on the shoulders.
+		onSide = {
+			{ "Sphere", V(1.3, 1.3, 1.3), V(-0.4, 0.3, 0), "bone" },
+			{ "Sphere", V(1.2, 1.2, 1.2), V(-1.1, 0.9, 0.2), "accent" },
+			{ "Sphere", V(1, 1, 1), V(-1.9, 1, -0.1), "main" },
+			{ "Sphere", V(0.8, 0.8, 0.8), V(-2.4, 0.6, -0.6), "accent" },
+			{ "Sphere", V(0.6, 0.6, 0.6), V(-2.4, 0.2, -1.1), "main" },
+		},
+		asTail = {
+			{ "Sphere", V(1.9, 1.9, 1.9), V(0, 0.3, 0.8), "main", 0, "tail", ORIGIN },
+			{ "Sphere", V(1.5, 1.5, 1.5), V(0, 0.9, 1.9), "light", 0, "tail", ORIGIN },
+			{ "Sphere", V(1.1, 1.1, 1.1), V(0, 1.5, 2.8), "accent", 0, "tail", ORIGIN },
+		},
+	},
+	tesla_colossus = {
+		first = "Tesla",
+		last = "koloss",
+		isHead = namedHead,
+		neck = V(0, 4.9, -0.5),
+		headSize = 3.2,
+		back = CFrame.new(0, 3.6, 1.8) * CFrame.Angles(math.rad(35), 0, 0),
+		side = V(-2.5, 3.2, 1),
+		tail = V(0, -1, 1.6),
+		scale = 1.1,
+		headAt = V(0, 4.8, -0.5),
+		headFrom = 2.7,
+		-- Tesla coil.
+		onBack = {
+			{ "Sphere", V(1.7, 0.7, 1.7), V(0, 0.2, 0), "main" },
+			{ "Sphere", V(1.2, 0.45, 1.2), V(0, 0.7, 0), "accent" },
+			{ "Sphere", V(1.2, 0.45, 1.2), V(0, 1.1, 0), "dark" },
+			{ "Sphere", V(1.2, 0.45, 1.2), V(0, 1.5, 0), "accent" },
+			{ "Sphere", V(1.2, 0.45, 1.2), V(0, 1.9, 0), "dark" },
+			{ "Sphere", V(2, 0.7, 2), V(0, 2.4, 0), "main" },
+			{ "Sphere", V(0.9, 0.9, 0.9), V(0, 3, 0), "accent" },
+		},
+		-- Iron shoulders with glowing rings.
+		onSide = {
+			{ "Sphere", V(1.9, 1.8, 2), V(-0.5, 0.2, 0), "main" },
+			{ "Sphere", V(2, 0.4, 2.1), V(-0.5, 0.2, 0), "accent" },
+			{ "Block", V(0.4, 1.3, 0.4), V(-0.7, 1.4, 0), "dark" },
+			{ "Sphere", V(0.8, 0.8, 0.8), V(-0.7, 2.2, 0), "accent" },
+		},
+		-- Cable with a plug.
+		asTail = Body.build({
+			{ "Block", V(0.7, 0.7, 1.4), V(0, 0.1, 0.6), "dark", 0, "tail", ORIGIN },
+			{ "Block", V(0.9, 0.9, 0.4), V(0, 0.2, 1.4), "accent", 0, "tail", ORIGIN },
+			{ "Block", V(0.7, 0.7, 1.4), V(0, 0.4, 2.1), "dark", 0, "tail", ORIGIN },
+			{ "Block", V(1.7, 1.4, 1.4), V(0, 0.6, 3.3), "main", 0, "tail", ORIGIN },
+		}, {
+			{ "Block", V(0.3, 0.3, 1.2), V(-0.45, 0.6, 4.4), "bone", 0, "tail", ORIGIN },
+		}),
+	},
+	storm_dragon = {
+		first = "Gewitter",
+		last = "drache",
+		isHead = namedHead,
+		neck = V(0, 2.7, -3.6),
+		headSize = 2.5,
+		back = CFrame.new(0, 1.4, 0.4),
+		side = V(-1.2, 1, 0),
+		tail = V(0, 0.1, 2.6),
+		scale = 0.75,
+		headAt = V(0, 2.7, -3.9),
+		headFrom = 2.4,
+		-- Row of spikes.
+		onBack = {
+			{ "Wedge", V(0.5, 1.7, 1.4), V(0, 0.6, -1.6), "accent" },
+			{ "Wedge", V(0.6, 2.2, 1.5), V(0, 0.9, -0.2), "main" },
+			{ "Wedge", V(0.5, 1.9, 1.4), V(0, 0.8, 1.2), "accent" },
+			{ "Wedge", V(0.4, 1.3, 1.1), V(0, 0.5, 2.3), "main" },
+		},
+		-- Wings of skin.
+		onSide = {
+			{ "Sphere", V(4.6, 0.5, 0.6), V(-2.1, 1.1, -0.6), "dark", -26, "wingL", ORIGIN },
+			{ "Sphere", V(1.4, 0.18, 3.8), V(-1.1, 0.6, 1.1), "main", -26, "wingL", ORIGIN },
+			{ "Sphere", V(1.4, 0.18, 3.4), V(-2.2, 1.1, 0.9), "main", -26, "wingL", ORIGIN },
+			{ "Sphere", V(1.4, 0.18, 2.8), V(-3.3, 1.6, 0.7), "main", -26, "wingL", ORIGIN },
+			{ "Sphere", V(0.3, 0.3, 3.8), V(-1.7, 1, 1), "accent", -26, "wingL", ORIGIN },
+			{ "Sphere", V(0.3, 0.3, 3.2), V(-2.8, 1.5, 0.8), "accent", -26, "wingL", ORIGIN },
+		},
+		asTail = {
+			{ "Sphere", V(1.3, 1.3, 1.8), V(0, 0, 0.6), "main", 0, "tail", ORIGIN },
+			{ "Sphere", V(1, 1, 1.8), V(0, 0.2, 1.9), "main", 0, "tail", ORIGIN },
+			{ "Wedge", V(0.25, 0.9, 0.8), V(0, 0.9, 0.9), "accent", 0, "tail", ORIGIN },
+			{ "Wedge", V(0.25, 0.8, 0.8), V(0, 0.9, 2.1), "accent", 0, "tail", ORIGIN },
+			{
+				"Block",
+				V(1.4, 0.3, 1.4),
+				V(0, 0.4, 3.4),
+				"flame",
+				CFrame.Angles(0, math.rad(45), 0),
+				"tail",
+				ORIGIN,
+			},
+		},
+	},
 }
 
 -- Two of a kind: the mutation shows in poisonous green.
@@ -249,6 +459,11 @@ function Hybrids.canMix(id: string): boolean
 	return GRAFTS[id] ~= nil
 end
 
+local function rotationOf(part: BodyPart): CFrame
+	local turn = part[5]
+	return if typeof(turn) == "CFrame" then turn else CFrame.Angles(0, 0, math.rad(turn or 0))
+end
+
 -- Copies parts that were written around `from` to `frame`; their colours become the second set.
 local function transplant(
 	body: { BodyPart },
@@ -267,7 +482,7 @@ local function transplant(
 			(part[2] :: Vector3) * scale,
 			frame * (((part[3] :: Vector3) - from) * scale),
 			part[4] .. "2",
-			frame.Rotation * CFrame.Angles(0, 0, math.rad(part[5] or 0)),
+			frame.Rotation * rotationOf(part),
 			motion,
 			joint or (if ownJoint then frame * ((ownJoint - from) * scale) else nil),
 		})

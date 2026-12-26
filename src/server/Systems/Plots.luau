@@ -19,6 +19,7 @@ local JAR_NAME = "DnaJar"
 
 local Plots = {}
 
+local rng = Random.new()
 local labByPlayer: { [Player]: World.Lab } = {}
 
 function Plots.labOf(player: Player): World.Lab?
@@ -31,11 +32,17 @@ local function setOwner(lab: World.Lab, player: Player?)
 	-- A new owner starts from scratch.
 	Treadmill.showLevel(lab.treadmill, 1)
 	Lab.setLevel(lab, 1)
+	Lab.setRocketLevel(lab, 1)
 	lab.machine:SetAttribute("OwnerUserId", userId)
 	lab.machine:SetAttribute("ActiveUntil", nil)
 	for _, prompt in lab.prompts do
 		prompt:SetAttribute("OwnerUserId", userId)
 	end
+end
+
+local function setArea(hitbox: Instance, pen: Pen.Pen)
+	hitbox:SetAttribute(Contract.PEN_AREA, pen.area)
+	hitbox:SetAttribute(Contract.PEN_SIZE, pen.areaSize)
 end
 
 -- Rebuilds jars and pen creatures from the profile; call after either list changes.
@@ -72,13 +79,13 @@ function Plots.refresh(player: Player)
 		end
 	end
 
-	local incomes: { [number]: number } = {}
+	local pen = lab.pen
 	for _, creature in profile.creatures do
-		incomes[creature.pen] = creature.income
-		local pen = lab.pens[creature.pen]
-		if existing[creature.uid] then
+		local known = existing[creature.uid]
+		if known then
 			existing[creature.uid] = nil
-		elseif pen then
+			setArea(known, pen)
+		else
 			local size = Creatures.get(creature.creatureId).size
 			local hitbox = Instance.new("Part")
 			hitbox.Name = creature.uid
@@ -88,7 +95,16 @@ function Plots.refresh(player: Player)
 			hitbox.CanTouch = false
 			hitbox.Transparency = 1
 			hitbox.Size = size
-			hitbox.CFrame = pen.floor * CFrame.new(0, size.Y / 2, 0)
+			-- Clients let it roam from here, see PenLife.
+			local room = pen.areaSize / 2 - Vector2.new(6, 6)
+			hitbox.CFrame = pen.area
+				* CFrame.new(
+					rng:NextNumber(-room.X, room.X),
+					size.Y / 2,
+					rng:NextNumber(-room.Y, room.Y)
+				)
+				* CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+			setArea(hitbox, pen)
 			hitbox:SetAttribute("CreatureId", creature.creatureId)
 			hitbox:SetAttribute("State", "Pen")
 			hitbox:SetAttribute("Trait", creature.trait)
@@ -101,22 +117,13 @@ function Plots.refresh(player: Player)
 	for _, released in existing do
 		released:Destroy()
 	end
-	for index, pen in lab.pens do
-		Pen.showEnergy(pen, incomes[index])
-	end
+	local capacity = Balance.penCapacity(profile.labLevel)
+	Pen.show(pen, #profile.creatures, capacity, PlayerState.incomeOf(profile))
 end
 
-function Plots.freePen(profile: PlayerState.Profile): number?
-	local used: { [number]: boolean } = {}
-	for _, creature in profile.creatures do
-		used[creature.pen] = true
-	end
-	for pen = 1, Balance.penCount(profile.labLevel) do
-		if not used[pen] then
-			return pen
-		end
-	end
-	return nil
+-- Is there room for another creature in the enclosure?
+function Plots.hasRoom(profile: PlayerState.Profile): boolean
+	return #profile.creatures < Balance.penCapacity(profile.labLevel)
 end
 
 -- CharacterAutoLoads is off, so a failed load must be retried here.
@@ -185,9 +192,7 @@ local function onLeave(player: Player)
 	PlayerState.remove(player)
 	if lab then
 		lab.props:ClearAllChildren()
-		for _, pen in lab.pens do
-			Pen.showEnergy(pen, nil)
-		end
+		Pen.show(lab.pen, 0, Balance.penCapacity(1), 0)
 		setOwner(lab, nil)
 	end
 end

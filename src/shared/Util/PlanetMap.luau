@@ -179,6 +179,19 @@ function PlanetMap.layerRadius(hill: Hill, layer: number): number
 	return hill.radius * (1 - 0.7 * (layer - 1) / hill.layers)
 end
 
+-- Height of the layered hills at a point on the plateau.
+function PlanetMap.hillHeight(hills: { Hill }, point: Vector3): number
+	for _, hill in hills do
+		local distance = (point - hill.at).Magnitude
+		for layer = hill.layers, 1, -1 do
+			if distance <= PlanetMap.layerRadius(hill, layer) then
+				return layer * PlanetMap.HILL_STEP
+			end
+		end
+	end
+	return 0
+end
+
 -- Height of the ground above the plateau.
 function PlanetMap.heightAt(offset: Vector3): number
 	local point = flat(offset)
@@ -191,15 +204,7 @@ function PlanetMap.heightAt(offset: Vector3): number
 			return PlanetMap.deckHeight(at.Z)
 		end
 	end
-	for _, hill in PlanetMap.HILLS do
-		local distance = (point - hill.at).Magnitude
-		for layer = hill.layers, 1, -1 do
-			if distance <= PlanetMap.layerRadius(hill, layer) then
-				return layer * PlanetMap.HILL_STEP
-			end
-		end
-	end
-	return 0
+	return PlanetMap.hillHeight(PlanetMap.HILLS, point)
 end
 
 -- Free of lava, bridges, hills and the landing zone, with `margin` studs to spare.

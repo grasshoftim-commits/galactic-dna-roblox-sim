@@ -118,7 +118,7 @@ function LavaFx.start()
 
 	RunService.PreRender:Connect(function(dt)
 		local snapshot = ClientState.get()
-		local onPlanet = snapshot ~= nil and snapshot.location ~= "Lab"
+		local onPlanet = snapshot ~= nil and snapshot.planet == "magma"
 		folder.Parent = if onPlanet then Workspace else nil
 		local time = os.clock()
 		if onPlanet then

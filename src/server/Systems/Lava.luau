@@ -60,7 +60,7 @@ function Lava.start()
 		local step = math.min(elapsed, 0.5)
 		elapsed = 0
 		for player, profile in PlayerState.all() do
-			update(player, profile.location == "Planet", step)
+			update(player, profile.location == "Planet" and profile.planet == "magma", step)
 		end
 	end)
 end
