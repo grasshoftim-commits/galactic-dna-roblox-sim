@@ -220,14 +220,6 @@ local function createStars(radius: number): BasePart
 	return hub
 end
 
-local function formatIncome(income: number): string
-	if income >= 1000 then
-		return Balance.formatMoney(income)
-	end
-	local text = string.format("%.1f", income):gsub("%.0$", ""):gsub("%.", ",")
-	return text
-end
-
 local function updateText(visual: Visual)
 	local label = visual.label
 	if not label then
@@ -253,7 +245,7 @@ local function updateText(visual: Visual)
 		end
 		local income = visual.hitbox:GetAttribute("Income")
 		if typeof(income) == "number" then
-			text ..= `\n<font color="#7CFF8A">+{formatIncome(income)} $/s</font>`
+			text ..= `\n<font color="#7CFF8A">+{Balance.formatIncome(income)} $/s</font>`
 		end
 	end
 	if label.Text ~= text then

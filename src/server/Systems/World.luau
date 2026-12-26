@@ -11,13 +11,13 @@ local Build = script.Parent.Parent.Build
 local Hub = require(Build.Hub)
 local Lab = require(Build.Lab)
 local Planet = require(Build.Planet)
+local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local Plaza = require(Build.Plaza)
 
 export type Lab = Lab.Lab
 
-local PLANET_ORIGIN = Vector3.new(0, 0, 6000)
-local PLANET_RADIUS = 215
-local LANDING = PLANET_ORIGIN + Vector3.new(0, 0, 165)
+local PLANET_ORIGIN = PlanetMap.ORIGIN
+local LANDING = PLANET_ORIGIN + PlanetMap.LANDING
 
 -- Labs stand in pairs on both sides of the avenue; the pairs further back stand higher.
 local LAB_DISTANCE = 84
@@ -41,7 +41,7 @@ local World = {}
 
 World.LANDING = LANDING
 World.PLANET_ORIGIN = PLANET_ORIGIN
-World.WILD_RADIUS = PLANET_RADIUS - 25 -- creatures stay clear of the rock rim
+World.WILD_RADIUS = PlanetMap.RADIUS - 25 -- creatures stay clear of the rock rim
 World.shop = (nil :: any) :: Plaza.Shop -- set in init()
 World.labs = {} :: { Lab }
 World.creatureFolder = Instance.new("Folder")
@@ -93,7 +93,7 @@ function World.init()
 	for index = 1, Config.LAB_COUNT do
 		table.insert(World.labs, buildLab(root, index))
 	end
-	Planet.build(root, PLANET_ORIGIN, PLANET_RADIUS)
+	Planet.build(root)
 
 	World.creatureFolder.Name = "Creatures"
 	World.creatureFolder.Parent = root

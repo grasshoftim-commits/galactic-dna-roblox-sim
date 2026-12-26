@@ -31,7 +31,8 @@ type Trader = {
 local PlazaFx = {}
 
 local traders: { [Instance]: Trader } = {}
-local spinners: { [Model]: CFrame } = {} -- gun model -> original position
+type Spinner = { rest: CFrame, range: number }
+local spinners: { [Model]: Spinner } = {}
 
 local function onTraderAdded(instance: Instance)
 	local root = instance:WaitForChild("Root", 10)
@@ -56,7 +57,11 @@ end
 local function onSpinnerAdded(instance: Instance)
 	local gun = instance:FindFirstChildWhichIsA("Model") or instance.ChildAdded:Wait() :: Instance
 	if gun:IsA("Model") and not spinners[gun] then
-		spinners[gun] = gun:GetPivot()
+		local range = instance:GetAttribute("Range")
+		spinners[gun] = {
+			rest = gun:GetPivot(),
+			range = if typeof(range) == "number" then range else VISIBLE_DISTANCE,
+		}
 	end
 end
 
@@ -102,8 +107,9 @@ local function update(dt: number)
 			animateTrader(trader, dt, time)
 		end
 	end
-	for gun, rest in spinners do
-		if (rest.Position - eye).Magnitude < VISIBLE_DISTANCE then
+	for gun, spinner in spinners do
+		local rest = spinner.rest
+		if (rest.Position - eye).Magnitude < spinner.range then
 			gun:PivotTo(
 				rest
 					* CFrame.new(0, math.sin(time * 1.5 + rest.X) * 0.2, 0)

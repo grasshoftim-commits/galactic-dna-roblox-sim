@@ -55,6 +55,15 @@ function Balance.canEscape(
 	return secondsToCatch >= secondsHome
 end
 
+-- Income per second, with one decimal while it is small.
+function Balance.formatIncome(income: number): string
+	if income >= 1000 then
+		return Balance.formatMoney(income)
+	end
+	local text = string.format("%.1f", income):gsub("%.0$", ""):gsub("%.", ",")
+	return text
+end
+
 function Balance.formatMoney(amount: number): string
 	local suffixes = { "", "K", "M", "B", "T" }
 	local index = 1

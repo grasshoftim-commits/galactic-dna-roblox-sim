@@ -2,12 +2,12 @@
 -- One lab on its terrace: sign, glass pens, mutation machine, treadmill, shelf and rocket pad.
 -- Built in local space: the open front looks to -Z, the main avenue lies beyond it.
 
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Contract = require(ReplicatedStorage.Shared.Contract)
 local Kit = require(script.Parent.Kit)
+local Machine = require(script.Parent.Machine)
+local Pen = require(script.Parent.Pen)
 local Rocket = require(script.Parent.Rocket)
 local Treadmill = require(script.Parent.Treadmill)
 
@@ -24,7 +24,7 @@ export type Lab = {
 	machine: BasePart,
 	treadmill: Treadmill.Treadmill,
 	prompts: { ProximityPrompt },
-	pens: { CFrame }, -- floor centre of each pen, facing the lab entrance
+	pens: { Pen.Pen },
 	jars: { CFrame },
 	props: Folder, -- runtime contents: jars and pen creatures
 }
@@ -148,7 +148,7 @@ local function buildShell(folder: Folder, origin: CFrame, color: Color3): TextLa
 	for z = -3, 5 do
 		part(folder, Vector3.new(43, 0.04, 0.12), origin * CFrame.new(0, 0.4, z * 8), METAL)
 	end
-	for _, z in { -12, 12, 34 } do
+	for _, z in { -14, 9, 25 } do
 		part(folder, Vector3.new(45, 0.8, 1.4), origin * CFrame.new(0, 14, z), DARK, STEEL)
 		local lamp = neon(folder, Vector3.new(26, 0.3, 0.7), origin * CFrame.new(0, 13.5, z), color)
 		Kit.light(lamp, color:Lerp(Color3.new(1, 1, 1), 0.55), 34, 0.45)
@@ -178,67 +178,6 @@ local function buildShell(folder: Folder, origin: CFrame, color: Color3): TextLa
 		part(folder, rung, origin * CFrame.new(x, 10.8, 39.6), PANEL)
 	end
 	return sign
-end
-
--- Two tubes feeding a glowing core.
-local function buildMachine(folder: Folder, at: CFrame): Part
-	part(folder, Vector3.new(12, 1.6, 7), at * CFrame.new(0, 1.2, 0), METAL)
-	for _, side in { -1, 1 } do
-		local color = if side < 0 then Kit.CYAN else Kit.VIOLET
-		local foot = at * Vector3.new(side * 4.2, 0, 0)
-		disc(folder, 1.4, 6, foot + Vector3.new(0, 5, 0), color, GLASS).Transparency = 0.45
-		disc(folder, 1.7, 0.6, foot + Vector3.new(0, 2.2, 0), PANEL, STEEL)
-		disc(folder, 1.7, 0.6, foot + Vector3.new(0, 8.2, 0), PANEL, STEEL)
-		disc(folder, 0.5, 5, foot + Vector3.new(0, 5, 0), color, NEON)
-		local pipe = at * CFrame.new(side * 2.4, 8.4, 0) * CFrame.Angles(0, 0, math.rad(side * -20))
-		part(folder, Vector3.new(3.4, 0.6, 0.6), pipe, PANEL, STEEL)
-	end
-	local core = neon(folder, Vector3.new(3.4, 3.4, 3.4), at * CFrame.new(0, 5, 0), Kit.VIOLET)
-	core.Name = "MachineCore"
-	core.Shape = Enum.PartType.Ball
-	core:SetAttribute("OwnerUserId", 0)
-	CollectionService:AddTag(core, Contract.TAG_MACHINE)
-	return core
-end
-
--- Glass showcase: front row on the floor, back row raised so both are visible.
-local function buildPen(folder: Folder, floor: CFrame, height: number, color: Color3): CFrame
-	part(
-		folder,
-		Vector3.new(13, height, 14),
-		floor * CFrame.new(0, height / 2 + 0.2, 0),
-		METAL,
-		STEEL
-	)
-	local top = floor * CFrame.new(0, height + 0.2, 0)
-	local plate = part(folder, Vector3.new(11.6, 0.1, 12.6), top * CFrame.new(0, 0.02, 0), color)
-	plate.Transparency = 0.6
-	plate.CanCollide = false
-	local function glass(size: Vector3, offset: CFrame)
-		local pane = part(folder, size, top * offset, color, GLASS)
-		pane.Transparency = 0.88
-		pane.CanCollide = false
-		pane.CanQuery = false
-		pane.CastShadow = false
-	end
-	glass(Vector3.new(12.6, 8, 0.15), CFrame.new(0, 4, -6.8))
-	for _, side in { -1, 1 } do
-		glass(Vector3.new(0.15, 8, 13.4), CFrame.new(side * 6.35, 4, 0))
-		neon(folder, Vector3.new(0.25, 8, 0.25), top * CFrame.new(side * 6.35, 4, -6.8), color)
-		neon(folder, Vector3.new(0.2, 0.2, 13.6), top * CFrame.new(side * 6.35, 8, 0), color)
-	end
-	neon(folder, Vector3.new(12.9, 0.25, 0.25), top * CFrame.new(0, 8, -6.8), color)
-	neon(folder, Vector3.new(13, 0.25, 0.4), top * CFrame.new(0, 0.1, -6.9), color)
-	return top
-end
-
-local function buildDnaTube(folder: Folder, at: Vector3, color: Color3)
-	disc(folder, 1.2, 0.8, at + Vector3.new(0, 0.4, 0), DARK, STEEL)
-	disc(folder, 1.2, 0.8, at + Vector3.new(0, 9.2, 0), DARK, STEEL)
-	local glass = disc(folder, 1, 8, at + Vector3.new(0, 4.8, 0), color, GLASS)
-	glass.Transparency = 0.8
-	glass.CastShadow = false
-	Kit.helix(folder, at + Vector3.new(0, 1, 0), 7.6, 0.6, 10, 0.22, Kit.CYAN, color)
 end
 
 -- `side` is 1 or -1: on which local X side the rocket stands. `planetPad` looks where its hatch is.
@@ -271,9 +210,10 @@ function Lab.build(
 	spawn.CFrame = origin * CFrame.new(6, 0.5, -20)
 	spawn.Parent = folder
 
-	local machine = buildMachine(folder, origin * CFrame.new(-13, 0, -4))
+	local machine = Machine.build(folder, origin * CFrame.new(-8, 0.4, -4))
 	local mutatePrompt =
-		Kit.ownedPrompt(machine, "DNA verschmelzen", "Mutationsmaschine", "Mutation")
+		Kit.ownedPrompt(machine, "DNA verschmelzen", "Verschmelzungsmaschine", "Mutation")
+	mutatePrompt.MaxActivationDistance = 16
 	local treadmill = Treadmill.build(
 		folder,
 		origin * CFrame.new(-15, 0.4, -22),
@@ -290,14 +230,17 @@ function Lab.build(
 		end
 	end
 
-	local pens: { CFrame } = {}
+	local pens: { Pen.Pen } = {}
 	for i = 0, Config.PEN_COUNT - 1 do
 		local row = i // 3
-		local floor = origin * CFrame.new(-14 + (i % 3) * 14, 0, 16 + row * 16)
-		table.insert(pens, buildPen(folder, floor, 0.8 + row * 4, color))
+		local floor = origin * CFrame.new(-14 + (i % 3) * 14, 0.4, 16.5 + row * 17)
+		table.insert(pens, Pen.build(folder, floor, 2 + row * 2.5, color))
 	end
-	for _, x in { -7, 7 } do
-		buildDnaTube(folder, origin * Vector3.new(x, 0.4, 7.4), color)
+	local penSign = origin * CFrame.new(0, 15.8, 8.6)
+	local penSignPart = part(folder, Vector3.new(20, 2.6, 0.6), penSign, DARK, STEEL)
+	Kit.text(penSignPart, "MUTANTEN-GEHEGE", Color3.new(1, 1, 1), true)
+	for _, y in { -1.4, 1.4 } do
+		neon(folder, Vector3.new(20.4, 0.2, 0.8), penSign * CFrame.new(0, y, 0), color)
 	end
 
 	-- Landing pad beside the lab, and this lab's own pad on the planet.

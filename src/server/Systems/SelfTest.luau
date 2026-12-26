@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
+local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 
 local SelfTest = {}
@@ -151,6 +152,65 @@ local tests: { [string]: () -> () } = {
 		assert(escapes("magma_golem", "spark", 30, 3000), "golem must work with training")
 		assert(not escapes("solar_phoenix", "frost", 30, 0), "phoenix must stay hard")
 		assert(escapes("solar_phoenix", "quantum", 15, 0), "phoenix must be possible")
+	end,
+
+	["bridges cross the lava and both ends are dry"] = function()
+		for index, frame in PlanetMap.BRIDGES do
+			assert(PlanetMap.isLava(frame.Position), `bridge {index} crosses nothing`)
+			for z = -PlanetMap.BRIDGE_HALF_LENGTH, PlanetMap.BRIDGE_HALF_LENGTH do
+				for _, x in { -5, 0, 5 } do
+					local spot = frame * Vector3.new(x, 0, z)
+					local feet = spot + Vector3.new(0, PlanetMap.heightAt(spot), 0)
+					assert(not PlanetMap.touchesLava(feet), `bridge {index} burns at {x}, {z}`)
+				end
+			end
+		end
+	end,
+
+	["lava burns only at the surface and never at the rockets"] = function()
+		local middle = PlanetMap.along(PlanetMap.RIVERS[2], 70)
+		assert(PlanetMap.touchesLava(middle), "river must burn")
+		assert(not PlanetMap.touchesLava(middle + Vector3.new(0, 3, 0)), "jumping must be safe")
+		for x = -40, 40, 5 do
+			for z = -20, 40, 5 do
+				local spot = PlanetMap.LANDING + Vector3.new(x, 0, z)
+				assert(not PlanetMap.isLava(spot), "lava in the landing zone")
+				assert(PlanetMap.heightAt(spot) == 0, "hill in the landing zone")
+			end
+		end
+	end,
+
+	["hills stand clear of lava, bridges and each other"] = function()
+		for index, hill in PlanetMap.HILLS do
+			assert(not PlanetMap.isLava(hill.at, hill.radius), `hill {index} touches lava`)
+			for other = index + 1, #PlanetMap.HILLS do
+				local second = PlanetMap.HILLS[other]
+				local gap = (hill.at - second.at).Magnitude - hill.radius - second.radius
+				assert(gap > 0, `hills {index} and {other} overlap`)
+			end
+			for number, frame in PlanetMap.BRIDGES do
+				for _, z in { -PlanetMap.BRIDGE_HALF_LENGTH, 0, PlanetMap.BRIDGE_HALF_LENGTH } do
+					local gap = (frame * Vector3.new(0, 0, z) - hill.at).Magnitude - hill.radius
+					assert(gap > 4, `hill {index} blocks bridge {number}`)
+				end
+			end
+		end
+	end,
+
+	["bridges keep the way home short"] = function()
+		local home = PlanetMap.LANDING
+		for x = -150, 150, 10 do
+			for z = -120, -20, 10 do
+				local from = Vector3.new(x, 0, z)
+				local best = math.huge
+				for index = 3, #PlanetMap.BRIDGES do -- the ones across the two arms
+					local at = PlanetMap.BRIDGES[index].Position
+					best = math.min(best, (from - at).Magnitude + (at - home).Magnitude)
+				end
+				local detour = best - (from - home).Magnitude
+				assert(detour < 15, `detour of {math.round(detour)} studs from {x}, {z}`)
+			end
+		end
 	end,
 
 	["money is formatted"] = function()

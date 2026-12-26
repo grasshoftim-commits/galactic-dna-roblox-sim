@@ -56,6 +56,8 @@ return table.freeze({
 	GUN_AIM_ASSIST = 2.5, -- extra studs around a creature that still count as a hit
 	SHOP_RANGE = 30, -- how close to the trader you must be to buy
 
+	LAVA_DAMAGE_SHARE = 0.2, -- of the full health, for every second in lava
+
 	-- Stealing DNA
 	PICKUP_RANGE = 14,
 	PICKUP_PRIORITY_SECONDS = 3, -- only the shooter may grab the DNA for this long

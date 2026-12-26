@@ -6,7 +6,7 @@ Dauer: etwa 15 Minuten.
 
 1. `rojo build --output game.rbxl` ausführen und `game.rbxl` in Roblox Studio öffnen.
 2. Auf **Play** (F5) klicken.
-3. Im Fenster **Output** muss `[SelfTest] 10 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
+3. Im Fenster **Output** muss `[SelfTest] 14 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
 
 ## Durchspielen
 
@@ -19,12 +19,14 @@ Dauer: etwa 15 Minuten.
 | 5 | Noch einmal stehlen, aber stehen bleiben | Die Kreatur wacht auf, erwischt dich, du bist ohne diese DNA im Labor |
 | 6 | Zwei Proben sammeln, an der Rakete **E** drücken | Rückflug ins Labor (die Rakete muss im Bild sein) |
 | 7 | **Mutation** öffnen, zwei Proben wählen, **MUTIEREN** | Nach 4 Sekunden erscheint eine neue Kreatur und steht im Gehege |
-| 8 | Kurz warten | Das Geld steigt jede Sekunde |
+| 8 | Kurz warten | Aus dem Gehege fließt Energie durch das Rohr in den Tank, das Schild zeigt die Energie pro Sekunde, und das Geld steigt genauso schnell |
 | 9 | Oben in der Mitte auf **Zum Waffenhändler** tippen, dort **E** drücken, ein Gewehr kaufen | Du stehst vor Zorp, das neue Gewehr ist ausgerüstet und betäubt länger |
 | 10 | **Kreaturen** öffnen, zweimal **Freilassen** | Das Gehege ist wieder frei |
 | 11 | Im Labor zum Laufband, **E** kurz halten, dann im grünen Feld die **Leertaste** drücken | Das Tempo über dem Geld steigt, bei einem Treffer um 6 extra |
 | 12 | Loslaufen oder **Absteigen** | Du verlässt das Laufband und läufst etwas schneller |
 | 13 | Auf den grünen Knopf neben dem Laufband stellen, **E** eine Sekunde halten (Stufe 2: 100 $) | Das Laufband steigt eine Stufe auf und trainiert 50 % mehr, höchstens bis Stufe 10 |
+| 14 | Auf dem Planeten in die Lava laufen und stehen bleiben | Du brennst und verlierst jede Sekunde etwa ein Fünftel deines Lebens. Nach gut 5 Sekunden wachst du ohne ungesicherte DNA im Labor auf |
+| 15 | Den Lavafluss über eine Steinbrücke überqueren | Du verlierst kein Leben. Auch auf den flachen Steinen im Fluss bist du sicher |
 
 Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA und Tempo oder leert die Gehege.
 

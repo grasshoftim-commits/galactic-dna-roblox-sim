@@ -116,7 +116,7 @@ local function render(snapshot: Snapshot, previous: Snapshot?)
 	end
 	moneyLabel.Text = Ui.money(snapshot.money)
 	updateTeleport()
-	incomeLabel.Text = `+{Ui.income(snapshot.income)} pro Sekunde`
+	incomeLabel.Text = `⚡ Energie: +{Ui.income(snapshot.income)} $/s`
 	locationLabel.Text = LOCATION_NAMES[snapshot.location] or ""
 
 	local carrying = snapshot.carrying

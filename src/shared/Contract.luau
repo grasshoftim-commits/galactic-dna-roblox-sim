@@ -16,7 +16,9 @@
 --                Active: boolean is true, faster with a higher Level: number.
 -- TAG_TRADER     Model, the gun trader. Parts have the attribute Group: "Body" | "Head" |
 --                "ArmL" | "ArmR"; its PrimaryPart marks where he stands.
--- TAG_SPINNER    Model that slowly turns around its pivot (guns on the stands).
+-- TAG_SPINNER    Model that slowly turns around its pivot (guns, helices). Attribute
+--                Range: number? = distance up to which it turns.
+-- IN_LAVA        attribute on a character: true while it burns.
 --
 -- Remotes, server -> client:
 --   State(snapshot: Types.Snapshot)           full state, at least once per second
@@ -43,5 +45,6 @@ return table.freeze({
 	TAG_TREADMILL = "Treadmill",
 	TAG_TRADER = "GunTrader",
 	TAG_SPINNER = "Spinner",
+	IN_LAVA = "InLava",
 	TOOL_NAME = "StunGun",
 })

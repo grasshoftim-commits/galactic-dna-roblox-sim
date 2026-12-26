@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local Types = require(ReplicatedStorage.Shared.Types)
 local World = require(script.Parent.World)
 
@@ -64,6 +65,21 @@ end
 
 local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
+end
+
+-- Creatures live beside the lava; only when chasing a thief do they wade through it.
+local function isDry(position: Vector3, def: Types.CreatureDef): boolean
+	return not PlanetMap.isLava(
+		position - World.PLANET_ORIGIN,
+		math.max(def.size.X, def.size.Z) / 2
+	)
+end
+
+-- Puts a position on the ground: up hills and over bridges.
+local function onGround(position: Vector3, def: Types.CreatureDef): Vector3
+	local origin = World.PLANET_ORIGIN
+	local height = origin.Y + PlanetMap.heightAt(position - origin) + def.size.Y / 2
+	return Vector3.new(position.X, height, position.Z)
 end
 
 local function setState(wild: Wild, state: State)
@@ -127,7 +143,8 @@ local function pickHome(def: Types.CreatureDef): Vector3
 		local distance = rng:NextNumber(def.minDistance, def.maxDistance)
 		local spot = World.LANDING
 			+ Vector3.new(math.sin(angle) * distance, 0, -math.cos(angle) * distance)
-		if flat(spot - World.PLANET_ORIGIN).Magnitude <= World.WILD_RADIUS then
+		local inside = flat(spot - World.PLANET_ORIGIN).Magnitude <= World.WILD_RADIUS
+		if inside and isDry(spot, def) then
 			local gap = Config.SPAWN_SPACING
 			for _, other in wilds do
 				gap = math.min(gap, flat(other.home - spot).Magnitude)
@@ -140,7 +157,7 @@ local function pickHome(def: Types.CreatureDef): Vector3
 			end
 		end
 	end
-	return best + Vector3.new(0, def.size.Y / 2, 0)
+	return onGround(best, def)
 end
 
 local function spawnOne()
@@ -194,9 +211,22 @@ local function moveTowards(wild: Wild, target: Vector3, distance: number): boole
 		return true
 	end
 	local step = delta.Unit * math.min(distance, delta.Magnitude)
-	local nextPosition = position + step
+	local nextPosition = onGround(position + step, wild.def)
 	wild.root.CFrame = CFrame.lookAt(nextPosition, nextPosition + delta)
 	return false
+end
+
+-- Next place to wander to. Stays put if the way there would lead through lava.
+local function pickGoal(wild: Wild): Vector3
+	local angle = rng:NextNumber(0, math.pi * 2)
+	local distance = rng:NextNumber(0, Config.WANDER_RADIUS)
+	local goal = wild.home + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
+	for i = 1, 6 do
+		if not isDry(wild.root.Position:Lerp(goal, i / 6), wild.def) then
+			return wild.root.Position
+		end
+	end
+	return goal
 end
 
 local function step(wild: Wild, dt: number)
@@ -222,10 +252,7 @@ local function step(wild: Wild, dt: number)
 	elseif time >= wild.pauseUntil then
 		if moveTowards(wild, wild.goal, Config.WANDER_SPEED * dt) then
 			wild.pauseUntil = time + rng:NextNumber(1, 4)
-			local angle = rng:NextNumber(0, math.pi * 2)
-			local distance = rng:NextNumber(0, Config.WANDER_RADIUS)
-			wild.goal = wild.home
-				+ Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
+			wild.goal = pickGoal(wild)
 		end
 	end
 end

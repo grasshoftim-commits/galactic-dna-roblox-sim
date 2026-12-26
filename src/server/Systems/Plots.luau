@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local PlayerState = require(script.Parent.PlayerState)
+local Pen = require(script.Parent.Parent.Build.Pen)
 local Treadmill = require(script.Parent.Parent.Build.Treadmill)
 local World = require(script.Parent.World)
 
@@ -69,7 +70,9 @@ function Plots.refresh(player: Player)
 		end
 	end
 
+	local incomes: { [number]: number } = {}
 	for _, creature in profile.creatures do
+		incomes[creature.pen] = creature.income
 		local pen = lab.pens[creature.pen]
 		if existing[creature.uid] then
 			existing[creature.uid] = nil
@@ -83,7 +86,7 @@ function Plots.refresh(player: Player)
 			hitbox.CanTouch = false
 			hitbox.Transparency = 1
 			hitbox.Size = size
-			hitbox.CFrame = pen * CFrame.new(0, size.Y / 2, 0)
+			hitbox.CFrame = pen.floor * CFrame.new(0, size.Y / 2, 0)
 			hitbox:SetAttribute("CreatureId", creature.creatureId)
 			hitbox:SetAttribute("State", "Pen")
 			hitbox:SetAttribute("Trait", creature.trait)
@@ -95,6 +98,9 @@ function Plots.refresh(player: Player)
 	end
 	for _, released in existing do
 		released:Destroy()
+	end
+	for index, pen in lab.pens do
+		Pen.showEnergy(pen, incomes[index])
 	end
 end
 
@@ -177,6 +183,9 @@ local function onLeave(player: Player)
 	PlayerState.remove(player)
 	if lab then
 		lab.props:ClearAllChildren()
+		for _, pen in lab.pens do
+			Pen.showEnergy(pen, nil)
+		end
 		setOwner(lab, nil)
 	end
 end
