@@ -1,14 +1,24 @@
 --!strict
 -- Builds a gun from its definition: for the player's hand, the trader's stands and the shop menu.
--- The barrel points to -Z. Everything is welded to the part named "Handle".
+-- The barrel points to -Z. Everything is welded to the part named "Handle"; GunSkins has the looks.
 
+local GunSkins = require(script.Parent.GunSkins)
 local Types = require(script.Parent.Types)
 
 local GunModel = {}
 
-local DARK = Color3.fromRGB(32, 34, 44)
-local STEEL = Color3.fromRGB(150, 158, 175)
+local GRIP = Color3.fromRGB(32, 34, 44)
 local ALONG_Z = CFrame.Angles(0, math.rad(90), 0) -- turns a cylinder's X axis along the barrel
+local AXIS = 0.7 -- height of the barrel above the grip
+local FRONT = 0.95 -- distance from the grip to where `length` starts
+
+-- Neon is drawn brighter than its colour; darker, purer colours do not turn white.
+local function neonColor(color: Color3): Color3
+	local function channel(value: number): number
+		return value ^ 1.6 * 0.78
+	end
+	return Color3.new(channel(color.R), channel(color.G), channel(color.B))
+end
 
 function GunModel.build(def: Types.GunDef): Model
 	local model = Instance.new("Model")
@@ -17,7 +27,7 @@ function GunModel.build(def: Types.GunDef): Model
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
 	handle.Size = Vector3.new(0.34, 0.95, 0.42)
-	handle.Color = DARK
+	handle.Color = GRIP
 	handle.CanCollide = false
 	handle.Massless = true
 	handle.CastShadow = false
@@ -29,13 +39,13 @@ function GunModel.build(def: Types.GunDef): Model
 		size: Vector3,
 		at: CFrame,
 		color: Color3,
-		material: Enum.Material
-	)
+		material: Enum.Material?
+	): Part
 		local part = Instance.new("Part")
 		part.Shape = shape
 		part.Size = size
-		part.Color = color
-		part.Material = material
+		part.Material = material or Enum.Material.Metal
+		part.Color = if material == Enum.Material.Neon then neonColor(color) else color
 		part.CanCollide = false
 		part.CanTouch = false
 		part.CanQuery = false
@@ -48,55 +58,35 @@ function GunModel.build(def: Types.GunDef): Model
 		weld.Part1 = part
 		weld.C0 = at
 		weld.Parent = part
+		return part
 	end
-	local BLOCK, CYLINDER, BALL = Enum.PartType.Block, Enum.PartType.Cylinder, Enum.PartType.Ball
-	local METAL, NEON = Enum.Material.Metal, Enum.Material.Neon
 
-	-- Receiver, top rail, sight, stock and trigger guard.
-	add(BLOCK, Vector3.new(0.5, 0.62, 1.5), CFrame.new(0, 0.68, -0.2), def.body, METAL)
-	add(BLOCK, Vector3.new(0.26, 0.14, 1.7), CFrame.new(0, 1.05, -0.3), DARK, METAL)
-	add(BLOCK, Vector3.new(0.12, 0.26, 0.3), CFrame.new(0, 1.22, 0.2), STEEL, METAL)
-	add(BLOCK, Vector3.new(0.36, 0.42, 0.7), CFrame.new(0, 0.6, 0.85), DARK, METAL)
-	add(BLOCK, Vector3.new(0.12, 0.1, 0.6), CFrame.new(0, 0, -0.45), STEEL, METAL)
-
-	-- Energy cell on both sides.
-	add(BALL, Vector3.one * 0.5, CFrame.new(0.2, 0.7, 0.15), def.glow, NEON)
-	add(BALL, Vector3.one * 0.5, CFrame.new(-0.2, 0.7, 0.15), def.glow, NEON)
-
-	local front = -0.95
-	local middle = front - def.length / 2
-	local tip = front - def.length
-	local spread = if def.barrels > 1 then 0.17 else 0
-	for index = 1, def.barrels do
-		local angle = index / def.barrels * math.pi * 2
-		local offset = Vector3.new(math.cos(angle) * spread, 0.7 + math.sin(angle) * spread, middle)
-		local width = if def.barrels > 1 then 0.24 else 0.34
-		add(
-			CYLINDER,
-			Vector3.new(def.length, width, width),
-			CFrame.new(offset) * ALONG_Z,
-			STEEL,
-			METAL
-		)
-	end
-	for index = 1, def.coils do
-		local z = front - def.length * (index - 0.4) / def.coils * 0.85
-		add(
-			CYLINDER,
-			Vector3.new(0.12, 0.72, 0.72),
-			CFrame.new(0, 0.7, z) * ALONG_Z,
-			def.glow,
-			NEON
-		)
-	end
-	add(CYLINDER, Vector3.new(0.3, 0.66, 0.66), CFrame.new(0, 0.7, tip) * ALONG_Z, DARK, METAL)
-	add(
-		CYLINDER,
-		Vector3.new(0.06, 0.42, 0.42),
-		CFrame.new(0, 0.7, tip - 0.17) * ALONG_Z,
-		def.glow,
-		NEON
-	)
+	local skin = GunSkins.BUILD[def.id]
+	assert(skin, `No look for gun {def.id}`)
+	skin({
+		glow = def.glow,
+		body = def.body,
+		tip = -FRONT - def.length,
+		block = function(size, at, color, material)
+			return add(Enum.PartType.Block, size, at, color, material)
+		end,
+		wedge = function(size, at, color, material)
+			return add(Enum.PartType.Wedge, size, at, color, material)
+		end,
+		ball = function(size, at, color, material)
+			return add(Enum.PartType.Ball, Vector3.one * size, at, color, material)
+		end,
+		tube = function(from, to, width, color, material, x, y)
+			local at = CFrame.new(x or 0, AXIS + (y or 0), (from + to) / 2) * ALONG_Z
+			local size = Vector3.new(math.abs(to - from), width, width)
+			return add(Enum.PartType.Cylinder, size, at, color, material)
+		end,
+		bar = function(from, to, width, color, material)
+			local size = Vector3.new(width, width, (to - from).Magnitude + width * 0.4)
+			local at = CFrame.lookAt((from + to) / 2, to)
+			return add(Enum.PartType.Block, size, at, color, material)
+		end,
+	})
 	return model
 end
 

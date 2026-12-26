@@ -95,12 +95,12 @@ end
 local function buildStand(parent: Instance, at: CFrame, index: number)
 	local gun = Guns.LIST[index]
 	local position = at.Position
-	Kit.disc(parent, 2.2, 0.5, position + Vector3.new(0, 0.25, 0), Kit.METAL, METAL)
+	Kit.disc(parent, 2.7, 0.5, position + Vector3.new(0, 0.25, 0), Kit.METAL, METAL)
 	Kit.disc(parent, 1.5, 2.2, position + Vector3.new(0, 1.4, 0), Kit.DARK, METAL)
-	Kit.disc(parent, 1.8, 0.25, position + Vector3.new(0, 2.6, 0), gun.glow, Enum.Material.Neon)
+	Kit.disc(parent, 2.45, 0.25, position + Vector3.new(0, 2.6, 0), gun.glow, Enum.Material.Neon)
 	local glass = Kit.disc(
 		parent,
-		1.8,
+		2.4,
 		4,
 		position + Vector3.new(0, 4.7, 0),
 		Color3.fromRGB(190, 235, 255),
@@ -108,11 +108,16 @@ local function buildStand(parent: Instance, at: CFrame, index: number)
 	)
 	glass.Transparency = 0.85
 	glass.CastShadow = false
-	Kit.disc(parent, 1.8, 0.3, position + Vector3.new(0, 6.8, 0), Kit.METAL, METAL)
+	Kit.disc(parent, 2.45, 0.3, position + Vector3.new(0, 6.8, 0), Kit.METAL, METAL)
 
 	local spinner = GunModel.build(gun)
 	GunModel.anchor(spinner)
-	spinner:PivotTo(CFrame.new(position + Vector3.new(0, 4.1, 0)))
+	-- Long guns are scaled down so that they can turn inside the glass, around their middle.
+	local bounds, extent = spinner:GetBoundingBox()
+	spinner.PrimaryPart = nil
+	spinner.WorldPivot = CFrame.new(bounds.Position)
+	spinner:ScaleTo(math.min(1.25, 4.4 / extent.Z))
+	spinner:PivotTo(CFrame.new(position + Vector3.new(0, 4.7, 0)))
 	spinner.Parent = Kit.taggedModel(parent, `Display{index}`, Contract.TAG_SPINNER)
 
 	local plate =

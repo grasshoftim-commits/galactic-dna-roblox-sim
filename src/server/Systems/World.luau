@@ -28,6 +28,7 @@ local ROWS = {
 }
 local PLAZA_CENTRE = Vector3.new(0, 0, -28)
 
+local BLACK_SKY = "rbxasset://textures/blackBkg_square.png"
 local LAB_COLORS = {
 	Color3.fromRGB(165, 60, 255),
 	Color3.fromRGB(50, 140, 255),
@@ -73,10 +74,18 @@ function World.init()
 		end
 	end
 
-	Lighting.ClockTime = 0
-	Lighting.Brightness = 2
-	Lighting.Ambient = Color3.fromRGB(95, 100, 140)
-	Lighting.OutdoorAmbient = Color3.fromRGB(95, 100, 140)
+	-- A sun below a black sky: only direct light brings out materials, edges and shadows. The mood
+	-- of station and planet is set by the clients, see Flight. LightingStyle cannot be set by
+	-- scripts, it is in default.project.json.
+	Lighting.GlobalShadows = true
+	Lighting.ClockTime = 9.5
+	Lighting.GeographicLatitude = 25
+	Lighting.Brightness = 3
+	Lighting.ExposureCompensation = 0.25
+	Lighting.Ambient = Color3.fromRGB(104, 102, 146)
+	Lighting.OutdoorAmbient = Color3.fromRGB(116, 112, 160)
+	Lighting.EnvironmentDiffuseScale = 0.4
+	Lighting.EnvironmentSpecularScale = 1
 	Lighting.FogEnd = 100000
 	for _, class in { "Atmosphere", "Sky", "Clouds" } do
 		local existing = Lighting:FindFirstChildOfClass(class)
@@ -85,7 +94,10 @@ function World.init()
 		end
 	end
 	local sky = Instance.new("Sky")
-	sky.StarCount = 5000
+	sky.StarCount = 0 -- SkyFx has its own stars
+	for _, face in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
+		(sky :: any)[`Skybox{face}`] = BLACK_SKY
+	end
 	sky.CelestialBodiesShown = false
 	sky.Parent = Lighting
 

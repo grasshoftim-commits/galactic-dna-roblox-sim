@@ -52,6 +52,7 @@ type Mood = {
 	ambient: Color3,
 	outdoor: Color3,
 	brightness: number,
+	shift: Color3, -- tint of everything the sun shines on
 	fogColor: Color3,
 	fogEnd: number,
 	tint: Color3,
@@ -60,9 +61,10 @@ type Mood = {
 }
 
 local LAB_MOOD: Mood = {
-	ambient = Color3.fromRGB(178, 168, 225),
-	outdoor = Color3.fromRGB(178, 168, 225),
-	brightness = 2.4,
+	ambient = Color3.fromRGB(104, 102, 146),
+	outdoor = Color3.fromRGB(116, 112, 160),
+	brightness = 3,
+	shift = Color3.fromRGB(30, 20, 60),
 	fogColor = Color3.fromRGB(10, 12, 30),
 	fogEnd = 100000,
 	tint = Color3.new(1, 1, 1),
@@ -71,9 +73,10 @@ local LAB_MOOD: Mood = {
 }
 
 local PLANET_MOOD: Mood = {
-	ambient = Color3.fromRGB(225, 165, 145),
-	outdoor = Color3.fromRGB(240, 175, 150),
-	brightness = 2,
+	ambient = Color3.fromRGB(118, 78, 68),
+	outdoor = Color3.fromRGB(132, 86, 72),
+	brightness = 2.4,
+	shift = Color3.fromRGB(70, 25, 5),
 	fogColor = Color3.fromRGB(120, 38, 18),
 	fogEnd = 1100,
 	tint = Color3.fromRGB(255, 232, 218),
@@ -95,10 +98,10 @@ local function applyMood(mood: Mood)
 		return
 	end
 	currentMood = mood
-	Lighting.ClockTime = 0
 	Lighting.Ambient = mood.ambient
 	Lighting.OutdoorAmbient = mood.outdoor
 	Lighting.Brightness = mood.brightness
+	Lighting.ColorShift_Top = mood.shift
 	Lighting.FogColor = mood.fogColor
 	Lighting.FogStart = 0
 	Lighting.FogEnd = mood.fogEnd

@@ -31,6 +31,8 @@ Dauer: etwa 15 Minuten.
 | 17 | Vor dem Labor auf den grünen Knopf am Schild **LABOR VERGRÖSSERN** stellen, **E** eine Sekunde halten (1.000 $) | Das Labor wird hinten länger und hat zwei Gehege mehr. Das geht dreimal, bis zu zwölf Gehegen |
 | 18 | Etwa anderthalb Minuten in den Himmel schauen | Sterne funkeln, alle 14 Sekunden kommt ein Komet, dazwischen Sternschnuppen. Seltener fliegen Raumschiffe, ein UFO oder ein Sternschnuppen-Regen vorbei |
 | 19 | Im Labor umschauen | Dunkler Boden mit Leuchtlinien, ein Planeten-Hologramm am Eingang, drei Alien-Tanks hinter der Maschine, ein Schreibtisch mit Bildschirmen, Pflanzen und eine Drohne, die ihre Runden fliegt |
+| 20 | Auf Boden, Schatten und Planeten achten | Der Boden besteht aus einzelnen Platten mit Riffelblech, Stein und leuchtenden Gittern. Figuren und Maschinen werfen Schatten, die Planeten haben Landmassen, und am Himmel leuchtet Nebel |
+| 21 | Beim Waffenhändler die sechs Gewehre in den Glasvitrinen ansehen | Jedes sieht ganz anders aus: Funkenblaster mit Messingringen, Voltpistole mit Blitz, Frostgewehr mit Eiskristallen, Plasmawerfer mit Tank, Photonenkanone mit Lichtstrahl, Quantenbrecher mit schwarzem Loch |
 
 Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA und Tempo oder leert die Gehege.
 

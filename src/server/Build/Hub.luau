@@ -2,6 +2,7 @@
 -- Everything between the labs: deck, avenue with planters, the DNA tower and the night sky.
 
 local Kit = require(script.Parent.Kit)
+local Paving = require(script.Parent.Paving)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
@@ -13,7 +14,7 @@ Hub.HALF_WIDTH = 194 -- the largest labs must fit, see the self test
 Hub.NORTH = -168
 Hub.SOUTH = 146
 
-local METAL, PANEL, DARK, FLOOR = Kit.METAL, Kit.PANEL, Kit.DARK, Kit.FLOOR
+local METAL, PANEL, DARK = Kit.METAL, Kit.PANEL, Kit.DARK
 local CYAN, VIOLET = Kit.CYAN, Kit.VIOLET
 local BLUE = Color3.fromRGB(60, 120, 255)
 local LIME = Color3.fromRGB(170, 255, 70)
@@ -27,7 +28,8 @@ local function buildDeck(folder: Folder)
 	local depth = Hub.SOUTH - Hub.NORTH
 	local middle = (Hub.SOUTH + Hub.NORTH) / 2
 	local width = Hub.HALF_WIDTH * 2
-	Kit.part(folder, Vector3.new(width, 4, depth), CFrame.new(0, -2, middle), METAL, STEEL)
+	Kit.part(folder, Vector3.new(width, 3.7, depth), CFrame.new(0, -2.15, middle), DARK, STEEL)
+	Paving.lay(folder, CFrame.new(0, 0.03, Hub.NORTH), width, depth, Paving.DECK, 11)
 	-- Glowing underside, so the station seems to hover.
 	Kit.part(folder, Vector3.new(width - 40, 6, depth - 40), CFrame.new(0, -7, middle), DARK, STEEL)
 	for _, side in { -1, 1 } do
@@ -79,13 +81,9 @@ end
 local function buildAvenue(folder: Folder)
 	local from, to = -14, Hub.SOUTH - 6
 	local length, middle = to - from, (from + to) / 2
-	Kit.part(folder, Vector3.new(26, 0.2, length), CFrame.new(0, 0, middle), FLOOR, STEEL)
-	for z = from, to, 8 do
-		Kit.part(folder, Vector3.new(26, 0.04, 0.2), CFrame.new(0, 0.1, z), DARK)
-	end
-	for _, x in { -6.5, 0, 6.5 } do
-		Kit.part(folder, Vector3.new(0.2, 0.04, length), CFrame.new(x, 0.1, middle), DARK)
-	end
+	Kit.part(folder, Vector3.new(26, 0.14, length), CFrame.new(0, 0, middle), DARK, STEEL)
+	local paving = Paving.glowing(Paving.AVENUE, CYAN)
+	Paving.lay(folder, CFrame.new(0, 0.14, from), 26, length, paving, 5)
 	-- Broken light lines on both sides.
 	for i = 0, 8 do
 		local z = from + 9 + i * 16
@@ -155,6 +153,50 @@ local function buildTower(folder: Folder)
 	Kit.ring(folder, at(20), 38, 44, 0.5, 0.5, CYAN, NEON)
 end
 
+-- Continents: smaller balls that stick out of the surface a little. Every patch of the coast looks
+-- different, and all of them turn around the centre of the planet.
+local function buildContinents(sky: Model, at: Vector3, radius: number, color: Color3, seed: number)
+	local random = Random.new(seed)
+	local direction = random:NextUnitVector()
+	for i = 1, 30 do
+		-- Three patches each lie close together and form one land mass.
+		direction = if i % 3 == 1
+			then random:NextUnitVector()
+			else (direction + random:NextUnitVector() * 0.35).Unit
+		local size = radius * random:NextNumber(0.3, 0.5)
+		local out = direction * (radius * random:NextNumber(1.03, 1.045) - size)
+		local tint = if (i - 1) // 3 % 3 == 0
+			then color:Lerp(Color3.new(1, 1, 1), 0.2)
+			else color:Lerp(Color3.new(), 0.3)
+		local patch = Kit.part(sky, Vector3.one * size * 2, CFrame.new(at + out), tint)
+		patch.Name = "Planet"
+		patch:SetAttribute("Centre", at)
+		patch.Shape = Enum.PartType.Ball
+		patch.Material = Enum.Material.Slate
+		patch.CanCollide = false
+		patch.CastShadow = false
+	end
+end
+
+local function buildPlanetRing(sky: Model, at: Vector3, radius: number, color: Color3)
+	local plane = CFrame.new(at) * CFrame.Angles(math.rad(24), 0, math.rad(-18))
+	local count = 60
+	for index, ring in { { 1.45, 0.16 }, { 1.68, 0.2 }, { 1.9, 0.07 } } do
+		local distance, width = ring[1] * radius, ring[2] * radius
+		local length = 2 * math.pi * (distance + width / 2) / count + 0.5
+		local tint = color:Lerp(Color3.new(1, 1, 1), index * 0.18)
+		for i = 1, count do
+			local segment = plane
+				* CFrame.Angles(0, i / count * math.pi * 2, 0)
+				* CFrame.new(0, 0, -distance)
+			local piece = Kit.part(sky, Vector3.new(length, 1.5, width), segment, tint)
+			piece.Material = Enum.Material.Slate
+			piece.CanCollide = false
+			piece.CastShadow = false
+		end
+	end
+end
+
 -- Planets and asteroids; clients turn them and add stars and comets. Only the first planet can be
 -- visited yet.
 local function buildSky(root: Folder)
@@ -167,16 +209,25 @@ local function buildSky(root: Folder)
 		{ at = Vector3.new(-430, 170, -620), size = 230, color = Color3.fromRGB(230, 80, 35) },
 		{ at = Vector3.new(560, 210, -640), size = 460, color = Color3.fromRGB(45, 110, 235) },
 		{ at = Vector3.new(-820, 220, 250), size = 230, color = Color3.fromRGB(70, 190, 90) },
-		{ at = Vector3.new(900, 260, 420), size = 260, color = Color3.fromRGB(200, 110, 255) },
+		{
+			at = Vector3.new(900, 260, 420),
+			size = 260,
+			color = Color3.fromRGB(200, 110, 255),
+			ring = true,
+		},
 		{ at = Vector3.new(-300, 330, 1300), size = 300, color = Color3.fromRGB(80, 65, 130) },
 	}
-	for _, planet in planets do
+	for index, planet in planets do
 		local ball = Kit.part(sky, Vector3.one * planet.size, CFrame.new(planet.at), planet.color)
 		ball.Name = "Planet"
 		ball.Shape = Enum.PartType.Ball
 		ball.Material = Enum.Material.Slate
 		ball.CanCollide = false
 		ball.CastShadow = false
+		buildContinents(sky, planet.at, planet.size / 2, planet.color, index)
+		if planet.ring then
+			buildPlanetRing(sky, planet.at, planet.size / 2, planet.color)
+		end
 	end
 	local random = Random.new(7)
 	for i = 1, 26 do

@@ -33,6 +33,14 @@ local COMET_COLORS = {
 	Color3.fromRGB(255, 140, 30),
 }
 local DUST = Color3.fromRGB(255, 200, 120)
+local NEBULA_COLORS = {
+	Color3.fromRGB(120, 40, 255),
+	Color3.fromRGB(255, 50, 170),
+	Color3.fromRGB(30, 120, 255),
+}
+local NEBULA_CLOUDS = 44
+local NEBULA_DISTANCE = 1500
+local CLOUD = "rbxasset://textures/particles/smoke_main.dds"
 
 type Star = {
 	part: Part,
@@ -45,7 +53,7 @@ type Star = {
 }
 -- Something on its way across the sky; `move` gets the progress from 0 to 1.
 type Flyer = { root: Instance, born: number, seconds: number, move: (number, number) -> () }
-type Turner = { part: BasePart, rest: CFrame, axis: Vector3, speed: number }
+type Turner = { part: BasePart, rest: CFrame, centre: Vector3, axis: Vector3, speed: number }
 type Tail = { back: Attachment, beam: Beam }
 
 local SkyFx = {}
@@ -56,6 +64,7 @@ local flyers: { Flyer } = {}
 local turners: { Turner } = {}
 local domeCentre = Vector3.new(math.huge, 0, 0)
 local group = 0
+local nebula: Part
 
 local function newPart(
 	parent: Instance,
@@ -110,10 +119,48 @@ local function buildStars()
 	sky.Parent = folder
 end
 
+-- Band of glowing clouds around the horizon. It moves with the stars.
+local function buildNebula()
+	local random = Random.new(3)
+	nebula = newPart(folder, Vector3.one, WHITE)
+	nebula.Name = "Nebula"
+	nebula.Transparency = 1
+	nebula.CFrame = CFrame.identity
+	for i = 1, NEBULA_CLOUDS do
+		local turn = i / NEBULA_CLOUDS * math.pi * 2
+		local angle = turn + random:NextNumber(-0.08, 0.08)
+		local height = 330 + math.sin(turn * 2) * 220 + random:NextNumber(-110, 110)
+		local middle = Vector3.new(math.cos(angle), 0, math.sin(angle)) * NEBULA_DISTANCE
+			+ Vector3.yAxis * height
+		local size = random:NextNumber(520, 980)
+		local way = random:NextUnitVector() * size / 2
+		local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+		from.Position, to.Position = middle - way, middle + way
+		from.Parent, to.Parent = nebula, nebula
+		local cloud = Instance.new("Beam")
+		cloud.Attachment0, cloud.Attachment1 = from, to
+		cloud.Width0, cloud.Width1 = size, size
+		cloud.FaceCamera = true
+		cloud.Segments = 1
+		cloud.Texture = CLOUD
+		cloud.TextureSpeed = 0
+		cloud.LightEmission = 1
+		cloud.LightInfluence = 0
+		cloud.Transparency = NumberSequence.new(random:NextNumber(0.6, 0.78))
+		-- Neighbours share a colour, so the band changes slowly from violet to pink and blue.
+		local step = (i - 1) / NEBULA_CLOUDS * #NEBULA_COLORS * 2
+		local first = NEBULA_COLORS[math.floor(step) % #NEBULA_COLORS + 1]
+		local second = NEBULA_COLORS[(math.floor(step) + 1) % #NEBULA_COLORS + 1]
+		cloud.Color = ColorSequence.new(first:Lerp(second, step % 1))
+		cloud.Parent = nebula
+	end
+end
+
 local function twinkle(eye: Vector3, time: number)
 	-- Far away, a step of the camera is invisible; moving all stars every frame is not needed.
 	if (eye - domeCentre).Magnitude > DOME_STEP then
 		domeCentre = eye
+		nebula.CFrame = CFrame.new(eye)
 		for _, star in stars do
 			local at = CFrame.lookAt(eye + star.direction * STAR_DISTANCE, eye)
 			star.part.CFrame = at
@@ -460,13 +507,22 @@ local function onBackdropPart(part: Instance)
 	local at = part.Position
 	if part.Name == "Planet" then
 		local axis = Vector3.new(0.25, 1, 0.1).Unit
-		table.insert(turners, { part = part, rest = part.CFrame, axis = axis, speed = 0.03 })
+		-- Continents turn around the middle of their planet.
+		local centre = part:GetAttribute("Centre")
+		table.insert(turners, {
+			part = part,
+			rest = part.CFrame,
+			centre = if typeof(centre) == "Vector3" then centre else at,
+			axis = axis,
+			speed = 0.03,
+		})
 	elseif part.Name == "Asteroid" then
 		-- All rocks of one asteroid share the centre, so they get the same axis and speed.
 		local random = Random.new(math.round(at.X * 7 + at.Z * 13))
 		table.insert(turners, {
 			part = part,
 			rest = part.CFrame,
+			centre = at,
 			axis = random:NextUnitVector(),
 			speed = random:NextNumber(0.1, 0.35),
 		})
@@ -479,7 +535,7 @@ local function turnBackdrop(eye: Vector3, time: number)
 	end
 	for _, turner in turners do
 		local turn = CFrame.fromAxisAngle(turner.axis, time * turner.speed % (math.pi * 2))
-		turner.part.CFrame = CFrame.new(turner.rest.Position) * turn * turner.rest.Rotation
+		turner.part.CFrame = CFrame.new(turner.centre) * turn * (turner.rest - turner.centre)
 	end
 end
 
@@ -498,6 +554,7 @@ end
 function SkyFx.start()
 	folder.Name = "SkyFx"
 	buildStars()
+	buildNebula()
 	folder.Parent = Workspace
 	RunService.PreRender:Connect(update)
 

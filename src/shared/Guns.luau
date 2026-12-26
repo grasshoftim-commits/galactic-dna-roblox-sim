@@ -18,8 +18,6 @@ local LIST: { GunDef } = {
 		body = Color3.fromRGB(95, 105, 125),
 		glow = Color3.fromRGB(255, 205, 80),
 		length = 1.5,
-		barrels = 1,
-		coils = 1,
 	},
 	{
 		id = "volt",
@@ -31,8 +29,6 @@ local LIST: { GunDef } = {
 		body = Color3.fromRGB(235, 190, 50),
 		glow = Color3.fromRGB(90, 200, 255),
 		length = 1.7,
-		barrels = 2,
-		coils = 2,
 	},
 	{
 		id = "frost",
@@ -44,8 +40,6 @@ local LIST: { GunDef } = {
 		body = Color3.fromRGB(225, 240, 255),
 		glow = Color3.fromRGB(120, 230, 255),
 		length = 2.5,
-		barrels = 1,
-		coils = 3,
 	},
 	{
 		id = "plasma",
@@ -57,8 +51,6 @@ local LIST: { GunDef } = {
 		body = Color3.fromRGB(45, 60, 55),
 		glow = Color3.fromRGB(100, 255, 120),
 		length = 2.4,
-		barrels = 3,
-		coils = 3,
 	},
 	{
 		id = "photon",
@@ -70,8 +62,6 @@ local LIST: { GunDef } = {
 		body = Color3.fromRGB(150, 35, 50),
 		glow = Color3.fromRGB(255, 110, 70),
 		length = 2.9,
-		barrels = 2,
-		coils = 4,
 	},
 	{
 		id = "quantum",
@@ -83,8 +73,6 @@ local LIST: { GunDef } = {
 		body = Color3.fromRGB(35, 25, 60),
 		glow = Color3.fromRGB(205, 100, 255),
 		length = 3.2,
-		barrels = 4,
-		coils = 5,
 	},
 }
 

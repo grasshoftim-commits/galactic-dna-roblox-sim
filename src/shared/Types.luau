@@ -37,9 +37,7 @@ export type GunDef = {
 	-- Look:
 	body: Color3,
 	glow: Color3,
-	length: number,
-	barrels: number,
-	coils: number,
+	length: number, -- of the barrel; the rest of the look is in GunSkins
 }
 
 export type Trait = {

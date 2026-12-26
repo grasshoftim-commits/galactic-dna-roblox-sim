@@ -7,6 +7,12 @@
         "CharacterAutoLoads": false
       }
     },
+    "Lighting": {
+      "$properties": {
+        "LightingStyle": "Realistic",
+        "Technology": "Future"
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"

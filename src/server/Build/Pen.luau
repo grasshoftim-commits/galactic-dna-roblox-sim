@@ -46,7 +46,7 @@ local function buildCage(folder: Instance, floor: CFrame, height: number, color:
 		Vector3.new(WIDTH, height, DEPTH),
 		floor * CFrame.new(0, height / 2, 0),
 		METAL,
-		STEEL
+		Enum.Material.DiamondPlate
 	)
 	local plate = Vector3.new(WIDTH - 1.4, 0.1, DEPTH - 1.4)
 	local glow = Kit.part(folder, plate, floor * CFrame.new(0, height + 0.03, 0), color)

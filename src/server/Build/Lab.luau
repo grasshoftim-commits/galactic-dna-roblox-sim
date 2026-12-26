@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Decor = require(script.Parent.Decor)
 local Kit = require(script.Parent.Kit)
 local Machine = require(script.Parent.Machine)
+local Paving = require(script.Parent.Paving)
 local Pen = require(script.Parent.Pen)
 local Rocket = require(script.Parent.Rocket)
 local Treadmill = require(script.Parent.Treadmill)
@@ -65,8 +66,6 @@ local STEEL = Enum.Material.Metal
 local NEON = Enum.Material.Neon
 local GLASS = Enum.Material.Glass
 
-local TILES = Color3.fromRGB(50, 52, 84) -- dark, so that the light lines stand out
-local SEAM = Color3.fromRGB(92, 98, 150)
 local ENTRANCE = -32
 local PAD = 40 -- sideways distance of the rocket pad
 
@@ -84,11 +83,17 @@ local function buildTerrace(
 	local centre = origin * CFrame.new(middle, 0, (Lab.FRONT + Lab.BACK) / 2)
 	part(
 		folder,
-		Vector3.new(width, height + 2, depth),
-		centre * CFrame.new(0, -height / 2 - 0.95, 0),
+		Vector3.new(width, height + 1.7, depth),
+		centre * CFrame.new(0, -height / 2 - 1.1, 0),
 		METAL,
 		STEEL
 	)
+	-- The floor of the lab hides the plates below it.
+	local start = origin * CFrame.new(middle, 0.05, Lab.FRONT)
+	local seed = math.round(math.abs(origin.X * 3 + origin.Z * 7)) + height
+	Paving.lay(folder, start, width, depth, Paving.DECK, seed, function(x, z)
+		return math.abs(x + middle) < 15 and z > ENTRANCE - Lab.FRONT + 7
+	end)
 
 	-- Light strips on the front wall and along the edge.
 	local front = origin * CFrame.new(middle, 0, Lab.FRONT)
@@ -97,7 +102,7 @@ local function buildTerrace(
 		neon(folder, Vector3.new(width, 0.4, 0.3), front * CFrame.new(0, -height + 1, -0.1), color)
 		local ramp = Vector3.new(28, height, Lab.RAMP)
 		local rampAt = origin * CFrame.new(0, -height / 2, Lab.FRONT - Lab.RAMP / 2)
-		Kit.wedge(folder, ramp, rampAt, FLOOR, STEEL)
+		Kit.wedge(folder, ramp, rampAt, FLOOR, Enum.Material.DiamondPlate)
 	end
 	for _, x in { -14, 14 } do
 		local a = origin * Vector3.new(x, -height + 0.15, Lab.FRONT - Lab.RAMP)
@@ -118,16 +123,21 @@ local function buildTerrace(
 end
 
 -- Piece of the room: floor with tiles and both glass walls. It starts at `at` and runs to +Z.
-local function buildSegment(parent: Instance, at: CFrame, length: number, color: Color3)
+-- `halfVisible`: nothing beyond this distance from the middle can be seen, pens stand there.
+local function buildSegment(
+	parent: Instance,
+	at: CFrame,
+	length: number,
+	color: Color3,
+	halfVisible: number?
+)
 	local middle = at * CFrame.new(0, 0, length / 2)
-	local floor = part(parent, Vector3.new(44, 0.4, length), middle * CFrame.new(0, 0.2, 0), TILES)
-	floor.Reflectance = 0.06
-	for x = -2, 2 do
-		part(parent, Vector3.new(0.12, 0.04, length), middle * CFrame.new(x * 8, 0.4, 0), SEAM)
-	end
-	for z = 4, length, 8 do
-		part(parent, Vector3.new(43, 0.04, 0.12), at * CFrame.new(0, 0.4, z), SEAM)
-	end
+	part(parent, Vector3.new(44, 0.22, length), middle * CFrame.new(0, 0.11, 0), DARK, STEEL)
+	local paving = Paving.glowing(Paving.LAB, color)
+	local seed = math.round(math.abs(at.X * 3 + at.Z * 7))
+	Paving.lay(parent, at * CFrame.new(0, 0.4, 0), 44, length, paving, seed, function(x)
+		return halfVisible ~= nil and math.abs(x) > halfVisible
+	end)
 	for _, side in { -1, 1 } do
 		local wall = middle * CFrame.new(side * 22, 0, 0)
 		local glass =
@@ -196,7 +206,7 @@ local function addRow(lab: Lab)
 	local at = lab.origin * CFrame.new(0, 0, PENS_START + (index - 1) * ROW_LENGTH)
 	local model = Instance.new("Model")
 	model.Name = `Row{index}`
-	buildSegment(model, at, ROW_LENGTH, lab.color)
+	buildSegment(model, at, ROW_LENGTH, lab.color, 11)
 	if index > Config.PEN_ROWS then
 		buildBase(model, at, ROW_LENGTH, lab.height)
 	end
@@ -242,6 +252,11 @@ end
 local function buildShell(folder: Folder, origin: CFrame, color: Color3): TextLabel
 	buildSegment(folder, origin * CFrame.new(0, 0, -33), PENS_START + 33, color)
 	neon(folder, Vector3.new(44, 0.15, 0.8), origin * CFrame.new(0, 0.42, ENTRANCE), color)
+	-- The light lines of the corridor continue in the grooves of the hall.
+	for _, x in { -5.5, 5.5 } do
+		local groove = origin * CFrame.new(x, 0.34, (ENTRANCE + PENS_START) / 2)
+		neon(folder, Vector3.new(0.14, 0.1, PENS_START - ENTRANCE), groove, color)
+	end
 
 	-- Portal with slanted corners around the entrance.
 	local gate = origin * CFrame.new(0, 0, ENTRANCE)
