@@ -1,0 +1,43 @@
+--!strict
+-- Test helpers for playtests in Studio. Does nothing on live servers.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local Net = require(ReplicatedStorage.Shared.Net)
+local PlayerState = require(script.Parent.PlayerState)
+local Plots = require(script.Parent.Plots)
+
+local Cheats = {}
+
+function Cheats.start()
+	if not RunService:IsStudio() then
+		return
+	end
+	Net.handle("Cheat", 5, 10, function(player, command)
+		local profile = PlayerState.get(player)
+		if not profile then
+			return
+		end
+		if command == "Money" then
+			profile.money += 1000
+		elseif command == "Dna" then
+			-- One sample of every spawnable creature, as far as the shelf has room.
+			for _, def in Creatures.LIST do
+				if def.spawnWeight > 0 and #profile.dna < Config.DNA_CAPACITY then
+					table.insert(profile.dna, { uid = PlayerState.newUid(), creatureId = def.id })
+				end
+			end
+		elseif command == "ClearCreatures" then
+			table.clear(profile.creatures)
+		else
+			return
+		end
+		Plots.refresh(player)
+		PlayerState.push(player)
+	end)
+end
+
+return Cheats

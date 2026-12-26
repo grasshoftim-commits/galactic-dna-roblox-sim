@@ -1,0 +1,61 @@
+--!strict
+-- Pure economy and chase math shared by server (authoritative) and UI (display).
+
+local Shared = script.Parent.Parent
+local Config = require(Shared.Config)
+local Creatures = require(Shared.Creatures)
+local MutationLogic = require(script.Parent.MutationLogic)
+
+local Balance = {}
+
+function Balance.income(creatureId: string, quality: number, trait: string): number
+	local info = MutationLogic.traitInfo(trait)
+	local multiplier = if info then info.multiplier else 1
+	return math.floor(Creatures.get(creatureId).income * quality * multiplier * 10 + 0.5) / 10
+end
+
+function Balance.stunCost(level: number): number?
+	if level >= Config.STUN_MAX_LEVEL then
+		return nil
+	end
+	return math.floor(Config.STUN_BASE_COST * Config.STUN_COST_GROWTH ^ level)
+end
+
+function Balance.stunSeconds(creatureId: string, level: number): number
+	return Creatures.get(creatureId).stunSeconds * (1 + Config.STUN_BONUS_PER_LEVEL * level)
+end
+
+-- Can a player who shoots from `range`, grabs the DNA and runs straight home make it?
+function Balance.canEscape(
+	homeDistance: number,
+	range: number,
+	runSpeed: number,
+	stunSeconds: number,
+	chaseSpeed: number
+): boolean
+	local headStart = runSpeed * stunSeconds - range
+	if headStart < 0 then
+		return false
+	end
+	if headStart >= homeDistance or chaseSpeed <= runSpeed then
+		return true
+	end
+	local secondsHome = (homeDistance - headStart) / runSpeed
+	local secondsToCatch = headStart / (chaseSpeed - runSpeed)
+	return secondsToCatch >= secondsHome
+end
+
+function Balance.formatMoney(amount: number): string
+	local suffixes = { "", "K", "M", "B", "T" }
+	local index = 1
+	while amount >= 1000 and index < #suffixes do
+		amount /= 1000
+		index += 1
+	end
+	if index == 1 then
+		return tostring(math.floor(amount))
+	end
+	return string.format("%.1f%s", math.floor(amount * 10) / 10, suffixes[index])
+end
+
+return Balance
