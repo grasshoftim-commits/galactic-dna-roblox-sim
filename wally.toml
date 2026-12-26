@@ -1,0 +1,12 @@
+[package]
+name = "galactic-dna/galactic-dna-roblox-sim"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+private = true
+
+[dependencies]
+# Trove = "sleitnick/trove@1"
+
+[server-dependencies]
+# ProfileStore = "loleris/profilestore@1"
