@@ -13,12 +13,14 @@ local Balance = require(Shared.Util.Balance)
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local GunModel = require(Shared.GunModel)
+local Hybrids = require(Shared.Hybrids)
 local Guns = require(Shared.Guns)
 local MutationLogic = require(Shared.Util.MutationLogic)
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 
 local ClientState = require(script.Parent.Parent.ClientState)
+local CreatureModel = require(script.Parent.Parent.CreatureModel)
 local Ui = require(script.Parent.Parent.Ui)
 
 type Snapshot = Types.Snapshot
@@ -196,7 +198,7 @@ local function buildMutation(tab: UIStroke): Menu
 		local row = Ui.new("Frame", {
 			BackgroundTransparency = 1,
 			LayoutOrder = order,
-			Size = UDim2.fromScale(1, 1 / (ODDS_TIERS + 1)),
+			Size = UDim2.fromScale(1, 1 / (ODDS_TIERS + 2)),
 			Parent = oddsList,
 		}, { Ui.sizeLimit(Vector2.zero, Vector2.new(math.huge, 34)) })
 		Ui.label(name, 15, {
@@ -225,12 +227,18 @@ local function buildMutation(tab: UIStroke): Menu
 		return { frame = row, fill = fill, percent = percent }
 	end
 
-	local oddsRows: { OddsRow } = {}
+	local oddsRows: { [number]: OddsRow } = {}
 	for tier = 1, ODDS_TIERS do
 		oddsRows[tier] =
 			buildOddsRow(tier, Creatures.RARITY_NAMES[tier], Creatures.RARITY_COLORS[tier])
 	end
-	buildOddsRow(ODDS_TIERS + 1, "???", COLORS.violet).percent.Text = "?"
+	local ultraTier = Hybrids.ULTRA_TIER
+	oddsRows[ultraTier] = buildOddsRow(
+		ultraTier,
+		Creatures.RARITY_NAMES[ultraTier],
+		Creatures.RARITY_COLORS[ultraTier]
+	)
+	buildOddsRow(ultraTier + 1, "???", COLORS.violet).percent.Text = "?"
 
 	-- One strip for both the progress bar and the reason why the button is disabled.
 	local strip = Ui.new("Frame", {
@@ -417,9 +425,18 @@ local function buildMutation(tab: UIStroke): Menu
 		for _, uid in selected do
 			table.insert(names, Creatures.get(present[uid].creatureId).name)
 		end
-		pairLabel.Text = `{names[1] or "Probe 1"} + {names[2] or "Probe 2"}`
-
 		local ready = #selected == 2
+		if ready then
+			local mixed = Hybrids.id(
+				present[selected[1]].creatureId,
+				present[selected[2]].creatureId,
+				1 -- the name is the same for every tier but ultra
+			)
+			pairLabel.Text = `{names[1]} + {names[2]} = {Creatures.get(mixed).name}`
+		else
+			pairLabel.Text = `{names[1] or "Körper"} + Kopf`
+		end
+
 		oddsHint.Visible = not ready
 		oddsList.Visible = ready
 		if ready then
@@ -801,6 +818,28 @@ local function burstConfetti(layer: Frame, count: number, colors: { Color3 })
 	end
 end
 
+-- Picture of the new creature, seen from the front and slightly from the side.
+local function creaturePicture(def: Types.CreatureDef, trait: Types.Trait?, card: Instance)
+	local viewport = Ui.new("ViewportFrame", {
+		Ambient = Color3.fromRGB(175, 175, 195),
+		BackgroundTransparency = 1,
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(0.5, -1, 1),
+		Position = UDim2.fromScale(0.1, 0.12),
+		Size = UDim2.fromScale(0.8, 0.44),
+		Parent = card,
+	})
+	local model = CreatureModel.build(def, 1, if trait then trait.color else nil)
+	model.Parent = viewport
+	local middle, size = model:GetBoundingBox()
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 35
+	local from = middle.Position + Vector3.new(-0.6, 0.3, -1).Unit * size.Magnitude * 1.02
+	camera.CFrame = CFrame.lookAt(from, middle.Position)
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+end
+
 local function showResult(creatureId: string, quality: number, traitId: string)
 	local def = Creatures.find(creatureId)
 	if not def then
@@ -872,11 +911,11 @@ local function showResult(creatureId: string, quality: number, traitId: string)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		AutoButtonColor = false,
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.8, 0.62),
+		Size = UDim2.fromScale(0.8, 0.84),
 		ZIndex = 2,
 		Parent = root,
 	})
-	Ui.sizeLimit(Vector2.zero, Vector2.new(420, 290)).Parent = card
+	Ui.sizeLimit(Vector2.zero, Vector2.new(440, 480)).Parent = card
 	local stroke = card:FindFirstChildOfClass("UIStroke") :: UIStroke
 	stroke.Color = traitColor
 	stroke.Transparency = 0
@@ -892,24 +931,29 @@ local function showResult(creatureId: string, quality: number, traitId: string)
 		})
 	end
 	local income = Balance.income(creatureId, quality, traitId)
-	line(if def.tier >= 5 then "UNGLAUBLICH!" else "Neue Kreatur!", 0.05, 0.13, 22, COLORS.text)
-	line(def.name, 0.19, 0.24, 42, color)
-	line(Creatures.RARITY_NAMES[def.tier], 0.43, 0.12, 20, color)
+	creaturePicture(def, trait, card)
+	local title = if def.ultra
+		then "ULTRA-PET!!!"
+		elseif def.tier >= 5 then "UNGLAUBLICH!"
+		else "Neues Mutanten-Pet!"
+	line(title, 0.03, 0.08, if def.ultra then 34 else 24, if def.ultra then color else COLORS.text)
+	line(def.name, 0.57, 0.12, 40, color)
+	line(Creatures.RARITY_NAMES[def.tier], 0.69, 0.06, 20, color)
 	line(
 		if trait then `Merkmal: {trait.name} (x{Ui.income(trait.multiplier)})` else "Kein Merkmal",
-		0.56,
-		0.12,
+		0.76,
+		0.06,
 		20,
 		if trait then traitColor else COLORS.muted
 	)
 	line(
 		`Qualität {Ui.percent(quality)} | +{Ui.income(income)} pro Sekunde`,
-		0.69,
-		0.12,
+		0.83,
+		0.06,
 		18,
 		COLORS.gold
 	)
-	line("Zum Schließen tippen", 0.86, 0.09, 14, COLORS.muted)
+	line("Zum Schließen tippen", 0.92, 0.05, 14, COLORS.muted)
 	Ui.popIn(card, 0.3)
 
 	local function close()

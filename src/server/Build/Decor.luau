@@ -303,10 +303,10 @@ function Decor.hall(parent: Instance, origin: CFrame, machineAt: CFrame, color: 
 		Reactor.sparks(folder, point(12.5, 0.4, 9.5))
 	end
 
-	holoTable(folder, ground * CFrame.new(18.5, 0, -20.3), color)
+	holoTable(folder, ground * CFrame.new(-18.5, 0, -20.3), color)
 	chartScreen(
 		folder,
-		origin * CFrame.new(25, 6.6, -21) * CFrame.Angles(0, math.rad(90), 0),
+		origin * CFrame.new(-25, 6.6, -21) * CFrame.Angles(0, math.rad(-90), 0),
 		Vector2.new(9, 5),
 		"MUTANTEN-FORSCHUNG",
 		color,
@@ -319,8 +319,8 @@ function Decor.hall(parent: Instance, origin: CFrame, machineAt: CFrame, color: 
 	specimen(folder, ground * CFrame.new(-23, 0, 4.1), CYAN, Color3.fromRGB(130, 170, 215))
 
 	-- In the corner beside the entrance, facing the front wall.
-	desk(folder, ground * CFrame.new(19.5, 0, -29.2) * CFrame.Angles(0, math.pi, 0), color)
-	plant(folder, ground * CFrame.new(24, 0, -16.6), VIOLET, 0.8)
+	desk(folder, ground * CFrame.new(-19.5, 0, -29.2) * CFrame.Angles(0, math.pi, 0), color)
+	plant(folder, ground * CFrame.new(-24, 0, -14.6), VIOLET, 0.8)
 
 	-- Chandelier: a lying DNA ring, the drone flies around it.
 	local lamp = origin * CFrame.new(0, 15.2, -23.5)

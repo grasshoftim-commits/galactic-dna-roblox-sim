@@ -9,6 +9,8 @@ local Types = require(Shared.Types)
 
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local BLACK = Color3.new(0, 0, 0)
+local GOLD = Color3.fromRGB(255, 200, 50)
+local ULTRA = Color3.fromRGB(255, 75, 225)
 
 -- Part that moves relative to the body. `pivot` is the joint, `rest` the part, both seen from the core.
 export type Limb = { weld: Weld, motion: string, pivot: CFrame, rest: CFrame }
@@ -44,7 +46,7 @@ local function createPart(shape: string): BasePart
 	return part
 end
 
-local function addGlow(core: BasePart, size: Vector3, color: Color3)
+local function addGlow(core: BasePart, size: Vector3, color: Color3, rate: number)
 	local radius = math.max(size.X, size.Y, size.Z)
 
 	local light = Instance.new("PointLight")
@@ -60,7 +62,7 @@ local function addGlow(core: BasePart, size: Vector3, color: Color3)
 	sparkles.Texture = SPARKLE
 	sparkles.Color = ColorSequence.new(color)
 	sparkles.LightEmission = 1
-	sparkles.Rate = 6
+	sparkles.Rate = rate
 	sparkles.Lifetime = NumberRange.new(0.8, 1.4)
 	sparkles.Speed = NumberRange.new(0.5, 1.5)
 	sparkles.SpreadAngle = Vector2.new(180, 180)
@@ -94,32 +96,53 @@ function CreatureModel.build(
 	core.Parent = model
 	model.PrimaryPart = core
 
-	local accent = if traitColor then def.accent:Lerp(traitColor, 0.6) else def.accent
-	local main = if traitColor then def.main:Lerp(traitColor, 0.2) else def.main
-	local dark = def.main:Lerp(BLACK, 0.55)
+	-- Colour and material by slot; a mixed creature has a second set from the other parent.
+	local paints: { [string]: { color: Color3, material: Enum.Material } } = {
+		gold = { color = GOLD, material = Enum.Material.Neon },
+		rainbow = { color = ULTRA, material = Enum.Material.Neon },
+	}
+	local function addPaints(suffix: string, main: Color3, accent: Color3, material: Enum.Material?)
+		local skin = material or Enum.Material.SmoothPlastic
+		paints["main" .. suffix] = {
+			color = if traitColor then main:Lerp(traitColor, 0.2) else main,
+			material = skin,
+		}
+		paints["accent" .. suffix] = {
+			color = if traitColor then accent:Lerp(traitColor, 0.6) else accent,
+			material = Enum.Material.Neon,
+		}
+		paints["dark" .. suffix] = { color = main:Lerp(BLACK, 0.55), material = skin }
+	end
+	addPaints("", def.main, def.accent, def.material)
+	if def.second then
+		addPaints("2", def.second.main, def.second.accent, def.second.material)
+	end
 
 	local limbs: { Limb } = {}
-	local material = def.material or Enum.Material.SmoothPlastic
 	for _, entry in def.body do
 		local shape = entry[1] :: string
 		local size = entry[2] :: Vector3
 		local offset = entry[3] :: Vector3
 		local slot = entry[4] :: string
-		local roll = (entry[5] or 0) :: number
+		local turn = entry[5]
+		local rotation = if typeof(turn) == "CFrame"
+			then turn
+			else CFrame.Angles(0, 0, math.rad(turn or 0))
+		local paint = paints[slot]
 
 		local part = createPart(shape)
 		part.Name = slot
 		part.Size = size * scale
-		part.Color = if slot == "accent" then accent elseif slot == "dark" then dark else main
-		part.Material = if slot == "accent" then Enum.Material.Neon else material
+		part.Color = paint.color
+		part.Material = paint.material
 		part.Anchored = false
 		part.Massless = true
 		part.CanCollide = false
 		part.CanTouch = false
 		part.CanQuery = true
-		part.CastShadow = slot == "main"
+		part.CastShadow = slot == "main" or slot == "main2"
 
-		local relative = CFrame.new(offset * scale) * CFrame.Angles(0, 0, math.rad(roll))
+		local relative = CFrame.new(offset * scale) * rotation
 		part.CFrame = relative
 		part.Parent = model
 
@@ -142,8 +165,10 @@ function CreatureModel.build(
 		end
 	end
 
-	if traitColor then
-		addGlow(core, core.Size, traitColor)
+	if def.ultra then
+		addGlow(core, core.Size, traitColor or ULTRA, 24)
+	elseif traitColor then
+		addGlow(core, core.Size, traitColor, 6)
 	end
 	return model, limbs
 end

@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local Mutation = require(script.Parent.Mutation)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
 local Plots = require(script.Parent.Plots)
@@ -36,6 +37,8 @@ function Cheats.start()
 			end
 		elseif command == "ClearCreatures" then
 			table.clear(profile.creatures)
+		elseif command == "Ultra" then
+			Mutation.giveUltra(player)
 		else
 			return
 		end

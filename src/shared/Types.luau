@@ -1,8 +1,9 @@
 --!strict
 -- Shared type definitions, including everything that crosses the client/server boundary.
 
--- { shape, size, offset from hitbox centre, colour slot, optional roll in degrees,
---   optional motion: "legA" | "legB" | "crawlA" | "crawlB" | "wingL" | "wingR" | "tail" | "head" | "ear",
+-- { shape, size, offset from hitbox centre, colour slot, optional roll in degrees or rotation CFrame,
+--   optional motion: "legA" | "legB" | "crawlA" | "crawlB" | "wingL" | "wingR" | "tail" | "head" |
+--   "ear" | "orbit",
 --   optional joint that the motion turns around, relative to the hitbox centre }
 export type BodyPart = {
 	[number]: any,
@@ -25,6 +26,9 @@ export type CreatureDef = {
 	accent: Color3,
 	material: Enum.Material?, -- of the main and dark parts
 	body: { BodyPart },
+	-- Mixed creatures only:
+	second: { main: Color3, accent: Color3, material: Enum.Material? }?, -- of the other parent
+	ultra: boolean?,
 }
 
 export type GunDef = {

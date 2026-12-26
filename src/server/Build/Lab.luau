@@ -251,7 +251,7 @@ local function buildShell(folder: Folder, origin: CFrame, color: Color3): TextLa
 	buildSegment(folder, origin * CFrame.new(0, 0, start), PENS_START - start, color)
 	-- The tallest treadmills need the glass above them.
 	local glassEnd = -9
-	Reactor.roof(folder, origin * CFrame.new(0, 0, start), glassEnd - start, color, -1)
+	Reactor.roof(folder, origin * CFrame.new(0, 0, start), glassEnd - start, color, 1)
 	Reactor.roof(folder, origin * CFrame.new(0, 0, glassEnd), PENS_START - glassEnd, color)
 
 	-- Walkway from the entrance to the machine.
@@ -335,7 +335,7 @@ function Lab.build(
 	spawn.Size = Vector3.new(7, 0.3, 7)
 	spawn.Color = color
 	spawn.Material = NEON
-	spawn.CFrame = origin * CFrame.new(8.6, 0.5, -22)
+	spawn.CFrame = origin * CFrame.new(-8.6, 0.5, -22)
 	spawn.Parent = folder
 
 	local machine = Machine.build(folder, origin * MACHINE)
@@ -344,21 +344,21 @@ function Lab.build(
 	mutatePrompt.MaxActivationDistance = 16
 	local treadmill = Treadmill.build(
 		folder,
-		origin * CFrame.new(-17.2, 0.4, -18.5),
-		origin * CFrame.new(-7, 0.4, -21.5)
+		origin * CFrame.new(17.2, 0.4, -18.5),
+		origin * CFrame.new(7, 0.4, -21.5)
 	)
 
 	-- DNA shelf: three boards with four slots each.
 	local jars: { CFrame } = {}
 	for row = 0, 2 do
 		local y = 1.8 + row * 3
-		part(folder, Vector3.new(3, 0.4, 19), origin * CFrame.new(23, y, -5), PLATE, STEEL)
-		neon(folder, Vector3.new(0.1, 0.12, 19), origin * CFrame.new(21.45, y, -5), color)
+		part(folder, Vector3.new(3, 0.4, 19), origin * CFrame.new(23, y, -3), PLATE, STEEL)
+		neon(folder, Vector3.new(0.1, 0.12, 19), origin * CFrame.new(21.45, y, -3), color)
 		for column = 0, 3 do
-			table.insert(jars, origin * CFrame.new(23, y + 1.3, -12 + column * 4.6))
+			table.insert(jars, origin * CFrame.new(23, y + 1.3, -10 + column * 4.6))
 		end
 	end
-	for _, z in { -14.6, 4.6 } do
+	for _, z in { -12.4, 6.4 } do
 		for _, x in { 21.7, 24.3 } do
 			part(folder, Vector3.new(0.4, 10, 0.4), origin * CFrame.new(x, 5.2, z), DARK, STEEL)
 		end

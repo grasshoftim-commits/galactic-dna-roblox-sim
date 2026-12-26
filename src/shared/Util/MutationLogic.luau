@@ -4,19 +4,30 @@
 local Shared = script.Parent.Parent
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
+local Hybrids = require(Shared.Hybrids)
 local Types = require(Shared.Types)
 
 type Rng = () -> number
 type Result = { creatureId: string, quality: number, trait: string }
 
 local MAX_REGULAR_TIER = 5
+local ULTRA_TIER = Hybrids.ULTRA_TIER
 
 local MutationLogic = {}
+
+-- Better parents, better chance.
+function MutationLogic.ultraChance(tierA: number, tierB: number): number
+	return Config.MUTATION_ULTRA_CHANCE[tierA + tierB - 1]
+end
 
 -- Probability of each resulting tier, without secret recipes.
 function MutationLogic.odds(tierA: number, tierB: number): { [number]: number }
 	local low, high = math.min(tierA, tierB), math.max(tierA, tierB)
 	local odds: { [number]: number } = {}
+
+	local ultra = MutationLogic.ultraChance(tierA, tierB)
+	local regular = 1 - ultra
+	odds[ULTRA_TIER] = ultra
 
 	local upgrade = 0
 	if high < MAX_REGULAR_TIER then
@@ -24,16 +35,16 @@ function MutationLogic.odds(tierA: number, tierB: number): { [number]: number }
 		if low ~= high then
 			upgrade *= Config.MUTATION_MIXED_UPGRADE_FACTOR
 		end
-		odds[high + 1] = upgrade
+		odds[high + 1] = regular * upgrade
 	end
 
 	if low == high then
-		odds[high] = 1 - upgrade
+		odds[high] = regular * (1 - upgrade)
 		return odds
 	end
 
-	odds[high] = (1 - upgrade) * Config.MUTATION_KEEP_HIGH_CHANCE
-	local rest = (1 - upgrade) * (1 - Config.MUTATION_KEEP_HIGH_CHANCE)
+	odds[high] = regular * (1 - upgrade) * Config.MUTATION_KEEP_HIGH_CHANCE
+	local rest = regular * (1 - upgrade) * (1 - Config.MUTATION_KEEP_HIGH_CHANCE)
 	for tier = low, high - 1 do
 		odds[tier] = rest / (high - low)
 	end
@@ -44,7 +55,7 @@ function MutationLogic.rollTier(tierA: number, tierB: number, rng: Rng): number
 	local odds = MutationLogic.odds(tierA, tierB)
 	local roll = rng()
 	local fallback = math.min(tierA, tierB)
-	for tier = MAX_REGULAR_TIER, 1, -1 do
+	for tier = ULTRA_TIER, 1, -1 do
 		local chance = odds[tier]
 		if chance then
 			if roll < chance then
@@ -85,6 +96,7 @@ local function findRecipe(idA: string, idB: string): Types.Recipe?
 	return nil
 end
 
+-- `idA` gives the body, `idB` the head and the extras; both give their tier to the odds.
 function MutationLogic.mutate(idA: string, idB: string, rng: Rng): Result
 	local a, b = Creatures.get(idA), Creatures.get(idB)
 
@@ -98,21 +110,7 @@ function MutationLogic.mutate(idA: string, idB: string, rng: Rng): Result
 	end
 
 	local tier = MutationLogic.rollTier(a.tier, b.tier, rng)
-	local pool: { string } = {}
-	for _, def in Creatures.LIST do
-		if
-			def.tier == tier
-			and def.spawnWeight > 0
-			and (def.planet == a.planet or def.planet == b.planet)
-		then
-			table.insert(pool, def.id)
-		end
-	end
-	if #pool == 0 then
-		table.insert(pool, if a.tier <= b.tier then idA else idB)
-	end
-	local index = math.clamp(math.floor(rng() * #pool) + 1, 1, #pool)
-	return { creatureId = pool[index], quality = quality, trait = trait }
+	return { creatureId = Hybrids.id(idA, idB, tier), quality = quality, trait = trait }
 end
 
 return MutationLogic

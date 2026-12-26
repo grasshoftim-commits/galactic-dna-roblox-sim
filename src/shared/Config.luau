@@ -78,6 +78,8 @@ return table.freeze({
 	MUTATION_UPGRADE_CHANCE = { 0, 0.2, 0.14, 0.08, 0.04 }, -- chance to reach tier N
 	MUTATION_MIXED_UPGRADE_FACTOR = 0.5, -- applied when the two tiers differ
 	MUTATION_KEEP_HIGH_CHANCE = 0.35, -- mixed tiers: chance to get the better one
+	-- Chance of an ultra creature by the sum of both tiers: 1 + 1, 1 + 2, ... up to 5 + 5.
+	MUTATION_ULTRA_CHANCE = { 0.001, 0.002, 0.003, 0.005, 0.008, 0.012, 0.02, 0.03, 0.05 },
 	QUALITY_MIN = 0.8,
 	QUALITY_MAX = 1.5,
 	TRAITS = TRAITS,

@@ -8,6 +8,7 @@ local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local Guns = require(ReplicatedStorage.Shared.Guns)
+local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
 local Hub = require(script.Parent.Parent.Build.Hub)
 local Lab = require(script.Parent.Parent.Build.Lab)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
@@ -53,14 +54,65 @@ local tests: { [string]: () -> () } = {
 		end
 	end,
 
-	["mutation is deterministic, valid and never leaks recipe creatures"] = function()
+	["better parents have a better, but small chance of an ultra creature"] = function()
+		assert(MutationLogic.ultraChance(1, 1) <= 0.001, "two commons are too lucky")
+		assert(MutationLogic.ultraChance(5, 5) <= 0.05, "two legendaries are too lucky")
+		for a = 1, 5 do
+			for b = 1, 5 do
+				local chance = MutationLogic.ultraChance(a, b)
+				assert(near(chance, MutationLogic.ultraChance(b, a), 1e-9), "order must not matter")
+				assert(
+					a == 5 or MutationLogic.ultraChance(a + 1, b) > chance,
+					`{a}+{b} is too good`
+				)
+			end
+		end
+	end,
+
+	["every pair makes its own creature with parts of both"] = function()
+		local names: { [string]: boolean } = {}
+		local mixed = 0
+		for _, base in Creatures.LIST do
+			for _, other in Creatures.LIST do
+				if not Hybrids.canMix(base.id) or not Hybrids.canMix(other.id) then
+					continue
+				end
+				mixed += 1
+				local id = Hybrids.id(base.id, other.id, 3)
+				local def = Creatures.get(id)
+				assert(def.id == id and def.tier == 3, `{id} is wrong`)
+				assert(not names[def.name], `{def.name} exists twice`)
+				names[def.name] = true
+				local own, foreign, heads = 0, 0, 0
+				for _, part in def.body do
+					if (part[4] :: string):sub(-1) == "2" then
+						foreign += 1
+						heads += if part[6] == "head" then 1 else 0
+					else
+						own += 1
+					end
+				end
+				assert(own >= 5 and foreign >= 5 and heads >= 3, `{def.name} is not mixed`)
+				local ultra = Creatures.get(Hybrids.id(base.id, other.id, Hybrids.ULTRA_TIER))
+				assert(ultra.ultra and #ultra.body > #def.body, `{ultra.name} looks ordinary`)
+				assert(ultra.income > def.income, `{ultra.name} earns too little`)
+			end
+		end
+		assert(mixed == 25, `{mixed} pairs`)
+		assert(Creatures.find("lava_wolf*nobody*3") == nil, "unknown parent")
+		assert(Creatures.find("lava_wolf*lava_wolf*99") == nil, "unknown tier")
+	end,
+
+	["mutation always mixes both parents"] = function()
 		local random = Random.new(2)
 		local function rng(): number
 			return random:NextNumber()
 		end
 		for _ = 1, 3000 do
 			local result = MutationLogic.mutate("ember_beetle", "solar_phoenix", rng)
-			assert(Creatures.get(result.creatureId).spawnWeight > 0, "recipe creature leaked")
+			local body, head = Hybrids.parse(result.creatureId)
+			assert(body == "ember_beetle" and head == "solar_phoenix", "wrong parents")
+			assert(Creatures.find(result.creatureId), "unknown creature")
 			assert(
 				result.quality >= Config.QUALITY_MIN and result.quality <= Config.QUALITY_MAX,
 				"quality out of range"

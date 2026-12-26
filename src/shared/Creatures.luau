@@ -1,7 +1,9 @@
 --!strict
 -- Every creature in the game: gameplay values plus the placeholder body.
--- Tiers: 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary, 6 Mythic, 7 Secret.
+-- Tiers: 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary, 6 Mythic, 7 Secret, 8 Ultra.
 
+local Body = require(script.Parent.Body)
+local Hybrids = require(script.Parent.Hybrids)
 local Types = require(script.Parent.Types)
 
 type CreatureDef = Types.CreatureDef
@@ -9,7 +11,7 @@ type CreatureDef = Types.CreatureDef
 local Creatures = {}
 
 Creatures.RARITY_NAMES =
-	table.freeze({ "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" })
+	table.freeze({ "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Ultra" })
 
 Creatures.RARITY_COLORS = table.freeze({
 	Color3.fromRGB(200, 205, 215),
@@ -19,41 +21,10 @@ Creatures.RARITY_COLORS = table.freeze({
 	Color3.fromRGB(255, 185, 45),
 	Color3.fromRGB(255, 70, 90),
 	Color3.fromRGB(120, 255, 240),
+	Color3.fromRGB(255, 75, 225),
 })
 
--- Other half of a mirrored pair: opposite legs and wings move in turn.
-local OPPOSITE: { [string]: string } = {
-	legA = "legB",
-	legB = "legA",
-	crawlA = "crawlB",
-	crawlB = "crawlA",
-	wingL = "wingR",
-	wingR = "wingL",
-}
-
-local function mirrorX(v: Vector3): Vector3
-	return Vector3.new(-v.X, v.Y, v.Z)
-end
-
--- Adds the right half to every part of `pairs`, which only describes the left one (-X).
-local function build(single: { Types.BodyPart }, pairs: { Types.BodyPart }): { Types.BodyPart }
-	local body = table.clone(single)
-	for _, left in pairs do
-		local motion, joint = left[6], left[7]
-		table.insert(body, left)
-		table.insert(body, {
-			left[1],
-			left[2],
-			mirrorX(left[3]),
-			left[4],
-			-(left[5] or 0),
-			if motion then OPPOSITE[motion] or motion else nil,
-			if joint then mirrorX(joint) else nil,
-		})
-	end
-	return body
-end
-
+local build = Body.build
 local V = Vector3.new
 local Material = Enum.Material
 
@@ -365,19 +336,36 @@ local LIST: { CreatureDef } = {
 	},
 }
 
-Creatures.LIST = LIST
+Creatures.LIST = LIST -- without the mixed ones
 
 local byId: { [string]: CreatureDef } = {}
 for _, def in LIST do
 	byId[def.id] = def
 end
 
+-- Income of a mutated creature by its tier.
+local TIER_INCOME = { 2, 6, 20, 75, 300, 400, 500, 2500 }
+
+-- Mixed creatures are put together when somebody asks for them the first time.
 function Creatures.find(id: string): CreatureDef?
-	return byId[id]
+	local known = byId[id]
+	if known then
+		return known
+	end
+	local bodyId, headId, tier = Hybrids.parse(id)
+	if not bodyId or not headId or not tier or not TIER_INCOME[tier] then
+		return nil
+	end
+	if not Hybrids.canMix(bodyId) or not Hybrids.canMix(headId) then
+		return nil
+	end
+	local def = Hybrids.build(byId[bodyId], byId[headId], tier, TIER_INCOME[tier])
+	byId[id] = def
+	return def
 end
 
 function Creatures.get(id: string): CreatureDef
-	local def = byId[id]
+	local def = Creatures.find(id)
 	if not def then
 		error(`Unknown creature id: {id}`)
 	end

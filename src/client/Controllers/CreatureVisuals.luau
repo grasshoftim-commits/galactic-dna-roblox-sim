@@ -22,6 +22,8 @@ local LIMB_DISTANCE = 110 -- beyond this legs and wings stand still
 local WILD_LABEL_DISTANCE = 130
 local PEN_LABEL_DISTANCE = 60
 
+local RAINBOW_SLOTS = { accent = true, accent2 = true, rainbow = true }
+
 local ANGRY_RED = Color3.fromRGB(255, 35, 25)
 local STAR_YELLOW = Color3.fromRGB(255, 225, 80)
 
@@ -38,6 +40,7 @@ type Visual = {
 	model: Model?,
 	core: BasePart?,
 	limbs: { CreatureModel.Limb },
+	rainbow: { BasePart }, -- parts of an ultra creature that change their colour
 	label: TextLabel?,
 	header: string,
 	baseColors: { [BasePart]: Color3 },
@@ -84,6 +87,7 @@ local function clearModel(visual: Visual)
 	visual.model = nil
 	visual.core = nil
 	visual.limbs = {}
+	visual.rainbow = {}
 	visual.label = nil
 end
 
@@ -134,6 +138,9 @@ local function buildModel(visual: Visual)
 	for _, child in model:GetChildren() do
 		if child:IsA("BasePart") and child ~= core then
 			visual.baseColors[child] = child.Color
+			if def.ultra and RAINBOW_SLOTS[child.Name] then
+				table.insert(visual.rainbow, child)
+			end
 		end
 	end
 
@@ -358,7 +365,9 @@ local function moveLimbs(visual: Visual, motion: string, time: number)
 	local moving = math.clamp(visual.speed / 4, 0, 1)
 	local awake = 1 - visual.tip
 	local swing = math.sin(visual.phase) * moving * awake
-	local flap = if motion == "Float" then math.sin(visual.phase * 2.5) * awake else 0
+	-- Mixed creatures may have wings without flying; they move them slowly.
+	local flap = (if motion == "Float" then math.sin(visual.phase * 2.5) else math.sin(t * 3) * 0.4)
+		* awake
 	local angles: { [string]: CFrame } = {
 		legA = CFrame.Angles(swing * 0.6, 0, 0),
 		legB = CFrame.Angles(-swing * 0.6, 0, 0),
@@ -373,6 +382,7 @@ local function moveLimbs(visual: Visual, motion: string, time: number)
 		),
 		ear = CFrame.Angles((0.12 + 0.45 * moving) * awake + math.sin(t * 3.1) * 0.05, 0, 0),
 		head = CFrame.Angles(math.sin(t * 1.4) * 0.05 * awake, math.sin(t * 0.7) * 0.14 * awake, 0),
+		orbit = CFrame.Angles(0, t * 1.3 % (math.pi * 2), 0),
 	}
 	for _, limb in visual.limbs do
 		limb.weld.C0 = limb.pivot * angles[limb.motion] * limb.rest
@@ -410,6 +420,9 @@ local function animate(visual: Visual, frameTime: number, time: number, cameraPo
 	core.CFrame = ground * offset
 	if cameraDistance < LIMB_DISTANCE then
 		moveLimbs(visual, def.motion, time)
+		for index, part in visual.rainbow do
+			part.Color = Color3.fromHSV((time * 0.2 + index * 0.05) % 1, 0.8, 1)
+		end
 	end
 
 	if visual.stars then
@@ -437,6 +450,7 @@ local function onAdded(instance: Instance)
 		model = nil,
 		core = nil,
 		limbs = {},
+		rainbow = {},
 		label = nil,
 		header = "",
 		baseColors = {},

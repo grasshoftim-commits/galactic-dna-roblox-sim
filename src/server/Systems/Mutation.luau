@@ -6,6 +6,8 @@ local Workspace = game:GetService("Workspace")
 
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
@@ -26,6 +28,43 @@ local function findSample(profile: PlayerState.Profile, uid: string): Types.DnaS
 		end
 	end
 	return nil
+end
+
+type Result = { creatureId: string, quality: number, trait: string }
+
+local function deliver(player: Player, profile: PlayerState.Profile, pen: number, result: Result)
+	table.insert(profile.creatures, {
+		uid = PlayerState.newUid(),
+		creatureId = result.creatureId,
+		quality = result.quality,
+		trait = result.trait,
+		pen = pen,
+		income = Balance.income(result.creatureId, result.quality, result.trait),
+	})
+	Plots.refresh(player)
+	PlayerState.push(player)
+	Net.event("MutationResult"):FireClient(player, result.creatureId, result.quality, result.trait)
+end
+
+-- For the test panel: an ultra creature of two random parents.
+function Mutation.giveUltra(player: Player)
+	local profile = PlayerState.get(player)
+	local pen = profile and Plots.freePen(profile)
+	if not profile or not pen then
+		return
+	end
+	local parents: { string } = {}
+	for _, def in Creatures.LIST do
+		if Hybrids.canMix(def.id) then
+			table.insert(parents, def.id)
+		end
+	end
+	local a, b = parents[random:NextInteger(1, #parents)], parents[random:NextInteger(1, #parents)]
+	deliver(player, profile, pen, {
+		creatureId = Hybrids.id(a, b, Hybrids.ULTRA_TIER),
+		quality = 1,
+		trait = "None",
+	})
 end
 
 local function onMutate(player: Player, uidA: unknown, uidB: unknown)
@@ -71,17 +110,7 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 	end
 	profile.mutatingUntil = nil
 	lab.machine:SetAttribute("ActiveUntil", nil)
-	table.insert(profile.creatures, {
-		uid = PlayerState.newUid(),
-		creatureId = result.creatureId,
-		quality = result.quality,
-		trait = result.trait,
-		pen = pen,
-		income = Balance.income(result.creatureId, result.quality, result.trait),
-	})
-	Plots.refresh(player)
-	PlayerState.push(player)
-	Net.event("MutationResult"):FireClient(player, result.creatureId, result.quality, result.trait)
+	deliver(player, profile, pen, result)
 end
 
 local function onRelease(player: Player, uid: unknown)

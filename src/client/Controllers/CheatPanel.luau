@@ -14,6 +14,7 @@ local COMMANDS = {
 	{ command = "Dna", text = "DNA" },
 	{ command = "Speed", text = "Tempo" },
 	{ command = "ClearCreatures", text = "Gehege leeren" },
+	{ command = "Ultra", text = "Ultra-Pet" },
 }
 
 local CheatPanel = {}

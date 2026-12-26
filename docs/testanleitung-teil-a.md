@@ -6,7 +6,7 @@ Dauer: etwa 15 Minuten.
 
 1. `rojo build --output game.rbxl` ausführen und `game.rbxl` in Roblox Studio öffnen.
 2. Auf **Play** (F5) klicken.
-3. Im Fenster **Output** muss `[SelfTest] 18 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
+3. Im Fenster **Output** muss `[SelfTest] 20 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
 
 ## Durchspielen
 
@@ -18,7 +18,7 @@ Dauer: etwa 15 Minuten.
 | 4 | Zur Rakete zurücklaufen | Meldung „DNA ist gesichert!“ |
 | 5 | Noch einmal stehlen, aber stehen bleiben | Die Kreatur wacht auf, erwischt dich, du bist ohne diese DNA im Labor |
 | 6 | Zwei Proben sammeln, an der Rakete **E** drücken | Rückflug ins Labor (die Rakete muss im Bild sein) |
-| 7 | **Mutation** öffnen, zwei Proben wählen, **MUTIEREN** | Nach 4 Sekunden erscheint eine neue Kreatur und steht im Gehege |
+| 7 | **Mutation** öffnen, zwei Proben wählen, **MUTIEREN** | Vorher stehen dort der Name des Mischwesens und alle Chancen. Nach 4 Sekunden erscheint ein Bild deines Mutanten-Pets, und es steht im Gehege. Probe 1 gibt den Körper, Probe 2 den Kopf und Teile wie Flügel oder Stacheln |
 | 8 | Kurz warten | Aus dem Gehege fließt Energie durch das Rohr in den Tank, das Schild zeigt die Energie pro Sekunde, und das Geld steigt genauso schnell |
 | 9 | Oben in der Mitte auf **Zum Waffenhändler** tippen, dort **E** drücken, ein Gewehr kaufen | Du stehst vor Zorp, das neue Gewehr ist ausgerüstet und betäubt länger |
 | 10 | **Kreaturen** öffnen, zweimal **Freilassen** | Das Gehege ist wieder frei |
@@ -36,8 +36,9 @@ Dauer: etwa 15 Minuten.
 | 22 | Auf dem Planeten von der Rakete bis ganz nach hinten zum Vulkan laufen | Überall leben Tiere. Vorne sind es Glutkäfer, danach Aschehopser und Lavawölfe, weit hinten Magmagolems und selten ein Sonnenphönix |
 | 23 | Auf die Musik achten, zum Planeten fliegen, dann links auf **♪ Musik an** tippen | Im Labor läuft ruhige Labormusik, auf dem Planeten eine düsterere. Der Knopf schaltet die Musik aus und wieder ein, die Schüsse bleiben hörbar |
 | 24 | Mit jedem der sechs Gewehre schießen | Jedes klingt anders: Knall, Stromschlag, Eis, wabernder Plasmaschuss, tiefe Kanone, metallischer Weltraumton. Schüsse in der Ferne sind leiser |
+| 25 | Im Mutationsmenü verschiedene Paare wählen und auf die Zeile **Ultra** achten, dann **TEST** und **Ultra-Pet** drücken | Zwei Glutkäfer haben 0,1 % Chance, zwei Sonnenphönixe 5 %. Ein Ultra-Pet trägt eine goldene Krone, leuchtet in Regenbogenfarben, hat einen Lichtring und bringt viel mehr Geld |
 
-Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA und Tempo oder leert die Gehege.
+Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA, Tempo oder ein Ultra-Pet oder leert die Gehege.
 
 ## Zu zweit testen
 
