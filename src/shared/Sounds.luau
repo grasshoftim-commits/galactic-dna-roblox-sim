@@ -13,10 +13,23 @@ export type Track = { asset: string, volume: number }
 
 local Sounds = {}
 
--- By location, see Types.Snapshot. During a flight the last track goes on.
+-- "Lab" and the ids of the planets. During a flight the last track goes on.
 local MUSIC: { [string]: Track } = {
 	Lab = { asset = "rbxassetid://9038191756", volume = 0.45 }, -- Laboratory Research
-	Planet = { asset = "rbxassetid://9042558268", volume = 0.6 }, -- Toxic Space
+	magma = { asset = "rbxassetid://9042558268", volume = 0.6 }, -- Toxic Space
+	electro = { asset = "rbxassetid://1843748008", volume = 0.6 }, -- Moving Drone 78
+}
+
+-- Each effect has several recordings, one of them is played.
+local EFFECTS: { [string]: { Layer } } = {
+	thunder = {
+		{ asset = "rbxassetid://9126082657", start = 0, volume = 0.9, speed = 1 },
+		{ asset = "rbxassetid://9126082854", start = 0, volume = 0.9, speed = 1.05 },
+		{ asset = "rbxassetid://9126083062", start = 0, volume = 0.9, speed = 1 },
+	},
+	eruption = {
+		{ asset = "rbxassetid://9126083117", start = 0, volume = 1.6, speed = 0.6 },
+	},
 }
 
 -- By gun id. The layers of a gun play at the same time.
@@ -53,5 +66,6 @@ local SHOTS: { [string]: { Layer } } = {
 
 Sounds.MUSIC = MUSIC
 Sounds.SHOTS = SHOTS
+Sounds.EFFECTS = EFFECTS
 
 return Sounds

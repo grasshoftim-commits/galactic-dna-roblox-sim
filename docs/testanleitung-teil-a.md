@@ -1,12 +1,12 @@
 # Testanleitung Teil A: der Spielkreislauf
 
-Dauer: etwa 15 Minuten.
+Dauer: etwa 20 Minuten.
 
 ## Starten
 
 1. `rojo build --output game.rbxl` ausführen und `game.rbxl` in Roblox Studio öffnen.
 2. Auf **Play** (F5) klicken.
-3. Im Fenster **Output** muss `[SelfTest] 23 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
+3. Im Fenster **Output** muss `[SelfTest] 26 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
 
 ## Durchspielen
 
@@ -21,14 +21,14 @@ Dauer: etwa 15 Minuten.
 | 7 | **Mutation** öffnen, zwei Proben wählen, **MUTIEREN** | Vorher stehen dort alle Chancen, auch für Shiny, Gold und Rainbow. Nach 4 Sekunden erscheint ein Bild deines Mutanten-Pets, und es steht im Gehege. Der Zufall wählt, welches Tier den Körper gibt und ob Kopf, Rücken, Seiten oder Schwanz vom anderen kommen |
 | 8 | Kurz warten | Aus dem Gehege fließt Energie durch das Rohr in den Tank, das Schild zeigt die Energie pro Sekunde, und das Geld steigt genauso schnell |
 | 9 | Oben in der Mitte auf **Zum Waffenhändler** tippen, dort **E** drücken, ein Gewehr kaufen | Du stehst vor Zorp, das neue Gewehr ist ausgerüstet und betäubt länger |
-| 10 | **Kreaturen** öffnen, zweimal **Freilassen** | Das Gehege ist wieder frei |
+| 10 | **Kreaturen** öffnen, zweimal **Freilassen** | Die Tiere verschwinden aus dem Gehege, und das Schild zählt herunter |
 | 11 | Im Labor zum Laufband, **E** kurz halten, dann im grünen Feld die **Leertaste** drücken | Das Tempo über dem Geld steigt, bei einem Treffer um 6 extra |
 | 12 | Loslaufen oder **Absteigen** | Du verlässt das Laufband und läufst etwas schneller |
 | 13 | Auf den grünen Knopf neben dem Laufband stellen, **E** eine Sekunde halten (Stufe 2: 100 $) | Es blitzt, und das Laufband sieht anders und mächtiger aus. Es trainiert 50 % mehr. Es gibt zehn Laufbänder, vom STARTER (Stufe 1) bis zum KOSMOS (Stufe 10) |
 | 14 | Auf dem Planeten in die Lava laufen und stehen bleiben | Du brennst und verlierst jede Sekunde etwa ein Fünftel deines Lebens. Nach gut 5 Sekunden wachst du ohne ungesicherte DNA im Labor auf |
 | 15 | Den Lavafluss über eine Steinbrücke überqueren | Du verlierst kein Leben. Auch auf den flachen Steinen im Fluss bist du sicher |
-| 16 | Im Labor um die Maschine herum nach hinten durch den Gang gehen und durch die leuchtende Tür in ein Gehege treten | Jedes Gehege hat eine eigene Tür zum Gang, du kommst hinein und wieder heraus |
-| 17 | Vor dem Labor auf den grünen Knopf am Schild **UPGRADE LABOR** stellen, **E** eine Sekunde halten (1.000 $) | Das Labor wird hinten länger und hat zwei Gehege mehr. Das geht dreimal, bis zu zwölf Gehegen |
+| 16 | Im Labor um die Maschine herum nach hinten gehen und durch die leuchtende Tür ins Gehege treten | Es gibt ein einziges großes Gehege. Alle deine Tiere laufen darin frei herum, machen Pausen und bleiben hinter dem Glas. Am Anfang passen 10 hinein |
+| 17 | Vor dem Labor auf den grünen Knopf am Schild **UPGRADE LABOR** stellen, **E** eine Sekunde halten (1.000 $, dann 5.000, 20.000, 75.000 und 250.000 $) | Das Gehege wird länger, fasst zwei Tiere mehr und sieht mächtiger aus: Lichtbalken, Spulen, goldener Torbogen, Reaktorring, Energiekern mit Krone. Nach fünf Upgrades passen 20 Tiere hinein |
 | 18 | Etwa anderthalb Minuten in den Himmel schauen | Sterne funkeln, alle 14 Sekunden kommt ein Komet, dazwischen Sternschnuppen. Seltener fliegen Raumschiffe, ein UFO oder ein Sternschnuppen-Regen vorbei |
 | 19 | Im Labor umschauen | Ein Mutanten-Reaktor: Stahlwände mit Fensterband, Dach mit Glas in der Mitte, die Maschine steht zwischen Warnstreifen. Dicke Rohre führen grüne Flüssigkeit aus zwei großen Tanks in ihren Deckel. Dazu Dampf, Funken und hinten ein rundes Reaktorfenster. Die Leuchtlinien haben die Farbe deines Labors |
 | 20 | Auf Boden, Schatten und Planeten achten | Der Boden besteht aus einzelnen Platten mit Riffelblech, Stein und leuchtenden Gittern. Figuren und Maschinen werfen Schatten, die Planeten haben Landmassen, und am Himmel leuchtet Nebel |
@@ -40,13 +40,18 @@ Dauer: etwa 15 Minuten.
 | 26 | Vom Waffenhändler die Allee bis ans andere Ende laufen, dann **TEST** und **Ultra-Pet** drücken | Dort steht die Bestenliste mit goldenem Pokal. Dein höchster Verdienst pro Sekunde erscheint nach etwa einer Sekunde und bleibt stehen, auch wenn du Kreaturen freilässt |
 | 27 | Dasselbe Paar mehrmals mutieren, zum Beispiel Glutkäfer und Sonnenphönix | Die Pets sehen verschieden aus. Kommt der Körper vom besseren Tier, zeigt das Bild **Körper vom besseren Tier (x1,5)**, und das Pet bringt anderthalbmal so viel Geld |
 | 28 | Dreimal **TEST** und **Gold & Co.** drücken | Nacheinander kommen ein Rainbow-, ein Gold- und ein Shiny-Pet (Geld x6, x3 und x1,8). Rainbow wechselt ständig die Farben |
-| 29 | Die Tiere auf dem Planeten und in den größeren Gehegen aus der Nähe ansehen | Sie haben glänzende Augen, Krallen, Zähne, Fell, Federn oder Gesteinsplatten, Wolf und Phönix brennen am Schwanz |
+| 29 | Die Tiere auf dem Planeten und im Gehege aus der Nähe ansehen | Sie haben glänzende Augen, Krallen, Zähne, Fell, Federn oder Gesteinsplatten, Wolf und Phönix brennen am Schwanz |
+| 30 | Vor der Rakete auf den grünen Knopf am Schild **UPGRADE RAKETE** stellen, **E** eine Sekunde halten (5.000 $) | Die Rakete bekommt Plasmaringe und Spulen. **E** an der Rakete öffnet jetzt die Auswahl **Wohin fliegst du?** |
+| 31 | **Elektro-Planet** wählen | Nach dem Start fliegst du durchs All, an Asteroiden und einem Vulkanplaneten vorbei. Der größte Vulkan bricht neben dir aus, die Rakete rollt weg, dann tauchst du in den Gewitterplaneten ein. Der Flug dauert etwa 15 Sekunden |
+| 32 | Auf dem Elektro-Planeten umschauen | Teslaspulen mit Lichtbögen, ein riesiger Turm in der Mitte, Leiterbahnen im Boden, Strommasten und Gewitterwolken |
+| 33 | In einem gelben Kreis stehen bleiben, beim nächsten weglaufen | Zwei Sekunden nach der Markierung schlägt der Blitz ein. Wer noch im Kreis steht, verliert 25 % Leben. Im grünen Ring um die Raketen schlägt nie ein Blitz ein |
+| 34 | Tiere suchen und eine Probe mitnehmen | Vorne leben Funkenmäuse und Zitteraale, weiter hinten Donnerwidder, Teslakolosse und selten ein Gewitterdrache. Sie lassen sich mit den Tieren vom Magma-Planeten mutieren |
 
 Die Bestenliste zählt erst weltweit und mit Spielern, die offline sind, wenn der Place in Roblox
 veröffentlicht ist. In einer lokalen Datei zeigt sie nur die Spieler dieser Runde. Werte aus Studio
 landen nie auf der echten Liste.
 
-Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA, Tempo, ein Ultra-Pet oder ein Pet in Gold, Rainbow oder Shiny oder leert die Gehege.
+Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA, Tempo, ein Ultra-Pet oder ein Pet in Gold, Rainbow oder Shiny oder leert das Gehege.
 
 ## Zu zweit testen
 

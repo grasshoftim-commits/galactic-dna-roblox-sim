@@ -26,7 +26,6 @@ local WHITE = Color3.new(1, 1, 1)
 local GROUND = 0.4 -- top of the floor
 local SPIN_RANGE = 90
 local PIPE_Y = 14.4 -- where the pipes on the walls of the reactor run
-local LAMP_CABLE = 7.8
 
 local part, neon, disc = Kit.part, Kit.neon, Kit.disc
 
@@ -252,16 +251,6 @@ local function drone(folder: Instance, centre: CFrame, radius: number, color: Co
 	end)
 end
 
--- Hexagonal lamp hanging from the bars of the skylight.
-local function hexLamp(folder: Instance, at: CFrame, color: Color3)
-	Kit.ring(folder, at.Position, 2.5, 6, 0.3, 0.35, color, NEON)
-	Kit.ring(folder, at.Position, 1.5, 6, 0.2, 0.25, CYAN, NEON)
-	for _, z in { -2.5, 2.5 } do
-		local foot = at * Vector3.new(0, 0, z)
-		ghost(Kit.beam(folder, foot, foot + Vector3.new(0, LAMP_CABLE, 0), 0.12, DARK, STEEL))
-	end
-end
-
 -- Entrance hall with the machine as the heart of the reactor. `machineAt` is in the space of the
 -- lab.
 function Decor.hall(parent: Instance, origin: CFrame, machineAt: CFrame, color: Color3)
@@ -340,19 +329,6 @@ function Decor.hall(parent: Instance, origin: CFrame, machineAt: CFrame, color: 
 	drone(folder, origin * CFrame.new(0, 12.4, -23.5), 5, color)
 
 	folder.Parent = parent
-end
-
--- Floor arrows, lamp and steam of one corridor row; `at` is its start.
-function Decor.row(parent: Instance, at: CFrame, length: number, color: Color3)
-	hexLamp(parent, at * CFrame.new(0, 14, 1.2), color)
-	Reactor.steam(parent, at * Vector3.new(0, GROUND, length * 0.8))
-	for i = 0, 2 do
-		local tip = at * CFrame.new(0, GROUND + 0.03, length / 2 + i * 1.3)
-		for _, side in { -1, 1 } do
-			local bar = tip * CFrame.Angles(0, math.rad(side * 45), 0) * CFrame.new(0, 0, -1.1)
-			neon(parent, Vector3.new(0.35, 0.1, 2.4), bar, if i == 1 then CYAN else color)
-		end
-	end
 end
 
 -- Free space in front of the back wall.

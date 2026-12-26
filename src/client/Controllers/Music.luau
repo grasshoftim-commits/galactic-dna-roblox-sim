@@ -1,5 +1,5 @@
 --!strict
--- Background music: one track for the station, one for the planet, and a button to mute them.
+-- Background music: one track for the station, one for every planet, and a button to mute them.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -67,8 +67,9 @@ end
 
 function Music.start()
 	ClientState.observe(function(snapshot)
-		if snapshot.location ~= current and Sounds.MUSIC[snapshot.location] then
-			current = snapshot.location
+		local place = if snapshot.location == "Planet" then snapshot.planet else snapshot.location
+		if place and place ~= current and Sounds.MUSIC[place] then
+			current = place
 			fade(FADE)
 		end
 	end)

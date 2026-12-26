@@ -21,6 +21,15 @@ local function mirrorX(v: Vector3): Vector3
 	return Vector3.new(-v.X, v.Y, v.Z)
 end
 
+-- Roll in degrees, or a rotation; the mirror image turns the other way around Y and Z.
+local function mirrorTurn(turn: any): any
+	if typeof(turn) == "CFrame" then
+		local x, y, z = turn:ToOrientation()
+		return CFrame.fromOrientation(x, -y, -z)
+	end
+	return -(turn or 0)
+end
+
 -- Adds the right half to every part of `pairs`, which only describes the left one (-X).
 function Body.build(single: { BodyPart }, pairs: { BodyPart }): { BodyPart }
 	local body = table.clone(single)
@@ -32,7 +41,7 @@ function Body.build(single: { BodyPart }, pairs: { BodyPart }): { BodyPart }
 			left[2],
 			mirrorX(left[3]),
 			left[4],
-			-(left[5] or 0),
+			mirrorTurn(left[5]),
 			if motion then OPPOSITE[motion] or motion else nil,
 			if joint then mirrorX(joint) else nil,
 		})

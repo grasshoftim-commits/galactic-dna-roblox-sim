@@ -17,6 +17,7 @@ local Hybrids = require(Shared.Hybrids)
 local Guns = require(Shared.Guns)
 local MutationLogic = require(Shared.Util.MutationLogic)
 local Net = require(Shared.Net)
+local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
 
 local ClientState = require(script.Parent.Parent.ClientState)
@@ -24,7 +25,7 @@ local CreatureModel = require(script.Parent.Parent.CreatureModel)
 local Ui = require(script.Parent.Parent.Ui)
 
 type Snapshot = Types.Snapshot
-type MenuName = "Mutation" | "Creatures" | "Shop"
+type MenuName = "Mutation" | "Creatures" | "Shop" | "Planets"
 -- The shop has no tab: it only opens at the trader.
 type Menu = { frame: Frame, tab: UIStroke?, refresh: (Snapshot) -> (), onClose: (() -> ())? }
 type SampleRow = { button: TextButton, stroke: UIStroke, mark: TextLabel }
@@ -158,7 +159,7 @@ local function buildMutation(tab: UIStroke): Menu
 		Size = UDim2.new(0.5, -8, 1, -24),
 		Parent = content,
 	})
-	local emptyLabel = Ui.label("Noch keine DNA. Flieg zum Magma-Planeten und sammle Proben!", 17, {
+	local emptyLabel = Ui.label("Noch keine DNA. Flieg mit der Rakete los und sammle Proben!", 17, {
 		Position = UDim2.fromOffset(4, 34),
 		Size = UDim2.new(0.5, -20, 0, 70),
 		TextColor3 = COLORS.muted,
@@ -299,8 +300,8 @@ local function buildMutation(tab: UIStroke): Menu
 			return "Maschine startet ...", true
 		elseif snapshot.location ~= "Lab" then
 			return "Nur im Labor möglich", false
-		elseif #snapshot.creatures >= Balance.penCount(snapshot.labLevel) then
-			return "Alle Gehege sind belegt", false
+		elseif #snapshot.creatures >= Balance.penCapacity(snapshot.labLevel) then
+			return "Dein Gehege ist voll", false
 		elseif #selected < 2 then
 			return "Wähle zwei Proben aus", false
 		end
@@ -506,7 +507,7 @@ local function buildCreatures(tab: UIStroke): Menu
 		Size = UDim2.new(1, 0, 1, -24),
 		Parent = content,
 	})
-	local emptyLabel = Ui.label("Deine Gehege sind leer. Mutiere zwei DNA-Proben!", 18, {
+	local emptyLabel = Ui.label("Dein Gehege ist leer. Mutiere zwei DNA-Proben!", 18, {
 		Position = UDim2.fromOffset(0, 40),
 		Size = UDim2.new(1, 0, 0, 50),
 		TextColor3 = COLORS.muted,
@@ -595,7 +596,7 @@ local function buildCreatures(tab: UIStroke): Menu
 
 	local function refresh(snapshot: Snapshot)
 		local present: { [string]: boolean } = {}
-		for _, creature in snapshot.creatures do
+		for order, creature in snapshot.creatures do
 			present[creature.uid] = true
 			local row = rows[creature.uid]
 			if not row then
@@ -609,7 +610,7 @@ local function buildCreatures(tab: UIStroke): Menu
 			if trait then
 				details ..= ` | {trait.name}`
 			end
-			row.frame.LayoutOrder = creature.pen
+			row.frame.LayoutOrder = order
 			row.details.Text = details
 			row.income.Text = `+{Ui.income(creature.income)} pro Sekunde`
 		end
@@ -620,7 +621,7 @@ local function buildCreatures(tab: UIStroke): Menu
 			end
 		end
 		countLabel.Text =
-			`Belegte Gehege: {#snapshot.creatures}/{Balance.penCount(snapshot.labLevel)}`
+			`Im Gehege: {#snapshot.creatures}/{Balance.penCapacity(snapshot.labLevel)}`
 		emptyLabel.Visible = #snapshot.creatures == 0
 	end
 
@@ -729,6 +730,97 @@ local function buildShop(): Menu
 				local enough = snapshot.money >= gun.cost
 				Ui.setButton(button, enough, `Kaufen: {Ui.money(gun.cost)} $`, COLORS.green)
 			end
+		end
+	end
+
+	return { frame = frame, refresh = refresh }
+end
+
+---------------------------------------------------------------------------
+-- Destination of the rocket
+
+local function planetPicture(planet: Planets.Planet, parent: Instance)
+	local viewport = Ui.new("ViewportFrame", {
+		Ambient = Color3.fromRGB(120, 120, 150),
+		BackgroundColor3 = COLORS.background,
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(-1, -1, -0.6),
+		Position = UDim2.fromOffset(8, 8),
+		Size = UDim2.new(0.28, 0, 1, -16),
+		Parent = parent,
+	}, { Ui.corner(8), Ui.stroke(planet.accent, 1.5, 0.3) })
+	local random = Random.new(#planet.id)
+	local function ball(size: number, at: Vector3, color: Color3, material: Enum.Material)
+		local part = Instance.new("Part")
+		part.Shape = Enum.PartType.Ball
+		part.Anchored = true
+		part.Size = Vector3.one * size
+		part.Position = at
+		part.Color = color
+		part.Material = material
+		part.Parent = viewport
+	end
+	ball(10, Vector3.zero, planet.color, Enum.Material.SmoothPlastic)
+	for i = 1, 26 do
+		-- Patches that stick out of the surface a little, some of them glow.
+		local size = random:NextNumber(1.6, 4.4)
+		local glowing = i % 2 == 0
+		local tint = if glowing then planet.accent else planet.color:Lerp(Color3.new(), 0.45)
+		local at = random:NextUnitVector() * (5.08 - size / 2)
+		ball(size, at, tint, if glowing then Enum.Material.Neon else Enum.Material.SmoothPlastic)
+	end
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 40
+	camera.CFrame = CFrame.lookAt(Vector3.new(4, 5, 17), Vector3.zero)
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+end
+
+local function buildPlanets(): Menu
+	local frame, content = buildPanel("Wohin fliegst du?", COLORS.cyan)
+	local list = Ui.list({
+		Size = UDim2.fromScale(1, 1),
+		Parent = content,
+	})
+	local buttons: { [string]: TextButton } = {}
+	local pendingUntil = 0
+	for order, planet in Planets.LIST do
+		local row = Ui.new("Frame", {
+			BackgroundColor3 = COLORS.surface,
+			LayoutOrder = order,
+			Size = UDim2.new(1, 0, 0, 136),
+			Parent = list,
+		}, { Ui.corner(10), Ui.stroke(planet.accent, 2, 0.3) })
+		planetPicture(planet, row)
+		local function line(text: string, y: number, height: number, size: number, color: Color3)
+			Ui.label(text, size, {
+				Position = UDim2.new(0.28, 22, 0, y),
+				Size = UDim2.new(0.72, -30, 0, height),
+				TextColor3 = color,
+				Parent = row,
+			})
+		end
+		line(planet.name, 10, 26, 22, planet.accent)
+		line(planet.description, 38, 18, 15, COLORS.text)
+		line(planet.danger, 57, 18, 15, COLORS.muted)
+		buttons[planet.id] = Ui.button("Start!", COLORS.green, {
+			Name = planet.id,
+			Position = UDim2.new(0.28, 22, 0, 82),
+			Size = UDim2.new(0.72, -34, 0, 44),
+			Parent = row,
+		}, function()
+			if os.clock() >= pendingUntil then
+				pendingUntil = os.clock() + REQUEST_TIMEOUT
+				Net.event("Launch"):FireServer(planet.id)
+			end
+		end)
+	end
+
+	local function refresh(snapshot: Snapshot)
+		for _, planet in Planets.LIST do
+			local open = snapshot.rocketLevel >= planet.rocketLevel
+			local text = if open then "Start!" else "Rakete zu schwach"
+			Ui.setButton(buttons[planet.id], open, text, COLORS.green)
 		end
 	end
 
@@ -1018,6 +1110,7 @@ function Menus.init()
 	menus.Mutation = buildMutation(tabs.Mutation)
 	menus.Creatures = buildCreatures(tabs.Creatures)
 	menus.Shop = buildShop()
+	menus.Planets = buildPlanets()
 end
 
 function Menus.start()
@@ -1029,6 +1122,7 @@ function Menus.start()
 		-- Walked or teleported away from the trader, or started running on the treadmill.
 		if
 			(openName == "Shop" and not ClientState.nearTrader())
+			or (openName == "Planets" and snapshot.location ~= "Lab")
 			or (snapshot.trainingSince and previous and not previous.trainingSince)
 		then
 			closeMenu()
@@ -1042,7 +1136,7 @@ function Menus.start()
 
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		local menu = prompt:GetAttribute("Menu")
-		if menu ~= "Mutation" and menu ~= "Shop" then
+		if menu ~= "Mutation" and menu ~= "Shop" and menu ~= "Planets" then
 			return
 		end
 		local owner = prompt:GetAttribute("OwnerUserId")

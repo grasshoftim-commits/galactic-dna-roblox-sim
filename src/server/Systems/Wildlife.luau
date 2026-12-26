@@ -1,5 +1,5 @@
 --!strict
--- Creatures on the planet: spawning, wandering, being stunned, chasing the DNA thief.
+-- Creatures on the planets: spawning, wandering, being stunned, chasing the DNA thief.
 -- They are only invisible hitboxes here; every client draws and animates the model.
 
 local CollectionService = game:GetService("CollectionService")
@@ -10,14 +10,17 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
-local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
+local Planets = require(ReplicatedStorage.Shared.Planets)
+local PlayerState = require(script.Parent.PlayerState)
 local Types = require(ReplicatedStorage.Shared.Types)
 local World = require(script.Parent.World)
 
+type Planet = Planets.Planet
 type State = "Wander" | "Stunned" | "Chase"
 
 export type Wild = {
 	def: Types.CreatureDef,
+	planet: Planets.Planet,
 	root: Part,
 	prompt: ProximityPrompt,
 	home: Vector3,
@@ -67,18 +70,15 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
--- Creatures live beside the lava; only when chasing a thief do they wade through it.
-local function isDry(position: Vector3, def: Types.CreatureDef): boolean
-	return not PlanetMap.isLava(
-		position - World.PLANET_ORIGIN,
-		math.max(def.size.X, def.size.Z) / 2
-	)
+-- Creatures live beside lava and machines; only when chasing a thief do they cross them.
+local function isClear(planet: Planet, position: Vector3, def: Types.CreatureDef): boolean
+	return not planet.isBlocked(position - planet.origin, math.max(def.size.X, def.size.Z) / 2)
 end
 
 -- Puts a position on the ground: up hills and over bridges.
-local function onGround(position: Vector3, def: Types.CreatureDef): Vector3
-	local origin = World.PLANET_ORIGIN
-	local height = origin.Y + PlanetMap.heightAt(position - origin) + def.size.Y / 2
+local function onGround(planet: Planet, position: Vector3, def: Types.CreatureDef): Vector3
+	local origin = planet.origin
+	local height = origin.Y + planet.heightAt(position - origin) + def.size.Y / 2
 	return Vector3.new(position.X, height, position.Z)
 end
 
@@ -115,36 +115,40 @@ local function onGrabbed(wild: Wild, player: Player)
 	end
 end
 
-local function pickDef(): Types.CreatureDef
+local function pickDef(planet: Planet): Types.CreatureDef
+	local natives: { Types.CreatureDef } = {}
 	local total = 0
 	for _, def in Creatures.LIST do
-		total += def.spawnWeight
-	end
-	local roll = rng:NextNumber() * total
-	for _, def in Creatures.LIST do
-		if def.spawnWeight > 0 then
-			roll -= def.spawnWeight
-			if roll <= 0 then
-				return def
-			end
+		if def.planet == planet.id and def.spawnWeight > 0 then
+			table.insert(natives, def)
+			total += def.spawnWeight
 		end
 	end
-	return Creatures.LIST[1]
+	local roll = rng:NextNumber() * total
+	for _, def in natives do
+		roll -= def.spawnWeight
+		if roll <= 0 then
+			return def
+		end
+	end
+	return natives[1]
 end
 
 -- Creatures live all over the plateau, rarer ones farther from the rockets. Of many random spots
 -- the one farthest from all other creatures wins, so they never bunch up.
-local function pickHome(def: Types.CreatureDef): Vector3
-	local best = World.LANDING + Vector3.new(0, 0, -def.minDistance)
+local function pickHome(planet: Planet, def: Types.CreatureDef): Vector3
+	local landing = planet.origin + planet.landing
+	local best = landing + Vector3.new(0, 0, -def.minDistance)
 	local bestGap = -1
 	for _ = 1, SPAWN_TRIES do
 		local angle = rng:NextNumber(0, math.pi * 2)
-		local radius = World.WILD_RADIUS * math.sqrt(rng:NextNumber()) -- even over the whole area
-		local spot = World.PLANET_ORIGIN
+		-- Even over the whole area.
+		local radius = (planet.radius - World.RIM) * math.sqrt(rng:NextNumber())
+		local spot = planet.origin
 			+ Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
-		local distance = flat(spot - World.LANDING).Magnitude
+		local distance = flat(spot - landing).Magnitude
 		local inRange = distance >= def.minDistance and distance <= def.maxDistance
-		if inRange and isDry(spot, def) then
+		if inRange and isClear(planet, spot, def) then
 			local gap = Config.SPAWN_SPACING
 			for _, other in wilds do
 				gap = math.min(gap, flat(other.home - spot).Magnitude)
@@ -157,12 +161,12 @@ local function pickHome(def: Types.CreatureDef): Vector3
 			end
 		end
 	end
-	return onGround(best, def)
+	return onGround(planet, best, def)
 end
 
-local function spawnOne()
-	local def = pickDef()
-	local home = pickHome(def)
+local function spawnOne(planet: Planet)
+	local def = pickDef(planet)
+	local home = pickHome(planet, def)
 
 	local root = Instance.new("Part")
 	root.Name = "WildCreature"
@@ -186,6 +190,7 @@ local function spawnOne()
 
 	local wild: Wild = {
 		def = def,
+		planet = planet,
 		root = root,
 		prompt = prompt,
 		home = home,
@@ -211,18 +216,18 @@ local function moveTowards(wild: Wild, target: Vector3, distance: number): boole
 		return true
 	end
 	local step = delta.Unit * math.min(distance, delta.Magnitude)
-	local nextPosition = onGround(position + step, wild.def)
+	local nextPosition = onGround(wild.planet, position + step, wild.def)
 	wild.root.CFrame = CFrame.lookAt(nextPosition, nextPosition + delta)
 	return false
 end
 
--- Next place to wander to. Stays put if the way there would lead through lava.
+-- Next place to wander to. Stays put if the way there would lead through lava or a machine.
 local function pickGoal(wild: Wild): Vector3
 	local angle = rng:NextNumber(0, math.pi * 2)
 	local distance = rng:NextNumber(0, Config.WANDER_RADIUS)
 	local goal = wild.home + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
 	for i = 1, 6 do
-		if not isDry(wild.root.Position:Lerp(goal, i / 6), wild.def) then
+		if not isClear(wild.planet, wild.root.Position:Lerp(goal, i / 6), wild.def) then
 			return wild.root.Position
 		end
 	end
@@ -298,16 +303,35 @@ function Wildlife.stun(wild: Wild, player: Player, seconds: number): boolean
 	return true
 end
 
+-- Planets without visitors stand still.
+local function visitedPlanets(): { [string]: boolean }
+	local visited: { [string]: boolean } = {}
+	for _, profile in PlayerState.all() do
+		if profile.planet then
+			visited[profile.planet] = true
+		end
+	end
+	return visited
+end
+
 function Wildlife.start()
-	for _ = 1, Config.MAX_WILD_CREATURES do
-		spawnOne()
+	for _, planet in Planets.LIST do
+		for _ = 1, Config.MAX_WILD_CREATURES do
+			spawnOne(planet)
+		end
 	end
 
 	task.spawn(function()
 		while true do
 			task.wait(Config.RESPAWN_SECONDS)
-			if #wilds < Config.MAX_WILD_CREATURES then
-				spawnOne()
+			for _, planet in Planets.LIST do
+				local count = 0
+				for _, wild in wilds do
+					count += if wild.planet == planet then 1 else 0
+				end
+				if count < Config.MAX_WILD_CREATURES then
+					spawnOne(planet)
+				end
 			end
 		end
 	end)
@@ -320,8 +344,9 @@ function Wildlife.start()
 		end
 		local elapsed = math.min(accumulated, 0.25)
 		accumulated = 0
+		local visited = visitedPlanets()
 		for _, wild in table.clone(wilds) do
-			if wild.root.Parent then
+			if wild.root.Parent and visited[wild.planet.id] then
 				step(wild, elapsed)
 			end
 		end

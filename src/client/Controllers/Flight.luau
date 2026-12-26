@@ -13,6 +13,7 @@ local ClientState = require(script.Parent.Parent.ClientState)
 local Config = require(Shared.Config)
 local LaunchFx = require(script.Parent.Parent.LaunchFx)
 local Net = require(Shared.Net)
+local SpaceTrip = require(script.Parent.Parent.SpaceTrip)
 
 local LIFT_HEIGHT = 300
 local LIFT_POWER = 2.6 -- > 1 means the rocket accelerates
@@ -24,6 +25,11 @@ local CAMERA_BLEND = 0.6
 -- In front of the hatch: the only side free of walls at both ends of the trip.
 local CAMERA_OFFSET = Vector3.new(16, -5, -44)
 local SHAKE = 0.7
+local ARRIVAL_ZOOM = 16
+local NEAREST_ZOOM = 0.5
+local MAX_PROGRESS = 2.6
+local CUT_SECONDS = 0.1
+local FLASH = Color3.fromRGB(205, 235, 255)
 
 local localPlayer = Players.LocalPlayer
 
@@ -31,6 +37,8 @@ type Flight = {
 	userId: number,
 	started: number,
 	seconds: number,
+	launch: number, -- until the rocket has left; the rest is the trip through space
+	trip: SpaceTrip.Trip?, -- only for the traveller
 	-- Rocket
 	parts: { [BasePart]: CFrame }, -- start position of every part
 	flames: { ParticleEmitter },
@@ -72,7 +80,19 @@ local LAB_MOOD: Mood = {
 	saturation = 0,
 }
 
-local PLANET_MOOD: Mood = {
+local ELECTRO_MOOD: Mood = {
+	ambient = Color3.fromRGB(112, 120, 168),
+	outdoor = Color3.fromRGB(122, 130, 182),
+	brightness = 2.6,
+	shift = Color3.fromRGB(10, 25, 80),
+	fogColor = Color3.fromRGB(26, 32, 84),
+	fogEnd = 1000,
+	tint = Color3.fromRGB(226, 236, 255),
+	contrast = 0.08,
+	saturation = 0.1,
+}
+
+local MAGMA_MOOD: Mood = {
 	ambient = Color3.fromRGB(118, 78, 68),
 	outdoor = Color3.fromRGB(132, 86, 72),
 	brightness = 2.4,
@@ -83,6 +103,8 @@ local PLANET_MOOD: Mood = {
 	contrast = 0.06,
 	saturation = 0.08,
 }
+
+local PLANET_MOODS: { [string]: Mood } = { magma = MAGMA_MOOD, electro = ELECTRO_MOOD }
 
 local Flight = {}
 
@@ -125,6 +147,16 @@ local function restoreCamera(resetView: boolean)
 		ClientState.lookAhead()
 	end
 	camera.CameraType = Enum.CameraType.Custom
+	-- The camera script takes over the distance it had in space, so it is told a normal one.
+	if localPlayer.CameraMaxZoomDistance ~= ARRIVAL_ZOOM then
+		local farthest = localPlayer.CameraMaxZoomDistance
+		localPlayer.CameraMaxZoomDistance = ARRIVAL_ZOOM
+		localPlayer.CameraMinZoomDistance = ARRIVAL_ZOOM
+		task.delay(0.3, function()
+			localPlayer.CameraMinZoomDistance = NEAREST_ZOOM
+			localPlayer.CameraMaxZoomDistance = farthest
+		end)
+	end
 	local humanoid = humanoidOf(localPlayer.Character)
 	if humanoid then
 		camera.CameraSubject = humanoid
@@ -159,6 +191,10 @@ local function finish(flight: Flight)
 		LaunchFx.stop(flight.effects)
 		flight.effects = nil
 	end
+	if flight.trip then
+		SpaceTrip.destroy(flight.trip)
+		flight.trip = nil
+	end
 
 	if flight.hiddenConnection then
 		flight.hiddenConnection:Disconnect()
@@ -184,6 +220,8 @@ local function onFlight(userId: number, rocket: Model?, seconds: number)
 		userId = userId,
 		started = os.clock(),
 		seconds = math.max(seconds, 0.1),
+		launch = math.clamp(seconds, 0.1, Config.FLIGHT_SECONDS),
+		trip = nil,
 		parts = {},
 		flames = {},
 		origin = nil,
@@ -243,6 +281,9 @@ local function onFlight(userId: number, rocket: Model?, seconds: number)
 	if userId == localPlayer.UserId and flight.origin and camera then
 		flight.cameraStart = camera.CFrame
 		camera.CameraType = Enum.CameraType.Scriptable
+		if flight.seconds > flight.launch + 1 then
+			flight.trip = SpaceTrip.create(rocket)
+		end
 	end
 end
 
@@ -311,11 +352,13 @@ local function update(dt: number)
 			continue
 		end
 		-- Engines burn first, then the rocket rises.
-		local ignition = math.min(Config.IGNITION_SECONDS, flight.seconds * 0.5)
+		local ignition = math.min(Config.IGNITION_SECONDS, flight.launch * 0.5)
 		local power = math.clamp(elapsed / ignition, 0, 1)
-		local progress = math.clamp((elapsed - ignition) / (flight.seconds - ignition), 0, 1)
+		-- On long flights it goes on rising, so that the others lose sight of it.
+		local farthest = if flight.seconds > flight.launch then MAX_PROGRESS else 1
+		local progress = math.clamp((elapsed - ignition) / (flight.launch - ignition), 0, farthest)
 		local lift = LIFT_HEIGHT * progress ^ LIFT_POWER
-		local rattle = 0.18 * power * (1 - progress)
+		local rattle = 0.18 * power * math.max(1 - progress, 0)
 		local offset = Vector3.new(
 			math.noise(elapsed * 20, 5) * rattle,
 			lift,
@@ -328,14 +371,29 @@ local function update(dt: number)
 			part.CFrame = cframe + offset
 		end
 		applyHidden(flight, 1)
-		if flight.origin then
+		if flight.trip and elapsed >= flight.launch then
+			local length = flight.seconds - flight.launch
+			local time = math.min(elapsed - flight.launch, length)
+			SpaceTrip.update(flight.trip, time, length, Workspace.CurrentCamera)
+		elseif flight.origin then
 			moveCamera(flight, flight.origin, lift, elapsed)
 		end
 	end
 
 	-- Darkness only exists as long as a local flight does, so it can never get stuck.
 	local own = flights[localPlayer.UserId]
-	local dark = own ~= nil and now - own.started >= own.seconds - FADE_LEAD
+	local dark = false
+	if own then
+		local elapsed = now - own.started
+		local arriving = elapsed >= own.seconds - FADE_LEAD
+		-- Cut from the launch pad to space.
+		local cut = own.trip ~= nil
+			and elapsed >= own.launch - FADE_LEAD
+			and elapsed < own.launch + CUT_SECONDS
+		dark = arriving or cut
+		-- The trip ends in a flash of lightning instead of darkness.
+		fadeFrame.BackgroundColor3 = if own.trip and arriving then FLASH else Color3.new(0, 0, 0)
+	end
 	local before = fade
 	if dark then
 		fade = math.min(1, fade + dt / FADE_OUT_SECONDS)
@@ -379,8 +437,8 @@ end
 function Flight.start()
 	ClientState.observe(function(snapshot)
 		-- While flying the old mood stays until the screen is dark and the player has arrived.
-		if snapshot.location == "Planet" then
-			applyMood(PLANET_MOOD)
+		if snapshot.location == "Planet" and snapshot.planet then
+			applyMood(PLANET_MOODS[snapshot.planet] or MAGMA_MOOD)
 		elseif snapshot.location == "Lab" then
 			applyMood(LAB_MOOD)
 		end

@@ -11,7 +11,8 @@
 -- TAG_PROMPT     ProximityPrompt that only its owner may see. Attributes:
 --                OwnerUserId: number (0 = nobody), Menu: "Mutation" | nil
 --                (Menu set = triggering it opens that menu on the client; the prompt of the
---                trader has Menu = "Shop" but no tag and no owner, everyone may use it)
+--                trader has Menu = "Shop" but no tag and no owner, everyone may use it;
+--                "Planets" is the choice of the destination, once the rocket is good enough)
 -- TAG_TREADMILL  Model, one per lab. Parts named "Stripe" move while the attribute
 --                Active: boolean is true, faster with a higher Level: number.
 -- TAG_TRADER     Model, the gun trader. Parts have the attribute Group: "Body" | "Head" |
@@ -19,6 +20,9 @@
 -- TAG_SPINNER    Model that slowly turns around its pivot (guns, helices). Attribute
 --                Range: number? = distance up to which it turns,
 --                Speed: number? = radians per second.
+-- PEN_AREA, PEN_SIZE   attributes on a creature in a pen: middle of the floor (CFrame) and its
+--                size (Vector2). The server only places the hitbox once; every client lets it
+--                roam on its own, see PenLife.
 -- IN_LAVA        attribute on a character: true while it burns.
 --
 -- Remotes, server -> client:
@@ -31,10 +35,13 @@
 --                                             Facing: Vector3 towards the free side
 --   Shot(from: Vector3, to: Vector3, hit: boolean, gunId: string)   to everyone
 --   MutationResult(creatureId: string, quality: number, trait: string)
+--   Lightning(position: Vector3, strikeAt: number)   to everyone on the electric planet;
+--                                             the server checks at strikeAt who gets hurt
 -- Remotes, client -> server:
 --   Shoot(target: Vector3)   Mutate(uidA: string, uidB: string)
 --   ReleaseCreature(uid: string)   SelectGun(id: string)   buys it, or equips an owned one
 --   Teleport(target: "Shop" | "Lab")
+--   Launch(planetId: string)   from the own launch pad, needs the right rocket level
 --   TrainPress(seconds: number)   seconds since trainingSince at the moment of the press
 --   TrainStop()
 --   Cheat(command: "Money" | "Dna" | "Speed" | "ClearCreatures" | "Ultra" | "Look")   Studio only
@@ -47,6 +54,8 @@ return table.freeze({
 	TAG_TRADER = "GunTrader",
 	TAG_SPINNER = "Spinner",
 	IN_LAVA = "InLava",
+	PEN_AREA = "PenArea",
+	PEN_SIZE = "PenSize",
 	BACKDROP = "Backdrop", -- model with parts named Planet and Asteroid, turned by clients
 	TOOL_NAME = "StunGun",
 })

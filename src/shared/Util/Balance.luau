@@ -35,9 +35,14 @@ function Balance.treadmillCost(level: number): number?
 	return Config.TREADMILL_COSTS[level]
 end
 
--- Pens of a lab of this level.
-function Balance.penCount(labLevel: number): number
-	return (Config.PEN_ROWS + labLevel - 1) * 2
+-- How many creatures fit into the enclosure of a lab of this level.
+function Balance.penCapacity(labLevel: number): number
+	return Config.PEN_CAPACITY + (labLevel - 1) * Config.PEN_CAPACITY_STEP
+end
+
+-- Price of the next rocket level, or nil at the maximum.
+function Balance.rocketCost(rocketLevel: number): number?
+	return Config.ROCKET_COSTS[rocketLevel]
 end
 
 -- Price of the next lab level, or nil at the maximum.

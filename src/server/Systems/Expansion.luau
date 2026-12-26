@@ -1,5 +1,5 @@
 --!strict
--- Bigger labs: the sign in front of the lab sells another row of pens at its back.
+-- What a lab can buy at its floor buttons: a bigger enclosure, and a rocket that flies farther.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,15 +13,46 @@ local BUY_RANGE = 14 -- prompt distance plus some tolerance for latency
 
 local Expansion = {}
 
-local function expand(player: Player, lab: World.Lab)
+-- Never trust the prompt alone: exploiters can trigger it from anywhere.
+local function standsAt(player: Player, spot: Vector3): boolean
 	local profile = PlayerState.get(player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not profile or profile.location ~= "Lab" or not root or not root:IsA("BasePart") then
+	return profile ~= nil
+		and profile.location == "Lab"
+		and root ~= nil
+		and root:IsA("BasePart")
+		and (root.Position - spot).Magnitude <= BUY_RANGE
+end
+
+local function upgradeRocket(player: Player, lab: World.Lab)
+	local profile = PlayerState.get(player)
+	if not profile or not standsAt(player, lab.rocketUpgrade.spot) then
 		return
 	end
-	-- Never trust the prompt alone: exploiters can trigger it from anywhere.
-	if (root.Position - lab.upgrade.spot).Magnitude > BUY_RANGE then
+	local cost = Balance.rocketCost(profile.rocketLevel)
+	if not cost then
+		PlayerState.notify(player, "Deine Rakete ist schon voll ausgebaut.", "Info")
+		return
+	end
+	if profile.money < cost then
+		PlayerState.notify(player, "Dafür reicht dein Geld noch nicht.", "Bad")
+		return
+	end
+	profile.money -= cost
+	profile.rocketLevel += 1
+	Lab.setRocketLevel(lab, profile.rocketLevel)
+	PlayerState.push(player)
+	PlayerState.notify(
+		player,
+		"Rakete aufgerüstet! Jetzt kannst du dir aussuchen, zu welchem Planeten du fliegst.",
+		"Good"
+	)
+end
+
+local function expand(player: Player, lab: World.Lab)
+	local profile = PlayerState.get(player)
+	if not profile or not standsAt(player, lab.upgrade.spot) then
 		return
 	end
 	local cost = Balance.labCost(profile.labLevel)
@@ -36,11 +67,12 @@ local function expand(player: Player, lab: World.Lab)
 	profile.money -= cost
 	profile.labLevel += 1
 	Lab.setLevel(lab, profile.labLevel)
+	Plots.refresh(player)
 	PlayerState.push(player)
-	local pens = Balance.penCount(profile.labLevel)
+	local capacity = Balance.penCapacity(profile.labLevel)
 	PlayerState.notify(
 		player,
-		`Dein Labor ist gewachsen! Hinten sind zwei neue Gehege, jetzt hast du {pens}.`,
+		`Dein Gehege ist gewachsen! Jetzt passen {capacity} Mutanten hinein.`,
 		"Good"
 	)
 end
@@ -50,6 +82,11 @@ function Expansion.start()
 		lab.upgrade.prompt.Triggered:Connect(function(player)
 			if Plots.labOf(player) == lab then
 				expand(player, lab)
+			end
+		end)
+		lab.rocketUpgrade.prompt.Triggered:Connect(function(player)
+			if Plots.labOf(player) == lab then
+				upgradeRocket(player, lab)
 			end
 		end)
 	end

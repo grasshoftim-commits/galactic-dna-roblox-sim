@@ -65,7 +65,6 @@ export type OwnedCreature = {
 	creatureId: string,
 	quality: number,
 	trait: string, -- trait id or "None"
-	pen: number,
 	income: number, -- per second
 }
 
@@ -78,10 +77,12 @@ export type Snapshot = {
 	speed: number, -- training value; Balance.walkSpeed turns it into studs per second
 	treadmillLevel: number,
 	labLevel: number,
+	rocketLevel: number,
 	trainingSince: number?, -- server time, while on the treadmill
 	gun: string,
 	guns: { string }, -- owned
 	location: Location,
+	planet: string?, -- id in Planets, while there or on the way there or back
 	carrying: string?, -- creature id of the unsecured sample
 	mutatingUntil: number?, -- workspace:GetServerTimeNow() based
 	dna: { DnaSample },

@@ -24,7 +24,7 @@ function Cheats.start()
 			return
 		end
 		if command == "Money" then
-			profile.money += 1000
+			profile.money += math.max(1000, profile.money) -- doubles, so that every upgrade is near
 		elseif command == "Speed" then
 			profile.speed += 1000
 			Training.applySpeed(player)
