@@ -104,6 +104,8 @@ export type Snapshot = {
 	rocketLevel: number,
 	fusionLevel: number,
 	trainingSince: number?, -- server time, while on the treadmill
+	atComputer: boolean, -- sits at the computer in the lab
+	research: { [string]: boolean }, -- bought upgrades, ids in Research
 	gun: string,
 	guns: { string }, -- owned
 	location: Location,

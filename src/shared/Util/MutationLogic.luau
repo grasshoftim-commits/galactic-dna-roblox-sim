@@ -15,23 +15,24 @@ local ULTRA_TIER = Hybrids.ULTRA_TIER
 
 local MutationLogic = {}
 
--- Better parents, better chance.
-function MutationLogic.ultraChance(tierA: number, tierB: number): number
-	return Config.MUTATION_ULTRA_CHANCE[tierA + tierB - 1]
+-- Better parents, better chance. `luck` is the bonus of the upgrade tree: 0.05 = 5 % more.
+function MutationLogic.ultraChance(tierA: number, tierB: number, luck: number?): number
+	return Config.MUTATION_ULTRA_CHANCE[tierA + tierB - 1] * (1 + (luck or 0))
 end
 
 -- Probability of each resulting tier, without secret recipes.
-function MutationLogic.odds(tierA: number, tierB: number): { [number]: number }
+function MutationLogic.odds(tierA: number, tierB: number, luck: number?): { [number]: number }
+	local factor = 1 + (luck or 0)
 	local low, high = math.min(tierA, tierB), math.max(tierA, tierB)
 	local odds: { [number]: number } = {}
 
-	local ultra = MutationLogic.ultraChance(tierA, tierB)
+	local ultra = MutationLogic.ultraChance(tierA, tierB, luck)
 	local regular = 1 - ultra
 	odds[ULTRA_TIER] = ultra
 
 	local upgrade = 0
 	if high < MAX_REGULAR_TIER then
-		upgrade = Config.MUTATION_UPGRADE_CHANCE[high + 1]
+		upgrade = Config.MUTATION_UPGRADE_CHANCE[high + 1] * factor
 		if low ~= high then
 			upgrade *= Config.MUTATION_MIXED_UPGRADE_FACTOR
 		end
@@ -43,16 +44,17 @@ function MutationLogic.odds(tierA: number, tierB: number): { [number]: number }
 		return odds
 	end
 
-	odds[high] = regular * (1 - upgrade) * Config.MUTATION_KEEP_HIGH_CHANCE
-	local rest = regular * (1 - upgrade) * (1 - Config.MUTATION_KEEP_HIGH_CHANCE)
+	local keep = Config.MUTATION_KEEP_HIGH_CHANCE * factor
+	odds[high] = regular * (1 - upgrade) * keep
+	local rest = regular * (1 - upgrade) * (1 - keep)
 	for tier = low, high - 1 do
 		odds[tier] = rest / (high - low)
 	end
 	return odds
 end
 
-function MutationLogic.rollTier(tierA: number, tierB: number, rng: Rng): number
-	local odds = MutationLogic.odds(tierA, tierB)
+function MutationLogic.rollTier(tierA: number, tierB: number, rng: Rng, luck: number?): number
+	local odds = MutationLogic.odds(tierA, tierB, luck)
 	local roll = rng()
 	local fallback = math.min(tierA, tierB)
 	for tier = ULTRA_TIER, 1, -1 do
@@ -156,7 +158,8 @@ function MutationLogic.mutate(
 	idB: string,
 	rng: Rng,
 	fusionLevel: number,
-	event: Types.FusionEvent?
+	event: Types.FusionEvent?,
+	luck: number?
 ): Result
 	local a, b = Creatures.get(idA), Creatures.get(idB)
 
@@ -166,11 +169,11 @@ function MutationLogic.mutate(
 	local trait = MutationLogic.rollTrait(rng, fusionLevel, event)
 
 	local recipe = findRecipe(idA, idB)
-	if recipe and rng() < recipe.chance then
+	if recipe and rng() < recipe.chance * (1 + (luck or 0)) then
 		return { creatureId = recipe.result, quality = quality, trait = trait }
 	end
 
-	local tier = MutationLogic.rollTier(a.tier, b.tier, rng)
+	local tier = MutationLogic.rollTier(a.tier, b.tier, rng, luck)
 	local bodyId, otherId = idA, idB
 	if rng() < 0.5 then
 		bodyId, otherId = idB, idA

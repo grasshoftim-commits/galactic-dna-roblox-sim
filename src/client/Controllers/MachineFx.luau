@@ -296,7 +296,9 @@ function MachineFx.start()
 	observeTag(Contract.TAG_PROMPT, onPromptAdded, onPromptRemoved)
 
 	ClientState.observe(function(snapshot)
-		local nowBusy = snapshot.location == "Flying" or snapshot.trainingSince ~= nil
+		local nowBusy = snapshot.location == "Flying"
+			or snapshot.trainingSince ~= nil
+			or snapshot.atComputer
 		if nowBusy ~= busy then
 			busy = nowBusy
 			for prompt in prompts do

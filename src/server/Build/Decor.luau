@@ -19,7 +19,6 @@ local CYAN, VIOLET, GOLD = Kit.CYAN, Kit.VIOLET, Kit.GOLD
 
 local PINK = Color3.fromRGB(255, 70, 200)
 local GREEN = Color3.fromRGB(90, 255, 120)
-local ORANGE = Color3.fromRGB(255, 140, 40)
 local SCREEN = Color3.fromRGB(12, 18, 40)
 local WHITE = Color3.new(1, 1, 1)
 
@@ -175,41 +174,6 @@ local function chartScreen(
 	end
 end
 
--- Desk with three screens, keyboard, chair and a mug. The user sits at -Z and looks to +Z.
-local function desk(folder: Instance, at: CFrame, color: Color3)
-	part(folder, Vector3.new(8, 0.35, 2.4), at * CFrame.new(0, 3, 0), PANEL)
-	neon(folder, Vector3.new(8.05, 0.12, 0.1), at * CFrame.new(0, 3, -1.22), color)
-	for _, side in { -1, 1 } do
-		part(folder, Vector3.new(0.5, 2.8, 2.2), at * CFrame.new(side * 3.6, 1.4, 0), DARK, STEEL)
-	end
-	local screens: { { title: string, tint: Color3, bars: { number } } } = {
-		{ title = "ENERGIE", tint = GREEN, bars = { 0.35, 0.5, 0.45, 0.7, 0.85, 1 } },
-		{ title = "DNA-SCAN", tint = PINK, bars = { 0.6, 0.9, 0.4, 1, 0.55, 0.8, 0.3 } },
-		{ title = "PLANETEN", tint = ORANGE, bars = { 1, 0.65, 0.8, 0.4, 0.55 } },
-	}
-	for i, screen in screens do
-		local turn = i - 2
-		local frame = at
-			* CFrame.new(turn * 2.75, 4.9, 0.7 - math.abs(turn) * 0.4)
-			* CFrame.Angles(0, math.rad(-18 * turn), 0)
-		chartScreen(folder, frame, Vector2.new(2.4, 1.9), screen.title, screen.tint, screen.bars)
-		local foot = frame * CFrame.new(0, -1.35, 0.1)
-		part(folder, Vector3.new(0.3, 0.9, 0.3), foot, DARK, STEEL)
-	end
-	part(folder, Vector3.new(2.4, 0.12, 0.8), at * CFrame.new(0, 3.24, -0.6), DARK)
-	for row = 0, 2 do
-		local keys = at * CFrame.new(0, 3.32, -0.82 + row * 0.22)
-		neon(folder, Vector3.new(2.1, 0.05, 0.1), keys, if row == 1 then PINK else CYAN)
-	end
-	disc(folder, 0.24, 0.55, at * Vector3.new(2.4, 3.45, -0.6), ORANGE)
-
-	local seat = at * CFrame.new(0, 0, -2.6)
-	disc(folder, 0.9, 0.2, seat * Vector3.new(0, 0.1, 0), DARK, STEEL)
-	disc(folder, 0.18, 1.6, seat * Vector3.new(0, 1, 0), METAL, STEEL)
-	part(folder, Vector3.new(1.8, 0.4, 1.8), seat * CFrame.new(0, 1.9, 0), color)
-	part(folder, Vector3.new(1.8, 2.4, 0.35), seat * CFrame.new(0, 3.2, -0.8), color)
-end
-
 -- Alien plant with glowing blossoms in a lit pot.
 local function plant(folder: Instance, at: CFrame, color: Color3, size: number)
 	local foot = at.Position
@@ -307,8 +271,6 @@ function Decor.hall(parent: Instance, origin: CFrame, machineAt: CFrame, color: 
 	specimen(folder, ground * CFrame.new(-23, 0, -2.2), PINK, Color3.fromRGB(190, 130, 200))
 	specimen(folder, ground * CFrame.new(-23, 0, 4.1), CYAN, Color3.fromRGB(130, 170, 215))
 
-	-- In the corner beside the entrance, facing the front wall.
-	desk(folder, ground * CFrame.new(-19.5, 0, -29.2) * CFrame.Angles(0, math.pi, 0), color)
 	plant(folder, ground * CFrame.new(-24, 0, -14.6), VIOLET, 0.8)
 
 	-- Chandelier: a lying DNA ring, the drone flies around it.

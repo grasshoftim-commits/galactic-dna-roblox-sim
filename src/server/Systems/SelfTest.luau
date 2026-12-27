@@ -19,6 +19,7 @@ local Pen = require(script.Parent.Parent.Build.Pen)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local Planets = require(ReplicatedStorage.Shared.Planets)
 local Ranking = require(ReplicatedStorage.Shared.Util.Ranking)
+local Research = require(ReplicatedStorage.Shared.Research)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 local TreadmillSkins = require(script.Parent.Parent.Build.TreadmillSkins)
@@ -42,6 +43,56 @@ local tests: { [string]: () -> () } = {
 				end
 				assert(near(sum, 1, 1e-6), `{a}+{b} sums to {sum}`)
 			end
+		end
+	end,
+
+	["luck makes every fusion better"] = function()
+		local owned: Research.Owned = {}
+		for _, node in Research.NODES do
+			owned[node.id] = true
+		end
+		local luck = Research.luck(owned)
+		assert(near(luck, 0.75, 1e-6), `luck {luck}`)
+		for a = 1, 6 do
+			for b = 1, 6 do
+				local sum, plain, lucky = 0, 0, 0
+				for tier, chance in MutationLogic.odds(a, b, luck) do
+					assert(chance >= 0, `negative chance for {a}+{b}`)
+					sum += chance
+					lucky += chance * tier
+				end
+				for tier, chance in MutationLogic.odds(a, b) do
+					plain += chance * tier
+				end
+				assert(near(sum, 1, 1e-6), `{a}+{b} sums to {sum}`)
+				assert(lucky > plain, `luck does not help {a}+{b}`)
+			end
+		end
+	end,
+
+	["the upgrade tree grows upwards"] = function()
+		local owned: Research.Owned = {}
+		for _, branch in Research.BRANCHES do
+			local value, cost = 0, 0
+			for _, node in Research.NODES do
+				if node.branch == branch then
+					assert(node.value >= value and node.cost > cost, `{node.id} is no step up`)
+					value, cost = node.value, node.cost
+					local below = if node.needs then Research.find(node.needs) else nil
+					assert(node.needs == nil or below, `{node.id} needs something unknown`)
+					assert(not below or below.row == node.row - 1, `{node.id} skips a row`)
+					assert(Research.state(node, owned) == "Open", `{node.id} cannot be reached`)
+					owned[node.id] = true
+				end
+			end
+		end
+		assert(Research.cheapest({}) ~= nil and Research.cheapest(owned) == nil, "cheapest")
+		local boost = Research.speed(owned)
+		assert(Balance.walkSpeed(0, boost) > Balance.walkSpeed(0), "speed does not help")
+		assert(Balance.walkSpeed(1e9, boost) <= Config.WALK_SPEED_MAX, "too fast")
+		assert(Research.capacity({}) == Config.DNA_CAPACITY, "capacity without upgrades")
+		for _, lab in World.labs do
+			assert(#lab.jars >= Research.capacity(owned), "shelf is too small")
 		end
 	end,
 
@@ -100,7 +151,8 @@ local tests: { [string]: () -> () } = {
 							own += 1
 						end
 					end
-					assert(own >= 3 and foreign >= 1, `{id} is not mixed: {own} + {foreign}`)
+					-- The eel is only its body once head and tail are replaced.
+					assert(own >= 1 and foreign >= 1, `{id} is not mixed: {own} + {foreign}`)
 				end
 				local def = Creatures.get(Hybrids.id(base.id, other.id, 3, all))
 				local ultra = Creatures.get(Hybrids.id(base.id, other.id, Hybrids.ULTRA_TIER, all))
@@ -442,12 +494,16 @@ local tests: { [string]: () -> () } = {
 		assert(tier == 6 and Creatures.RARITY_NAMES[tier] == "Mythical", `{tier} creatures`)
 	end,
 
-	["creatures and mutants are sculpted, not made of balls"] = function()
+	["creatures and mutants are blocky toys without balls"] = function()
 		local meshes = ReplicatedStorage.Shared.CreatureMeshes
 		local function check(def: Types.CreatureDef)
 			for _, part in def.body do
-				local mesh = (part[1] :: string):match("^Mesh:(.+)$")
-				assert(mesh and meshes:FindFirstChild(mesh), `{def.id} has no mesh {part[1]}`)
+				local shape = part[1] :: string
+				local mesh = shape:match("^Mesh:(.+)$")
+				assert(
+					shape == "Block" or (mesh and meshes:FindFirstChild(mesh)),
+					`{def.id} has a wrong part {shape}`
+				)
 			end
 		end
 		for _, body in Creatures.LIST do

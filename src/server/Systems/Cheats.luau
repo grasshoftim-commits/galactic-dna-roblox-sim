@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Research = require(ReplicatedStorage.Shared.Research)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local FusionEvents = require(script.Parent.FusionEvents)
@@ -33,7 +34,7 @@ function Cheats.start()
 		elseif command == "Dna" then
 			-- One sample of every spawnable creature, as far as the shelf has room.
 			for _, def in Creatures.LIST do
-				if def.spawnWeight > 0 and #profile.dna < Config.DNA_CAPACITY then
+				if def.spawnWeight > 0 and #profile.dna < Research.capacity(profile.research) then
 					table.insert(profile.dna, { uid = PlayerState.newUid(), creatureId = def.id })
 				end
 			end

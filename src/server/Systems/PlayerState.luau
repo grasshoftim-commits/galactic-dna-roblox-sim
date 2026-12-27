@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Research = require(ReplicatedStorage.Shared.Research)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 export type Profile = {
@@ -17,6 +18,8 @@ export type Profile = {
 	rocketLevel: number,
 	fusionLevel: number,
 	trainingSince: number?,
+	atComputer: boolean,
+	research: Research.Owned,
 	gun: string,
 	guns: { string },
 	location: Types.Location,
@@ -39,6 +42,8 @@ function PlayerState.create(player: Player): Profile
 		labLevel = 1,
 		rocketLevel = 1,
 		fusionLevel = 1,
+		atComputer = false,
+		research = {},
 		gun = Guns.STARTER,
 		guns = { Guns.STARTER },
 		location = "Lab",
@@ -88,6 +93,8 @@ function PlayerState.push(player: Player)
 		rocketLevel = profile.rocketLevel,
 		fusionLevel = profile.fusionLevel,
 		trainingSince = profile.trainingSince,
+		atComputer = profile.atComputer,
+		research = profile.research,
 		gun = profile.gun,
 		guns = profile.guns,
 		location = profile.location,

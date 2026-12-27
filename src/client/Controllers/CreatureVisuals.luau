@@ -2,6 +2,7 @@
 -- Draws a model for every creature hitbox the server owns and animates it by code.
 
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -605,6 +606,10 @@ local function onRemoved(instance: Instance)
 end
 
 function CreatureVisuals.start()
+	-- Without this the creatures are plain for a moment until their textures arrive.
+	task.spawn(function()
+		ContentProvider:PreloadAsync({ Shared:WaitForChild("CreatureMeshes") })
+	end)
 	folder = Instance.new("Folder")
 	folder.Name = "CreatureVisuals"
 	folder.Parent = Workspace

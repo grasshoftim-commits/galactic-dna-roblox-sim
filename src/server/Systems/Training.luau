@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
 local Plots = require(script.Parent.Plots)
+local Research = require(ReplicatedStorage.Shared.Research)
 local Treadmill = require(script.Parent.Parent.Build.Treadmill)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 local World = require(script.Parent.World)
@@ -23,12 +24,18 @@ local Training = {}
 
 local sessions: { [Player]: Session } = {}
 
+-- Treadmill and upgrade tree together.
+local function gainOf(profile: PlayerState.Profile): number
+	return Balance.treadmillMultiplier(profile.treadmillLevel)
+		* (1 + Research.speed(profile.research))
+end
+
 function Training.applySpeed(player: Player)
 	local profile = PlayerState.get(player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if profile and humanoid then
-		humanoid.WalkSpeed = Balance.walkSpeed(profile.speed)
+		humanoid.WalkSpeed = Balance.walkSpeed(profile.speed, Research.speed(profile.research))
 	end
 end
 
@@ -55,7 +62,7 @@ local function begin(player: Player, lab: World.Lab)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not profile or profile.location ~= "Lab" or sessions[player] then
+	if not profile or profile.location ~= "Lab" or profile.atComputer or sessions[player] then
 		return
 	end
 	if not character or not humanoid or humanoid.Health <= 0 then
@@ -130,9 +137,7 @@ local function onPress(player: Player, seconds: unknown)
 	end
 	session.lastSweep = sweep
 	if TrainingLogic.isHit(seconds) then
-		profile.speed += Config.TRAIN_HIT_BONUS * Balance.treadmillMultiplier(
-			profile.treadmillLevel
-		)
+		profile.speed += Config.TRAIN_HIT_BONUS * gainOf(profile)
 		PlayerState.push(player)
 	end
 end
@@ -172,9 +177,7 @@ function Training.start()
 			then
 				Training.stop(player)
 			else
-				profile.speed += Config.TRAIN_PER_SECOND * Balance.treadmillMultiplier(
-					profile.treadmillLevel
-				) * elapsed
+				profile.speed += Config.TRAIN_PER_SECOND * gainOf(profile) * elapsed
 			end
 		end
 	end

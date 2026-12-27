@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Research = require(Shared.Research)
 local Balance = require(Shared.Util.Balance)
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
@@ -60,7 +61,7 @@ local function nextStep(snapshot: Snapshot): string
 
 	local samples = #snapshot.dna
 	if snapshot.location == "Planet" then
-		if samples >= Config.DNA_CAPACITY then
+		if samples >= Research.capacity(snapshot.research) then
 			return "Dein DNA-Regal ist voll. Flieg mit der Rakete zurück ins Labor."
 		elseif samples >= 2 then
 			return "Jage weiter oder flieg zurück und mutiere deine Proben."
@@ -91,6 +92,10 @@ local function nextStep(snapshot: Snapshot): string
 	local fusionCost = Balance.fusionCost(snapshot.fusionLevel)
 	if fusionCost and snapshot.money >= fusionCost then
 		return "Rüste deine Fusionsmaschine auf! Der grüne Knopf liegt links vor ihr."
+	end
+	local upgrade = Research.cheapest(snapshot.research)
+	if upgrade and snapshot.money >= upgrade.cost then
+		return "Setz dich an den Computer in deinem Labor: Du kannst dir ein Upgrade leisten!"
 	end
 	local rocketCost = Balance.rocketCost(snapshot.rocketLevel)
 	if not rocketCost then
@@ -143,7 +148,9 @@ end
 
 local function render(snapshot: Snapshot, previous: Snapshot?)
 	speedLabel.Text = Ui.money(snapshot.speed)
-	local hitBonus = Config.TRAIN_HIT_BONUS * Balance.treadmillMultiplier(snapshot.treadmillLevel)
+	local hitBonus = Config.TRAIN_HIT_BONUS
+		* Balance.treadmillMultiplier(snapshot.treadmillLevel)
+		* (1 + Research.speed(snapshot.research))
 	if previous and snapshot.speed - previous.speed >= hitBonus then
 		Ui.popIn(speedLabel, 1.3)
 	end

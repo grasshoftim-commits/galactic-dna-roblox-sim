@@ -43,7 +43,9 @@ local FIXED: { [string]: Paint } = {
 	gold = { color = GOLD, material = NEON },
 	rainbow = { color = ULTRA, material = NEON },
 	metal = { color = Color3.fromRGB(235, 165, 45), material = Enum.Material.Metal, gloss = 0.12 },
-	amber = { color = Color3.fromRGB(255, 190, 50), material = SMOOTH, gloss = 0.35 },
+	ice = { color = Color3.fromRGB(110, 235, 250), material = SMOOTH, gloss = 0.05 },
+	wool = { color = Color3.fromRGB(245, 245, 250), material = SMOOTH },
+	steel = { color = Color3.fromRGB(62, 64, 76), material = SMOOTH },
 	plasma = { color = Color3.fromRGB(150, 120, 255), material = NEON },
 }
 
@@ -425,7 +427,7 @@ function CreatureModel.build(
 					tint = color
 				end
 				if look then
-					surface.EmissiveStrength = 2.5
+					surface.EmissiveStrength = 1
 				end
 				if tint then
 					surface.Color = WHITE:Lerp(tint, amount)

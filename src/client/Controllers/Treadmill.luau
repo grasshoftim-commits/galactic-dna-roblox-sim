@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Research = require(Shared.Research)
 local Balance = require(Shared.Util.Balance)
 local ClientState = require(script.Parent.Parent.ClientState)
 local Config = require(Shared.Config)
@@ -209,7 +210,7 @@ local function press()
 	Net.event("TrainPress"):FireServer(seconds)
 	local hit = TrainingLogic.isHit(seconds)
 	if hit then
-		showFeedback(`Perfekt! +{Config.TRAIN_HIT_BONUS * multiplier}`, COLORS.green)
+		showFeedback(`Perfekt! +{Ui.income(Config.TRAIN_HIT_BONUS * multiplier)}`, COLORS.green)
 	else
 		showFeedback("Daneben!", COLORS.red)
 	end
@@ -217,7 +218,7 @@ local function press()
 	TweenService:Create(marker, TweenInfo.new(0.5), { BackgroundColor3 = COLORS.text }):Play()
 end
 
-local function setTraining(began: number?, speed: number)
+local function setTraining(began: number?, speed: number, boost: number)
 	if began == since then
 		return
 	end
@@ -233,7 +234,7 @@ local function setTraining(began: number?, speed: number)
 	end
 	if began then
 		showFeedback("Drücke, wenn der Zeiger im grünen Feld ist!", COLORS.muted)
-		playRun(Balance.walkSpeed(speed))
+		playRun(Balance.walkSpeed(speed, boost))
 	end
 end
 
@@ -371,8 +372,9 @@ function Treadmill.start()
 	end
 
 	ClientState.observe(function(snapshot)
-		multiplier = Balance.treadmillMultiplier(snapshot.treadmillLevel)
-		setTraining(snapshot.trainingSince, snapshot.speed)
+		local boost = Research.speed(snapshot.research)
+		multiplier = Balance.treadmillMultiplier(snapshot.treadmillLevel) * (1 + boost)
+		setTraining(snapshot.trainingSince, snapshot.speed, boost)
 		speedLabel.Text =
 			`Tempo: {Ui.money(snapshot.speed)}  |  Laufband Stufe {snapshot.treadmillLevel}`
 	end)

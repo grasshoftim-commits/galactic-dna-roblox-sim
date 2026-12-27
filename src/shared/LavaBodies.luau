@@ -1,5 +1,5 @@
 --!strict
--- The creatures of the magma planet, put together from the sculpted meshes in CreatureMeshes.
+-- The creatures of the magma planet: blocky toys put together from the meshes in CreatureMeshes.
 
 local Body = require(script.Parent.Body)
 local Types = require(script.Parent.Types)
@@ -11,154 +11,123 @@ local mesh, place = Body.mesh, Body.place
 
 local LavaBodies: { [string]: { BodyPart } } = {}
 
-LavaBodies.spark_hedgehog = place(1, 0.5, {
-	mesh("hedgehog_body", V(4.24, 4.06, 4.65), V(0, 0.47, 0.19)),
-	mesh("hedgehog_head", V(2.22, 2.66, 1.44), V(-0.01, -0.17, -1.79), "head", V(0, 0, -1.2)),
-	mesh("hedgehog_leg_fl", V(1.17, 2.43, 1.77), V(-1.24, -1.27, -1.07), "legA"),
-	mesh("hedgehog_leg_fr", V(1.17, 2.11, 1.63), V(1.24, -1.44, -1.14), "legB"),
-	mesh("hedgehog_leg_hl", V(1.23, 1.86, 1.36), V(-1.18, -1.51, 1.33), "legB"),
-	mesh("hedgehog_leg_hr", V(1.2, 1.86, 1.37), V(1.18, -1.51, 1.33), "legA"),
+LavaBodies.spark_hedgehog = place(0.92, 0.25, {
+	mesh("hedgehog_body", V(5, 4.203, 4.459), V(0, 0.34, 0.58)),
+	mesh("hedgehog_head", V(3.366, 3.093, 1.606), V(0, -0.05, -2.01), "head", V(0, -0.4, -1.2)),
+	mesh("hedgehog_leg_fl", V(0.792, 0.892, 0.971), V(-1.2, -2, -0.63), "legA"),
+	mesh("hedgehog_leg_fr", V(0.784, 0.89, 0.966), V(1.2, -2, -0.63), "legB"),
+	mesh("hedgehog_leg_hl", V(0.786, 0.887, 1.017), V(-1.2, -1.99, 1.8), "legB"),
+	mesh("hedgehog_leg_hr", V(0.784, 0.885, 1.014), V(1.2, -1.99, 1.8), "legA"),
 })
 
-LavaBodies.volcano_turtle = place(1.2, 0.6, {
-	mesh("turtle_body", V(5.594, 4.983, 5.488), V(0, 0.51, 0.66)),
-	mesh("turtle_head", V(1.305, 2.528, 2.594), V(0.01, 0.33, -2.1), "head", V(0, -0.3, -0.9)),
-	mesh("turtle_tail", V(0.28, 0.748, 0.585), V(0, -0.37, 3.04), "tail"),
-	mesh("turtle_leg_fl", V(1.543, 2.536, 1.439), V(-1.87, -1.73, -1.59), "strideA"),
-	mesh("turtle_leg_fr", V(1.534, 2.535, 1.442), V(1.87, -1.73, -1.58), "strideB"),
-	mesh("turtle_leg_hl", V(1.879, 2.541, 1.692), V(-1.7, -1.72, 2.45), "strideB"),
-	mesh("turtle_leg_hr", V(1.897, 2.538, 1.694), V(1.7, -1.73, 2.46), "strideA"),
+LavaBodies.volcano_turtle = place(1.2, 0.05, {
+	mesh("turtle_body", V(4.948, 4.058, 5.151), V(0, 0.51, 0.92)),
+	mesh("turtle_head", V(3.034, 2.381, 2.128), V(0, -0.2, -2.44), "head", V(0, -0.4, -1.4)),
+	mesh("turtle_leg_fl", V(1.298, 1.534, 1.404), V(-1.58, -1.77, -1.01), "strideA"),
+	mesh("turtle_leg_fr", V(1.286, 1.535, 1.412), V(1.58, -1.77, -1.01), "strideB"),
+	mesh("turtle_leg_hl", V(1.3, 1.535, 1.335), V(-1.58, -1.77, 2.6), "strideB"),
+	mesh("turtle_leg_hr", V(1.298, 1.532, 1.336), V(1.58, -1.77, 2.6), "strideA"),
 })
 
-LavaBodies.ember_scorpion = place(1.05, 1.67, {
-	mesh("scorpion_front", V(3.284, 3.06, 4.758), V(0, -0.82, 0.47)),
-	mesh("scorpion_rear", V(2.159, 3.296, 3.662), V(0, -0.38, 2.81)),
+LavaBodies.ember_scorpion = place(1, 1.07, {
+	mesh("scorpion_body", V(3.253, 2.511, 5.907), V(0, -0.93, -0.02)),
+	mesh("scorpion_eyes", V(2.525, 0.928, 0.322), V(0, -0.75, -2.85)),
 	mesh(
 		"scorpion_claw_l",
-		V(3.097, 2.608, 3.636),
-		V(-2.61, -1.88, -2.84),
+		V(2.048, 2.376, 2.596),
+		V(-2.52, -1.88, -2.7),
 		"clawL",
-		V(-1.1, -1.4, -1.2)
+		V(-1.5, -1.7, -1.7)
 	),
 	mesh(
 		"scorpion_claw_r",
-		V(3.101, 2.617, 3.639),
-		V(2.61, -1.88, -2.84),
+		V(2.037, 2.365, 2.597),
+		V(2.53, -1.88, -2.7),
 		"clawR",
-		V(1.1, -1.4, -1.2)
+		V(1.5, -1.7, -1.7)
 	),
+	mesh("scorpion_tail", V(1.788, 3.966, 5.135), V(0, 1.08, 1.43), "sting", V(0, -0.6, 2.6)),
 	mesh(
 		"scorpion_legs_l",
-		V(3.208, 3.315, 3.378),
-		V(-2.49, -1.84, 1.52),
+		V(1.845, 1.739, 3.992),
+		V(-2.05, -1.66, 0.93),
 		"skitterA",
-		V(-0.9, -1.4, 1.2)
+		V(-1.4, -1.2, 0.9)
 	),
 	mesh(
 		"scorpion_legs_r",
-		V(3.187, 3.319, 3.411),
-		V(2.49, -1.84, 1.52),
+		V(1.847, 1.736, 3.992),
+		V(2.04, -1.67, 0.93),
 		"skitterB",
-		V(0.9, -1.4, 1.2)
-	),
-	mesh("scorpion_tail", V(1.243, 3.511, 3.718), V(0, 1.74, 2.8), "sting", V(0, 0.4, 4)),
-})
-
-LavaBodies.inferno_shark = place(1.05, 0.68, {
-	mesh("shark_body", V(3.053, 5.897, 8.391), V(0.01, 0.55, 0.66)),
-	mesh("shark_head", V(2.851, 3.586, 3.738), V(0, -0.95, -4.26), "head", V(0, -0.6, -2.8)),
-	mesh("shark_fin_l", V(3.733, 2.413, 2.936), V(-2.61, -2.29, -1.24), "wingL", V(-1, -1.4, -1.6)),
-	mesh("shark_fin_r", V(3.725, 2.421, 2.92), V(2.61, -2.29, -1.24), "wingR", V(1, -1.4, -1.6)),
-	-- A crescent standing upright, its tips point backwards.
-	mesh(
-		"shark_tail",
-		V(6, 2.8, 1.2),
-		V(0, -0.35, 5.9),
-		"tail",
-		V(0, -0.35, 3.6),
-		CFrame.fromMatrix(Vector3.zero, Vector3.yAxis, Vector3.zAxis, Vector3.xAxis)
+		V(1.4, -1.2, 0.9)
 	),
 })
 
-LavaBodies.comet_lion = place(1.05, 1.25, {
-	mesh("lion_body", V(3.546, 3.928, 7.541), V(0, -0.95, -0.58)),
-	mesh("lion_head", V(4.752, 4.254, 4.528), V(0, 1.25, -2.81), "head", V(0, 0.4, -1.4)),
+LavaBodies.inferno_shark = place(1.2, 1.07, {
+	mesh("shark_body", V(4.086, 6.776, 5.385), V(0, 0, 0.74)),
+	mesh("shark_head", V(4.185, 4.009, 3.32), V(0, -0.51, -2.34), "head", V(0, -0.5, -0.9)),
 	mesh(
-		"lion_wing_l",
-		V(4.123, 5.804, 2.084),
-		V(-3.11, 2.09, -0.66),
+		"shark_fin_l",
+		V(2.947, 1.65, 1.515),
+		V(-2.53, -1.73, -1.48),
 		"wingL",
-		V(-1.2, -0.3, -0.7)
+		V(-1.6, -1.3, -1.5)
 	),
-	mesh("lion_wing_r", V(4.136, 5.827, 2.12), V(3.1, 2.09, -0.66), "wingR", V(1.2, -0.3, -0.7)),
-	-- Sculpted to one side; the turn makes it point backwards.
-	mesh(
-		"lion_tail",
-		V(3.643, 1.26, 2.2),
-		V(0, -1.75, 4.9),
-		"tail",
-		V(0, -1.6, 2.9),
-		CFrame.Angles(0, math.rad(58.5), 0)
-	),
-	mesh("lion_leg_l", V(2.308, 5.797, 3.159), V(-1.04, -2.1, -3.02), "strideA", V(-1, -0.8, -2.9)),
-	mesh("lion_leg_r", V(2.318, 5.8, 3.156), V(1.05, -2.09, -3.02), "strideB", V(1, -0.8, -2.9)),
-	mesh("lion_legs_hind", V(4.457, 4.486, 3.733), V(0.01, -2.75, 2.16), "hind", V(0, -1.4, 2.2)),
+	mesh("shark_fin_r", V(2.611, 1.619, 1.509), V(2.69, -1.74, -1.48), "wingR", V(1.6, -1.3, -1.5)),
+	mesh("shark_tail", V(4.989, 3.935, 1.014), V(0, -0.08, 3.49), "tail", V(0, -0.3, 2.9)),
 })
 
-LavaBodies.volcano_dragon = place(1.1, 4.15, {
-	mesh("dragon_body", V(6.272, 10.477, 14.833), V(-0.01, -0.35, -1.27)),
-	mesh("dragon_head", V(5.613, 4.584, 3.817), V(0.01, 5.21, -7.87), "head", V(0, 3.9, -6.6)),
+LavaBodies.comet_lion = place(1.1, 0.12, {
+	mesh("lion_body", V(2.803, 2.794, 5.131), V(0, -1.37, 0.77)),
+	mesh("lion_head", V(7, 6.395, 3.092), V(0, 0.55, -2.5), "head", V(0, -0.6, -1.2)),
+	mesh("lion_tail", V(5.956, 3.158, 1.761), V(0, 0.3, 3.16), "tail", V(0, -0.9, 2.6)),
+	mesh("lion_leg_l", V(1.632, 2.342, 1.884), V(-1.02, -2.57, -1.55), "strideA"),
+	mesh("lion_leg_r", V(1.668, 2.34, 1.893), V(1.02, -2.57, -1.55), "strideB"),
+	mesh("lion_legs_hind", V(3.584, 2.044, 1.841), V(0, -2.7, 2.59), "hind", V(0, -1.8, 2.6)),
+})
+
+LavaBodies.volcano_dragon = place(1.25, 1.75, {
+	mesh("dragon_body", V(3.456, 4.815, 8.295), V(0, -1.72, -0.34)),
+	mesh("dragon_head", V(7.439, 5.079, 3.646), V(0, 1.4, -4.16), "head", V(0, -0.4, -2.8)),
 	mesh(
 		"dragon_wing_l",
-		V(8.919, 10.604, 11.032),
-		V(-5.54, 2.54, 0.32),
+		V(5.78, 5.773, 4.715),
+		V(-3.11, 2.11, -0.55),
 		"wingL",
-		V(-1.6, -0.6, -1)
-	),
-	mesh("dragon_wing_r", V(8.891, 10.668, 11.072), V(5.55, 2.53, 0.31), "wingR", V(1.6, -0.6, -1)),
-	mesh(
-		"dragon_tail",
-		V(4.056, 4.017, 12),
-		V(0, -3.1, 10.2),
-		"tail",
-		V(0, -3.1, 5),
-		CFrame.Angles(0, math.pi, 0)
+		V(-0.8, -0.4, -0.6)
 	),
 	mesh(
-		"dragon_leg_l",
-		V(5.121, 7.096, 5.173),
-		V(-2.69, -4.32, -5.11),
-		"strideA",
-		V(-2.2, -2.2, -4.6)
+		"dragon_wing_r",
+		V(5.761, 5.781, 4.711),
+		V(3.11, 2.11, -0.55),
+		"wingR",
+		V(0.8, -0.4, -0.6)
 	),
-	mesh("dragon_leg_r", V(5.131, 7.061, 5.155), V(2.7, -4.3, -5.1), "strideB", V(2.2, -2.2, -4.6)),
-	mesh("dragon_legs_hind", V(5.478, 5.385, 3.995), V(0, -4.67, 2.9), "hind", V(0, -3, 3.2)),
+	mesh("dragon_tail", V(6.857, 3.311, 4.779), V(0, -2.23, 3.6), "tail", V(0, -2.4, 2)),
+	mesh("dragon_leg_l", V(2.188, 3.323, 2.497), V(-1.85, -3.33, -2.76), "strideA"),
+	mesh("dragon_leg_r", V(2.169, 3.329, 2.492), V(1.85, -3.33, -2.76), "strideB"),
+	mesh("dragon_legs_hind", V(5.823, 3.39, 2.399), V(0, -3.3, 0.83), "hind", V(0, -2, 0.8)),
 })
 
--- Three heads that nod around the same neck.
-local CERBERUS_NECK = V(0, 1.6, -2.4)
-
-LavaBodies.ember_cerberus = place(1.05, 1.22, {
-	mesh("cerberus_body", V(6.53, 6.27, 7.72), V(0, 1.36, -0.06)),
-	mesh("cerberus_head_m", V(1.88, 2.62, 2.02), V(0, 2.72, -3.67), "head", CERBERUS_NECK),
-	mesh("cerberus_head_l", V(1.94, 2.33, 2.38), V(-2.13, 2.27, -3.43), "head", CERBERUS_NECK),
-	mesh("cerberus_head_r", V(1.94, 2.34, 2.38), V(2.13, 2.28, -3.43), "head", CERBERUS_NECK),
+LavaBodies.ember_cerberus = place(1.1, 0.06, {
+	mesh("cerberus_body", V(6.986, 4.869, 3.906), V(0, 0.8, 1.97)),
+	mesh("cerberus_head_l", V(2.866, 4.553, 3.995), V(-3.05, 0.86, -1.96), "head", V(0, 0.4, 0)),
+	mesh("cerberus_head_m", V(3.269, 3.942, 3.996), V(0, 1.18, -1.97), "head", V(0, 0.4, 0)),
+	mesh("cerberus_head_r", V(2.941, 4.538, 3.983), V(3.05, 0.87, -1.97), "head", V(0, 0.4, 0)),
+	mesh("cerberus_tail", V(6.452, 2.014, 1.831), V(0, 1.99, 3.05), "tail", V(0, 1.6, 3)),
 	mesh(
-		"cerberus_leg_l",
-		V(3.06, 6.02, 3.05),
-		V(-2.44, -1.48, -2.61),
+		"cerberus_legs_front",
+		V(7.53, 2.449, 1.843),
+		V(0, -1.99, -1.32),
 		"strideA",
-		V(-2.2, 0.4, -2.4)
+		V(0, -0.9, -1.3)
 	),
-	mesh("cerberus_leg_r", V(3.05, 6.02, 3.04), V(2.45, -1.48, -2.6), "strideB", V(2.2, 0.4, -2.4)),
-	mesh("cerberus_legs_hind", V(7.98, 5, 2.75), V(0, -2, 2.39), "hind", V(0, -0.2, 2.4)),
 	mesh(
-		"cerberus_tail",
-		V(1.4, 2, 6.2),
-		V(0, 1.9, 6),
-		"tail",
-		V(0, 1.2, 3.4),
-		CFrame.Angles(math.rad(-15), math.pi, 0)
+		"cerberus_legs_hind",
+		V(7.496, 3.168, 1.731),
+		V(0, -1.65, 2.69),
+		"strideB",
+		V(0, -0.3, 2.7)
 	),
 })
 

@@ -20,9 +20,10 @@ function Balance.stunSeconds(creatureId: string, gunId: string): number
 end
 
 -- Quick gains at first, then flatter and flatter, so the character always stays controllable.
-function Balance.walkSpeed(speed: number): number
-	local bonus = Config.WALK_SPEED_MAX - Config.WALK_SPEED
-	return Config.WALK_SPEED + bonus * speed / (speed + Config.SPEED_HALFWAY)
+-- `boost` from the upgrade tree makes the first step faster; the maximum stays the same.
+function Balance.walkSpeed(speed: number, boost: number?): number
+	local start = Config.WALK_SPEED * (1 + (boost or 0))
+	return start + (Config.WALK_SPEED_MAX - start) * speed / (speed + Config.SPEED_HALFWAY)
 end
 
 -- How much more a treadmill of this level trains than a new one.

@@ -48,6 +48,8 @@
 --   Launch(planetId: string)   from the own launch pad, needs the right rocket level
 --   TrainPress(seconds: number)   seconds since trainingSince at the moment of the press
 --   TrainStop()
+--   BuyResearch(id: string)   id in Research, only while sitting at the computer
+--   LeaveComputer()
 --   Cheat(command: "Money" | "Dna" | "Speed" | "ClearCreatures" | "Ultra" | "Look" | "Tier" |
 --         "Event" | "Fusion")   Studio only
 

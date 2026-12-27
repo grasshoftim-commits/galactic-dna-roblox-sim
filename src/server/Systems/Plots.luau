@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Research = require(ReplicatedStorage.Shared.Research)
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
@@ -148,7 +149,9 @@ local function onCharacter(player: Player, character: Model)
 		return
 	end
 	local profile = PlayerState.get(player)
-	humanoid.WalkSpeed = Balance.walkSpeed(if profile then profile.speed else 0)
+	humanoid.WalkSpeed = if profile
+		then Balance.walkSpeed(profile.speed, Research.speed(profile.research))
+		else Balance.walkSpeed(0)
 	humanoid.Died:Once(function()
 		task.wait(RESPAWN_DELAY)
 		if player.Character == character or player.Character == nil then

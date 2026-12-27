@@ -5,6 +5,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Computer = require(script.Parent.Computer)
+local Research = require(ReplicatedStorage.Shared.Research)
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
@@ -93,6 +95,7 @@ local function sendHome(player: Player)
 	if not profile or not lab then
 		return
 	end
+	Computer.leave(player)
 	Training.stop(player)
 	dropDna(player, profile)
 	profile.location = "Lab"
@@ -136,7 +139,7 @@ local function fly(player: Player, target: Planets.Planet?)
 		return
 	end
 	local planetId = if target then target.id else profile.planet
-	if not planetId then
+	if not planetId or profile.atComputer then
 		return
 	end
 
@@ -201,7 +204,7 @@ local function onGrab(player: Player, creatureId: string): boolean
 		PlayerState.notify(player, "Du trägst schon DNA. Bring sie erst zur Rakete!", "Bad")
 		return false
 	end
-	if #profile.dna >= Config.DNA_CAPACITY then
+	if #profile.dna >= Research.capacity(profile.research) then
 		PlayerState.notify(player, "Dein DNA-Regal ist voll. Mutiere zuerst im Labor.", "Bad")
 		return false
 	end

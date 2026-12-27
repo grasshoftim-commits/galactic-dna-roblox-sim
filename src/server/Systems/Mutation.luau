@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Research = require(ReplicatedStorage.Shared.Research)
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
@@ -148,7 +149,9 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 		end
 	end
 	local event = FusionEvents.current()
-	local result = MutationLogic.mutate(a.creatureId, b.creatureId, rng, profile.fusionLevel, event)
+	local luck = Research.luck(profile.research)
+	local result =
+		MutationLogic.mutate(a.creatureId, b.creatureId, rng, profile.fusionLevel, event, luck)
 	local readyAt = Workspace:GetServerTimeNow() + Config.MUTATION_SECONDS
 	profile.mutatingUntil = readyAt
 	lab.machine.core:SetAttribute("ActiveUntil", readyAt)

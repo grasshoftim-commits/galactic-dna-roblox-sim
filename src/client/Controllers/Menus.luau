@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Research = require(Shared.Research)
 local Balance = require(Shared.Util.Balance)
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
@@ -460,7 +461,7 @@ local function buildMutation(tab: UIStroke): Menu
 			row.button.BackgroundColor3 = if slot then COLORS.raised else COLORS.surface
 		end
 
-		countLabel.Text = `DNA-Proben: {#snapshot.dna}/{Config.DNA_CAPACITY}`
+		countLabel.Text = `DNA-Proben: {#snapshot.dna}/{Research.capacity(snapshot.research)}`
 		emptyLabel.Visible = #snapshot.dna == 0
 
 		local names: { string } = {}
@@ -475,12 +476,13 @@ local function buildMutation(tab: UIStroke): Menu
 		if ready then
 			local a = Creatures.get(present[selected[1]].creatureId)
 			local b = Creatures.get(present[selected[2]].creatureId)
+			local luck = Research.luck(snapshot.research)
 			looksLabel.Text = looksText(snapshot.fusionLevel)
 			local worst, best = MutationLogic.qualityRange(snapshot.fusionLevel)
 			machineLabel.Text = `Maschine Stufe {snapshot.fusionLevel}: Qualität {math.round(
 				worst * 100
-			)} bis {Ui.percent(best)}`
-			local odds = MutationLogic.odds(a.tier, b.tier)
+			)} bis {Ui.percent(best)}{if luck > 0 then `, Glück +{Ui.percent(luck)}` else ""}`
+			local odds = MutationLogic.odds(a.tier, b.tier, luck)
 			local better = if a.tier > b.tier then a else b
 			bodyLabel.Text = if a.tier == b.tier
 				then "Der Zufall wählt die Körperteile."
@@ -1139,8 +1141,11 @@ local function onResult(
 		trait = MutationLogic.traitInfo(traitId),
 		odds = MutationLogic.showOdds(def.tier, traitId),
 		parents = { a, b },
-		-- The camera must not leave a flight or the treadmill.
-		quick = not snapshot or snapshot.location ~= "Lab" or snapshot.trainingSince ~= nil,
+		-- The camera must not leave a flight, the treadmill or the computer.
+		quick = not snapshot
+			or snapshot.location ~= "Lab"
+			or snapshot.trainingSince ~= nil
+			or snapshot.atComputer,
 	}, function()
 		showResult(creatureId, quality, traitId)
 	end)
@@ -1168,11 +1173,12 @@ function Menus.start()
 		if snapshot.carrying and previous and not previous.carrying then
 			closeMenu()
 		end
-		-- Walked or teleported away from the trader, or started running on the treadmill.
+		-- Walked or teleported away from the trader, started running or sat down.
 		if
 			(openName == "Shop" and not ClientState.nearTrader())
 			or (openName == "Planets" and snapshot.location ~= "Lab")
 			or (snapshot.trainingSince and previous and not previous.trainingSince)
+			or (snapshot.atComputer and previous and not previous.atComputer)
 		then
 			closeMenu()
 		end

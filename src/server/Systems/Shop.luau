@@ -50,7 +50,7 @@ end
 local function onTeleport(player: Player, target: unknown)
 	local profile = PlayerState.get(player)
 	local lab = Plots.labOf(player)
-	if not profile or not lab or profile.location ~= "Lab" then
+	if not profile or not lab or profile.location ~= "Lab" or profile.atComputer then
 		return
 	end
 	if target ~= "Shop" and target ~= "Lab" then

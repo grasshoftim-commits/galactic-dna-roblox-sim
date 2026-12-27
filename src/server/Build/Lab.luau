@@ -15,6 +15,7 @@ local Reactor = require(script.Parent.Reactor)
 local Rocket = require(script.Parent.Rocket)
 local Treadmill = require(script.Parent.Treadmill)
 local UpgradeButton = require(script.Parent.UpgradeButton)
+local Workstation = require(script.Parent.Workstation)
 
 export type Lab = {
 	index: number,
@@ -35,6 +36,7 @@ export type Lab = {
 	treadmill: Treadmill.Treadmill,
 	prompts: { ProximityPrompt },
 	upgrade: UpgradeButton.Button,
+	computer: Workstation.Workstation,
 	hall: Model, -- room around the enclosure
 	back: Model, -- end of the lab with the back wall
 	pen: Pen.Pen,
@@ -363,14 +365,26 @@ function Lab.build(
 		origin * CFrame.new(7, 0.4, -21.5)
 	)
 
-	-- DNA shelf: three boards with four slots each.
+	-- In the corner beside the entrance, facing the front wall.
+	local computer = Workstation.build(
+		folder,
+		origin * CFrame.new(-19.2, 0.4, -29.2) * CFrame.Angles(0, math.pi, 0),
+		color
+	)
+
+	-- DNA shelf: three boards with ten slots each, the front row first.
 	local jars: { CFrame } = {}
 	for row = 0, 2 do
 		local y = 1.8 + row * 3
 		part(folder, Vector3.new(3, 0.4, 19), origin * CFrame.new(23, y, -3), PLATE, STEEL)
 		neon(folder, Vector3.new(0.1, 0.12, 19), origin * CFrame.new(21.45, y, -3), color)
-		for column = 0, 3 do
-			table.insert(jars, origin * CFrame.new(23, y + 1.3, -10 + column * 4.6))
+	end
+	for _, x in { 22.2, 24 } do
+		for row = 0, 2 do
+			for column = 0, 4 do
+				local spot = CFrame.new(x, 3.1 + row * 3, -10.4 + column * 3.7)
+				table.insert(jars, origin * spot)
+			end
 		end
 	end
 	for _, z in { -12.4, 6.4 } do
@@ -446,9 +460,11 @@ function Lab.build(
 		machine = machine,
 		treadmill = treadmill,
 		upgrade = upgrade,
+		computer = computer,
 		prompts = {
 			upgrade.prompt,
 			mutatePrompt,
+			computer.prompt,
 			treadmill.prompt,
 			treadmill.upgrade.prompt,
 			launchPrompt,
