@@ -524,6 +524,11 @@ local function animate(visual: Visual, frameTime: number, time: number, camera: 
 			for _, skin in visual.skins do
 				local wave = math.sin(time * 2.4 + skin.height * 0.5)
 				skin.surface.EmissiveStrength = skin.strength * (1 + wave * 0.3 + visual.roar)
+				if skin.rainbow then
+					local color = Color3.fromHSV((time * 0.2 + skin.height * 0.05) % 1, 0.7, 1)
+					skin.surface.Color = color
+					skin.surface.EmissiveTint = color
+				end
 			end
 			if visual.state ~= "Chase" then -- angry creatures stay red
 				for _, lava in visual.lava do

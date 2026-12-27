@@ -427,7 +427,6 @@ local tests: { [string]: () -> () } = {
 	end,
 
 	["six lava creatures, one per rarity up to Mythical, look mightier and mightier"] = function()
-		local meshes = ReplicatedStorage.Shared.CreatureMeshes
 		local tier, glow = 0, -1
 		for _, def in Creatures.LIST do
 			if def.planet == "magma" and def.spawnWeight > 0 then
@@ -438,13 +437,27 @@ local tests: { [string]: () -> () } = {
 				local power = aura.light + aura.embers + aura.flames
 				assert(power > glow, `{def.id} looks too plain`)
 				glow = power
-				for _, part in def.body do
-					local mesh = (part[1] :: string):match("^Mesh:(.+)$")
-					assert(mesh and meshes:FindFirstChild(mesh), `{def.id} has no mesh {part[1]}`)
-				end
 			end
 		end
 		assert(tier == 6 and Creatures.RARITY_NAMES[tier] == "Mythical", `{tier} creatures`)
+	end,
+
+	["creatures and mutants are sculpted, not made of balls"] = function()
+		local meshes = ReplicatedStorage.Shared.CreatureMeshes
+		local function check(def: Types.CreatureDef)
+			for _, part in def.body do
+				local mesh = (part[1] :: string):match("^Mesh:(.+)$")
+				assert(mesh and meshes:FindFirstChild(mesh), `{def.id} has no mesh {part[1]}`)
+			end
+		end
+		for _, body in Creatures.LIST do
+			check(body)
+			for _, other in Creatures.LIST do
+				if Hybrids.canMix(body.id) and Hybrids.canMix(other.id) then
+					check(Creatures.get(Hybrids.id(body.id, other.id, 1, Hybrids.ALL_PARTS)))
+				end
+			end
+		end
 	end,
 
 	["every gun has its own shot sound"] = function()

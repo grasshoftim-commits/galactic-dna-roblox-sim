@@ -25,11 +25,13 @@ type Graft = {
 	onBack: { BodyPart }, -- seen from `back`
 	onSide: { BodyPart }, -- left one, seen from `side`
 	asTail: { BodyPart }, -- seen from `tail`
-	face: { BodyPart }?, -- head to give away, if isHead finds none
+	face: { BodyPart }?, -- head to give away
 }
 
 local V = Vector3.new
 local ORIGIN = Vector3.zero
+-- For tails that were sculpted pointing forwards.
+local BACKWARDS_UP = CFrame.Angles(math.rad(-25), math.pi, 0)
 
 local ULTRA_TIER = 8
 local ORBIT_PIECES = 12
@@ -51,31 +53,38 @@ local GRAFTS: { [string]: Graft } = {
 	spark_hedgehog = {
 		first = "Stachel",
 		last = "igel",
-		-- A ball with a face: it is its own head, and a new one covers the face.
-		isHead = function()
-			return false
-		end,
-		face = {
-			{ "Mesh:hedgehog_body", V(4.073, 3.96, 3.585), V(0, 0.02, 0.09), "skin", 0, "head" },
-			{ "Mesh:hedgehog_face", V(1.346, 0.566, 0.394), V(0, 0, -1.68), "skin", 0, "head" },
-		},
-		neck = V(0, 0.5, -2),
-		headSize = 2.9,
-		back = CFrame.new(0, 1.8, 0.5),
-		side = V(-1.6, 0.5, 0.2),
-		tail = V(0, -0.2, 2.2),
+		isHead = namedHead,
+		neck = V(0, 0.5, -2.1),
+		headSize = 2.7,
+		back = CFrame.new(0, 2.2, 0.5),
+		side = V(-1.7, 1, 0.3),
+		tail = V(0, 0.6, 2.3),
 		scale = 0.75,
-		headAt = ORIGIN,
-		headFrom = 3.9,
-		onBack = { { "Mesh:crest_quillball", V(3.8, 3.7, 4.2), V(0, 0.2, 0), "skin" } },
+		headAt = V(0, 0.33, -1.79),
+		headFrom = 2.7,
+		onBack = {
+			{
+				"Mesh:crest_shards",
+				V(3.4, 3, 3.6),
+				V(0, 0.8, 0),
+				"skin",
+				CFrame.Angles(0, -math.pi / 2, 0),
+			},
+		},
 		onSide = {
-			{ "Mesh:crest_quills", V(2.2, 3, 2.6), V(-0.5, 0.4, 0), "skin", 60 },
+			{
+				"Mesh:crest_shards",
+				V(2, 1.9, 2.1),
+				V(-0.5, 0.4, 0),
+				"skin",
+				CFrame.Angles(0, -math.pi / 2, math.rad(50)),
+			},
 		},
 		asTail = {
 			{
-				"Mesh:crest_quills",
-				V(2.2, 4, 2.2),
-				V(0, 0.4, 1.2),
+				"Mesh:crest_shards",
+				V(2.2, 2.6, 2.2),
+				V(0, 0.4, 0.9),
 				"skin",
 				CFrame.Angles(math.rad(75), 0, 0),
 				"tail",
@@ -230,208 +239,164 @@ local GRAFTS: { [string]: Graft } = {
 	spark_mouse = {
 		first = "Funken",
 		last = "maus",
-		isHead = function(part)
-			return part[6] == "ear" or part[6] == "head"
-		end,
-		neck = V(0, 0.6, -2.2),
-		headSize = 2.6,
-		back = CFrame.new(0, 1.1, 0.6),
-		side = V(-1.4, 0.7, 0),
-		tail = V(0, -0.1, 2.3),
-		scale = 0.75,
-		headAt = V(0, 0.7, -2.2),
-		headFrom = 2.7,
-		-- Three glowing stripes with sparks on the tips of the fur.
-		onBack = Body.build({
-			{ "Sphere", V(2.4, 1, 0.8), V(0, 0.1, -1), "accent" },
-			{ "Sphere", V(2.6, 1.1, 0.8), V(0, 0.15, 0.2), "main" },
-			{ "Sphere", V(2.2, 1, 0.8), V(0, 0.1, 1.3), "accent" },
-		}, {
-			{ "Wedge", V(0.3, 1.4, 0.8), V(-0.6, 1, 0.1), "accent", 18 },
-		}),
-		-- Big round ears as sails.
-		onSide = {
-			{ "Sphere", V(2.8, 2.6, 0.5), V(-1.6, 0.9, 0), "main", 20, "wingL", ORIGIN },
-			{ "Sphere", V(1.9, 1.8, 0.3), V(-1.6, 0.9, -0.25), "accent", 20, "wingL", ORIGIN },
-			{ "Sphere", V(0.7, 0.7, 0.6), V(-2.9, 1.7, 0), "light", 0, "wingL", ORIGIN },
-		},
-		-- Tail like a flash of lightning.
+		isHead = namedHead,
+		-- Its own head is only a mask in front of the body.
+		face = { { "Mesh:mouse_face", V(4, 3.99, 3.32), ORIGIN, "skin", 0, "head" } },
+		neck = V(0, 2, -2.6),
+		headSize = 2.9,
+		back = CFrame.new(0, 2.5, 0.8),
+		side = V(-1.4, 1.9, -0.6),
+		tail = V(0, 1.7, 2.6),
+		scale = 0.8,
+		headAt = ORIGIN,
+		headFrom = 3.4, -- the ears stick out
+		onBack = { { "Mesh:crest_bolt", V(3, 3.1, 3), V(0, 1.1, 0), "skin" } },
+		onSide = { { "Mesh:crest_bolt", V(1.7, 2.2, 1.7), V(-0.6, 0.4, 0), "skin", 60 } },
 		asTail = {
 			{
-				"Block",
-				V(0.45, 2.2, 0.8),
-				V(0, 0.8, 0.7),
-				"accent",
-				CFrame.Angles(0.7, 0, 0),
+				"Mesh:mouse_tail",
+				V(1.8, 2.2, 5.4),
+				V(0, 1.1, 2.3),
+				"skin",
+				BACKWARDS_UP,
 				"tail",
 				ORIGIN,
 			},
-			{
-				"Block",
-				V(0.45, 1.8, 0.8),
-				V(0, 1.7, 1.4),
-				"accent",
-				CFrame.Angles(-0.6, 0, 0),
-				"tail",
-				ORIGIN,
-			},
-			{
-				"Block",
-				V(0.45, 2.6, 1),
-				V(0, 3, 2.2),
-				"accent",
-				CFrame.Angles(0.7, 0, 0),
-				"tail",
-				ORIGIN,
-			},
-			{ "Sphere", V(0.9, 0.9, 1.2), V(0, 0.1, 0.1), "main", 0, "tail", ORIGIN },
 		},
 	},
 	shock_eel = {
 		first = "Zitter",
 		last = "aal",
 		isHead = namedHead,
-		neck = V(0, 0.5, -3.3),
-		headSize = 2.6,
-		back = CFrame.new(0, 1, -0.6),
-		side = V(-1, 0.3, -0.8),
-		tail = V(0, 0.1, 5.6),
-		scale = 0.75,
-		headAt = V(0, 0.5, -3.5),
-		headFrom = 2.7,
-		-- High fin with glowing rays.
+		neck = V(0, 0, -2.9),
+		headSize = 3,
+		back = CFrame.new(0, 2, -0.8),
+		side = V(-1, 0, -1.4),
+		tail = V(0, 0.4, 0.4),
+		scale = 0.85,
+		headAt = V(0, -0.07, -2.66),
+		headFrom = 3.2,
+		-- Sculpted diagonally; the turn makes it run along the back.
 		onBack = {
-			{ "Sphere", V(0.35, 2.4, 3.8), V(0, 0.9, 0.2), "main" },
-			{ "Block", V(0.45, 2.2, 0.3), V(0, 1.2, -0.9), "accent" },
-			{ "Block", V(0.45, 2.4, 0.3), V(0, 1.3, 0.1), "accent" },
-			{ "Block", V(0.45, 2, 0.3), V(0, 1.1, 1.1), "accent" },
+			{
+				"Mesh:crest_fin",
+				V(3.6, 2.8, 3.6),
+				V(0, 0.9, 0),
+				"skin",
+				CFrame.Angles(0, -math.pi / 4, 0),
+			},
 		},
-		-- Broad fins of a ray.
 		onSide = {
-			{ "Sphere", V(3.8, 0.35, 2.4), V(-1.8, 0.2, 0.1), "main", -12, "wingL", ORIGIN },
-			{ "Sphere", V(3.4, 0.4, 0.4), V(-1.8, 0.35, -0.7), "accent", -12, "wingL", ORIGIN },
-			{ "Sphere", V(2.6, 0.4, 0.4), V(-1.8, 0.35, 0.5), "accent", -12, "wingL", ORIGIN },
+			{ "Mesh:eel_fin_l", V(2.8, 2.8, 3.4), V(-1.3, -1.2, 0.5), "skin", 0, "wingL", ORIGIN },
 		},
 		asTail = {
-			{ "Sphere", V(1.6, 1.6, 1.9), V(0, 0.1, 0.6), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.7, 1.7, 0.4), V(0, 0.1, 1.1), "accent", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.3, 1.3, 1.9), V(0, 0.4, 2), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.4, 1.4, 0.4), V(0, 0.4, 2.6), "accent", 0, "tail", ORIGIN },
-			{ "Sphere", V(0.35, 2.4, 1.8), V(0, 0.7, 3.6), "accent", 0, "tail", ORIGIN },
+			{ "Mesh:eel_tail", V(3, 4.3, 3.8), V(0, 1, 1.7), "skin", 0, "tail", ORIGIN },
 		},
 	},
 	thunder_ram = {
 		first = "Donner",
 		last = "widder",
 		isHead = namedHead,
-		neck = V(0, 1.9, -3.4),
-		headSize = 2.8,
-		back = CFrame.new(0, 2.4, 0.5),
-		side = V(-1.9, 1.2, -0.4),
-		tail = V(0, 0.9, 3),
-		scale = 0.85,
-		headAt = V(0, 2, -3.4),
-		headFrom = 2.8,
-		-- A small thundercloud with a bolt.
-		onBack = Body.build({
-			{ "Sphere", V(2.4, 1.7, 2.6), V(0, 0.4, 0), "main" },
-			{ "Block", V(0.4, 1.7, 0.7), V(0, 1.7, -0.2), "accent", CFrame.Angles(0.6, 0, 0) },
-			{ "Block", V(0.4, 1.7, 0.7), V(0, 2.7, 0.2), "accent", CFrame.Angles(-0.5, 0, 0) },
-		}, {
-			{ "Sphere", V(1.7, 1.3, 1.9), V(-1, 0.2, 0.3), "light" },
-		}),
+		neck = V(0, 3.2, -3.7),
+		headSize = 3.4,
+		back = CFrame.new(0, 3.7, 0.7),
+		side = V(-2.1, 2.6, -0.8),
+		tail = V(0, 2, 3.7),
+		scale = 1,
+		headAt = V(0, 3.32, -3.44),
+		headFrom = 4.2, -- the horns stick out
+		onBack = { { "Mesh:crest_storm", V(2.9, 3.2, 2.9), V(0, 1.1, 0), "amber" } },
 		-- Curled horns on the shoulders.
-		onSide = {
-			{ "Sphere", V(1.3, 1.3, 1.3), V(-0.4, 0.3, 0), "bone" },
-			{ "Sphere", V(1.2, 1.2, 1.2), V(-1.1, 0.9, 0.2), "accent" },
-			{ "Sphere", V(1, 1, 1), V(-1.9, 1, -0.1), "main" },
-			{ "Sphere", V(0.8, 0.8, 0.8), V(-2.4, 0.6, -0.6), "accent" },
-			{ "Sphere", V(0.6, 0.6, 0.6), V(-2.4, 0.2, -1.1), "main" },
-		},
+		onSide = { { "Mesh:crest_horn", V(1.3, 2.9, 2.8), V(-0.6, 0.8, -0.3), "skin", 25 } },
 		asTail = {
-			{ "Sphere", V(1.9, 1.9, 1.9), V(0, 0.3, 0.8), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.5, 1.5, 1.5), V(0, 0.9, 1.9), "light", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.1, 1.1, 1.1), V(0, 1.5, 2.8), "accent", 0, "tail", ORIGIN },
+			{
+				"Mesh:ram_tail",
+				V(1.5, 1.3, 4),
+				V(0, 0.3, 1.7),
+				"skin",
+				BACKWARDS_UP,
+				"tail",
+				ORIGIN,
+			},
 		},
 	},
 	tesla_colossus = {
 		first = "Tesla",
 		last = "koloss",
 		isHead = namedHead,
-		neck = V(0, 4.9, -0.5),
-		headSize = 3.2,
-		back = CFrame.new(0, 3.6, 1.8) * CFrame.Angles(math.rad(35), 0, 0),
-		side = V(-2.5, 3.2, 1),
-		tail = V(0, -1, 1.6),
+		neck = V(0, 5.7, -0.3),
+		headSize = 2.8,
+		back = CFrame.new(0, 3.6, 2.2) * CFrame.Angles(math.rad(50), 0, 0),
+		side = V(-3.2, 5.4, 0.4),
+		tail = V(0, 0.6, 1.5),
 		scale = 1.1,
-		headAt = V(0, 4.8, -0.5),
+		headAt = V(0, 5.65, 0.1),
 		headFrom = 2.7,
-		-- Tesla coil.
-		onBack = {
-			{ "Sphere", V(1.7, 0.7, 1.7), V(0, 0.2, 0), "main" },
-			{ "Sphere", V(1.2, 0.45, 1.2), V(0, 0.7, 0), "accent" },
-			{ "Sphere", V(1.2, 0.45, 1.2), V(0, 1.1, 0), "dark" },
-			{ "Sphere", V(1.2, 0.45, 1.2), V(0, 1.5, 0), "accent" },
-			{ "Sphere", V(1.2, 0.45, 1.2), V(0, 1.9, 0), "dark" },
-			{ "Sphere", V(2, 0.7, 2), V(0, 2.4, 0), "main" },
-			{ "Sphere", V(0.9, 0.9, 0.9), V(0, 3, 0), "accent" },
-		},
-		-- Iron shoulders with glowing rings.
+		onBack = { { "Mesh:crest_pylon", V(3, 3.2, 1.6), V(0, 1.3, 0), "skin" } },
+		-- An extra pair of arms.
 		onSide = {
-			{ "Sphere", V(1.9, 1.8, 2), V(-0.5, 0.2, 0), "main" },
-			{ "Sphere", V(2, 0.4, 2.1), V(-0.5, 0.2, 0), "accent" },
-			{ "Block", V(0.4, 1.3, 0.4), V(-0.7, 1.4, 0), "dark" },
-			{ "Sphere", V(0.8, 0.8, 0.8), V(-0.7, 2.2, 0), "accent" },
+			{
+				"Mesh:colossus_arm_l",
+				V(2.1, 4.5, 2.2),
+				V(-1.2, -0.7, 0),
+				"skin",
+				0,
+				"strideA",
+				ORIGIN,
+			},
 		},
-		-- Cable with a plug.
-		asTail = Body.build({
-			{ "Block", V(0.7, 0.7, 1.4), V(0, 0.1, 0.6), "dark", 0, "tail", ORIGIN },
-			{ "Block", V(0.9, 0.9, 0.4), V(0, 0.2, 1.4), "accent", 0, "tail", ORIGIN },
-			{ "Block", V(0.7, 0.7, 1.4), V(0, 0.4, 2.1), "dark", 0, "tail", ORIGIN },
-			{ "Block", V(1.7, 1.4, 1.4), V(0, 0.6, 3.3), "main", 0, "tail", ORIGIN },
-		}, {
-			{ "Block", V(0.3, 0.3, 1.2), V(-0.45, 0.6, 4.4), "bone", 0, "tail", ORIGIN },
-		}),
+		-- The rods point backwards like the exhausts of a rocket.
+		asTail = {
+			{
+				"Mesh:crest_pylon",
+				V(2.2, 3.2, 1.2),
+				V(0, 0.2, 1.4),
+				"skin",
+				CFrame.Angles(math.rad(80), 0, 0),
+				"tail",
+				ORIGIN,
+			},
+		},
 	},
 	storm_dragon = {
 		first = "Gewitter",
 		last = "drache",
 		isHead = namedHead,
-		neck = V(0, 2.7, -3.6),
-		headSize = 2.5,
-		back = CFrame.new(0, 1.4, 0.4),
-		side = V(-1.2, 1, 0),
-		tail = V(0, 0.1, 2.6),
-		scale = 0.75,
-		headAt = V(0, 2.7, -3.9),
-		headFrom = 2.4,
-		-- Row of spikes.
+		neck = V(0, 5.5, -5),
+		headSize = 3.3,
+		back = CFrame.new(0, 3.3, -1),
+		side = V(-1.4, 3, -2.4),
+		tail = V(0, 1.4, 0.1),
+		scale = 1,
+		headAt = V(0, 5.54, -4.74),
+		headFrom = 3.3,
 		onBack = {
-			{ "Wedge", V(0.5, 1.7, 1.4), V(0, 0.6, -1.6), "accent" },
-			{ "Wedge", V(0.6, 2.2, 1.5), V(0, 0.9, -0.2), "main" },
-			{ "Wedge", V(0.5, 1.9, 1.4), V(0, 0.8, 1.2), "accent" },
-			{ "Wedge", V(0.4, 1.3, 1.1), V(0, 0.5, 2.3), "main" },
+			{
+				"Mesh:crest_spine",
+				V(3.4, 3.2, 3.5),
+				V(0, 0.8, 0),
+				"skin",
+				CFrame.Angles(0, math.pi / 4, 0),
+			},
 		},
-		-- Wings of skin.
 		onSide = {
-			{ "Sphere", V(4.6, 0.5, 0.6), V(-2.1, 1.1, -0.6), "dark", -26, "wingL", ORIGIN },
-			{ "Sphere", V(1.4, 0.18, 3.8), V(-1.1, 0.6, 1.1), "main", -26, "wingL", ORIGIN },
-			{ "Sphere", V(1.4, 0.18, 3.4), V(-2.2, 1.1, 0.9), "main", -26, "wingL", ORIGIN },
-			{ "Sphere", V(1.4, 0.18, 2.8), V(-3.3, 1.6, 0.7), "main", -26, "wingL", ORIGIN },
-			{ "Sphere", V(0.3, 0.3, 3.8), V(-1.7, 1, 1), "accent", -26, "wingL", ORIGIN },
-			{ "Sphere", V(0.3, 0.3, 3.2), V(-2.8, 1.5, 0.8), "accent", -26, "wingL", ORIGIN },
+			{
+				"Mesh:storm_wing_l",
+				V(3.8, 5.5, 4.3),
+				V(-1.6, 0.7, 0.5),
+				"skin",
+				0,
+				"wingL",
+				ORIGIN,
+			},
 		},
 		asTail = {
-			{ "Sphere", V(1.3, 1.3, 1.8), V(0, 0, 0.6), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1, 1, 1.8), V(0, 0.2, 1.9), "main", 0, "tail", ORIGIN },
-			{ "Wedge", V(0.25, 0.9, 0.8), V(0, 0.9, 0.9), "accent", 0, "tail", ORIGIN },
-			{ "Wedge", V(0.25, 0.8, 0.8), V(0, 0.9, 2.1), "accent", 0, "tail", ORIGIN },
 			{
-				"Block",
-				V(1.4, 0.3, 1.4),
-				V(0, 0.4, 3.4),
-				"flame",
-				CFrame.Angles(0, math.rad(45), 0),
+				"Mesh:storm_tail",
+				V(1.6, 1.5, 6),
+				V(0, 0, 2.7),
+				"skin",
+				CFrame.Angles(0, math.pi, 0),
 				"tail",
 				ORIGIN,
 			},

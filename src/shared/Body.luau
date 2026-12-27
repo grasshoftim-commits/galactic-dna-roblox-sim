@@ -57,33 +57,35 @@ function Body.build(single: { BodyPart }, pairs: { BodyPart }): { BodyPart }
 	return body
 end
 
-function Body.join(...: { BodyPart }): { BodyPart }
-	local all: { BodyPart } = {}
-	for _, list in { ... } do
-		table.move(list, 1, #list, #all + 1, all)
-	end
-	return all
+-- "Mesh:<name>" is a shape like "Block"; the slot "skin" keeps the texture of the mesh.
+function Body.mesh(
+	name: string,
+	size: Vector3,
+	offset: Vector3,
+	motion: string?,
+	joint: Vector3?,
+	turn: CFrame?
+): BodyPart
+	return { `Mesh:{name}`, size, offset, "skin", turn or 0, motion, joint }
 end
 
--- Shiny eye with iris, pupil and a reflection; `at` is its middle on the surface of the head.
-function Body.eye(at: Vector3, size: number): { BodyPart }
-	return {
-		{ "Sphere", V(1, 1.15, 0.6) * size, at, "eye", 0, "head" },
-		{ "Sphere", V(0.66, 0.78, 0.3) * size, at + V(0.04, 0, -0.2) * size, "accent", 0, "head" },
-		{ "Sphere", V(0.36, 0.52, 0.16) * size, at + V(0.05, 0, -0.3) * size, "pupil", 0, "head" },
-		{ "Sphere", V(0.2, 0.2, 0.1) * size, at + V(-0.1, 0.22, -0.34) * size, "glint", 0, "head" },
-	}
-end
-
--- Three claws in front of a paw.
-function Body.claws(at: Vector3, step: number, motion: string, joint: Vector3): { BodyPart }
-	local list: { BodyPart } = {}
-	for index = -1, 1 do
-		local claw = V(0.2, 0.24, 0.5) * (step / 0.34)
-		local spot = at + V(index * step, 0, 0)
-		table.insert(list, { "Sphere", claw, spot, "bone", 0, motion, joint })
+-- The meshes are measured from their common middle; `lift` puts the feet on the bottom of the hitbox.
+function Body.place(scale: number, lift: number, parts: { BodyPart }): { BodyPart }
+	local up = V(0, lift, 0)
+	local body: { BodyPart } = {}
+	for _, part in parts do
+		local joint = part[7] :: Vector3?
+		table.insert(body, {
+			part[1],
+			(part[2] :: Vector3) * scale,
+			(part[3] :: Vector3) * scale + up,
+			part[4],
+			part[5],
+			part[6],
+			if joint then joint * scale + up else nil,
+		})
 	end
-	return list
+	return body
 end
 
 return Body

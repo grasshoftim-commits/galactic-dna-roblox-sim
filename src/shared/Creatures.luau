@@ -1,9 +1,9 @@
 --!strict
--- Every creature in the game: gameplay values plus colours; the shapes are in Bodies.
+-- Every creature in the game: gameplay values plus colours; the shapes are in LavaBodies and ElectroBodies.
 -- Tiers: 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary, 6 Mythical, 7 Secret, 8 Ultra.
 
-local Bodies = require(script.Parent.Bodies)
 local Config = require(script.Parent.Config)
+local ElectroBodies = require(script.Parent.ElectroBodies)
 local Hybrids = require(script.Parent.Hybrids)
 local LavaBodies = require(script.Parent.LavaBodies)
 local Types = require(script.Parent.Types)
@@ -36,7 +36,7 @@ Creatures.RARITY_COLORS = table.freeze({
 
 local Material = Enum.Material
 
--- The shapes are in Bodies and LavaBodies; auras are only for the looks.
+-- Auras are only for the looks.
 local LIST: { CreatureDef } = {
 	{
 		id = "spark_hedgehog",
@@ -200,7 +200,8 @@ local LIST: { CreatureDef } = {
 		main = Color3.fromRGB(105, 78, 125),
 		accent = Color3.fromRGB(90, 255, 235),
 		material = Material.Basalt,
-		body = Bodies.ember_cerberus,
+		body = LavaBodies.ember_cerberus,
+		aura = { light = 18, embers = 14, flames = 8 },
 	},
 	-- The electric planet costs a better rocket, so rare creatures are more common there.
 	{
@@ -219,7 +220,8 @@ local LIST: { CreatureDef } = {
 		main = Color3.fromRGB(250, 205, 70),
 		accent = Color3.fromRGB(70, 200, 255),
 		material = Material.SmoothPlastic,
-		body = Bodies.spark_mouse,
+		body = ElectroBodies.spark_mouse,
+		aura = { light = 0, embers = 2, flames = 0 },
 	},
 	{
 		id = "shock_eel",
@@ -238,7 +240,8 @@ local LIST: { CreatureDef } = {
 		accent = Color3.fromRGB(120, 255, 235),
 		material = Material.SmoothPlastic,
 		gloss = 0.15,
-		body = Bodies.shock_eel,
+		body = ElectroBodies.shock_eel,
+		aura = { light = 8, embers = 4, flames = 0 },
 	},
 	{
 		id = "thunder_ram",
@@ -256,7 +259,8 @@ local LIST: { CreatureDef } = {
 		main = Color3.fromRGB(112, 118, 160),
 		accent = Color3.fromRGB(255, 225, 70),
 		material = Material.Carpet,
-		body = Bodies.thunder_ram,
+		body = ElectroBodies.thunder_ram,
+		aura = { light = 12, embers = 8, flames = 0 },
 	},
 	{
 		id = "tesla_colossus",
@@ -275,7 +279,8 @@ local LIST: { CreatureDef } = {
 		accent = Color3.fromRGB(80, 215, 255),
 		material = Material.Metal,
 		gloss = 0.1,
-		body = Bodies.tesla_colossus,
+		body = ElectroBodies.tesla_colossus,
+		aura = { light = 16, embers = 12, flames = 0 },
 	},
 	{
 		id = "storm_dragon",
@@ -294,7 +299,8 @@ local LIST: { CreatureDef } = {
 		accent = Color3.fromRGB(110, 225, 255),
 		material = Material.SmoothPlastic,
 		gloss = 0.1,
-		body = Bodies.storm_dragon,
+		body = ElectroBodies.storm_dragon,
+		aura = { light = 20, embers = 22, flames = 0 },
 	},
 }
 

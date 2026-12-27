@@ -1,51 +1,23 @@
 --!strict
--- The six creatures of the magma planet, put together from the sculpted meshes in CreatureMeshes.
--- "Mesh:<name>" is a shape like "Block"; the slot "skin" keeps the texture of the mesh.
+-- The creatures of the magma planet, put together from the sculpted meshes in CreatureMeshes.
 
+local Body = require(script.Parent.Body)
 local Types = require(script.Parent.Types)
 
 type BodyPart = Types.BodyPart
 
 local V = Vector3.new
+local mesh, place = Body.mesh, Body.place
 
 local LavaBodies: { [string]: { BodyPart } } = {}
 
-local function mesh(
-	name: string,
-	size: Vector3,
-	offset: Vector3,
-	motion: string?,
-	joint: Vector3?,
-	turn: CFrame?
-): BodyPart
-	return { `Mesh:{name}`, size, offset, "skin", turn or 0, motion, joint }
-end
-
--- The meshes are measured from their common middle; `lift` puts the feet on the bottom of the hitbox.
-local function place(scale: number, lift: number, parts: { BodyPart }): { BodyPart }
-	local up = V(0, lift, 0)
-	local body: { BodyPart } = {}
-	for _, part in parts do
-		local joint = part[7] :: Vector3?
-		table.insert(body, {
-			part[1],
-			(part[2] :: Vector3) * scale,
-			(part[3] :: Vector3) * scale + up,
-			part[4],
-			part[5],
-			part[6],
-			if joint then joint * scale + up else nil,
-		})
-	end
-	return body
-end
-
-LavaBodies.spark_hedgehog = place(1.1, 0.2, {
-	mesh("hedgehog_body", V(4.073, 3.96, 3.585), V(0, 0.02, 0.09)),
-	mesh("hedgehog_face", V(1.346, 0.566, 0.394), V(0, 0, -1.68)),
-	mesh("hedgehog_arm", V(0.415, 0.955, 0.678), V(-0.97, -0.64, -1.28)),
-	mesh("hedgehog_leg_l", V(0.64, 0.606, 0.764), V(-0.58, -1.69, -0.5), "legA"),
-	mesh("hedgehog_leg_r", V(0.645, 0.61, 0.762), V(0.58, -1.69, -0.51), "legB"),
+LavaBodies.spark_hedgehog = place(1, 0.5, {
+	mesh("hedgehog_body", V(4.24, 4.06, 4.65), V(0, 0.47, 0.19)),
+	mesh("hedgehog_head", V(2.22, 2.66, 1.44), V(-0.01, -0.17, -1.79), "head", V(0, 0, -1.2)),
+	mesh("hedgehog_leg_fl", V(1.17, 2.43, 1.77), V(-1.24, -1.27, -1.07), "legA"),
+	mesh("hedgehog_leg_fr", V(1.17, 2.11, 1.63), V(1.24, -1.44, -1.14), "legB"),
+	mesh("hedgehog_leg_hl", V(1.23, 1.86, 1.36), V(-1.18, -1.51, 1.33), "legB"),
+	mesh("hedgehog_leg_hr", V(1.2, 1.86, 1.37), V(1.18, -1.51, 1.33), "legA"),
 })
 
 LavaBodies.volcano_turtle = place(1.2, 0.6, {
@@ -161,6 +133,33 @@ LavaBodies.volcano_dragon = place(1.1, 4.15, {
 	),
 	mesh("dragon_leg_r", V(5.131, 7.061, 5.155), V(2.7, -4.3, -5.1), "strideB", V(2.2, -2.2, -4.6)),
 	mesh("dragon_legs_hind", V(5.478, 5.385, 3.995), V(0, -4.67, 2.9), "hind", V(0, -3, 3.2)),
+})
+
+-- Three heads that nod around the same neck.
+local CERBERUS_NECK = V(0, 1.6, -2.4)
+
+LavaBodies.ember_cerberus = place(1.05, 1.22, {
+	mesh("cerberus_body", V(6.53, 6.27, 7.72), V(0, 1.36, -0.06)),
+	mesh("cerberus_head_m", V(1.88, 2.62, 2.02), V(0, 2.72, -3.67), "head", CERBERUS_NECK),
+	mesh("cerberus_head_l", V(1.94, 2.33, 2.38), V(-2.13, 2.27, -3.43), "head", CERBERUS_NECK),
+	mesh("cerberus_head_r", V(1.94, 2.34, 2.38), V(2.13, 2.28, -3.43), "head", CERBERUS_NECK),
+	mesh(
+		"cerberus_leg_l",
+		V(3.06, 6.02, 3.05),
+		V(-2.44, -1.48, -2.61),
+		"strideA",
+		V(-2.2, 0.4, -2.4)
+	),
+	mesh("cerberus_leg_r", V(3.05, 6.02, 3.04), V(2.45, -1.48, -2.6), "strideB", V(2.2, 0.4, -2.4)),
+	mesh("cerberus_legs_hind", V(7.98, 5, 2.75), V(0, -2, 2.39), "hind", V(0, -0.2, 2.4)),
+	mesh(
+		"cerberus_tail",
+		V(1.4, 2, 6.2),
+		V(0, 1.9, 6),
+		"tail",
+		V(0, 1.2, 3.4),
+		CFrame.Angles(math.rad(-15), math.pi, 0)
+	),
 })
 
 return LavaBodies

@@ -27,6 +27,7 @@ export type Skin = {
 	tint: Color3,
 	strength: number,
 	height: number,
+	rainbow: boolean, -- changes its colour all the time
 }
 
 type Paint = { color: Color3, material: Enum.Material, gloss: number? }
@@ -42,6 +43,7 @@ local FIXED: { [string]: Paint } = {
 	gold = { color = GOLD, material = NEON },
 	rainbow = { color = ULTRA, material = NEON },
 	metal = { color = Color3.fromRGB(235, 165, 45), material = Enum.Material.Metal, gloss = 0.12 },
+	amber = { color = Color3.fromRGB(255, 190, 50), material = SMOOTH, gloss = 0.35 },
 	plasma = { color = Color3.fromRGB(150, 120, 255), material = NEON },
 }
 
@@ -241,7 +243,9 @@ local function addAura(
 	color: Color3,
 	scale: number
 )
-	local bright = color:Lerp(Color3.fromRGB(255, 190, 90), 0.5)
+	-- Lava turns yellow where it is hot, electricity white.
+	local hot = if color.R > color.B then Color3.fromRGB(255, 190, 90) else WHITE
+	local bright = color:Lerp(hot, 0.5)
 	if aura.light > 0 then
 		local light = Instance.new("PointLight")
 		light.Name = "AuraLight"
@@ -408,13 +412,21 @@ function CreatureModel.build(
 		part.CastShadow = base == "main" or base == "skin"
 		local surface = part:FindFirstChildOfClass("SurfaceAppearance")
 		if surface then
-			if trait and trait.look then
-				surface:Destroy() -- one colour for the whole sculpture, like a statue
+			local look = trait and trait.look
+			if look == "Gold" then
+				surface:Destroy() -- a statue; the texture would only make the gold brown
 			else
 				-- The mutation colours the texture and its glow.
 				local toxic = if base ~= slot and second then second.tint else nil
 				local tint = toxic or traitColor
-				local amount = if toxic then 0.6 else 0.35
+				local amount = if toxic then 0.6 elseif look then 1 else 0.35
+				local rainbow = look == "Rainbow"
+				if rainbow then
+					tint = color
+				end
+				if look then
+					surface.EmissiveStrength = 2.5
+				end
 				if tint then
 					surface.Color = WHITE:Lerp(tint, amount)
 					surface.EmissiveTint = surface.EmissiveTint:Lerp(tint, amount)
@@ -425,6 +437,7 @@ function CreatureModel.build(
 					tint = surface.EmissiveTint,
 					strength = surface.EmissiveStrength,
 					height = offset.Y * scale,
+					rainbow = rainbow,
 				})
 			end
 		end
