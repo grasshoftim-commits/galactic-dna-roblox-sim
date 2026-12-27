@@ -54,7 +54,7 @@ Die Bestenliste zählt erst weltweit und mit Spielern, die offline sind, wenn de
 veröffentlicht ist. In einer lokalen Datei zeigt sie nur die Spieler dieser Runde. Werte aus Studio
 landen nie auf der echten Liste.
 
-Die Zahl **1 in …** in der Show ist absichtlich übertrieben. Die echten Chancen stehen im Mutationsmenü.
+Die Zahl **1 in …** in der Show ist nur Show: Bei häufigen Pets bleibt sie klein (1 in 2 bis 1 in 100), ab Legendary ist sie absichtlich stark übertrieben (bis 1 in 1 Billion). Die echten Chancen stehen im Mutationsmenü.
 
 Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA, Tempo, ein Ultra-Pet oder ein Pet in Gold, Rainbow oder Shiny oder leert das Gehege. **Fusions-Show** zeigt nacheinander alle Seltenheiten, **Event** startet das nächste Event, **Maschine +1** baut die Fusionsmaschine gratis aus.
 

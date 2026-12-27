@@ -89,9 +89,10 @@ return table.freeze({
 	FUSION_EVENT_SECONDS = 90,
 	-- "1 in N" of the reveal by tier: just for the show and much rarer than the real chances,
 	-- which the menu lists. Extra mutations multiply it by their `hype`.
-	SHOW_ODDS = { 8, 150, 2500, 25000, 400000, 5000000, 50000000, 1000000000 },
+	-- Common tiers stay modest, only the really rare ones are wildly exaggerated.
+	SHOW_ODDS = { 2, 5, 20, 100, 50000, 10000000, 1000000000, 1000000000000 },
 	-- From these numbers on the show gets one more scene, so every tier has its own.
-	SHOW_STAGES = { 1, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000 },
+	SHOW_STAGES = { 1, 4, 15, 75, 10000, 1000000, 100000000, 100000000000 },
 
 	DNA_CAPACITY = 12,
 
