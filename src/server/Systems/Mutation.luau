@@ -96,18 +96,23 @@ end
 -- For the test panel: the reveal of every tier in turn, with two pairs of parents.
 local SHOW_PARENTS: { Parents } = {
 	{ a = "ember_scorpion", b = "thunder_ram" },
+	{ a = "shock_eel", b = "tesla_colossus" },
 	{ a = "spark_hedgehog", b = "volcano_turtle" },
 }
+-- Mutants never have the tier Secret, only the creatures of the secret recipes have it.
+local SECRET_TIER, SECRET_ID = 7, "ember_cerberus"
 local nextTier = 0
 function Mutation.giveTier(player: Player)
 	local profile = PlayerState.get(player)
 	if not profile or not Plots.hasRoom(profile) then
 		return
 	end
-	nextTier = nextTier % 6 + 1
+	nextTier = nextTier % #Config.SHOW_ODDS + 1
 	local parents = SHOW_PARENTS[nextTier % #SHOW_PARENTS + 1]
 	deliver(player, profile, {
-		creatureId = Hybrids.id(parents.a, parents.b, nextTier, MutationLogic.rollParts(rng)),
+		creatureId = if nextTier == SECRET_TIER
+			then SECRET_ID
+			else Hybrids.id(parents.a, parents.b, nextTier, MutationLogic.rollParts(rng)),
 		quality = 1,
 		trait = "None",
 	}, parents)

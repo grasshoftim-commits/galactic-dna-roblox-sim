@@ -223,6 +223,10 @@ local tests: { [string]: () -> () } = {
 		for index = 2, #Config.TRAITS do
 			assert(Config.TRAITS[index - 1].hype > Config.TRAITS[index].hype, `trait {index}`)
 		end
+		for tier, odds in Config.SHOW_ODDS do
+			local after = Config.SHOW_STAGES[tier + 1] or math.huge
+			assert(odds >= Config.SHOW_STAGES[tier] and odds < after, `tier {tier} has no own show`)
+		end
 	end,
 
 	["every fusion machine is mightier than the one before and fits"] = function()

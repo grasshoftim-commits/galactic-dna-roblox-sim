@@ -40,6 +40,19 @@ local EFFECTS: { [string]: { Layer } } = {
 	collapse = {
 		{ asset = "rbxassetid://9116226996", start = 0.14, volume = 1.1, speed = 0.4 },
 	},
+	-- A world breaks, the clock in the black hole ticks and strikes, the screen cracks.
+	rocks = {
+		{ asset = "rbxassetid://9118692384", start = 0, volume = 1.8, speed = 0.7 },
+	},
+	tick = {
+		{ asset = "rbxasset://sounds/clickfast.wav", start = 0, volume = 1.6, speed = 0.75 },
+	},
+	bell = {
+		{ asset = "rbxassetid://9113804436", start = 0, volume = 1.3, speed = 0.7 },
+	},
+	glass = {
+		{ asset = "rbxassetid://9114857058", start = 0.38, volume = 1.4, speed = 0.9 },
+	},
 }
 
 -- By gun id. The layers of a gun play at the same time.
