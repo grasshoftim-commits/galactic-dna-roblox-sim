@@ -2,7 +2,7 @@
 -- The mutant enclosure: one big glass cage with a walk-in door in which all creatures of a lab
 -- roam. They feed energy tanks through glowing tubes.
 -- Energy is the income of the lab, so an empty cage has dark tanks and no flow.
--- Every level is longer and mightier than the one before.
+-- Every level looks mightier than the one before and holds more creatures; the size never changes.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -27,8 +27,8 @@ local DARK, METAL, GOLD = Kit.DARK, Kit.METAL, Kit.GOLD
 
 Pen.FRONT_SPACE = 5.5 -- free floor in front of the glass, the tanks stand there
 
+Pen.LENGTH = 42
 local WIDTH = 45
-local FIRST_LENGTH, LENGTH_STEP = 42, 10
 local BASE = 0.6 -- height of the platform
 local HEIGHT = 10.5
 local DOOR_WIDTH, DOOR_HEIGHT = 9, 8
@@ -38,10 +38,6 @@ local TANK_X = { 11.5, -11.5, 18.5, -18.5 } -- in the order in which they are ad
 local ENERGY = Color3.fromRGB(90, 200, 255)
 local YELLOW = Color3.fromRGB(240, 180, 25)
 local WHITE = Color3.new(1, 1, 1)
-
-function Pen.length(level: number): number
-	return FIRST_LENGTH + (level - 1) * LENGTH_STEP
-end
 
 -- Shows what all creatures deliver together and how many there are.
 function Pen.show(pen: Pen, count: number, capacity: number, income: number)
@@ -69,7 +65,7 @@ local function coil(parent: Instance, foot: Vector3, size: number, color: Color3
 end
 
 local function buildCage(model: Model, front: CFrame, level: number, color: Color3)
-	local length = Pen.length(level)
+	local length = Pen.LENGTH
 	local halfWidth = WIDTH / 2
 	local function block(size: Vector3, x: number, y: number, z: number): Part
 		return Kit.part(model, size, front * CFrame.new(x, y, z), DARK, STEEL)
@@ -351,7 +347,7 @@ function Pen.build(parent: Instance, front: CFrame, level: number, color: Color3
 	local sign = Kit.part(model, Vector3.new(11.6, 1.5, 0.4), plate, DARK, STEEL)
 	Kit.neon(model, Vector3.new(11.8, 0.12, 0.45), plate * CFrame.new(0, -0.8, 0), color)
 
-	local length = Pen.length(level)
+	local length = Pen.LENGTH
 	local pen: Pen = {
 		model = model,
 		area = front * CFrame.new(0, BASE, length / 2),

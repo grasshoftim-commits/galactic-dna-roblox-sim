@@ -1,19 +1,19 @@
 --!strict
--- Everything between the labs: deck, avenue with planters, the DNA tower and the night sky.
+-- Everything between the labs: avenue with planters, the raised DNA tower, the stage of the
+-- leaderboard and the night sky. The ground itself is in Island.
 
 local Kit = require(script.Parent.Kit)
 local Paving = require(script.Parent.Paving)
+local TeslaCoil = require(script.Parent.TeslaCoil)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 
 local Hub = {}
 
--- Extent of the deck; the avenue runs along Z through X = 0.
-Hub.HALF_WIDTH = 212 -- the largest labs must fit, see the self test
-Hub.NORTH = -168
-Hub.SOUTH = 146
+Hub.STAGE = CFrame.new(0, 8, 165) -- floor below the leaderboard at the end of the avenue
 
+local AVENUE_END = 140
 local METAL, PANEL, DARK = Kit.METAL, Kit.PANEL, Kit.DARK
 local CYAN, VIOLET = Kit.CYAN, Kit.VIOLET
 local BLUE = Color3.fromRGB(60, 120, 255)
@@ -21,40 +21,74 @@ local LIME = Color3.fromRGB(170, 255, 70)
 local ORANGE = Color3.fromRGB(255, 130, 40)
 local STEEL = Enum.Material.Metal
 local NEON = Enum.Material.Neon
+local SLATE = Enum.Material.Slate
 
-local TOWER = Vector3.new(0, 0, -128)
+local TOWER = Vector3.new(0, 10, -150) -- stands on two steps, above everything else
 
-local function buildDeck(folder: Folder)
-	local depth = Hub.SOUTH - Hub.NORTH
-	local middle = (Hub.SOUTH + Hub.NORTH) / 2
-	local width = Hub.HALF_WIDTH * 2
-	Kit.part(folder, Vector3.new(width, 3.7, depth), CFrame.new(0, -2.15, middle), DARK, STEEL)
-	Paving.lay(folder, CFrame.new(0, 0.03, Hub.NORTH), width, depth, Paving.DECK, 11)
-	-- Glowing underside, so the station seems to hover.
-	Kit.part(folder, Vector3.new(width - 40, 6, depth - 40), CFrame.new(0, -7, middle), DARK, STEEL)
-	for _, side in { -1, 1 } do
-		local x = side * Hub.HALF_WIDTH
-		Kit.neon(folder, Vector3.new(0.4, 0.8, depth), CFrame.new(x, -1.2, middle), BLUE)
-		Kit.rail(folder, Vector3.new(x, 0, Hub.NORTH), Vector3.new(x, 0, Hub.SOUTH), BLUE)
+-- Steps with glowing edges and side walls. `top` is the middle of the upper edge, they lead down to
+-- the -Z side of it.
+local function buildStairs(folder: Folder, top: CFrame, width: number, color: Color3)
+	local height = math.round(top.Y)
+	local run = 1.7
+	for i = 1, height do
+		local tall = height - i + 0.6
+		local at = top * CFrame.new(0, -height + tall / 2, -(i - 0.5) * run)
+		Kit.part(folder, Vector3.new(width, tall, run), at, METAL, Enum.Material.DiamondPlate)
+		local edge = at * CFrame.new(0, tall / 2 - 0.12, -run / 2)
+		Kit.neon(folder, Vector3.new(width - 1, 0.14, 0.12), edge, color)
 	end
-	for _, z in { Hub.NORTH, Hub.SOUTH } do
-		Kit.neon(folder, Vector3.new(width, 0.8, 0.4), CFrame.new(0, -1.2, z), BLUE)
-		local a = Vector3.new(-Hub.HALF_WIDTH, 0, z)
-		Kit.rail(folder, a, Vector3.new(Hub.HALF_WIDTH, 0, z), BLUE)
-	end
-	-- Invisible walls: nobody should fall off the station by accident.
 	for _, side in { -1, 1 } do
-		local x = side * Hub.HALF_WIDTH
-		local z = if side < 0 then Hub.NORTH else Hub.SOUTH
-		for _, wall in
-			{
-				Kit.part(folder, Vector3.new(1, 80, depth), CFrame.new(x, 40, middle), METAL),
-				Kit.part(folder, Vector3.new(width, 80, 1), CFrame.new(0, 40, z), METAL),
-			}
-		do
-			wall.Transparency = 1
-			wall.CanQuery = false
+		local x = side * (width / 2 + 0.7)
+		local a = top * Vector3.new(x, 1, 0)
+		local b = top * Vector3.new(x, 1 - height, -height * run)
+		Kit.beam(folder, a, b, 1.4, DARK, STEEL)
+		Kit.beam(folder, a + Vector3.yAxis * 0.8, b + Vector3.yAxis * 0.8, 0.3, color, NEON)
+	end
+end
+
+-- Podium that carries the leaderboard, with wide stairs towards the avenue.
+local function buildStage(folder: Folder)
+	local gold = Kit.GOLD
+	local width, depth, height = 60, 26, Hub.STAGE.Y
+	local middle = Hub.STAGE * CFrame.new(0, -height / 2, 0)
+	Kit.part(
+		folder,
+		Vector3.new(width + 4, height - 1.6, depth + 4),
+		middle * CFrame.new(0, -0.8, 0),
+		DARK,
+		STEEL
+	)
+	Kit.part(
+		folder,
+		Vector3.new(width, height - 0.4, depth),
+		middle * CFrame.new(0, -0.2, 0),
+		METAL,
+		STEEL
+	)
+	local front = Hub.STAGE * CFrame.new(0, 0, -depth / 2)
+	Paving.lay(folder, front, width, depth, Paving.glowing(Paving.AVENUE, gold), 9)
+	Kit.neon(
+		folder,
+		Vector3.new(width + 0.2, 0.3, depth + 0.2),
+		middle * CFrame.new(0, height / 2 - 0.6, 0),
+		gold
+	)
+	Kit.neon(
+		folder,
+		Vector3.new(width + 4.2, 0.3, depth + 4.2),
+		middle * CFrame.new(0, height / 2 - 2, 0),
+		VIOLET
+	)
+	local stairs = 28
+	buildStairs(folder, front, stairs, gold)
+	for _, side in { -1, 1 } do
+		local function at(x: number, z: number): Vector3
+			return front * Vector3.new(side * x, 0, z)
 		end
+		Kit.rail(folder, at(stairs / 2 + 1.5, 0.5), at(width / 2 - 0.5, 0.5), gold)
+		Kit.rail(folder, at(width / 2 - 0.5, 0.5), at(width / 2 - 0.5, depth), gold)
+		local coil = at(width / 2 - 4.5, depth / 2)
+		TeslaCoil.build(folder, coil, 3, 15, CYAN)
 	end
 end
 
@@ -79,7 +113,7 @@ local function buildPlanter(folder: Folder, at: CFrame, color: Color3)
 end
 
 local function buildAvenue(folder: Folder)
-	local from, to = -14, Hub.SOUTH - 6
+	local from, to = -14, AVENUE_END
 	local length, middle = to - from, (from + to) / 2
 	Kit.part(folder, Vector3.new(26, 0.14, length), CFrame.new(0, 0, middle), DARK, STEEL)
 	local paving = Paving.glowing(Paving.AVENUE, CYAN)
@@ -108,6 +142,13 @@ local function buildTower(folder: Folder)
 	local function at(y: number): Vector3
 		return TOWER + Vector3.new(0, y, 0)
 	end
+	-- Two round steps lift it, the stairs come from the plaza.
+	Kit.disc(folder, 46, 5, at(-7.5), DARK, SLATE)
+	Kit.disc(folder, 46.1, 0.4, at(-5.5), BLUE, NEON)
+	Kit.disc(folder, 38, 5, at(-2.5), METAL, STEEL)
+	Kit.disc(folder, 38.1, 0.4, at(-0.5), CYAN, NEON)
+	local front = CFrame.new(at(0)) * CFrame.Angles(0, math.pi, 0) * CFrame.new(0, 0, -37)
+	buildStairs(folder, front, 20, CYAN)
 	Kit.disc(folder, 30, 2, at(1), DARK, STEEL)
 	Kit.disc(folder, 30.2, 0.4, at(1.2), VIOLET, NEON)
 	Kit.disc(folder, 24, 4, at(3), METAL, STEEL)
@@ -232,7 +273,7 @@ local function buildSky(root: Folder)
 	local random = Random.new(7)
 	for i = 1, 26 do
 		local angle = i / 26 * math.pi * 2 + random:NextNumber(-0.1, 0.1)
-		local distance = random:NextNumber(275, 400)
+		local distance = random:NextNumber(310, 430)
 		local centre = Vector3.new(
 			math.cos(angle) * distance,
 			random:NextNumber(15, 140),
@@ -267,12 +308,12 @@ function Hub.build(root: Folder)
 	local folder = Instance.new("Folder")
 	folder.Name = "Hub"
 	folder.Parent = root
-	buildDeck(folder)
 	buildAvenue(folder)
+	buildStage(folder)
 	buildTower(folder)
 	for _, side in { -1, 1 } do
-		for _, z in { -100, -112 } do
-			local crate = CFrame.new(side * 27, 1.6, z) * CFrame.Angles(0, side * 0.3, 0)
+		for _, z in { -92, -104 } do
+			local crate = CFrame.new(side * 47, 1.6, z) * CFrame.Angles(0, side * 0.3, 0)
 			Kit.part(folder, Vector3.new(4, 3.2, 4), crate, PANEL:Lerp(DARK, 0.7), STEEL)
 			Kit.neon(folder, Vector3.new(4.1, 0.3, 4.1), crate, ORANGE)
 		end

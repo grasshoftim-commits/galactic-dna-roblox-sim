@@ -11,8 +11,8 @@ local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local ElectroMap = require(ReplicatedStorage.Shared.Util.ElectroMap)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
-local Hub = require(script.Parent.Parent.Build.Hub)
 local Lab = require(script.Parent.Parent.Build.Lab)
+local LobbyMap = require(ReplicatedStorage.Shared.Util.LobbyMap)
 local MachineSkins = require(script.Parent.Parent.Build.MachineSkins)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local Pen = require(script.Parent.Parent.Build.Pen)
@@ -380,19 +380,46 @@ local tests: { [string]: () -> () } = {
 			)
 		end
 		assert(Balance.labCost(#costs + 1) == nil, "there must be a maximum")
-		local back = World.LAB_DISTANCE + Lab.depth(#costs + 1)
-		assert(back + 4 < Hub.HALF_WIDTH, "the largest lab does not fit")
 	end,
 
-	["every enclosure level is larger and mightier than the one before"] = function()
-		local length, parts = 0, 0
+	["every enclosure level looks mightier than the one before"] = function()
+		local size: Vector2? = nil
+		local parts = 0
 		for level = 1, #Config.LAB_COSTS + 1 do
 			local pen = Pen.build(Workspace, CFrame.new(0, -900, 0), level, Color3.new(1, 0, 0))
 			local count = #pen.model:GetDescendants()
 			pen.model:Destroy()
-			assert(pen.areaSize.Y > length, `level {level} is not longer`)
+			assert(size == nil or pen.areaSize == size, `level {level} has another size`)
 			assert(count > parts, `level {level} has fewer parts`)
-			length, parts = pen.areaSize.Y, count
+			size, parts = pen.areaSize, count
+		end
+	end,
+
+	["the ridge starts right behind the labs and shrinks towards the leaderboard"] = function()
+		for _, lab in World.labs do
+			for x = -26, 26, 4 do
+				for z = Lab.FRONT, Lab.BACK - 2, 4 do
+					local at = lab.origin * Vector3.new(x, 0, z)
+					local height = LobbyMap.heightAt(at.X, at.Z)
+					assert(height < 1, `rock in lab {lab.index} at {x}, {z}: {height}`)
+				end
+			end
+			local behind = lab.origin * Vector3.new(0, 0, Lab.BACK + 14)
+			assert(LobbyMap.heightAt(behind.X, behind.Z) > 2, `free space behind lab {lab.index}`)
+		end
+		local function peak(from: number, to: number): number
+			local highest = 0
+			for angle = from, to, 2 do
+				local at = LobbyMap.ring(math.rad(angle), 0.45)
+				highest = math.max(highest, LobbyMap.heightAt(at.X, at.Z))
+			end
+			return highest
+		end
+		local north, side, south = peak(-110, -70), peak(-15, 15), peak(70, 110)
+		assert(north > side and side > south, `{north}, {side}, {south}`)
+		for index, coil in LobbyMap.COILS do
+			local across = LobbyMap.across(coil.x, coil.z)
+			assert(across > 0.15 and across < 0.8, `coil {index} is not on the ridge: {across}`)
 		end
 	end,
 

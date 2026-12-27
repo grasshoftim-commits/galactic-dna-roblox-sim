@@ -1,6 +1,7 @@
 --!strict
 -- One lab on its terrace: sign, mutation machine, treadmill, shelf, rocket pad, and one big
--- enclosure in the rear. Every lab level makes the enclosure longer and moves the back wall.
+-- enclosure in the rear. Every lab level gives the enclosure a mightier look and room for more
+-- creatures; the lab itself keeps its size.
 -- Built in local space: the open front looks to -Z, the main avenue lies beyond it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,7 +21,6 @@ local Workstation = require(script.Parent.Workstation)
 export type Lab = {
 	index: number,
 	origin: CFrame,
-	height: number, -- of the terrace
 	color: Color3,
 	folder: Folder,
 	spawn: SpawnLocation,
@@ -37,8 +37,6 @@ export type Lab = {
 	prompts: { ProximityPrompt },
 	upgrade: UpgradeButton.Button,
 	computer: Workstation.Workstation,
-	hall: Model, -- room around the enclosure
-	back: Model, -- end of the lab with the back wall
 	pen: Pen.Pen,
 	penLevel: number,
 	jars: { CFrame },
@@ -57,12 +55,10 @@ local BEAM_STEP = 16
 local HALF = Reactor.HALF_WIDTH
 local WALL, ROOF = Reactor.WALL_HEIGHT, Reactor.ROOF_HEIGHT
 
--- Where the inside of a lab of this level ends.
-function Lab.depth(level: number): number
-	return PENS_START + Pen.FRONT_SPACE + Pen.length(level) + END_LENGTH
-end
+local HALL_LENGTH = Pen.FRONT_SPACE + Pen.LENGTH
+local DEPTH = PENS_START + HALL_LENGTH + END_LENGTH -- where the inside ends
 
-Lab.BACK = Lab.depth(1) + 2 -- edge of the terrace; larger labs reach beyond it
+Lab.BACK = DEPTH + 2 -- edge of the terrace, the ridge begins there
 Lab.RAMP = 20 -- length of the ramp in front of the terrace
 
 local METAL, PANEL, DARK, FLOOR = Kit.METAL, Kit.PANEL, Kit.DARK, Kit.FLOOR
@@ -155,20 +151,12 @@ local function buildSegment(
 	Reactor.walls(parent, at, length, color)
 end
 
--- Block that carries the floor where the lab is longer than its terrace.
-local function buildBase(parent: Instance, at: CFrame, length: number, height: number)
-	local size = Vector3.new(HALF * 2 + 1, height + 2, length)
-	part(parent, size, at * CFrame.new(0, -height / 2 - 0.95, length / 2), METAL, STEEL)
-end
-
--- End of the lab: free space, back wall and a big DNA helix. Moves when the lab grows.
-local function buildBack(folder: Folder, origin: CFrame, height: number, color: Color3): Model
+-- End of the lab: free space, back wall and a big DNA helix.
+local function buildBack(folder: Folder, origin: CFrame, color: Color3)
 	local model = Instance.new("Model")
 	model.Name = "Back"
-	model.WorldPivot = origin
 	buildSegment(model, origin, END_LENGTH, color)
 	Reactor.roof(model, origin, END_LENGTH, color)
-	buildBase(model, origin, END_LENGTH + 1.9, height)
 	Decor.back(model, origin, END_LENGTH, color)
 	local wall = origin * CFrame.new(0, 0, END_LENGTH)
 	local shell = part(model, Vector3.new(HALF * 2, WALL, 1), wall, HULL, STEEL)
@@ -198,27 +186,16 @@ local function buildBack(folder: Folder, origin: CFrame, height: number, color: 
 		part(model, rung, wall * CFrame.new(x, 13.6, -1.4), PANEL)
 	end
 	model.Parent = folder
-	return model
 end
 
--- Room around the enclosure of this level.
-local function buildHall(
-	folder: Folder,
-	origin: CFrame,
-	level: number,
-	height: number,
-	color: Color3
-): Model
+-- Room around the enclosure.
+local function buildHall(folder: Folder, origin: CFrame, color: Color3)
 	local model = Instance.new("Model")
 	model.Name = "Hall"
 	local at = origin * CFrame.new(0, 0, PENS_START)
-	local length = Pen.FRONT_SPACE + Pen.length(level)
+	local length = HALL_LENGTH
 	buildSegment(model, at, length, color, Pen.FRONT_SPACE)
 	Reactor.roof(model, at, length, color)
-	local beyond = Lab.depth(level) - Lab.depth(1)
-	if beyond > 0 then
-		buildBase(model, origin * CFrame.new(0, 0, Lab.depth(1) - END_LENGTH), beyond, height)
-	end
 	local beams = math.round(length / BEAM_STEP)
 	for i = 1, beams do
 		Reactor.crossbeam(model, at * CFrame.new(0, 0, length * i / (beams + 0.5)), color)
@@ -229,23 +206,19 @@ local function buildHall(
 		HALF * 2 - 6
 	)
 	model.Parent = folder
-	return model
 end
 
 local function buildPen(folder: Folder, origin: CFrame, level: number, color: Color3): Pen.Pen
 	return Pen.build(folder, origin * CFrame.new(0, 0, PENS_START + Pen.FRONT_SPACE), level, color)
 end
 
--- Grows or shrinks the lab to a level and shows the price of the next one.
+-- Gives the enclosure the look of a level and shows the price of the next one.
 function Lab.setLevel(lab: Lab, level: number)
 	if level ~= lab.penLevel then
-		lab.hall:Destroy()
 		lab.pen.model:Destroy()
-		lab.hall = buildHall(lab.folder, lab.origin, level, lab.height, lab.color)
 		lab.pen = buildPen(lab.folder, lab.origin, level, lab.color)
 		lab.penLevel = level
 	end
-	lab.back:PivotTo(lab.origin * CFrame.new(0, 0, Lab.depth(level) - END_LENGTH))
 	UpgradeButton.show(lab.upgrade, "UPGRADE\nLABOR", Balance.labCost(level), true)
 end
 
@@ -340,6 +313,8 @@ function Lab.build(
 
 	buildTerrace(folder, origin, side, height, color)
 	local sign = buildShell(folder, origin, color)
+	buildHall(folder, origin, color)
+	buildBack(folder, origin * CFrame.new(0, 0, DEPTH - END_LENGTH), color)
 	Decor.hall(folder, origin, MACHINE, color)
 	sign.Text = `Labor {index}\nfrei`
 
@@ -445,7 +420,6 @@ function Lab.build(
 	local lab: Lab = {
 		index = index,
 		origin = origin,
-		height = height,
 		color = color,
 		folder = folder,
 		spawn = spawn,
@@ -472,8 +446,6 @@ function Lab.build(
 			machine.upgrade.prompt,
 			table.unpack(returnPrompts),
 		},
-		hall = buildHall(folder, origin, 1, height, color),
-		back = buildBack(folder, origin, height, color),
 		pen = buildPen(folder, origin, 1, color),
 		penLevel = 1,
 		jars = jars,

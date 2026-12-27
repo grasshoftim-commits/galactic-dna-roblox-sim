@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ElectroMap = require(ReplicatedStorage.Shared.Util.ElectroMap)
 local Kit = require(script.Parent.Kit)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
+local TeslaCoil = require(script.Parent.TeslaCoil)
 
 local ElectroPlanet = {}
 
@@ -27,6 +28,7 @@ local PLATE = Enum.Material.DiamondPlate
 local NEON = Enum.Material.Neon
 
 local part, neon, disc = Kit.part, Kit.neon, Kit.disc
+local sparks = TeslaCoil.sparks
 
 local function ghost(p: BasePart): BasePart
 	p.CanCollide = false
@@ -37,81 +39,6 @@ end
 
 local function up(foot: Vector3, y: number): Vector3
 	return foot + Vector3.new(0, y, 0)
-end
-
-local function sparks(parent: Instance, rate: number, size: number, speed: number)
-	Kit.emitter(parent, {
-		Name = "Sparks",
-		Texture = Kit.SPARKLE,
-		Rate = rate,
-		Lifetime = NumberRange.new(0.4, 1),
-		Speed = NumberRange.new(speed * 0.4, speed),
-		SpreadAngle = Vector2.new(180, 180),
-		Acceleration = Vector3.new(0, -8, 0),
-		LightEmission = 1,
-		LightInfluence = 0,
-		Size = NumberSequence.new(size, 0),
-		Color = ColorSequence.new(Color3.fromRGB(225, 245, 255), ARC),
-	})
-end
-
--- Flat ring of balls: the toroid on top of a Tesla coil.
-local function toroid(parent: Instance, centre: Vector3, radius: number, thick: number)
-	local count = 14
-	for i = 1, count do
-		local at = CFrame.new(centre)
-			* CFrame.Angles(0, i / count * math.pi * 2, 0)
-			* CFrame.new(0, 0, -radius)
-		local size = Vector3.new(2 * math.pi * radius / count * 1.35, thick, thick)
-		local bead = Kit.ellipsoid(parent, size, at, PORCELAIN, STEEL)
-		bead.Reflectance = 0.25
-		bead.CastShadow = false
-	end
-	disc(parent, radius * 0.9, thick * 0.35, centre, IRON, STEEL)
-end
-
--- Tesla coil: stepped base, copper winding, toroid and a glowing tip.
-local function buildCoil(root: Instance, coil: ElectroMap.Coil, index: number)
-	local foot = ElectroMap.ORIGIN + coil.at
-	local radius, height = coil.radius, coil.height
-	local glow = if index % 3 == 0 then VIOLET else ARC
-	disc(root, radius, 1.6, up(foot, 0.8), IRON, PLATE)
-	ghost(disc(root, radius + 0.06, 0.3, up(foot, 1.2), glow, NEON))
-	disc(root, radius * 0.72, 1.6, up(foot, 2.4), Kit.DARK, STEEL)
-	-- Short copper coil around the foot of the long one.
-	for i = 0, 3 do
-		Kit.ring(root, up(foot, 4 + i * 0.9), radius * 0.62, 16, 0.4, 0.4, COPPER, STEEL)
-	end
-	local column = height - 6
-	disc(root, radius * 0.26, column, up(foot, 3 + column / 2), Kit.DARK, STEEL)
-	local turns = math.floor(column / 2.2)
-	for i = 1, turns do
-		local at = up(foot, 3.4 + i * (column - 1) / turns)
-		ghost(
-			disc(
-				root,
-				radius * 0.31,
-				1.1,
-				at,
-				if i % 4 == 0 then glow else COPPER,
-				if i % 4 == 0 then NEON else STEEL
-			)
-		)
-	end
-	local top = up(foot, height - 2)
-	toroid(root, top, radius * 0.62, radius * 0.34)
-	local tip =
-		Kit.ellipsoid(root, Vector3.one * radius * 0.42, CFrame.new(up(foot, height)), glow, NEON)
-	sparks(tip, 6, 0.8, 9)
-	Kit.light(tip, glow, 46, 1.8)
-	for i = 0, 3 do
-		-- Porcelain insulators around the foot.
-		local side = CFrame.new(foot) * CFrame.Angles(0, math.rad(45 + i * 90), 0)
-		local stand = (side * CFrame.new(0, 0, -radius * 0.86)).Position
-		for ring = 0, 2 do
-			disc(root, 0.7 - ring * 0.1, 0.5, up(stand, 2 + ring * 0.7), PORCELAIN)
-		end
-	end
 end
 
 -- The great tower: a lattice mast on eight legs that carries a huge dome.
@@ -383,7 +310,8 @@ function ElectroPlanet.build(parent: Instance)
 	buildCircuits(root, rng)
 	buildTower(root)
 	for index, coil in ElectroMap.COILS do
-		buildCoil(root, coil, index)
+		local glow = if index % 3 == 0 then VIOLET else ARC
+		TeslaCoil.build(root, origin + coil.at, coil.radius, coil.height, glow)
 	end
 	for index, hill in ElectroMap.HILLS do
 		buildHill(root, hill, index)

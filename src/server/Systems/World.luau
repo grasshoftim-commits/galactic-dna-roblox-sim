@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Build = script.Parent.Parent.Build
 local Board = require(Build.Board)
 local Hub = require(Build.Hub)
+local Island = require(Build.Island)
 local Lab = require(Build.Lab)
 local Planet = require(Build.Planet)
 local ElectroPlanet = require(Build.ElectroPlanet)
@@ -26,7 +27,6 @@ local ROWS = {
 	{ z = 84, height = 0 },
 }
 local PLAZA_CENTRE = Vector3.new(0, 0, -28)
-local BOARD = CFrame.new(0, 0, 138) -- other end of the avenue, looks at the gun trader
 
 local BLACK_SKY = "rbxasset://textures/blackBkg_square.png"
 local LAB_COLORS = {
@@ -105,9 +105,10 @@ function World.init()
 	sky.CelestialBodiesShown = false
 	sky.Parent = Lighting
 
+	Island.build(root)
 	Hub.build(root)
 	World.shop = Plaza.build(root, PLAZA_CENTRE)
-	World.board = Board.build(root, BOARD, Config.LEADERBOARD_SIZE)
+	World.board = Board.build(root, Hub.STAGE, Config.LEADERBOARD_SIZE)
 	for index = 1, Config.LAB_COUNT do
 		table.insert(World.labs, buildLab(root, index))
 	end

@@ -76,7 +76,7 @@ local function nextStep(snapshot: Snapshot): string
 	if samples >= 2 then
 		if #snapshot.creatures >= Balance.penCapacity(snapshot.labLevel) then
 			return if Balance.labCost(snapshot.labLevel)
-				then "Dein Gehege ist voll. Vergrößere dein Labor am Schild vor dem Eingang."
+				then "Dein Gehege ist voll. Verbessere dein Labor am Schild vor dem Eingang."
 				else "Dein Gehege ist voll. Lass unter Kreaturen eine frei."
 		end
 		return "Öffne das Mutationsmenü und kombiniere zwei DNA-Proben."

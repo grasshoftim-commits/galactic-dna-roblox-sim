@@ -91,7 +91,7 @@ local function expand(player: Player, lab: World.Lab)
 	end
 	local cost = Balance.labCost(profile.labLevel)
 	if not cost then
-		PlayerState.notify(player, "Dein Labor ist schon so groß wie möglich.", "Info")
+		PlayerState.notify(player, "Dein Labor hat schon die höchste Stufe.", "Info")
 		return
 	end
 	if profile.money < cost then
@@ -106,7 +106,7 @@ local function expand(player: Player, lab: World.Lab)
 	local capacity = Balance.penCapacity(profile.labLevel)
 	PlayerState.notify(
 		player,
-		`Dein Gehege ist gewachsen! Jetzt passen {capacity} Mutanten hinein.`,
+		`Dein Gehege ist jetzt stärker! {capacity} Mutanten passen hinein.`,
 		"Good"
 	)
 end
