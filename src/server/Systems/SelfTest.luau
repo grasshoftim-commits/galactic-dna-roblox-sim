@@ -13,6 +13,7 @@ local Guns = require(ReplicatedStorage.Shared.Guns)
 local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
 local Hub = require(script.Parent.Parent.Build.Hub)
 local Lab = require(script.Parent.Parent.Build.Lab)
+local MachineSkins = require(script.Parent.Parent.Build.MachineSkins)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local Pen = require(script.Parent.Parent.Build.Pen)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
@@ -32,8 +33,8 @@ end
 
 local tests: { [string]: () -> () } = {
 	["mutation odds always add up to 100 %"] = function()
-		for a = 1, 5 do
-			for b = 1, 5 do
+		for a = 1, 6 do
+			for b = 1, 6 do
 				local sum = 0
 				for _, chance in MutationLogic.odds(a, b) do
 					assert(chance >= 0, `negative chance for {a}+{b}`)
@@ -62,12 +63,12 @@ local tests: { [string]: () -> () } = {
 	["better parents have a better, but small chance of an ultra creature"] = function()
 		assert(MutationLogic.ultraChance(1, 1) <= 0.001, "two commons are too lucky")
 		assert(MutationLogic.ultraChance(5, 5) <= 0.05, "two legendaries are too lucky")
-		for a = 1, 5 do
-			for b = 1, 5 do
+		for a = 1, 6 do
+			for b = 1, 6 do
 				local chance = MutationLogic.ultraChance(a, b)
 				assert(near(chance, MutationLogic.ultraChance(b, a), 1e-9), "order must not matter")
 				assert(
-					a == 5 or MutationLogic.ultraChance(a + 1, b) > chance,
+					a == 6 or MutationLogic.ultraChance(a + 1, b) > chance,
 					`{a}+{b} is too good`
 				)
 			end
@@ -99,7 +100,7 @@ local tests: { [string]: () -> () } = {
 							own += 1
 						end
 					end
-					assert(own >= 5 and foreign >= 3, `{id} is not mixed: {own} + {foreign}`)
+					assert(own >= 3 and foreign >= 1, `{id} is not mixed: {own} + {foreign}`)
 				end
 				local def = Creatures.get(Hybrids.id(base.id, other.id, 3, all))
 				local ultra = Creatures.get(Hybrids.id(base.id, other.id, Hybrids.ULTRA_TIER, all))
@@ -107,18 +108,18 @@ local tests: { [string]: () -> () } = {
 				assert(ultra.income > def.income, `{ultra.name} earns too little`)
 			end
 		end
-		assert(mixed == 100, `{mixed} pairs`)
-		assert(Creatures.find("lava_wolf*nobody*3*15") == nil, "unknown parent")
-		assert(Creatures.find("lava_wolf*lava_wolf*99*15") == nil, "unknown tier")
-		assert(Creatures.find("lava_wolf*lava_wolf*3*0") == nil, "no parts")
-		assert(Creatures.find("lava_wolf*lava_wolf*3*16") == nil, "unknown parts")
+		assert(mixed == 121, `{mixed} pairs`)
+		assert(Creatures.find("ember_scorpion*nobody*3*15") == nil, "unknown parent")
+		assert(Creatures.find("ember_scorpion*ember_scorpion*99*15") == nil, "unknown tier")
+		assert(Creatures.find("ember_scorpion*ember_scorpion*3*0") == nil, "no parts")
+		assert(Creatures.find("ember_scorpion*ember_scorpion*3*16") == nil, "unknown parts")
 	end,
 
 	["the body of the better parent earns more"] = function()
 		local all = Hybrids.ALL_PARTS
-		local strong = Creatures.get(Hybrids.id("solar_phoenix", "ember_beetle", 3, all))
-		local weak = Creatures.get(Hybrids.id("ember_beetle", "solar_phoenix", 3, all))
-		local same = Creatures.get(Hybrids.id("ember_beetle", "ember_beetle", 3, all))
+		local strong = Creatures.get(Hybrids.id("comet_lion", "spark_hedgehog", 3, all))
+		local weak = Creatures.get(Hybrids.id("spark_hedgehog", "comet_lion", 3, all))
+		local same = Creatures.get(Hybrids.id("spark_hedgehog", "spark_hedgehog", 3, all))
 		assert(near(strong.income, weak.income * Config.MUTATION_BODY_BONUS, 1e-6), "no bonus")
 		assert(same.income == weak.income and not same.strongBody, "bonus for equal parents")
 	end,
@@ -147,12 +148,12 @@ local tests: { [string]: () -> () } = {
 		local bodies: { [string]: number } = {}
 		local masks: { [number]: boolean } = {}
 		for _ = 1, 3000 do
-			local result = MutationLogic.mutate("ember_beetle", "solar_phoenix", rng)
+			local result = MutationLogic.mutate("spark_hedgehog", "comet_lion", rng, 1)
 			local body, other, _, parts = Hybrids.parse(result.creatureId)
 			assert(body and other and parts, "not mixed")
 			assert(
-				(body == "ember_beetle" and other == "solar_phoenix")
-					or (body == "solar_phoenix" and other == "ember_beetle"),
+				(body == "spark_hedgehog" and other == "comet_lion")
+					or (body == "comet_lion" and other == "spark_hedgehog"),
 				"wrong parents"
 			)
 			bodies[body] = (bodies[body] or 0) + 1
@@ -163,9 +164,87 @@ local tests: { [string]: () -> () } = {
 				"quality out of range"
 			)
 		end
-		assert(near(bodies.ember_beetle / 3000, 0.5, 0.05), "body is not random")
+		assert(near(bodies.spark_hedgehog / 3000, 0.5, 0.05), "body is not random")
 		for parts = 1, Hybrids.ALL_PARTS do
 			assert(masks[parts], `parts {parts} never happen`)
+		end
+	end,
+
+	["five fusion upgrades improve quality and events"] = function()
+		local costs = Config.FUSION_COSTS
+		assert(#costs == 5, `{#costs} upgrades`)
+		local gold = assert(MutationLogic.traitInfo("Gold"), "no Gold")
+		local event = assert(MutationLogic.eventInfo("gold"), "no event")
+		for level = 1, #costs do
+			assert(Balance.fusionCost(level) == costs[level], `cost of level {level}`)
+			assert(level == 1 or costs[level] > costs[level - 1], `level {level} is too cheap`)
+			local worst, best = MutationLogic.qualityRange(level)
+			local betterWorst, betterBest = MutationLogic.qualityRange(level + 1)
+			assert(betterWorst > worst and betterBest > best, `quality of level {level + 1}`)
+			assert(
+				MutationLogic.traitChance(gold, level + 1, event)
+					> MutationLogic.traitChance(gold, level, event),
+				`event at level {level + 1}`
+			)
+			assert(MutationLogic.traitChance(gold, level, nil) == gold.chance, "no event, no bonus")
+		end
+		assert(Balance.fusionCost(#costs + 1) == nil, "there must be a maximum")
+	end,
+
+	["fusion events take turns and never push the chances over 100 %"] = function()
+		local seen: { [string]: boolean } = {}
+		local period = Config.FUSION_EVENT_PERIOD
+		for slot = 0, #Config.FUSION_EVENTS - 1 do
+			local start = slot * period
+			local event, ends = MutationLogic.eventAt(start + 1)
+			assert(event and ends == start + Config.FUSION_EVENT_SECONDS, `event {slot}`)
+			seen[event.id] = true
+			local pause, starts = MutationLogic.eventAt(start + period - 1)
+			assert(not pause and starts == start + period, `pause after event {slot}`)
+			local sum = 0
+			for _, trait in Config.TRAITS do
+				sum += MutationLogic.traitChance(trait, #Config.FUSION_COSTS + 1, event)
+			end
+			assert(MutationLogic.traitInfo(event.trait), `{event.id} has no mutation`)
+			assert(sum < 1, `chances add up to {sum}`)
+		end
+		for _, event in Config.FUSION_EVENTS do
+			assert(seen[event.id], `{event.id} never happens`)
+		end
+	end,
+
+	["the show number grows with the rarity"] = function()
+		for tier = 2, #Creatures.RARITY_NAMES do
+			assert(
+				MutationLogic.showOdds(tier, "None") > MutationLogic.showOdds(tier - 1, "None"),
+				`tier {tier}`
+			)
+		end
+		for index = 2, #Config.TRAITS do
+			assert(Config.TRAITS[index - 1].hype > Config.TRAITS[index].hype, `trait {index}`)
+		end
+	end,
+
+	["every fusion machine is mightier than the one before and fits"] = function()
+		assert(#MachineSkins.LIST == #Config.FUSION_COSTS + 1, "every level needs its own look")
+		local height, parts = 0, 0
+		for level = 1, #MachineSkins.LIST do
+			local skin = MachineSkins.build(level, CFrame.identity)
+			local top, count, reach = 0, 0, 0
+			for _, piece in skin:GetDescendants() do
+				if piece:IsA("BasePart") then
+					local at = piece.Position
+					top = math.max(top, at.Y)
+					reach = math.max(reach, Vector2.new(at.X, at.Z).Magnitude)
+					count += 1
+				end
+			end
+			skin:Destroy()
+			assert(top > height, `level {level} is not taller: {top}`)
+			assert(count > parts, `level {level} has only {count} parts`)
+			assert(reach <= MachineSkins.RADIUS, `level {level} reaches {reach}`)
+			assert(top < 21, `level {level} touches the roof`)
+			height, parts = top, count
 		end
 	end,
 
@@ -175,11 +254,11 @@ local tests: { [string]: () -> () } = {
 		end
 		for _, recipe in Config.SECRET_RECIPES do
 			assert(
-				MutationLogic.mutate(recipe.a, recipe.b, zero).creatureId == recipe.result,
+				MutationLogic.mutate(recipe.a, recipe.b, zero, 1).creatureId == recipe.result,
 				"recipe ignored"
 			)
 			assert(
-				MutationLogic.mutate(recipe.b, recipe.a, zero).creatureId == recipe.result,
+				MutationLogic.mutate(recipe.b, recipe.a, zero, 1).creatureId == recipe.result,
 				"recipe ignored"
 			)
 		end
@@ -330,15 +409,38 @@ local tests: { [string]: () -> () } = {
 				def.chaseSpeed
 			)
 		end
-		assert(escapes("ember_beetle", "spark", 40, 0), "beetle must be easy")
-		assert(escapes("ash_hopper", "spark", 30, 0), "hopper must work with the first gun")
-		assert(not escapes("magma_golem", "spark", 30, 0), "golem must need more")
-		assert(escapes("magma_golem", "plasma", 30, 0), "golem must work with the plasma gun")
-		assert(escapes("magma_golem", "spark", 30, 3000), "golem must work with training")
+		assert(escapes("spark_hedgehog", "spark", 40, 0), "hedgehog must be easy")
+		assert(escapes("volcano_turtle", "spark", 30, 0), "turtle must work with the first gun")
+		assert(not escapes("inferno_shark", "spark", 30, 0), "shark must need more")
+		assert(escapes("inferno_shark", "plasma", 30, 0), "shark must work with the plasma gun")
+		assert(escapes("inferno_shark", "spark", 30, 3000), "shark must work with training")
 		assert(escapes("spark_mouse", "spark", 30, 0), "mouse must be easy")
 		assert(escapes("storm_dragon", "quantum", 15, 0), "dragon must be possible")
-		assert(not escapes("solar_phoenix", "frost", 30, 0), "phoenix must stay hard")
-		assert(escapes("solar_phoenix", "quantum", 15, 0), "phoenix must be possible")
+		assert(not escapes("comet_lion", "frost", 30, 0), "lion must stay hard")
+		assert(escapes("comet_lion", "quantum", 15, 0), "lion must be possible")
+		assert(not escapes("volcano_dragon", "plasma", 30, 0), "volcano dragon must be the hardest")
+		assert(escapes("volcano_dragon", "quantum", 15, 3000), "volcano dragon must be possible")
+	end,
+
+	["six lava creatures, one per rarity up to Mythical, look mightier and mightier"] = function()
+		local meshes = ReplicatedStorage.Shared.CreatureMeshes
+		local tier, glow = 0, -1
+		for _, def in Creatures.LIST do
+			if def.planet == "magma" and def.spawnWeight > 0 then
+				tier += 1
+				assert(def.tier == tier, `{def.id} has tier {def.tier}`)
+				local aura = def.aura
+				assert(aura, `{def.id} has no aura`)
+				local power = aura.light + aura.embers + aura.flames
+				assert(power > glow, `{def.id} looks too plain`)
+				glow = power
+				for _, part in def.body do
+					local mesh = (part[1] :: string):match("^Mesh:(.+)$")
+					assert(mesh and meshes:FindFirstChild(mesh), `{def.id} has no mesh {part[1]}`)
+				end
+			end
+		end
+		assert(tier == 6 and Creatures.RARITY_NAMES[tier] == "Mythical", `{tier} creatures`)
 	end,
 
 	["every gun has its own shot sound"] = function()

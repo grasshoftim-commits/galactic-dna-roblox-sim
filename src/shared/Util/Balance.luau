@@ -45,6 +45,11 @@ function Balance.rocketCost(rocketLevel: number): number?
 	return Config.ROCKET_COSTS[rocketLevel]
 end
 
+-- Price of the next level of the fusion machine, or nil at the maximum.
+function Balance.fusionCost(fusionLevel: number): number?
+	return Config.FUSION_COSTS[fusionLevel]
+end
+
 -- Price of the next lab level, or nil at the maximum.
 function Balance.labCost(labLevel: number): number?
 	return Config.LAB_COSTS[labLevel]

@@ -246,6 +246,13 @@ function Ui.money(amount: number): string
 	return comma(Balance.formatMoney(amount))
 end
 
+-- Whole number with German separators: 1.000.000
+function Ui.dots(number: number): string
+	local text = string.format("%d", number)
+	local result = text:reverse():gsub("(%d%d%d)", "%1."):reverse():gsub("^%.", "")
+	return result
+end
+
 -- Like money, but keeps one decimal for small amounts (a beetle earns 1.6 per second).
 function Ui.income(amount: number): string
 	if amount >= 1000 or amount % 1 < 0.05 then

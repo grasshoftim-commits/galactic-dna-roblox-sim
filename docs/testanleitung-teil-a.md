@@ -6,7 +6,7 @@ Dauer: etwa 20 Minuten.
 
 1. `rojo build --output game.rbxl` ausführen und `game.rbxl` in Roblox Studio öffnen.
 2. Auf **Play** (F5) klicken.
-3. Im Fenster **Output** muss `[SelfTest] 26 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
+3. Im Fenster **Output** muss `[SelfTest] 31 passed, 0 failed` stehen. Rote Meldungen bitte kopieren.
 
 ## Durchspielen
 
@@ -18,7 +18,7 @@ Dauer: etwa 20 Minuten.
 | 4 | Zur Rakete zurücklaufen | Meldung „DNA ist gesichert!“ |
 | 5 | Noch einmal stehlen, aber stehen bleiben | Die Kreatur wacht auf, erwischt dich, du bist ohne diese DNA im Labor |
 | 6 | Zwei Proben sammeln, an der Rakete **E** drücken | Rückflug ins Labor (die Rakete muss im Bild sein) |
-| 7 | **Mutation** öffnen, zwei Proben wählen, **MUTIEREN** | Vorher stehen dort alle Chancen, auch für Shiny, Gold und Rainbow. Nach 4 Sekunden erscheint ein Bild deines Mutanten-Pets, und es steht im Gehege. Der Zufall wählt, welches Tier den Körper gibt und ob Kopf, Rücken, Seiten oder Schwanz vom anderen kommen |
+| 7 | **Mutation** öffnen, zwei Proben wählen, **MUTIEREN** | Vorher stehen dort alle Chancen, auch für Shiny, Gold und Rainbow. Nach 4 Sekunden kommt die Fusions-Show, danach ein Bild deines Mutanten-Pets, und es steht im Gehege. Der Zufall wählt, welches Tier den Körper gibt und ob Kopf, Rücken, Seiten oder Schwanz vom anderen kommen |
 | 8 | Kurz warten | Aus dem Gehege fließt Energie durch das Rohr in den Tank, das Schild zeigt die Energie pro Sekunde, und das Geld steigt genauso schnell |
 | 9 | Oben in der Mitte auf **Zum Waffenhändler** tippen, dort **E** drücken, ein Gewehr kaufen | Du stehst vor Zorp, das neue Gewehr ist ausgerüstet und betäubt länger |
 | 10 | **Kreaturen** öffnen, zweimal **Freilassen** | Die Tiere verschwinden aus dem Gehege, und das Schild zählt herunter |
@@ -33,25 +33,30 @@ Dauer: etwa 20 Minuten.
 | 19 | Im Labor umschauen | Ein Mutanten-Reaktor: Stahlwände mit Fensterband, Dach mit Glas in der Mitte, die Maschine steht zwischen Warnstreifen. Dicke Rohre führen grüne Flüssigkeit aus zwei großen Tanks in ihren Deckel. Dazu Dampf, Funken und hinten ein rundes Reaktorfenster. Die Leuchtlinien haben die Farbe deines Labors |
 | 20 | Auf Boden, Schatten und Planeten achten | Der Boden besteht aus einzelnen Platten mit Riffelblech, Stein und leuchtenden Gittern. Figuren und Maschinen werfen Schatten, die Planeten haben Landmassen, und am Himmel leuchtet Nebel |
 | 21 | Beim Waffenhändler die sechs Gewehre in den Glasvitrinen ansehen | Jedes sieht ganz anders aus: Funkenblaster mit Messingringen, Voltpistole mit Blitz, Frostgewehr mit Eiskristallen, Plasmawerfer mit Tank, Photonenkanone mit Lichtstrahl, Quantenbrecher mit schwarzem Loch |
-| 22 | Auf dem Planeten von der Rakete bis ganz nach hinten zum Vulkan laufen | Überall leben Tiere. Vorne sind es Glutkäfer, danach Aschehopser und Lavawölfe, weit hinten Magmagolems und selten ein Sonnenphönix |
+| 22 | Auf dem Planeten von der Rakete bis ganz nach hinten zum Vulkan laufen | Überall leben Tiere. Vorne sind es Funkenigel, danach Vulkanschildkröten und Glutskorpione, weit hinten Infernohaie, selten ein Kometenlöwe und ganz selten der Vulkandrache (**Mythical**) |
 | 23 | Auf die Musik achten, zum Planeten fliegen, dann links auf **♪ Musik an** tippen | Im Labor läuft ruhige Labormusik, auf dem Planeten eine düsterere. Der Knopf schaltet die Musik aus und wieder ein, die Schüsse bleiben hörbar |
 | 24 | Mit jedem der sechs Gewehre schießen | Jedes klingt anders: Knall, Stromschlag, Eis, wabernder Plasmaschuss, tiefe Kanone, metallischer Weltraumton. Schüsse in der Ferne sind leiser |
-| 25 | Im Mutationsmenü verschiedene Paare wählen und auf die Zeile **Ultra** achten, dann **TEST** und **Ultra-Pet** drücken | Zwei Glutkäfer haben 0,1 % Chance, zwei Sonnenphönixe 5 %. Ein Ultra-Pet trägt eine goldene Krone, leuchtet in Regenbogenfarben, hat einen Lichtring und bringt viel mehr Geld |
+| 25 | Im Mutationsmenü verschiedene Paare wählen und auf die Zeile **Ultra** achten, dann **TEST** und **Ultra-Pet** drücken | Zwei Funkenigel haben 0,1 % Chance, zwei Kometenlöwen 5 %, zwei Vulkandrachen 8 %. Ein Ultra-Pet trägt eine goldene Krone, leuchtet in Regenbogenfarben, hat einen Lichtring und bringt viel mehr Geld |
 | 26 | Vom Waffenhändler die Allee bis ans andere Ende laufen, dann **TEST** und **Ultra-Pet** drücken | Dort steht die Bestenliste mit goldenem Pokal. Dein höchster Verdienst pro Sekunde erscheint nach etwa einer Sekunde und bleibt stehen, auch wenn du Kreaturen freilässt |
-| 27 | Dasselbe Paar mehrmals mutieren, zum Beispiel Glutkäfer und Sonnenphönix | Die Pets sehen verschieden aus. Kommt der Körper vom besseren Tier, zeigt das Bild **Körper vom besseren Tier (x1,5)**, und das Pet bringt anderthalbmal so viel Geld |
+| 27 | Dasselbe Paar mehrmals mutieren, zum Beispiel Funkenigel und Kometenlöwe | Die Pets sehen verschieden aus. Kommt der Körper vom besseren Tier, zeigt das Bild **Körper vom besseren Tier (x1,5)**, und das Pet bringt anderthalbmal so viel Geld |
 | 28 | Dreimal **TEST** und **Gold & Co.** drücken | Nacheinander kommen ein Rainbow-, ein Gold- und ein Shiny-Pet (Geld x6, x3 und x1,8). Rainbow wechselt ständig die Farben |
-| 29 | Die Tiere auf dem Planeten und im Gehege aus der Nähe ansehen | Sie haben glänzende Augen, Krallen, Zähne, Fell, Federn oder Gesteinsplatten, Wolf und Phönix brennen am Schwanz |
+| 29 | Die Tiere auf dem Planeten und im Gehege aus der Nähe ansehen | Je seltener, desto krasser: Der Igel hat glühende Stacheln, auf der Schildkröte raucht ein Vulkan, dem Skorpion tropft Lava vom Stachel, um den Hai fliegen Felsen, der Löwe hat Krone, Feuermähne und Kometen, der Drache Vulkane auf dem Rücken und Plasma im Maul. Auren und Funken sind nur Deko |
 | 30 | Vor der Rakete auf den grünen Knopf am Schild **UPGRADE RAKETE** stellen, **E** eine Sekunde halten (5.000 $) | Die Rakete bekommt Plasmaringe und Spulen. **E** an der Rakete öffnet jetzt die Auswahl **Wohin fliegst du?** |
 | 31 | **Elektro-Planet** wählen | Nach dem Start fliegst du durchs All, an Asteroiden und einem Vulkanplaneten vorbei. Der größte Vulkan bricht neben dir aus, die Rakete rollt weg, dann tauchst du in den Gewitterplaneten ein. Der Flug dauert etwa 15 Sekunden |
 | 32 | Auf dem Elektro-Planeten umschauen | Teslaspulen mit Lichtbögen, ein riesiger Turm in der Mitte, Leiterbahnen im Boden, Strommasten und Gewitterwolken |
 | 33 | In einem gelben Kreis stehen bleiben, beim nächsten weglaufen | Zwei Sekunden nach der Markierung schlägt der Blitz ein. Wer noch im Kreis steht, verliert 25 % Leben. Im grünen Ring um die Raketen schlägt nie ein Blitz ein |
 | 34 | Tiere suchen und eine Probe mitnehmen | Vorne leben Funkenmäuse und Zitteraale, weiter hinten Donnerwidder, Teslakolosse und selten ein Gewitterdrache. Sie lassen sich mit den Tieren vom Magma-Planeten mutieren |
+| 35 | Sechsmal **TEST** und **Fusions-Show** drücken, dazwischen die Show ansehen | In der Mitte steht eine Zahl wie **1 in 40**. Je seltener, desto mehr passiert: erst nur die Zahl, dann schwarzer Bildschirm mit der DNA beider Tiere, dann stoßen zwei Galaxien mit einem Knall zusammen, ganz selten kommt das Pet aus einem schwarzen Loch. Farben und Effekte passen zu beiden Tieren. Tippen überspringt die Show |
+| 36 | Neben der Fusionsmaschine auf den grünen Knopf am Schild **UPGRADE FUSION** stellen, **E** eine Sekunde halten (2.500 $, dann 10.000, 40.000, 150.000 und 500.000 $) | Die Maschine sieht jedes Mal neu und mächtiger aus: DNA-MIXER, PLASMA-OFEN, KRYO-KRISTALL, ANTIMATERIE, GALAXIEN-SCHMIEDE, SINGULARITÄT. Die Qualität steigt von 80 bis 150 % auf bis zu 130 bis 200 % |
+| 37 | Auf die Zeile **EVENT** oben in der Mitte achten (alle 4 Minuten, 90 Sekunden lang) oder **TEST** und **Event** drücken, dann **Mutation** öffnen | Gold, Shiny, Kosmisch oder Rainbow ist jetzt wahrscheinlicher. Das Menü zeigt die erhöhte Chance. Jedes Upgrade der Maschine macht Events stärker |
 
 Die Bestenliste zählt erst weltweit und mit Spielern, die offline sind, wenn der Place in Roblox
 veröffentlicht ist. In einer lokalen Datei zeigt sie nur die Spieler dieser Runde. Werte aus Studio
 landen nie auf der echten Liste.
 
-Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA, Tempo, ein Ultra-Pet oder ein Pet in Gold, Rainbow oder Shiny oder leert das Gehege.
+Die Zahl **1 in …** in der Show ist absichtlich übertrieben. Die echten Chancen stehen im Mutationsmenü.
+
+Abkürzung: Der Knopf **TEST** (nur in Studio) gibt Geld, DNA, Tempo, ein Ultra-Pet oder ein Pet in Gold, Rainbow oder Shiny oder leert das Gehege. **Fusions-Show** zeigt nacheinander alle Seltenheiten, **Event** startet das nächste Event, **Maschine +1** baut die Fusionsmaschine gratis aus.
 
 ## Zu zweit testen
 

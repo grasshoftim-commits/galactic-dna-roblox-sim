@@ -25,6 +25,7 @@ type Graft = {
 	onBack: { BodyPart }, -- seen from `back`
 	onSide: { BodyPart }, -- left one, seen from `side`
 	asTail: { BodyPart }, -- seen from `tail`
+	face: { BodyPart }?, -- head to give away, if isHead finds none
 }
 
 local V = Vector3.new
@@ -47,183 +48,184 @@ local function namedHead(part: BodyPart): boolean
 end
 
 local GRAFTS: { [string]: Graft } = {
-	ember_beetle = {
-		first = "Glut",
-		last = "käfer",
-		isHead = namedHead,
-		neck = V(0, 0.5, -3.3),
-		headSize = 2.9,
-		back = CFrame.new(0, 1.7, 0.7),
-		side = V(-1.9, 1.3, 0.2),
-		tail = V(0, 0.2, 3.1),
-		scale = 1,
-		headAt = V(0, 0, -3.2),
-		headFrom = 2.5,
-		-- Shell with glowing dots.
-		onBack = Body.build({
-			{ "Block", V(0.25, 0.5, 4), V(0, 0.75, 0.2), "accent" },
-		}, {
-			{ "Sphere", V(2.4, 2, 4.4), V(-1, 0, 0.2), "main", 12 },
-			{ "Sphere", V(0.8, 0.45, 0.8), V(-1.15, 0.95, -0.7), "accent", 20 },
-			{ "Sphere", V(0.7, 0.45, 0.7), V(-1.3, 0.85, 0.6), "accent", 25 },
-			{ "Sphere", V(0.55, 0.4, 0.55), V(-0.95, 0.8, 1.6), "accent", 15 },
-		}),
-		-- Arm with pincers.
-		onSide = {
-			{ "Sphere", V(2.2, 0.8, 0.8), V(-0.9, 0, -0.3), "main", 14, "crawlA", ORIGIN },
-			{ "Sphere", V(1.4, 1.2, 2), V(-1.9, -0.3, -1.3), "dark", 0, "crawlA", ORIGIN },
-			{ "Sphere", V(0.7, 0.7, 0.7), V(-1.9, 0.2, -1), "accent", 0, "crawlA", ORIGIN },
-			{ "Sphere", V(0.45, 0.6, 1.5), V(-2.3, -0.3, -2.6), "accent", 0, "crawlA", ORIGIN },
-			{ "Sphere", V(0.4, 0.5, 1.2), V(-1.5, -0.3, -2.5), "accent", 0, "crawlA", ORIGIN },
-		},
-		-- Sting that bends upwards.
-		asTail = {
-			{ "Sphere", V(1.7, 1.5, 1.7), V(0, 0.2, 0.6), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.4, 1.3, 1.4), V(0, 0.9, 1.7), "dark", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.2, 1.2, 1.2), V(0, 1.9, 2.3), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.1, 1.3, 1.1), V(0, 2.9, 2.2), "accent", 0, "tail", ORIGIN },
-			{ "Wedge", V(0.4, 1, 1), V(0, 3.6, 1.6), "bone", 0, "tail", ORIGIN },
-		},
-	},
-	ash_hopper = {
-		first = "Asche",
-		last = "hopser",
-		isHead = function(part)
-			return part[6] == "ear" or part[6] == "head"
+	spark_hedgehog = {
+		first = "Stachel",
+		last = "igel",
+		-- A ball with a face: it is its own head, and a new one covers the face.
+		isHead = function()
+			return false
 		end,
-		neck = V(0, 1.4, -0.9),
+		face = {
+			{ "Mesh:hedgehog_body", V(4.073, 3.96, 3.585), V(0, 0.02, 0.09), "skin", 0, "head" },
+			{ "Mesh:hedgehog_face", V(1.346, 0.566, 0.394), V(0, 0, -1.68), "skin", 0, "head" },
+		},
+		neck = V(0, 0.5, -2),
 		headSize = 2.9,
-		back = CFrame.new(0, 0.5, 1.3) * CFrame.Angles(math.rad(40), 0, 0),
-		side = V(-1.7, 0.2, 0.4),
-		tail = V(0, -0.6, 1.9),
-		scale = 0.8,
-		headAt = V(0, 1, -0.7),
-		headFrom = 2.7,
-		-- Tufts of fur and a glowing pompom.
-		onBack = Body.build({
-			{ "Sphere", V(1.6, 1.2, 1.6), V(0, 0.2, -0.6), "main" },
-			{ "Sphere", V(1.3, 1, 1.3), V(0, 0.25, 0.7), "accent" },
-		}, {
-			{ "Sphere", V(1.2, 1, 1.4), V(-0.9, 0, 0.2), "main" },
-		}),
-		-- Second pair of long ears, flapping.
+		back = CFrame.new(0, 1.8, 0.5),
+		side = V(-1.6, 0.5, 0.2),
+		tail = V(0, -0.2, 2.2),
+		scale = 0.75,
+		headAt = ORIGIN,
+		headFrom = 3.9,
+		onBack = { { "Mesh:crest_quillball", V(3.8, 3.7, 4.2), V(0, 0.2, 0), "skin" } },
 		onSide = {
-			{ "Sphere", V(4, 0.7, 1.3), V(-1.8, 0.7, 0), "main", -24, "wingL", ORIGIN },
-			{ "Sphere", V(3, 0.4, 0.8), V(-1.9, 0.9, -0.35), "accent", -24, "wingL", ORIGIN },
-			{ "Sphere", V(1.2, 0.8, 1), V(-3.4, 1.4, 0), "dark", -24, "wingL", ORIGIN },
+			{ "Mesh:crest_quills", V(2.2, 3, 2.6), V(-0.5, 0.4, 0), "skin", 60 },
 		},
 		asTail = {
-			{ "Sphere", V(1.2, 1.2, 1.6), V(0, 0.1, 0.4), "dark", 0, "tail", ORIGIN },
-			{ "Sphere", V(2.6, 2.6, 2.6), V(0, 0.6, 1.7), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.7, 1.7, 1.7), V(0, 1.5, 2.3), "light", 0, "tail", ORIGIN },
-			{ "Sphere", V(1, 1, 1), V(-0.8, 1.2, 1.2), "accent", 0, "tail", ORIGIN },
-			{ "Sphere", V(1, 1, 1), V(0.8, 0.9, 2.5), "accent", 0, "tail", ORIGIN },
+			{
+				"Mesh:crest_quills",
+				V(2.2, 4, 2.2),
+				V(0, 0.4, 1.2),
+				"skin",
+				CFrame.Angles(math.rad(75), 0, 0),
+				"tail",
+				ORIGIN,
+			},
 		},
 	},
-	lava_wolf = {
-		first = "Lava",
-		last = "wolf",
+	volcano_turtle = {
+		first = "Panzer",
+		last = "kröte",
 		isHead = namedHead,
-		neck = V(0, 2, -3.7),
-		headSize = 2.9,
-		back = CFrame.new(0, 1.8, 0.2),
-		side = V(-1.3, 1.3, -0.5),
-		tail = V(0, 1, 3.5),
-		scale = 0.8,
-		headAt = V(0, 1.7, -3.8),
-		headFrom = 2.5,
-		-- Burning spikes and a flame tail.
-		onBack = {
-			{ "Wedge", V(0.6, 1.9, 1.4), V(0, 0.7, -1.7), "accent" },
-			{ "Wedge", V(0.6, 1.7, 1.4), V(0, 0.65, -0.3), "accent" },
-			{ "Wedge", V(0.5, 1.4, 1.3), V(0, 0.5, 1), "accent" },
-			{ "Wedge", V(0.45, 1, 1.1), V(0, 0.3, 2.1), "accent" },
-		},
-		-- Shaggy shoulders with flames.
+		neck = V(0, 1.3, -3.1),
+		headSize = 2.8,
+		back = CFrame.new(0, 3.9, 0.8),
+		side = V(-2.9, 1, 0.4),
+		tail = V(0, 0, 3.8),
+		scale = 1.05,
+		headAt = V(0, 1, -2.5),
+		headFrom = 3,
+		onBack = { { "Mesh:turtle_body", V(3.8, 3.4, 3.7), V(0, 0.5, 0), "skin" } },
 		onSide = {
-			{ "Sphere", V(1.3, 1.8, 2), V(-0.3, 0, 0), "dark", 24 },
-			{ "Sphere", V(1, 1.4, 1.5), V(-0.7, -0.4, 0.2), "main", 40 },
-			{ "Wedge", V(0.4, 1.9, 1.2), V(-0.9, 0.9, 0.1), "accent", 38 },
-			{ "Wedge", V(0.4, 1.4, 1), V(-1.2, 0.2, 0.3), "accent", 66 },
+			{ "Mesh:crest_volcano", V(2, 1.2, 2), V(-0.2, 0.3, 0), "skin", 50 },
 		},
 		asTail = {
-			{ "Sphere", V(1.2, 1.2, 2.6), V(0, 0.3, 1), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.3, 1.3, 1.4), V(0, 0.6, 2), "dark", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.1, 1.1, 2.6), V(0, 1, 3), "flame", 0, "tail", ORIGIN },
+			{ "Mesh:turtle_tail", V(1, 2, 2.4), V(0, 0, 0.9), "skin", 0, "tail", ORIGIN },
 		},
 	},
-	magma_golem = {
-		first = "Magma",
-		last = "golem",
-		isHead = namedHead,
-		neck = V(0, 4.9, -0.7),
-		headSize = 3.6,
-		back = CFrame.new(0, 3.4, 1.6) * CFrame.Angles(math.rad(35), 0, 0),
-		side = V(-1.9, 3.2, 1.6),
-		tail = V(0, -0.8, 1.6),
-		scale = 1.15,
-		headAt = V(0, 4.6, -0.6),
-		headFrom = 2.8,
-		-- Glowing crystals and boulders on the shoulders.
-		onBack = Body.build({
-			{ "Block", V(1.5, 1.1, 1.8), V(0, 0.2, 0.2), "main", 8 },
-			{ "Wedge", V(0.9, 2, 1.1), V(0, 1.2, 0.1), "accent" },
-		}, {
-			{ "Block", V(0.6, 1.5, 0.6), V(-0.8, 0.7, -0.7), "accent", 22 },
-			{ "Block", V(0.5, 1.2, 0.5), V(-0.8, 0.6, 1), "accent", 28 },
-		}),
+	ember_scorpion = {
+		first = "Glut",
+		last = "skorpion",
+		-- Its face is part of the body, so a new head sits on top of it.
+		isHead = function()
+			return false
+		end,
+		face = { { "Mesh:scorpion_front", V(3.284, 3.06, 4.758), ORIGIN, "skin", 0, "head" } },
+		neck = V(0, 2.5, -1.6),
+		headSize = 2.6,
+		back = CFrame.new(0, 2.3, 1),
+		side = V(-1.4, 1, 0.4),
+		tail = V(0, 1.6, 4.4),
+		scale = 0.9,
+		headAt = ORIGIN,
+		headFrom = 3.8,
+		onBack = { { "Mesh:crest_crystal", V(2.4, 3.2, 2.4), V(0, 1.1, 0), "skin" } },
 		onSide = {
-			{ "Block", V(1.7, 1.5, 1.9), V(-0.5, 0.2, 0), "main", 16 },
-			{ "Block", V(1.8, 0.3, 2), V(-0.5, 0, 0), "accent", 16 },
-			{ "Wedge", V(0.6, 1, 1), V(-0.7, 1.3, 0.1), "accent", 14 },
+			{
+				"Mesh:scorpion_claw_l",
+				V(3.1, 2.6, 3.6),
+				V(-1.5, -0.4, -1.6),
+				"skin",
+				0,
+				"clawL",
+				ORIGIN,
+			},
 		},
-		-- Chain of rocks with a club.
-		asTail = Body.build({
-			{ "Block", V(1.1, 1, 1.1), V(0, 0.1, 0.5), "main", 12, "tail", ORIGIN },
-			{ "Block", V(0.7, 0.7, 0.5), V(0, 0.2, 1.2), "accent", 0, "tail", ORIGIN },
-			{ "Block", V(1, 0.9, 1), V(0, 0.4, 1.8), "dark", -14, "tail", ORIGIN },
-			{ "Block", V(0.6, 0.6, 0.5), V(0, 0.5, 2.4), "accent", 0, "tail", ORIGIN },
-			{ "Block", V(1.7, 1.6, 1.6), V(0, 0.7, 3.3), "main", 45, "tail", ORIGIN },
-			{ "Wedge", V(0.5, 1, 0.8), V(0, 1.9, 3.3), "accent", 0, "tail", ORIGIN },
-		}, {
-			{ "Block", V(1, 0.5, 0.5), V(-1.2, 0.7, 3.3), "accent", 0, "tail", ORIGIN },
-		}),
+		asTail = {
+			{ "Mesh:scorpion_tail", V(1.7, 4.8, 5), V(0, 1.6, -0.6), "skin", 0, "sting", ORIGIN },
+		},
 	},
-	solar_phoenix = {
-		first = "Sonnen",
-		last = "phönix",
+	inferno_shark = {
+		first = "Inferno",
+		last = "hai",
 		isHead = namedHead,
-		neck = V(0, 2.6, -2.7),
-		headSize = 2.5,
-		back = CFrame.new(0, 1.5, 0.4),
-		side = V(-1, 1, 0.4),
-		tail = V(0, 0, 2.2),
-		scale = 0.7,
-		headAt = V(0, 2.5, -2.75),
-		headFrom = 2,
-		-- Fan of feathers on the back, wings and tail feathers.
-		onBack = Body.build({
-			{ "Sphere", V(0.9, 3.6, 0.35), V(0, 1.6, 0.2), "accent" },
-			{ "Sphere", V(0.5, 1.2, 0.4), V(0, 2.8, 0.15), "dark" },
-		}, {
-			{ "Sphere", V(0.9, 3.4, 0.35), V(-0.75, 1.45, 0.3), "main", 24 },
-			{ "Sphere", V(0.8, 3, 0.35), V(-1.35, 1.1, 0.4), "accent", 48 },
-		}),
+		neck = V(0, 0.2, -4),
+		headSize = 3.7,
+		back = CFrame.new(0, 1.6, 0.6),
+		side = V(-1.3, 0, 0.6),
+		tail = V(0, 0.2, 4),
+		scale = 0.95,
+		headAt = V(0, -0.3, -4.4),
+		headFrom = 3.8,
+		onBack = { { "Mesh:crest_crystal", V(1.4, 4, 3), V(0, 1.4, 0), "skin" } },
 		onSide = {
-			{ "Sphere", V(3.6, 0.9, 1.9), V(-1.4, 0.5, 0), "main", -20, "wingL", ORIGIN },
-			{ "Sphere", V(3.2, 0.7, 1.6), V(-3.7, 1.5, 0), "main", -28, "wingL", ORIGIN },
-			{ "Sphere", V(1.3, 0.25, 3.2), V(-1.4, 0.4, 1.7), "accent", -20, "wingL", ORIGIN },
-			{ "Sphere", V(1.2, 0.25, 3.4), V(-2.4, 0.8, 1.7), "main", -22, "wingL", ORIGIN },
-			{ "Sphere", V(1.2, 0.25, 3.3), V(-3.4, 1.25, 1.6), "accent", -25, "wingL", ORIGIN },
-			{ "Sphere", V(1.1, 0.25, 2.9), V(-4.4, 1.75, 1.4), "main", -28, "wingL", ORIGIN },
-			{ "Sphere", V(1, 0.25, 2.4), V(-5.2, 2.15, 1.1), "accent", -28, "wingL", ORIGIN },
+			{
+				"Mesh:shark_fin_l",
+				V(3.7, 2.4, 2.9),
+				V(-1.6, -0.9, 0.4),
+				"skin",
+				0,
+				"wingL",
+				ORIGIN,
+			},
 		},
-		asTail = Body.build({
-			{ "Sphere", V(0.8, 0.3, 4.6), V(0, 0.2, 2), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.1, 0.4, 1.4), V(0, 0.2, 4.2), "flame", 0, "tail", ORIGIN },
-		}, {
-			{ "Sphere", V(0.6, 0.25, 3.8), V(-0.7, 0.1, 1.7), "accent", 0, "tail", ORIGIN },
-		}),
+		asTail = {
+			{
+				"Mesh:shark_tail",
+				V(4.8, 2.2, 1),
+				V(0, 0.2, 1),
+				"skin",
+				CFrame.fromMatrix(ORIGIN, Vector3.yAxis, Vector3.zAxis, Vector3.xAxis),
+				"tail",
+				ORIGIN,
+			},
+		},
+	},
+	comet_lion = {
+		first = "Kometen",
+		last = "löwe",
+		isHead = namedHead,
+		neck = V(0, 2.4, -3.4),
+		headSize = 4,
+		back = CFrame.new(0, 1.3, 0.6),
+		side = V(-1.4, 1, 0),
+		tail = V(0, -0.4, 3.2),
+		scale = 0.95,
+		headAt = V(0, 2.55, -2.95),
+		headFrom = 4.6, -- with the mane
+		onBack = { { "Mesh:crest_flame", V(2.4, 3.4, 3.4), V(0, 0.8, 0), "skin" } },
+		onSide = {
+			{ "Mesh:lion_wing_l", V(3.3, 4.6, 1.7), V(-1.5, 1.9, 0), "skin", 0, "wingL", ORIGIN },
+		},
+		asTail = {
+			{
+				"Mesh:lion_tail",
+				V(3.643, 1.26, 2.2),
+				V(0, 0, 1.9),
+				"skin",
+				CFrame.Angles(0, math.rad(58.5), 0),
+				"tail",
+				ORIGIN,
+			},
+		},
+	},
+	volcano_dragon = {
+		first = "Vulkan",
+		last = "lindwurm",
+		isHead = namedHead,
+		neck = V(0, 9.4, -8.6),
+		headSize = 4.8,
+		back = CFrame.new(0, 4.6, 2),
+		side = V(-2.4, 3.4, 0),
+		tail = V(0, 0.8, 5.8),
+		scale = 1.7,
+		headAt = V(0, 9.9, -8.65),
+		headFrom = 5.6, -- with the horns
+		onBack = { { "Mesh:crest_volcano", V(3, 2.6, 3), V(0, 0.8, 0), "skin" } },
+		onSide = {
+			{ "Mesh:dragon_wing_l", V(4.5, 5.3, 5.5), V(-2, 1.6, 0.7), "skin", 0, "wingL", ORIGIN },
+		},
+		asTail = {
+			{
+				"Mesh:dragon_tail",
+				V(2.2, 2.2, 6.4),
+				V(0, 0, 2.8),
+				"skin",
+				CFrame.Angles(0, math.pi, 0),
+				"tail",
+				ORIGIN,
+			},
+		},
 	},
 	spark_mouse = {
 		first = "Funken",
@@ -547,7 +549,7 @@ function Hybrids.build(
 		return not (newHead and graft.isHead(part)) and not (takes(TAIL) and part[6] == "tail")
 	end)
 
-	local head = select(other.body, gift.isHead)
+	local head = gift.face or select(other.body, gift.isHead)
 	local scale = graft.headSize / gift.headFrom
 	local joint = graft.neck + V(0, -0.3, 0.45) * graft.headSize
 	if double then
@@ -592,6 +594,7 @@ function Hybrids.build(
 		accent = if double then TOXIC else other.accent,
 		material = other.material,
 		gloss = other.gloss,
+		tint = if double then TOXIC else nil,
 	}
 	def.ultra = ultra
 	def.strongBody = base.tier > other.tier

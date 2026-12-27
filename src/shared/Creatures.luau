@@ -1,18 +1,27 @@
 --!strict
 -- Every creature in the game: gameplay values plus colours; the shapes are in Bodies.
--- Tiers: 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary, 6 Mythic, 7 Secret, 8 Ultra.
+-- Tiers: 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary, 6 Mythical, 7 Secret, 8 Ultra.
 
 local Bodies = require(script.Parent.Bodies)
 local Config = require(script.Parent.Config)
 local Hybrids = require(script.Parent.Hybrids)
+local LavaBodies = require(script.Parent.LavaBodies)
 local Types = require(script.Parent.Types)
 
 type CreatureDef = Types.CreatureDef
 
 local Creatures = {}
 
-Creatures.RARITY_NAMES =
-	table.freeze({ "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Ultra" })
+Creatures.RARITY_NAMES = table.freeze({
+	"Common",
+	"Uncommon",
+	"Rare",
+	"Epic",
+	"Legendary",
+	"Mythical",
+	"Secret",
+	"Ultra",
+})
 
 Creatures.RARITY_COLORS = table.freeze({
 	Color3.fromRGB(200, 205, 215),
@@ -27,11 +36,11 @@ Creatures.RARITY_COLORS = table.freeze({
 
 local Material = Enum.Material
 
--- The shapes are in Bodies.
+-- The shapes are in Bodies and LavaBodies; auras are only for the looks.
 local LIST: { CreatureDef } = {
 	{
-		id = "ember_beetle",
-		name = "Glutkäfer",
+		id = "spark_hedgehog",
+		name = "Funkenigel",
 		planet = "magma",
 		tier = 1,
 		spawnWeight = 50,
@@ -40,17 +49,17 @@ local LIST: { CreatureDef } = {
 		chaseSpeed = 20,
 		minDistance = 55,
 		maxDistance = 200,
-		size = Vector3.new(5, 3, 6),
+		size = Vector3.new(4.5, 4, 5),
 		motion = "Walk",
-		main = Color3.fromRGB(175, 50, 38),
-		accent = Color3.fromRGB(255, 120, 40),
+		main = Color3.fromRGB(78, 66, 72),
+		accent = Color3.fromRGB(255, 85, 15),
 		material = Material.SmoothPlastic,
-		gloss = 0.12,
-		body = Bodies.ember_beetle,
+		body = LavaBodies.spark_hedgehog,
+		aura = { light = 0, embers = 2, flames = 0 },
 	},
 	{
-		id = "ash_hopper",
-		name = "Aschehopser",
+		id = "volcano_turtle",
+		name = "Vulkanschildkröte",
 		planet = "magma",
 		tier = 2,
 		spawnWeight = 27,
@@ -59,16 +68,17 @@ local LIST: { CreatureDef } = {
 		chaseSpeed = 24,
 		minDistance = 100,
 		maxDistance = 260,
-		size = Vector3.new(4, 5, 4),
-		motion = "Hop",
-		main = Color3.fromRGB(165, 155, 172),
-		accent = Color3.fromRGB(255, 175, 70),
-		material = Material.Carpet,
-		body = Bodies.ash_hopper,
+		size = Vector3.new(7, 6, 8),
+		motion = "Stomp",
+		main = Color3.fromRGB(118, 98, 90),
+		accent = Color3.fromRGB(255, 80, 15),
+		material = Material.Slate,
+		body = LavaBodies.volcano_turtle,
+		aura = { light = 0, embers = 4, flames = 0, smoke = { Vector3.new(0, 4, 0.8) } },
 	},
 	{
-		id = "lava_wolf",
-		name = "Lavawolf",
+		id = "ember_scorpion",
+		name = "Glutskorpion",
 		planet = "magma",
 		tier = 3,
 		spawnWeight = 14,
@@ -77,16 +87,27 @@ local LIST: { CreatureDef } = {
 		chaseSpeed = 28,
 		minDistance = 165,
 		maxDistance = 320,
-		size = Vector3.new(4, 5, 8),
+		size = Vector3.new(7, 4, 8),
 		motion = "Walk",
-		main = Color3.fromRGB(165, 112, 115),
-		accent = Color3.fromRGB(255, 80, 25),
-		material = Material.Slate,
-		body = Bodies.lava_wolf,
+		main = Color3.fromRGB(72, 60, 72),
+		accent = Color3.fromRGB(255, 70, 12),
+		material = Material.SmoothPlastic,
+		gloss = 0.05,
+		body = LavaBodies.ember_scorpion,
+		aura = {
+			light = 12,
+			embers = 8,
+			flames = 0,
+			drips = {
+				Vector3.new(0, 3.8, 1.2),
+				Vector3.new(-2, -0.6, -4.6),
+				Vector3.new(2, -0.6, -4.6),
+			},
+		},
 	},
 	{
-		id = "magma_golem",
-		name = "Magmagolem",
+		id = "inferno_shark",
+		name = "Infernohai",
 		planet = "magma",
 		tier = 4,
 		spawnWeight = 7,
@@ -94,31 +115,73 @@ local LIST: { CreatureDef } = {
 		stunSeconds = 4.5,
 		chaseSpeed = 27,
 		minDistance = 230,
-		maxDistance = 340,
-		size = Vector3.new(8, 10, 6),
-		motion = "Stomp",
-		main = Color3.fromRGB(145, 118, 118),
-		accent = Color3.fromRGB(255, 60, 15),
-		material = Material.Basalt,
-		body = Bodies.magma_golem,
+		maxDistance = 335,
+		size = Vector3.new(6, 6, 11),
+		motion = "Float",
+		main = Color3.fromRGB(98, 74, 76),
+		accent = Color3.fromRGB(255, 65, 10),
+		material = Material.Slate,
+		body = LavaBodies.inferno_shark,
+		aura = {
+			light = 16,
+			embers = 12,
+			flames = 8,
+			drips = {
+				Vector3.new(-4.2, -2.6, -0.2),
+				Vector3.new(4.2, -2.6, -0.2),
+				Vector3.new(0, -1.9, -5),
+			},
+		},
 	},
 	{
-		id = "solar_phoenix",
-		name = "Sonnenphönix",
+		id = "comet_lion",
+		name = "Kometenlöwe",
 		planet = "magma",
 		tier = 5,
 		spawnWeight = 2,
 		income = 300,
 		stunSeconds = 4.2,
 		chaseSpeed = 30,
-		minDistance = 290,
-		maxDistance = 350,
-		size = Vector3.new(10, 7, 8),
-		motion = "Float",
-		main = Color3.fromRGB(255, 140, 30),
-		accent = Color3.fromRGB(255, 230, 110),
-		material = Material.SmoothPlastic,
-		body = Bodies.solar_phoenix,
+		minDistance = 275,
+		maxDistance = 345,
+		size = Vector3.new(7, 8, 9),
+		motion = "Walk",
+		main = Color3.fromRGB(105, 74, 66),
+		accent = Color3.fromRGB(255, 105, 20),
+		material = Material.Basalt,
+		body = LavaBodies.comet_lion,
+		aura = { light = 20, embers = 22, flames = 14 },
+	},
+	{
+		id = "volcano_dragon",
+		name = "Vulkandrache",
+		planet = "magma",
+		tier = 6,
+		spawnWeight = 0.7,
+		income = 1000,
+		stunSeconds = 4,
+		chaseSpeed = 31,
+		minDistance = 300,
+		maxDistance = 352,
+		size = Vector3.new(9, 9, 12),
+		motion = "Stomp",
+		main = Color3.fromRGB(92, 68, 78),
+		accent = Color3.fromRGB(255, 60, 10),
+		material = Material.Basalt,
+		body = LavaBodies.volcano_dragon,
+		aura = {
+			light = 26,
+			embers = 34,
+			flames = 22,
+			smoke = { Vector3.new(0, 9, 1.5) },
+			drips = {
+				Vector3.new(-9, 4, 5),
+				Vector3.new(9, 4, 5),
+				Vector3.new(0, 0.5, -6.5),
+			},
+			breath = Vector3.new(0, 8.6, -10.6),
+			roars = true,
+		},
 	},
 	{
 		-- Only obtainable through a secret recipe; never spawns, never listed in the index.
@@ -243,7 +306,7 @@ for _, def in LIST do
 end
 
 -- Income of a mutated creature by its tier.
-local TIER_INCOME = { 2, 6, 20, 75, 300, 400, 500, 2500 }
+local TIER_INCOME = { 2, 6, 20, 75, 300, 1000, 500, 2500 }
 
 -- Mixed creatures are put together when somebody asks for them the first time.
 function Creatures.find(id: string): CreatureDef?

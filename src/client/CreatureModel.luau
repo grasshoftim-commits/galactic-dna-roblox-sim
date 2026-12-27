@@ -7,8 +7,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Types = require(Shared.Types)
 
+local Meshes = Shared:WaitForChild("CreatureMeshes")
+
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local BLACK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
 local GOLD = Color3.fromRGB(255, 200, 50)
 local ULTRA = Color3.fromRGB(255, 75, 225)
@@ -16,6 +19,15 @@ local ULTRA = Color3.fromRGB(255, 75, 225)
 -- Joint seen from the core. All parts that move together hang on the same one, so that only a few
 -- welds change per frame.
 export type Limb = { weld: Weld, motion: string, pivot: CFrame }
+
+-- Glowing texture of a mesh; CreatureVisuals makes the lava in it pulsate.
+export type Skin = {
+	surface: SurfaceAppearance,
+	color: Color3,
+	tint: Color3,
+	strength: number,
+	height: number,
+}
 
 type Paint = { color: Color3, material: Enum.Material, gloss: number? }
 
@@ -29,11 +41,14 @@ local FIXED: { [string]: Paint } = {
 	bone = { color = Color3.fromRGB(245, 235, 210), material = SMOOTH },
 	gold = { color = GOLD, material = NEON },
 	rainbow = { color = ULTRA, material = NEON },
+	metal = { color = Color3.fromRGB(235, 165, 45), material = Enum.Material.Metal, gloss = 0.12 },
+	plasma = { color = Color3.fromRGB(150, 120, 255), material = NEON },
 }
 
 local CreatureModel = {}
 
 CreatureModel.JOINT = "Joint" -- name of the invisible parts in the joints
+CreatureModel.ROAR = "Roar" -- name of the emitters that only work while the creature roars
 
 -- Does the slot change its colour all the time? Eyes and claws never do.
 function CreatureModel.isRainbow(slot: string, ultra: boolean?, trait: Types.Trait?): boolean
@@ -43,7 +58,7 @@ function CreatureModel.isRainbow(slot: string, ultra: boolean?, trait: Types.Tra
 	elseif FIXED[base] then
 		return false
 	end
-	local glows = base == "accent" or base == "flame"
+	local glows = base == "accent" or base == "flame" or base == "lava"
 	return (trait ~= nil and trait.look == "Rainbow") or (ultra == true and glows)
 end
 
@@ -83,11 +98,18 @@ local function paintSet(
 	end
 	return {
 		main = { color = main, material = skin, gloss = gloss },
+		skin = { color = main, material = skin, gloss = gloss },
 		light = { color = main:Lerp(WHITE, 0.38), material = skin, gloss = gloss },
 		dark = { color = main:Lerp(shade, 0.55), material = skin, gloss = gloss },
 		accent = { color = accent, material = NEON },
 		flame = { color = accent, material = NEON },
+		lava = { color = accent, material = NEON },
 	}
+end
+
+-- Is it a part with flowing lava? CreatureVisuals keeps it moving.
+function CreatureModel.isLava(slot: string): boolean
+	return slot == "lava" or slot == "lava2"
 end
 
 local function addFlame(part: BasePart, color: Color3, size: number)
@@ -108,7 +130,7 @@ end
 
 -- Joint of parts that do not name one: legs hang from their top, crawling legs start at the inner end.
 local function defaultJoint(motion: string, size: Vector3, offset: Vector3): Vector3
-	if motion == "legA" or motion == "legB" or motion == "ear" then
+	if motion == "legA" or motion == "legB" or motion:match("^stride") or motion == "ear" then
 		local half = if motion == "ear" then -size.Y / 2 else size.Y / 2
 		return offset + Vector3.new(0, half, 0)
 	elseif motion == "crawlA" or motion == "crawlB" then
@@ -145,6 +167,12 @@ local function addJoint(core: BasePart, pivot: CFrame): (BasePart, Weld)
 end
 
 local function createPart(shape: string): BasePart
+	local name = shape:match("^Mesh:(.+)$")
+	if name then
+		local template = Meshes:FindFirstChild(name)
+		assert(template and template:IsA("MeshPart"), `no mesh {name}`)
+		return template:Clone()
+	end
 	if shape == "Wedge" then
 		return Instance.new("WedgePart")
 	end
@@ -188,11 +216,137 @@ local function addGlow(core: BasePart, size: Vector3, color: Color3, rate: numbe
 	sparkles.Parent = core
 end
 
+local function emitterAt(core: BasePart, at: Vector3): ParticleEmitter
+	local spot = Instance.new("Attachment")
+	spot.Name = "AuraSpot"
+	spot.Position = at
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Parent = spot
+	spot.Parent = core
+	return emitter
+end
+
+-- Emitter that only works while the creature roars.
+local function onRoar(emitter: ParticleEmitter)
+	emitter.Name = CreatureModel.ROAR
+	emitter.Enabled = false
+end
+
+-- Sparks, flames, smoke and dripping lava around the rarer creatures. Only for the looks.
+-- `mouth` is the joint of the head, so that the breath follows it.
+local function addAura(
+	core: BasePart,
+	mouth: BasePart,
+	aura: Types.Aura,
+	color: Color3,
+	scale: number
+)
+	local bright = color:Lerp(Color3.fromRGB(255, 190, 90), 0.5)
+	if aura.light > 0 then
+		local light = Instance.new("PointLight")
+		light.Name = "AuraLight"
+		light.Color = color
+		light.Brightness = 1.6
+		light.Range = aura.light * scale
+		light.Shadows = false
+		light.Parent = core
+	end
+	if aura.embers > 0 then
+		local embers = Instance.new("ParticleEmitter")
+		embers.Name = "AuraEmbers"
+		embers.Texture = SPARKLE
+		embers.Color = ColorSequence.new(bright, color)
+		embers.LightEmission = 1
+		embers.Rate = aura.embers
+		embers.Lifetime = NumberRange.new(1, 2)
+		embers.Speed = NumberRange.new(0.5, 2)
+		embers.Acceleration = Vector3.new(0, 3, 0)
+		embers.SpreadAngle = Vector2.new(180, 180)
+		embers.Size = NumberSequence.new(0.45 * scale, 0)
+		embers.Parent = core
+	end
+	if aura.flames > 0 then
+		local flames = Instance.new("ParticleEmitter")
+		flames.Name = "AuraFlames"
+		flames.Texture = FIRE
+		flames.Color = ColorSequence.new(bright, color)
+		flames.LightEmission = 1
+		flames.Rate = aura.flames
+		flames.Lifetime = NumberRange.new(0.8, 1.3)
+		flames.Speed = NumberRange.new(1, 2)
+		flames.Acceleration = Vector3.new(0, 4, 0)
+		flames.Rotation = NumberRange.new(-20, 20)
+		flames.Size = NumberSequence.new(core.Size.Y * 0.5, core.Size.Y * 0.15)
+		flames.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.25, 0.5),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		flames.ZOffset = -2 -- behind the body
+		flames.Parent = core
+	end
+	for _, crater in aura.smoke or {} do
+		local smoke = emitterAt(core, crater * scale)
+		smoke.Texture = SMOKE
+		smoke.Color = ColorSequence.new(color:Lerp(BLACK, 0.4), Color3.fromRGB(60, 55, 60))
+		smoke.Rate = 5
+		smoke.Lifetime = NumberRange.new(1.5, 2.5)
+		smoke.Speed = NumberRange.new(2, 3)
+		smoke.SpreadAngle = Vector2.new(12, 12)
+		smoke.RotSpeed = NumberRange.new(-30, 30)
+		smoke.Size = NumberSequence.new(0.8 * scale, 2.6 * scale)
+		smoke.Transparency = NumberSequence.new(0.45, 1)
+
+		if aura.roars then
+			-- Fountain of lava.
+			local fountain = emitterAt(core, crater * scale)
+			fountain.Texture = SPARKLE
+			fountain.Color = ColorSequence.new(bright, color)
+			fountain.LightEmission = 1
+			fountain.Rate = 90
+			fountain.Lifetime = NumberRange.new(1, 1.6)
+			fountain.Speed = NumberRange.new(16, 26)
+			fountain.Acceleration = Vector3.new(0, -32, 0)
+			fountain.SpreadAngle = Vector2.new(24, 24)
+			fountain.Size = NumberSequence.new(1.5 * scale, 0.4 * scale)
+			onRoar(fountain)
+		end
+	end
+	for _, edge in aura.drips or {} do
+		local drips = emitterAt(core, edge * scale)
+		drips.Texture = SPARKLE
+		drips.Color = ColorSequence.new(bright, color)
+		drips.LightEmission = 1
+		drips.Rate = 5
+		drips.Lifetime = NumberRange.new(0.6, 0.8)
+		drips.Speed = NumberRange.new(0, 0.4)
+		drips.Acceleration = Vector3.new(0, -14, 0)
+		drips.Size = NumberSequence.new(0.55 * scale, 0.2 * scale)
+	end
+	if aura.breath then
+		local plasma = emitterAt(mouth, aura.breath * scale - mouth.Position)
+		plasma.Texture = FIRE
+		plasma.Color =
+			ColorSequence.new(Color3.fromRGB(190, 235, 255), Color3.fromRGB(130, 70, 255))
+		plasma.LightEmission = 1
+		plasma.EmissionDirection = Enum.NormalId.Front
+		plasma.Rate = 70
+		plasma.Lifetime = NumberRange.new(0.35, 0.6)
+		plasma.Speed = NumberRange.new(18, 26)
+		plasma.SpreadAngle = Vector2.new(9, 9)
+		plasma.Size = NumberSequence.new(0.9 * scale, 3.4 * scale)
+		plasma.Transparency = NumberSequence.new(0.2, 1)
+		if aura.roars then
+			onRoar(plasma)
+		end
+	end
+end
+
 function CreatureModel.build(
 	def: Types.CreatureDef,
 	scale: number,
 	trait: Types.Trait?
-): (Model, { Limb })
+): (Model, { Limb }, { Skin })
 	local traitColor = trait and trait.color
 	local model = Instance.new("Model")
 	model.Name = def.id
@@ -219,6 +373,8 @@ function CreatureModel.build(
 		else own
 
 	local limbs: { Limb } = {}
+	local skins: { Skin } = {}
+	local mouth = core
 	local hubs: { [string]: BasePart } = {}
 	local neck: Vector3? = nil -- the whole head nods around the same point
 	for _, entry in def.body do
@@ -249,7 +405,29 @@ function CreatureModel.build(
 		part.CanCollide = false
 		part.CanTouch = false
 		part.CanQuery = true
-		part.CastShadow = base == "main"
+		part.CastShadow = base == "main" or base == "skin"
+		local surface = part:FindFirstChildOfClass("SurfaceAppearance")
+		if surface then
+			if trait and trait.look then
+				surface:Destroy() -- one colour for the whole sculpture, like a statue
+			else
+				-- The mutation colours the texture and its glow.
+				local toxic = if base ~= slot and second then second.tint else nil
+				local tint = toxic or traitColor
+				local amount = if toxic then 0.6 else 0.35
+				if tint then
+					surface.Color = WHITE:Lerp(tint, amount)
+					surface.EmissiveTint = surface.EmissiveTint:Lerp(tint, amount)
+				end
+				table.insert(skins, {
+					surface = surface,
+					color = surface.Color,
+					tint = surface.EmissiveTint,
+					strength = surface.EmissiveStrength,
+					height = offset.Y * scale,
+				})
+			end
+		end
 		if base == "flame" then
 			addFlame(part, color, math.min(size.X, size.Z) * scale)
 		end
@@ -274,6 +452,9 @@ function CreatureModel.build(
 				hub = created
 				hubs[key] = created
 				table.insert(limbs, { weld = weld, motion = motion, pivot = pivot })
+				if motion == "head" then
+					mouth = created
+				end
 			end
 			addWeld(hub, part, pivot:Inverse() * relative)
 		else
@@ -281,12 +462,15 @@ function CreatureModel.build(
 		end
 	end
 
+	if def.aura then
+		addAura(core, mouth, def.aura, own.accent.color, scale)
+	end
 	if def.ultra then
 		addGlow(core, core.Size, traitColor or ULTRA, 24)
 	elseif traitColor then
 		addGlow(core, core.Size, traitColor, if trait and trait.look then 14 else 6)
 	end
-	return model, limbs
+	return model, limbs, skins
 end
 
 return CreatureModel

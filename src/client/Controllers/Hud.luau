@@ -10,6 +10,7 @@ local Balance = require(Shared.Util.Balance)
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Guns = require(Shared.Guns)
+local MutationLogic = require(Shared.Util.MutationLogic)
 local Net = require(Shared.Net)
 local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
@@ -44,6 +45,7 @@ local teleportButton: TextButton
 local incomeLabel: TextLabel
 local locationLabel: TextLabel
 local hintLabel: TextLabel
+local eventLabel: TextLabel
 local banner: Frame
 local bannerLabel: TextLabel
 local toastHolder: Frame
@@ -86,6 +88,10 @@ local function nextStep(snapshot: Snapshot): string
 			break
 		end
 	end
+	local fusionCost = Balance.fusionCost(snapshot.fusionLevel)
+	if fusionCost and snapshot.money >= fusionCost then
+		return "Rüste deine Fusionsmaschine auf! Der grüne Knopf liegt links vor ihr."
+	end
 	local rocketCost = Balance.rocketCost(snapshot.rocketLevel)
 	if not rocketCost then
 		return "Steig in deine Rakete und such dir einen Planeten aus."
@@ -113,6 +119,25 @@ local function updateTeleport()
 		teleportButton.Text = if ClientState.nearTrader()
 			then "Zurück ins Labor"
 			else "Zum Waffenhändler"
+	end
+end
+
+-- Shown while a fusion event runs: what it does in the player's own machine and how long.
+local function updateEvent()
+	local snapshot = ClientState.get()
+	local event, left = ClientState.fusionEvent()
+	local trait = event and MutationLogic.traitInfo(event.trait)
+	if not snapshot or not event or not trait then
+		eventLabel.Visible = false
+		return
+	end
+	local factor = Ui.income(MutationLogic.eventFactor(event, snapshot.fusionLevel))
+	local time = string.format("%d:%02d", left // 60, left % 60)
+	eventLabel.Text = `EVENT {event.name}: {trait.name}-Chance x{factor}, noch {time}`
+	eventLabel.TextColor3 = trait.color or COLORS.gold
+	if not eventLabel.Visible then
+		eventLabel.Visible = true
+		Ui.popIn(eventLabel, 0.6)
 	end
 end
 
@@ -328,6 +353,20 @@ local function buildCenter(gui: ScreenGui)
 	Ui.padding(6).Parent = hintLabel
 	Ui.stroke(COLORS.violet, 1.5, 0.3).Parent = hintLabel
 
+	eventLabel = Ui.label("", 16, {
+		Name = "Event",
+		BackgroundColor3 = COLORS.background,
+		BackgroundTransparency = 0.15,
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 34),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		Parent = column,
+	})
+	Ui.corner(12).Parent = eventLabel
+	Ui.padding(6).Parent = eventLabel
+	Ui.stroke(COLORS.gold, 2, 0.1).Parent = eventLabel
+
 	-- Money sits beside the column in landscape, but above it in portrait.
 	Ui.onOrientation(gui, function(portrait)
 		column.Position = if portrait then UDim2.new(0.5, 0, 0, 160) else UDim2.new(0.5, 0, 0, 8)
@@ -373,6 +412,7 @@ function Hud.start()
 	while true do
 		task.wait(0.25)
 		updateTeleport()
+		updateEvent()
 	end
 end
 

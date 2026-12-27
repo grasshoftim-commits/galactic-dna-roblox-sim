@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Contract = require(Shared.Contract)
+local MutationLogic = require(Shared.Util.MutationLogic)
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 
@@ -44,6 +45,15 @@ function ClientState.lookAhead()
 		local position = camera.CFrame.Position
 		camera.CFrame = CFrame.lookAt(position, position + Vector3.new(look.X, -0.3, look.Z))
 	end
+end
+
+-- The fusion event that is running, and the seconds until it ends or the next one starts.
+function ClientState.fusionEvent(): (Types.FusionEvent?, number)
+	local changesAt = Workspace:GetAttribute(Contract.EVENT_CHANGES_AT)
+	local left = if typeof(changesAt) == "number"
+		then changesAt - Workspace:GetServerTimeNow()
+		else 0
+	return MutationLogic.eventInfo(Workspace:GetAttribute(Contract.EVENT_ID)), math.max(left, 0)
 end
 
 -- Runs the listener now if a snapshot exists, then on every update.

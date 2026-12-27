@@ -7,7 +7,8 @@
 --                WakeAt: number? (server time, while Stunned),
 --                Trait: string? / Quality: number? / Income: number? (while Pen)
 -- TAG_MACHINE    BasePart, core of a mutation machine. Attributes:
---                OwnerUserId: number (0 = nobody), ActiveUntil: number? (server time)
+--                OwnerUserId: number (0 = nobody), ActiveUntil: number? (server time),
+--                Level: number. Beside it is the model "Skin" with the look of the level.
 -- TAG_PROMPT     ProximityPrompt that only its owner may see. Attributes:
 --                OwnerUserId: number (0 = nobody), Menu: "Mutation" | nil
 --                (Menu set = triggering it opens that menu on the client; the prompt of the
@@ -24,6 +25,8 @@
 --                size (Vector2). The server only places the hitbox once; every client lets it
 --                roam on its own, see PenLife.
 -- IN_LAVA        attribute on a character: true while it burns.
+-- EVENT_ID, EVENT_CHANGES_AT   attributes of Workspace: id in Config.FUSION_EVENTS or nil, and
+--                the server time when the event ends or, without one, when the next one starts.
 --
 -- Remotes, server -> client:
 --   State(snapshot: Types.Snapshot)           full state, at least once per second
@@ -34,7 +37,8 @@
 --                                             attributes PadOffset: pivot height above the pad,
 --                                             Facing: Vector3 towards the free side
 --   Shot(from: Vector3, to: Vector3, hit: boolean, gunId: string)   to everyone
---   MutationResult(creatureId: string, quality: number, trait: string)
+--   MutationResult(creatureId: string, quality: number, trait: string,
+--                                             parentA: string, parentB: string)
 --   Lightning(position: Vector3, strikeAt: number)   to everyone on the electric planet;
 --                                             the server checks at strikeAt who gets hurt
 -- Remotes, client -> server:
@@ -44,7 +48,8 @@
 --   Launch(planetId: string)   from the own launch pad, needs the right rocket level
 --   TrainPress(seconds: number)   seconds since trainingSince at the moment of the press
 --   TrainStop()
---   Cheat(command: "Money" | "Dna" | "Speed" | "ClearCreatures" | "Ultra" | "Look")   Studio only
+--   Cheat(command: "Money" | "Dna" | "Speed" | "ClearCreatures" | "Ultra" | "Look" | "Tier" |
+--         "Event" | "Fusion")   Studio only
 
 return table.freeze({
 	TAG_CREATURE = "Creature",
@@ -54,6 +59,8 @@ return table.freeze({
 	TAG_TRADER = "GunTrader",
 	TAG_SPINNER = "Spinner",
 	IN_LAVA = "InLava",
+	EVENT_ID = "FusionEvent",
+	EVENT_CHANGES_AT = "FusionEventChangesAt",
 	PEN_AREA = "PenArea",
 	PEN_SIZE = "PenSize",
 	BACKDROP = "Backdrop", -- model with parts named Planet and Asteroid, turned by clients

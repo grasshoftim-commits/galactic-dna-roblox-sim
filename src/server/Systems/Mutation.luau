@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local FusionEvents = require(script.Parent.FusionEvents)
 local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -31,8 +32,14 @@ local function findSample(profile: PlayerState.Profile, uid: string): Types.DnaS
 end
 
 type Result = { creatureId: string, quality: number, trait: string }
+type Parents = { a: string, b: string } -- creature ids, for the show on the client
 
-local function deliver(player: Player, profile: PlayerState.Profile, result: Result)
+local function deliver(
+	player: Player,
+	profile: PlayerState.Profile,
+	result: Result,
+	parents: Parents
+)
 	table.insert(profile.creatures, {
 		uid = PlayerState.newUid(),
 		creatureId = result.creatureId,
@@ -42,7 +49,8 @@ local function deliver(player: Player, profile: PlayerState.Profile, result: Res
 	})
 	Plots.refresh(player)
 	PlayerState.push(player)
-	Net.event("MutationResult"):FireClient(player, result.creatureId, result.quality, result.trait)
+	Net.event("MutationResult")
+		:FireClient(player, result.creatureId, result.quality, result.trait, parents.a, parents.b)
 end
 
 -- For the test panel: an ultra creature of two random parents.
@@ -62,7 +70,7 @@ function Mutation.giveUltra(player: Player)
 		creatureId = Hybrids.id(a, b, Hybrids.ULTRA_TIER, MutationLogic.rollParts(rng)),
 		quality = 1,
 		trait = "None",
-	})
+	}, { a = a, b = b })
 end
 
 -- For the test panel: Gold, Rainbow and Shiny in turn.
@@ -79,9 +87,30 @@ function Mutation.giveLook(player: Player)
 		end
 	end
 	nextLook = nextLook % #looks + 1
-	local result = MutationLogic.mutate("lava_wolf", "solar_phoenix", rng)
+	local parents = { a = "ember_scorpion", b = "comet_lion" }
+	local result = MutationLogic.mutate(parents.a, parents.b, rng, profile.fusionLevel)
 	result.trait = looks[nextLook]
-	deliver(player, profile, result)
+	deliver(player, profile, result, parents)
+end
+
+-- For the test panel: the reveal of every tier in turn, with two pairs of parents.
+local SHOW_PARENTS: { Parents } = {
+	{ a = "ember_scorpion", b = "thunder_ram" },
+	{ a = "spark_hedgehog", b = "volcano_turtle" },
+}
+local nextTier = 0
+function Mutation.giveTier(player: Player)
+	local profile = PlayerState.get(player)
+	if not profile or not Plots.hasRoom(profile) then
+		return
+	end
+	nextTier = nextTier % 6 + 1
+	local parents = SHOW_PARENTS[nextTier % #SHOW_PARENTS + 1]
+	deliver(player, profile, {
+		creatureId = Hybrids.id(parents.a, parents.b, nextTier, MutationLogic.rollParts(rng)),
+		quality = 1,
+		trait = "None",
+	}, parents)
 end
 
 local function onMutate(player: Player, uidA: unknown, uidB: unknown)
@@ -113,10 +142,11 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 			table.remove(profile.dna, index)
 		end
 	end
-	local result = MutationLogic.mutate(a.creatureId, b.creatureId, rng)
+	local event = FusionEvents.current()
+	local result = MutationLogic.mutate(a.creatureId, b.creatureId, rng, profile.fusionLevel, event)
 	local readyAt = Workspace:GetServerTimeNow() + Config.MUTATION_SECONDS
 	profile.mutatingUntil = readyAt
-	lab.machine:SetAttribute("ActiveUntil", readyAt)
+	lab.machine.core:SetAttribute("ActiveUntil", readyAt)
 	Plots.refresh(player)
 	PlayerState.push(player)
 
@@ -125,8 +155,8 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 		return
 	end
 	profile.mutatingUntil = nil
-	lab.machine:SetAttribute("ActiveUntil", nil)
-	deliver(player, profile, result)
+	lab.machine.core:SetAttribute("ActiveUntil", nil)
+	deliver(player, profile, result, { a = a.creatureId, b = b.creatureId })
 end
 
 local function onRelease(player: Player, uid: unknown)

@@ -6,6 +6,8 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local FusionEvents = require(script.Parent.FusionEvents)
+local Machine = require(script.Parent.Parent.Build.Machine)
 local Mutation = require(script.Parent.Mutation)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
@@ -41,6 +43,17 @@ function Cheats.start()
 			Mutation.giveUltra(player)
 		elseif command == "Look" then
 			Mutation.giveLook(player)
+		elseif command == "Tier" then
+			Mutation.giveTier(player)
+		elseif command == "Event" then
+			FusionEvents.force()
+		elseif command == "Fusion" then
+			-- Next level of the machine for free, after the last one the first again.
+			local lab = Plots.labOf(player)
+			if lab then
+				profile.fusionLevel = profile.fusionLevel % (#Config.FUSION_COSTS + 1) + 1
+				Machine.setLevel(lab.machine, profile.fusionLevel)
+			end
 		else
 			return
 		end

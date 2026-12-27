@@ -10,6 +10,7 @@ local TRAITS: { Types.Trait } = {
 		id = "Rainbow",
 		name = "Rainbow",
 		chance = 0.01,
+		hype = 100,
 		multiplier = 6,
 		scale = 1.1,
 		color = Color3.fromRGB(255, 120, 215),
@@ -19,6 +20,7 @@ local TRAITS: { Types.Trait } = {
 		id = "Cosmic",
 		name = "Kosmisch",
 		chance = 0.02,
+		hype = 50,
 		multiplier = 4,
 		scale = 1.15,
 		color = Color3.fromRGB(190, 90, 255),
@@ -27,16 +29,18 @@ local TRAITS: { Types.Trait } = {
 		id = "Gold",
 		name = "Gold",
 		chance = 0.04,
+		hype = 25,
 		multiplier = 3,
 		scale = 1.05,
 		color = Color3.fromRGB(255, 205, 60),
 		look = "Gold",
 	},
-	{ id = "Giant", name = "Riesig", chance = 0.07, multiplier = 2, scale = 1.35 },
+	{ id = "Giant", name = "Riesig", chance = 0.07, hype = 8, multiplier = 2, scale = 1.35 },
 	{
 		id = "Shiny",
 		name = "Shiny",
 		chance = 0.1,
+		hype = 5,
 		multiplier = 1.8,
 		scale = 1,
 		color = Color3.fromRGB(170, 240, 255),
@@ -46,14 +50,24 @@ local TRAITS: { Types.Trait } = {
 		id = "Glowing",
 		name = "Leuchtend",
 		chance = 0.12,
+		hype = 3,
 		multiplier = 1.5,
 		scale = 1,
 		color = Color3.fromRGB(255, 240, 150),
 	},
 }
 
+-- While an event runs, its extra mutation is `factor` times as likely; better machines add more.
+-- They take turns in this order.
+local FUSION_EVENTS: { Types.FusionEvent } = {
+	{ id = "gold", name = "Gold-Rausch", trait = "Gold", factor = 3 },
+	{ id = "shiny", name = "Shiny-Schauer", trait = "Shiny", factor = 2 },
+	{ id = "cosmic", name = "Kosmischer Riss", trait = "Cosmic", factor = 3 },
+	{ id = "rainbow", name = "Regenbogen-Sturm", trait = "Rainbow", factor = 4 },
+}
+
 local SECRET_RECIPES: { Types.Recipe } = {
-	{ a = "lava_wolf", b = "ash_hopper", result = "ember_cerberus", chance = 0.05 },
+	{ a = "ember_scorpion", b = "volcano_turtle", result = "ember_cerberus", chance = 0.05 },
 }
 
 return table.freeze({
@@ -65,6 +79,18 @@ return table.freeze({
 	LAB_COSTS = { 1000, 5000, 20000, 75000, 250000 },
 	-- Price of rocket level 2, 3, ...; Planets says which level reaches which planet.
 	ROCKET_COSTS = { 5000 },
+
+	-- Fusion machine and events
+	FUSION_COSTS = { 2500, 10000, 40000, 150000, 500000 }, -- of level 2, 3, ...
+	FUSION_QUALITY_STEP = 0.1, -- every level adds this to the worst and the best quality
+	FUSION_EVENT_STEP = 0.2, -- every level adds this share of the factor of an event
+	FUSION_EVENTS = FUSION_EVENTS,
+	FUSION_EVENT_PERIOD = 240, -- seconds from the start of one event to the next
+	FUSION_EVENT_SECONDS = 90,
+	-- "1 in N" of the reveal by tier: just for the show and much rarer than the real chances,
+	-- which the menu lists. Extra mutations multiply it by their `hype`.
+	SHOW_ODDS = { 8, 40, 250, 2500, 50000, 1000000, 25000000, 100000000 },
+
 	DNA_CAPACITY = 12,
 
 	-- Movement
@@ -119,11 +145,23 @@ return table.freeze({
 
 	-- Mutation
 	MUTATION_SECONDS = 4,
-	MUTATION_UPGRADE_CHANCE = { 0, 0.2, 0.14, 0.08, 0.04 }, -- chance to reach tier N
+	MUTATION_UPGRADE_CHANCE = { 0, 0.2, 0.14, 0.08, 0.04, 0.02 }, -- chance to reach tier N
 	MUTATION_MIXED_UPGRADE_FACTOR = 0.5, -- applied when the two tiers differ
 	MUTATION_KEEP_HIGH_CHANCE = 0.35, -- mixed tiers: chance to get the better one
-	-- Chance of an ultra creature by the sum of both tiers: 1 + 1, 1 + 2, ... up to 5 + 5.
-	MUTATION_ULTRA_CHANCE = { 0.001, 0.002, 0.003, 0.005, 0.008, 0.012, 0.02, 0.03, 0.05 },
+	-- Chance of an ultra creature by the sum of both tiers: 1 + 1, 1 + 2, ... up to 6 + 6.
+	MUTATION_ULTRA_CHANCE = {
+		0.001,
+		0.002,
+		0.003,
+		0.005,
+		0.008,
+		0.012,
+		0.02,
+		0.03,
+		0.05,
+		0.065,
+		0.08,
+	},
 	-- Income factor when the body, the biggest part, comes from the rarer parent.
 	MUTATION_BODY_BONUS = 1.5,
 	QUALITY_MIN = 0.8,

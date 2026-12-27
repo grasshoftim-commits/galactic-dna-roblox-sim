@@ -31,7 +31,7 @@ export type Lab = {
 	launchPrompt: ProximityPrompt,
 	returnPrompts: { ProximityPrompt },
 	rocketUpgrade: UpgradeButton.Button,
-	machine: BasePart,
+	machine: Machine.Machine,
 	treadmill: Treadmill.Treadmill,
 	prompts: { ProximityPrompt },
 	upgrade: UpgradeButton.Button,
@@ -353,9 +353,9 @@ function Lab.build(
 	spawn.CFrame = origin * CFrame.new(-8.6, 0.5, -22)
 	spawn.Parent = folder
 
-	local machine = Machine.build(folder, origin * MACHINE)
+	local machine = Machine.build(folder, origin * MACHINE, origin * CFrame.new(-13, 0.4, -14.5))
 	local mutatePrompt =
-		Kit.ownedPrompt(machine, "DNA verschmelzen", "Verschmelzungsmaschine", "Mutation")
+		Kit.ownedPrompt(machine.core, "DNA verschmelzen", "Verschmelzungsmaschine", "Mutation")
 	mutatePrompt.MaxActivationDistance = 16
 	local treadmill = Treadmill.build(
 		folder,
@@ -453,6 +453,7 @@ function Lab.build(
 			treadmill.upgrade.prompt,
 			launchPrompt,
 			rocketUpgrade.prompt,
+			machine.upgrade.prompt,
 			table.unpack(returnPrompts),
 		},
 		hall = buildHall(folder, origin, 1, height, color),

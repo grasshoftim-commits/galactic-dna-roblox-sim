@@ -22,6 +22,7 @@ local Types = require(Shared.Types)
 
 local ClientState = require(script.Parent.Parent.ClientState)
 local CreatureModel = require(script.Parent.Parent.CreatureModel)
+local FusionShow = require(script.Parent.Parent.FusionShow)
 local Ui = require(script.Parent.Parent.Ui)
 
 type Snapshot = Types.Snapshot
@@ -46,8 +47,8 @@ local RIGHT = Enum.TextXAlignment.Right
 
 local REQUEST_TIMEOUT = 2 -- seconds until an unanswered request may be repeated
 local CONFIRM_SECONDS = 4
-local ODDS_TIERS = 5
-local ODDS_ROW = 1 / (ODDS_TIERS + 4.8) -- height: all tiers, ultra, secret and the texts below
+local ODDS_TIERS = 6
+local ODDS_ROW = 1 / (ODDS_TIERS + 5.8) -- height: all tiers, ultra, secret and the texts below
 local SPIN = TweenInfo.new(14, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1)
 
 local Menus = {}
@@ -242,19 +243,24 @@ local function buildMutation(tab: UIStroke): Menu
 	)
 	buildOddsRow(ultraTier + 1, "???", COLORS.violet).percent.Text = "?"
 
-	-- Extra mutations have the same chance for every pair.
-	local looks: { string } = {}
-	for _, trait in Config.TRAITS do
-		if trait.look then
-			local color = (trait.color or COLORS.text):ToHex()
-			table.insert(
-				looks,
-				1,
-				`<font color="#{color}">{trait.name} {Ui.percent(trait.chance)}</font>`
-			)
+	-- Extra mutations have the same chance for every pair, but events and the machine change it.
+	local function looksText(fusionLevel: number): string
+		local event = ClientState.fusionEvent()
+		local looks: { string } = {}
+		for _, trait in Config.TRAITS do
+			local boosted = event ~= nil and event.trait == trait.id
+			if trait.look or boosted then
+				local color = (trait.color or COLORS.text):ToHex()
+				local chance = Ui.percent(MutationLogic.traitChance(trait, fusionLevel, event))
+				local text = if boosted
+					then `<b>EVENT {trait.name} {chance}</b>`
+					else `{trait.name} {chance}`
+				table.insert(looks, 1, `<font color="#{color}">{text}</font>`)
+			end
 		end
+		return table.concat(looks, "  ")
 	end
-	Ui.label(table.concat(looks, "  "), 14, {
+	local looksLabel = Ui.label("", 14, {
 		LayoutOrder = ultraTier + 2,
 		RichText = true,
 		Size = UDim2.fromScale(1, ODDS_ROW),
@@ -265,6 +271,13 @@ local function buildMutation(tab: UIStroke): Menu
 		LayoutOrder = ultraTier + 3,
 		Size = UDim2.fromScale(1, ODDS_ROW * 1.7),
 		TextColor3 = COLORS.gold,
+		TextXAlignment = CENTER,
+		Parent = oddsList,
+	})
+	local machineLabel = Ui.label("", 14, {
+		LayoutOrder = ultraTier + 4,
+		Size = UDim2.fromScale(1, ODDS_ROW),
+		TextColor3 = COLORS.cyan,
 		TextXAlignment = CENTER,
 		Parent = oddsList,
 	})
@@ -462,6 +475,11 @@ local function buildMutation(tab: UIStroke): Menu
 		if ready then
 			local a = Creatures.get(present[selected[1]].creatureId)
 			local b = Creatures.get(present[selected[2]].creatureId)
+			looksLabel.Text = looksText(snapshot.fusionLevel)
+			local worst, best = MutationLogic.qualityRange(snapshot.fusionLevel)
+			machineLabel.Text = `Maschine Stufe {snapshot.fusionLevel}: Qualität {math.round(
+				worst * 100
+			)} bis {Ui.percent(best)}`
 			local odds = MutationLogic.odds(a.tier, b.tier)
 			local better = if a.tier > b.tier then a else b
 			bodyLabel.Text = if a.tier == b.tier
@@ -1059,7 +1077,8 @@ local function showResult(creatureId: string, quality: number, traitId: string)
 		else COLORS.text
 	line(title, 0.03, 0.08, if titleColor == COLORS.text then 24 else 34, titleColor)
 	line(def.name, 0.56, 0.11, 40, color)
-	line(Creatures.RARITY_NAMES[def.tier], 0.66, 0.055, 20, color)
+	local odds = MutationLogic.showOdds(def.tier, traitId)
+	line(`{Creatures.RARITY_NAMES[def.tier]}  |  1 in {Ui.dots(odds)}`, 0.66, 0.055, 20, color)
 	line(
 		if trait
 			then `Mutation: {trait.name} (x{Ui.income(trait.multiplier)})`
@@ -1098,9 +1117,39 @@ local function showResult(creatureId: string, quality: number, traitId: string)
 	task.delay(4 + spectacle * 0.5, close)
 end
 
+-- First the show, then the card with all details.
+local function onResult(
+	creatureId: string,
+	quality: number,
+	traitId: string,
+	parentA: string,
+	parentB: string
+)
+	local def, a, b = Creatures.find(creatureId), Creatures.find(parentA), Creatures.find(parentB)
+	if not def or not a or not b then
+		return
+	end
+	closeMenu()
+	if closeResult then
+		closeResult()
+	end
+	local snapshot = ClientState.get()
+	FusionShow.play({
+		def = def,
+		trait = MutationLogic.traitInfo(traitId),
+		odds = MutationLogic.showOdds(def.tier, traitId),
+		parents = { a, b },
+		-- The camera must not leave a flight or the treadmill.
+		quick = not snapshot or snapshot.location ~= "Lab" or snapshot.trainingSince ~= nil,
+	}, function()
+		showResult(creatureId, quality, traitId)
+	end)
+end
+
 ---------------------------------------------------------------------------
 
 function Menus.init()
+	FusionShow.init()
 	local buttonGui = Ui.screen("MenuButtons", 15)
 	menuGui = Ui.screen("Menus", 20)
 	popupGui = Ui.screen("MutationResult", 35)
@@ -1132,7 +1181,7 @@ function Menus.start()
 		end
 	end)
 
-	Net.event("MutationResult").OnClientEvent:Connect(showResult)
+	Net.event("MutationResult").OnClientEvent:Connect(onResult)
 
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		local menu = prompt:GetAttribute("Menu")

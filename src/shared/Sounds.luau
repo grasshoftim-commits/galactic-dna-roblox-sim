@@ -30,6 +30,16 @@ local EFFECTS: { [string]: { Layer } } = {
 	eruption = {
 		{ asset = "rbxassetid://9126083117", start = 0, volume = 1.6, speed = 0.6 },
 	},
+	-- Fusion show: energy that builds up, the big bang, and the black hole.
+	charge = {
+		{ asset = "rbxassetid://9116225841", start = 0.22, volume = 1.1, speed = 0.45 },
+	},
+	bang = {
+		{ asset = "rbxassetid://9126083117", start = 0, volume = 2.4, speed = 0.8 },
+	},
+	collapse = {
+		{ asset = "rbxassetid://9116226996", start = 0.14, volume = 1.1, speed = 0.4 },
+	},
 }
 
 -- By gun id. The layers of a gun play at the same time.

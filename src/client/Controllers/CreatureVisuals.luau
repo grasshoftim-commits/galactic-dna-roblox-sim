@@ -24,12 +24,18 @@ local CALM_SPEED = 0.5
 local CALM_NEAR, CALM_MIDDLE = 28, 60
 local CALM_MIDDLE_INTERVAL, CALM_INTERVAL = 0.03, 0.06
 local LIMB_DISTANCE = 110 -- beyond this legs and wings stand still
-local RAINBOW_INTERVAL = 0.1
+local RAINBOW_INTERVAL = 0.1 -- also for flowing lava
+local LAVA_SPEED = 5
+-- The strongest creature rears up now and then and spits plasma and lava.
+local ROAR_EVERY, ROAR_SECONDS = 9, 2.4
 local WILD_LABEL_DISTANCE = 130
 local PEN_LABEL_DISTANCE = 34 -- up to twenty of them share one enclosure
 
 local ANGRY_RED = Color3.fromRGB(255, 35, 25)
 local STAR_YELLOW = Color3.fromRGB(255, 225, 80)
+
+-- Flowing lava: a bright wave runs down from part to part.
+type Lava = { part: BasePart, dim: Color3, bright: Color3, height: number }
 
 type Visual = {
 	hitbox: BasePart,
@@ -45,6 +51,11 @@ type Visual = {
 	core: BasePart?,
 	limbs: { CreatureModel.Limb },
 	rainbow: { BasePart }, -- parts that change their colour all the time
+	lava: { Lava },
+	skins: { CreatureModel.Skin },
+	roars: { ParticleEmitter },
+	roar: number, -- 0 calm, 1 in the middle of a roar
+	winged: boolean, -- wings or a ring, too wide to fall over
 	label: TextLabel?,
 	header: string,
 	baseColors: { [BasePart]: Color3 },
@@ -76,6 +87,10 @@ local function clearStateEffects(visual: Visual)
 	for part, color in visual.baseColors do
 		part.Color = color
 	end
+	for _, skin in visual.skins do
+		skin.surface.Color = skin.color
+		skin.surface.EmissiveTint = skin.tint
+	end
 	if visual.stars then
 		visual.stars:Destroy()
 		visual.stars = nil
@@ -93,6 +108,9 @@ local function clearModel(visual: Visual)
 	visual.core = nil
 	visual.limbs = {}
 	visual.rainbow = {}
+	visual.lava = {}
+	visual.skins = {}
+	visual.roars = {}
 	visual.label = nil
 end
 
@@ -136,7 +154,7 @@ local function buildModel(visual: Visual)
 
 	local trait = if visual.trait then MutationLogic.traitInfo(visual.trait) else nil
 	local scale = if trait then trait.scale else 1
-	local model, limbs = CreatureModel.build(def, scale, trait)
+	local model, limbs, skins = CreatureModel.build(def, scale, trait)
 	local core = model.PrimaryPart :: BasePart
 	local extents = model:GetExtentsSize()
 
@@ -145,6 +163,13 @@ local function buildModel(visual: Visual)
 			visual.baseColors[child] = child.Color
 			if CreatureModel.isRainbow(child.Name, def.ultra, trait) then
 				table.insert(visual.rainbow, child)
+			elseif CreatureModel.isLava(child.Name) then
+				table.insert(visual.lava, {
+					part = child,
+					dim = child.Color:Lerp(Color3.fromRGB(200, 25, 0), 0.45),
+					bright = child.Color:Lerp(Color3.fromRGB(255, 170, 40), 0.65),
+					height = child.Position.Y, -- the core is still in the origin
+				})
 			end
 		end
 	end
@@ -153,6 +178,18 @@ local function buildModel(visual: Visual)
 	visual.model = model
 	visual.core = core
 	visual.limbs = limbs
+	visual.skins = skins
+	for _, child in model:GetDescendants() do
+		if child:IsA("ParticleEmitter") and child.Name == CreatureModel.ROAR then
+			table.insert(visual.roars, child)
+		end
+	end
+	visual.winged = false
+	for _, limb in limbs do
+		if limb.motion == "wingL" or limb.motion == "orbit" then
+			visual.winged = true
+		end
+	end
 	visual.halfHeight = def.size.Y * scale / 2
 	visual.halfWidth = extents.X / 2
 	visual.header = string.format(
@@ -173,6 +210,10 @@ end
 local function addAngryEffects(visual: Visual, core: BasePart)
 	for part, color in visual.baseColors do
 		part.Color = color:Lerp(ANGRY_RED, if part.Name == "accent" then 0.85 else 0.5)
+	end
+	for _, skin in visual.skins do
+		skin.surface.Color = skin.color:Lerp(ANGRY_RED, 0.55)
+		skin.surface.EmissiveTint = ANGRY_RED
 	end
 
 	local light = Instance.new("PointLight")
@@ -344,14 +385,16 @@ local function pose(visual: Visual, motion: string, dt: number, time: number): (
 		pitch -= 6
 		yaw += math.sin(t * 25) * 2.5
 	end
+	pitch += visual.roar * 7
 
 	visual.tip += ((if stunned then 1 else 0) - visual.tip) * (1 - math.exp(-9 * dt))
 	local tip = visual.tip
 	local upright = 1 - tip
-	-- Wings would dig into the ground, so flyers only sink down and lean.
-	local tipAngle = math.rad(if motion == "Float" then 15 else 82) * tip
+	-- Wings would dig into the ground, so everything with wings only sinks down and leans.
+	local staysUp = motion == "Float" or visual.winged
+	local tipAngle = math.rad(if staysUp then 15 else 82) * tip
 	local height = visual.halfHeight
-	if motion ~= "Float" then
+	if not staysUp then
 		height = height * math.cos(tipAngle) + visual.halfWidth * math.sin(tipAngle)
 	end
 
@@ -373,24 +416,57 @@ local function moveLimbs(visual: Visual, motion: string, time: number)
 	-- Mixed creatures may have wings without flying; they move them slowly.
 	local flap = (if motion == "Float" then math.sin(visual.phase * 2.5) else math.sin(t * 3) * 0.4)
 		* awake
+	local snap = math.sin(t * 2.3) * awake
+	local strike = math.max(0, math.sin(t * 1.1)) ^ 8 * awake
+	local roar = visual.roar
 	local angles: { [string]: CFrame } = {
 		legA = CFrame.Angles(swing * 0.6, 0, 0),
 		legB = CFrame.Angles(-swing * 0.6, 0, 0),
 		crawlA = CFrame.Angles(0, swing * 0.45, math.abs(swing) * 0.15),
 		crawlB = CFrame.Angles(0, -swing * 0.45, math.abs(swing) * 0.15),
-		wingL = CFrame.Angles(0, 0, -flap * 0.5 - 0.05),
-		wingR = CFrame.Angles(0, 0, flap * 0.5 + 0.05),
+		wingL = CFrame.Angles(0, 0, -flap * 0.5 - 0.05 - roar * 0.3),
+		wingR = CFrame.Angles(0, 0, flap * 0.5 + 0.05 + roar * 0.3),
 		tail = CFrame.Angles(
 			math.sin(t * 1.7) * 0.12,
 			math.sin(t * (2.5 + 5 * moving)) * 0.3 * awake,
 			0
 		),
 		ear = CFrame.Angles((0.12 + 0.45 * moving) * awake + math.sin(t * 3.1) * 0.05, 0, 0),
-		head = CFrame.Angles(math.sin(t * 1.4) * 0.05 * awake, math.sin(t * 0.7) * 0.14 * awake, 0),
+		head = CFrame.Angles(
+			math.sin(t * 1.4) * 0.05 * awake + roar * 0.15,
+			math.sin(t * 0.7) * 0.14 * awake,
+			0
+		),
+		strideA = CFrame.Angles(swing * 0.35, 0, 0),
+		strideB = CFrame.Angles(-swing * 0.35, 0, 0),
+		hind = CFrame.Angles(swing * 0.22, 0, 0),
+		skitterA = CFrame.Angles(0, swing * 0.25, math.abs(swing) * 0.08),
+		skitterB = CFrame.Angles(0, swing * 0.25, -math.abs(swing) * 0.08),
+		-- Pincers that open and close, and a tail that strikes.
+		clawL = CFrame.Angles(0, snap * 0.22, 0),
+		clawR = CFrame.Angles(0, -snap * 0.22, 0),
+		sting = CFrame.Angles(
+			-strike * 0.35 + math.sin(t * 1.7) * 0.05,
+			math.sin(t * 1.3) * 0.12,
+			0
+		),
 		orbit = CFrame.Angles(0, t * 1.3 % (math.pi * 2), 0),
 	}
 	for _, limb in visual.limbs do
 		limb.weld.C0 = limb.pivot * angles[limb.motion]
+	end
+end
+
+-- Starts and ends the roar of the creatures that have one.
+local function updateRoar(visual: Visual, time: number)
+	if #visual.roars == 0 then
+		return
+	end
+	local moment = (time + visual.seed) % ROAR_EVERY
+	local roaring = moment < ROAR_SECONDS and visual.state ~= "Stunned"
+	visual.roar = if roaring then math.sin(moment / ROAR_SECONDS * math.pi) else 0
+	for _, emitter in visual.roars do
+		emitter.Enabled = visual.roar > 0.35
 	end
 end
 
@@ -434,6 +510,7 @@ local function animate(visual: Visual, frameTime: number, time: number, camera: 
 	visual.ground = ground
 	visual.speed += (speed - visual.speed) * (1 - math.exp(-8 * dt))
 
+	updateRoar(visual, time)
 	local offset, height = pose(visual, def.motion, dt, time)
 	core.CFrame = ground * offset
 	if cameraDistance < LIMB_DISTANCE and not behind then
@@ -442,6 +519,17 @@ local function animate(visual: Visual, frameTime: number, time: number, camera: 
 			visual.nextRainbow = time + RAINBOW_INTERVAL
 			for index, part in visual.rainbow do
 				part.Color = Color3.fromHSV((time * 0.2 + index * 0.03) % 1, 0.8, 1)
+			end
+			-- The glow of the lava wanders through the body.
+			for _, skin in visual.skins do
+				local wave = math.sin(time * 2.4 + skin.height * 0.5)
+				skin.surface.EmissiveStrength = skin.strength * (1 + wave * 0.3 + visual.roar)
+			end
+			if visual.state ~= "Chase" then -- angry creatures stay red
+				for _, lava in visual.lava do
+					local wave = math.sin(time * LAVA_SPEED + lava.height * 2.2) * 0.5 + 0.5
+					lava.part.Color = lava.dim:Lerp(lava.bright, wave)
+				end
 			end
 		end
 	end
@@ -472,6 +560,11 @@ local function onAdded(instance: Instance)
 		core = nil,
 		limbs = {},
 		rainbow = {},
+		lava = {},
+		skins = {},
+		roars = {},
+		roar = 0,
+		winged = false,
 		label = nil,
 		header = "",
 		baseColors = {},

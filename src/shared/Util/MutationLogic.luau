@@ -10,7 +10,7 @@ local Types = require(Shared.Types)
 type Rng = () -> number
 type Result = { creatureId: string, quality: number, trait: string }
 
-local MAX_REGULAR_TIER = 5
+local MAX_REGULAR_TIER = 6
 local ULTRA_TIER = Hybrids.ULTRA_TIER
 
 local MutationLogic = {}
@@ -67,15 +67,64 @@ function MutationLogic.rollTier(tierA: number, tierB: number, rng: Rng): number
 	return fallback
 end
 
-function MutationLogic.rollTrait(rng: Rng): string
+-- Worst and best quality a machine of this level can reach.
+function MutationLogic.qualityRange(fusionLevel: number): (number, number)
+	local bonus = Config.FUSION_QUALITY_STEP * (fusionLevel - 1)
+	return Config.QUALITY_MIN + bonus, Config.QUALITY_MAX + bonus
+end
+
+-- How much more likely the extra mutation of an event is in a machine of this level.
+function MutationLogic.eventFactor(event: Types.FusionEvent, fusionLevel: number): number
+	return event.factor * (1 + Config.FUSION_EVENT_STEP * (fusionLevel - 1))
+end
+
+function MutationLogic.eventInfo(id: unknown): Types.FusionEvent?
+	for _, event in Config.FUSION_EVENTS do
+		if event.id == id then
+			return event
+		end
+	end
+	return nil
+end
+
+-- The event of the timetable at this server time, and when it ends or the next one starts.
+function MutationLogic.eventAt(now: number): (Types.FusionEvent?, number)
+	local slot = now // Config.FUSION_EVENT_PERIOD
+	local start = slot * Config.FUSION_EVENT_PERIOD
+	if now - start < Config.FUSION_EVENT_SECONDS then
+		local event = Config.FUSION_EVENTS[slot % #Config.FUSION_EVENTS + 1]
+		return event, start + Config.FUSION_EVENT_SECONDS
+	end
+	return nil, start + Config.FUSION_EVENT_PERIOD
+end
+
+function MutationLogic.traitChance(
+	trait: Types.Trait,
+	fusionLevel: number,
+	event: Types.FusionEvent?
+): number
+	if event and event.trait == trait.id then
+		return trait.chance * MutationLogic.eventFactor(event, fusionLevel)
+	end
+	return trait.chance
+end
+
+function MutationLogic.rollTrait(rng: Rng, fusionLevel: number, event: Types.FusionEvent?): string
 	local roll = rng()
 	for _, trait in Config.TRAITS do
-		if roll < trait.chance then
+		local chance = MutationLogic.traitChance(trait, fusionLevel, event)
+		if roll < chance then
 			return trait.id
 		end
-		roll -= trait.chance
+		roll -= chance
 	end
 	return "None"
+end
+
+-- The big number of the reveal. Decoration, not the real chance.
+function MutationLogic.showOdds(tier: number, traitId: string): number
+	local trait = MutationLogic.traitInfo(traitId)
+	return Config.SHOW_ODDS[tier] * (if trait then trait.hype else 1)
 end
 
 function MutationLogic.traitInfo(id: string): Types.Trait?
@@ -102,12 +151,19 @@ function MutationLogic.rollParts(rng: Rng): number
 end
 
 -- Chance decides which of the two gives the body and which parts the other one adds.
-function MutationLogic.mutate(idA: string, idB: string, rng: Rng): Result
+function MutationLogic.mutate(
+	idA: string,
+	idB: string,
+	rng: Rng,
+	fusionLevel: number,
+	event: Types.FusionEvent?
+): Result
 	local a, b = Creatures.get(idA), Creatures.get(idB)
 
-	local quality = Config.QUALITY_MIN + rng() * (Config.QUALITY_MAX - Config.QUALITY_MIN)
+	local worst, best = MutationLogic.qualityRange(fusionLevel)
+	local quality = worst + rng() * (best - worst)
 	quality = math.round(quality * 100) / 100
-	local trait = MutationLogic.rollTrait(rng)
+	local trait = MutationLogic.rollTrait(rng, fusionLevel, event)
 
 	local recipe = findRecipe(idA, idB)
 	if recipe and rng() < recipe.chance then

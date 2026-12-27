@@ -1,12 +1,25 @@
 --!strict
 -- Shared type definitions, including everything that crosses the client/server boundary.
 
+-- "Mesh:<name>" is a shape from CreatureMeshes; its slot "skin" keeps the texture.
 -- { shape, size, offset from hitbox centre, colour slot, optional roll in degrees or rotation CFrame,
 --   optional motion: "legA" | "legB" | "crawlA" | "crawlB" | "wingL" | "wingR" | "tail" | "head" |
---   "ear" | "orbit",
+--   "ear" | "orbit" | "strideA" | "strideB" | "hind" | "skitterA" | "skitterB" | "clawL" |
+--   "clawR" | "sting",
 --   optional joint that the motion turns around, relative to the hitbox centre }
 export type BodyPart = {
 	[number]: any,
+}
+
+-- Glow, particles and smoke of a creature. Decoration only: it never changes any value of the game.
+export type Aura = {
+	light: number, -- range, 0 for none
+	embers: number, -- rising sparks per second
+	flames: number, -- flames around the body per second
+	smoke: { Vector3 }?, -- craters, relative to the hitbox centre
+	drips: { Vector3 }?, -- where lava drips down
+	breath: Vector3?, -- mouth that breathes plasma
+	roars: boolean?, -- rears up now and then, breathes and lets its craters erupt
 }
 
 export type CreatureDef = {
@@ -27,8 +40,15 @@ export type CreatureDef = {
 	material: Enum.Material?, -- of the main, light and dark parts
 	gloss: number?, -- how much they reflect
 	body: { BodyPart },
+	aura: Aura?,
 	-- Mixed creatures only:
-	second: { main: Color3, accent: Color3, material: Enum.Material?, gloss: number? }?, -- of the other parent
+	second: {
+		main: Color3,
+		accent: Color3,
+		material: Enum.Material?,
+		gloss: number?,
+		tint: Color3?,
+	}?, -- of the other parent
 	ultra: boolean?,
 	strongBody: boolean?, -- the body comes from the rarer parent
 }
@@ -46,10 +66,14 @@ export type GunDef = {
 	length: number, -- of the barrel; the rest of the look is in GunSkins
 }
 
+-- Runs for everybody at the same time and makes one extra mutation more likely.
+export type FusionEvent = { id: string, name: string, trait: string, factor: number }
+
 export type Trait = {
 	id: string,
 	name: string,
 	chance: number,
+	hype: number, -- factor of the show number in the reveal
 	multiplier: number,
 	scale: number,
 	color: Color3?,
@@ -78,6 +102,7 @@ export type Snapshot = {
 	treadmillLevel: number,
 	labLevel: number,
 	rocketLevel: number,
+	fusionLevel: number,
 	trainingSince: number?, -- server time, while on the treadmill
 	gun: string,
 	guns: { string }, -- owned
