@@ -26,6 +26,8 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 local TreadmillSkins = require(script.Parent.Parent.Build.TreadmillSkins)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Titles = require(ReplicatedStorage.Shared.Titles)
+local UfoSchedule = require(ReplicatedStorage.Shared.Util.UfoSchedule)
 local Workshop = require(script.Parent.Parent.Build.Workshop)
 local World = require(script.Parent.World)
 
@@ -87,7 +89,7 @@ local tests: { [string]: () -> () } = {
 					assert(node.needs == nil or before, `{node.id} needs something unknown`)
 					local fromX = if before then before.x else 0
 					local fromY = if before then before.y else 0
-					local steps = math.abs(node.x - fromX) + math.abs(node.y - fromY)
+					local steps = math.max(math.abs(node.x - fromX), math.abs(node.y - fromY))
 					assert(steps == 1, `{node.id} is not next to the one before it`)
 					local cell = `{node.x},{node.y}`
 					assert(not cells[cell], `{node.id} covers {cells[cell]}`)
@@ -210,7 +212,7 @@ local tests: { [string]: () -> () } = {
 			)
 		end
 		assert(sum < 1, `chances add up to {sum}`)
-		assert(looks == 3, "Gold, Rainbow and Shiny")
+		assert(looks == 3, "Gold, Diamond and Rainbow")
 	end,
 
 	["mutation always mixes both parents"] = function()
@@ -243,45 +245,92 @@ local tests: { [string]: () -> () } = {
 		end
 	end,
 
-	["fusion upgrades improve quality and events"] = function()
+	["fusion upgrades improve the quality"] = function()
 		local costs = Config.FUSION_COSTS
-		local gold = assert(MutationLogic.traitInfo("Gold"), "no Gold")
-		local event = assert(MutationLogic.eventInfo("gold"), "no event")
 		for level = 1, #costs do
 			assert(Balance.fusionCost(level) == costs[level], `cost of level {level}`)
 			assert(level == 1 or costs[level] > costs[level - 1], `level {level} is too cheap`)
 			local worst, best = MutationLogic.qualityRange(level)
 			local betterWorst, betterBest = MutationLogic.qualityRange(level + 1)
 			assert(betterWorst > worst and betterBest > best, `quality of level {level + 1}`)
-			assert(
-				MutationLogic.traitChance(gold, level + 1, event)
-					> MutationLogic.traitChance(gold, level, event),
-				`event at level {level + 1}`
-			)
-			assert(MutationLogic.traitChance(gold, level, nil) == gold.chance, "no event, no bonus")
 		end
 		assert(Balance.fusionCost(#costs + 1) == nil, "there must be a maximum")
 	end,
 
-	["fusion events take turns and never push the chances over 100 %"] = function()
-		local seen: { [string]: boolean } = {}
-		local period = Config.FUSION_EVENT_PERIOD
-		for slot = 0, #Config.FUSION_EVENTS - 1 do
-			local start = slot * period
-			local event, ends = MutationLogic.eventAt(start + 1)
-			assert(event and ends == start + Config.FUSION_EVENT_SECONDS, `event {slot}`)
-			seen[event.id] = true
-			local pause, starts = MutationLogic.eventAt(start + period - 1)
-			assert(not pause and starts == start + period, `pause after event {slot}`)
-			local sum = 0
-			for _, trait in Config.TRAITS do
-				sum += MutationLogic.traitChance(trait, #Config.FUSION_COSTS + 1, event)
-			end
-			assert(MutationLogic.traitInfo(event.trait), `{event.id} has no mutation`)
-			assert(sum < 1, `chances add up to {sum}`)
+	["the tree makes Gold, Diamond and Rainbow more likely"] = function()
+		local owned: Research.Owned = {}
+		for _, node in Research.NODES do
+			owned[node.id] = true
 		end
-		for _, event in Config.FUSION_EVENTS do
-			assert(seen[event.id], `{event.id} never happens`)
+		local bonus = Research.traitBonus(owned)
+		local sum = 0
+		for _, trait in Config.TRAITS do
+			local plain, better =
+				MutationLogic.traitChance(trait), MutationLogic.traitChance(trait, bonus)
+			assert(plain == trait.chance and better > plain * 1.5, `{trait.id} gains too little`)
+			sum += better
+		end
+		assert(sum < 0.5, `chances add up to {sum}`)
+	end,
+
+	["the UFO trait is inherited and pays seven times"] = function()
+		assert(MutationLogic.ufoChance(0) == 0, "out of nothing")
+		assert(near(MutationLogic.ufoChance(1), 0.3, 1e-9), "one parent")
+		assert(near(MutationLogic.ufoChance(2), 0.9, 1e-9), "both parents")
+		local random = Random.new(5)
+		local function rng(): number
+			return random:NextNumber()
+		end
+		for parents = 0, 2 do
+			local count = 0
+			for _ = 1, 3000 do
+				local result = MutationLogic.mutate("ash_rat", "lava_toad", rng, 1, 0, nil, parents)
+				count += if result.ufo then 1 else 0
+			end
+			assert(
+				near(count / 3000, MutationLogic.ufoChance(parents), 0.04),
+				`{parents} parents: {count}`
+			)
+		end
+		local plain = Balance.income("ash_rat", 1, "Gold")
+		assert(near(Balance.income("ash_rat", 1, "Gold", true), plain * 7, 1e-6), "factor")
+	end,
+
+	["the UFO event comes every half hour for five minutes"] = function()
+		local start, ends = UfoSchedule.at(Config.UFO_PERIOD * 3 + 10)
+		assert(start == Config.UFO_PERIOD * 3 and ends == start + 300, "running")
+		local none, nextStart = UfoSchedule.at(Config.UFO_PERIOD * 3 + 300)
+		assert(none == nil and nextStart == Config.UFO_PERIOD * 4, "pause")
+	end,
+
+	["the regulator and the lobby only ever slow down"] = function()
+		assert(Balance.limitSpeed(120, 1, false) == 120, "full speed")
+		assert(Balance.limitSpeed(120, 0.5, false) < 120, "half")
+		assert(Balance.limitSpeed(120, 1, true) == Config.LOBBY_SPEED_MAX, "lobby")
+		for _, speed in { 16, 40, 200 } do
+			for pace = 1, 10 do
+				local real = Balance.limitSpeed(speed, pace / 10, true)
+				assert(real <= speed and real >= math.min(speed, Config.WALK_SPEED_MIN), "range")
+			end
+		end
+	end,
+
+	["the safe zone covers all pads and no creature lives in it"] = function()
+		for _, planet in Planets.LIST do
+			for _, lab in World.labs do
+				local pad = lab.planetPads[planet.id].Position
+				assert(Planets.outsideSafeZone(planet, pad) < -10, `pad on {planet.id}`)
+			end
+		end
+	end,
+
+	["every rebirth has its own title"] = function()
+		assert(#Titles.LIST == #Config.REBIRTH_COSTS + 1, "one title for every rebirth")
+		local names: { [string]: boolean } = {}
+		for index, title in Titles.LIST do
+			assert(not names[title.name], `{title.name} twice`)
+			names[title.name] = true
+			assert(Titles.of(index - 1) == title, title.name)
 		end
 	end,
 
@@ -344,7 +393,6 @@ local tests: { [string]: () -> () } = {
 			assert(better.cost > worse.cost, `{better.id} is too cheap`)
 			assert(better.power > worse.power, `{better.id} is too weak`)
 			assert(better.range >= worse.range, `{better.id} has less range`)
-			assert(better.cooldown <= worse.cooldown, `{better.id} is slower`)
 		end
 	end,
 
@@ -519,7 +567,10 @@ local tests: { [string]: () -> () } = {
 		local starter, best = Guns.STARTER, Guns.LIST[#Guns.LIST].id
 		local function escapes(def: Types.CreatureDef, gun: string, speed: number): boolean
 			return Balance.canEscape(
-				(def.minDistance + def.maxDistance) / 2 - Config.SECURE_RANGE + 24, -- back row of pads
+				-- To the near edge of the safe zone, whose middle is not the landing.
+				(def.minDistance + def.maxDistance) / 2
+					- Config.SAFE_ZONE_RADIUS
+					+ Config.SAFE_ZONE_OFFSET,
 				20,
 				Balance.walkSpeed(speed),
 				Balance.stunSeconds(def.id, gun),
@@ -616,11 +667,12 @@ local tests: { [string]: () -> () } = {
 		assert(Balance.rebirthMultiplier(2) == 2, "second")
 		assert(Balance.rebirthMultiplier(3) == 2.5, "third")
 		local factor = 1
-		for index = 1, 12 do
-			local step = Balance.rebirthCost(index) / Balance.rebirthCost(index - 1)
-			assert(step > factor, `rebirth {index} does not get harder`)
-			factor = step
+		for index = 1, #Config.REBIRTH_COSTS - 1 do
+			local cost, before = Balance.rebirthCost(index), Balance.rebirthCost(index - 1)
+			assert(cost and before and cost / before >= factor, `rebirth {index} is too easy`)
+			factor = cost / before
 		end
+		assert(Balance.rebirthCost(#Config.REBIRTH_COSTS) == nil, "there must be a last one")
 		assert(Balance.formatFactor(1.5) == "1,5" and Balance.formatFactor(2) == "2", "text")
 	end,
 
@@ -804,12 +856,13 @@ local tests: { [string]: () -> () } = {
 	end,
 }
 
-function SelfTest.init()
+function SelfTest.start()
 	if not RunService:IsStudio() then
 		return
 	end
 	local passed, failed = 0, 0
 	for name, test in tests do
+		task.wait() -- all of them together would be too much for one frame
 		local ok, message = pcall(test)
 		if ok then
 			passed += 1

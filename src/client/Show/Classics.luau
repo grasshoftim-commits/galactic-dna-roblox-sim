@@ -51,7 +51,7 @@ function Classics.dna(stage: Stage, parents: { CreatureDef }, seconds: number): 
 						Kit.bar(rig, point(i, 1), point(i, -1), 0.18, rung)
 					end
 				end
-				local model, sculpts = Kit.creature(stage.folder, def, nil, 7.5)
+				local model, sculpts = Kit.creature(stage.folder, def, nil, Kit.PARENT_SIZE)
 				table.insert(waiting, sculpts)
 				table.insert(strands, rig)
 				table.insert(models, model)

@@ -19,6 +19,7 @@ local MutationLogic = require(Shared.Util.MutationLogic)
 
 local BrickMesh = require(script.Parent.BrickMesh)
 local Catalog = require(script.Parent.Show.Catalog)
+local Elements = require(script.Parent.Show.Elements)
 local Kit = require(script.Parent.Show.Kit)
 local Result = require(script.Parent.Show.Result)
 local ShotSound = require(script.Parent.ShotSound)
@@ -158,6 +159,7 @@ local lastPath = 0
 local function playSpark(root: Frame, reveal: Reveal, color: Color3, finish: () -> ()): () -> ()
 	local MEET = 0.9
 	local themes = { Kit.themeOf(reveal.parents[1]), Kit.themeOf(reveal.parents[2]) }
+	local rank = Catalog.rank(reveal.def.tier, reveal.trait)
 	lastPath = lastPath % #PATHS + 1
 	local path = PATHS[lastPath]
 	root.BackgroundColor3 = Color3.fromRGB(6, 6, 18)
@@ -193,6 +195,14 @@ local function playSpark(root: Frame, reveal: Reveal, color: Color3, finish: () 
 					local share = math.clamp((time - (i - 1) * 0.014) / MEET, 0, 1)
 					local x, y = path(share, if index == 1 then 1 else -1)
 					local size = unit * 0.045 * (1 - (i - 1) / tail * 0.75)
+					local planet = themes[index].planet
+					if planet == "electro" then
+						-- The tail is a jagged line that jumps, the one of fire flickers upwards.
+						y += math.noise(i * 1.7, math.floor(time * 18), index) * 0.22
+					elseif planet == "magma" then
+						y -= ((i - 1) / tail) ^ 2 * 0.2
+						x += math.noise(i * 0.6, time * 9, index) * 0.12
+					end
 					dot.Position = UDim2.new(0.5, x * unit * 0.36, 0.4, y * unit * 0.36)
 					dot.Size = UDim2.fromOffset(size, size)
 				end
@@ -205,6 +215,7 @@ local function playSpark(root: Frame, reveal: Reveal, color: Color3, finish: () 
 			end
 		end
 		Result.rings(root, { themes[1].glow, themes[2].glow })
+		Elements.splash(root, themes, rank)
 		Kit.speedLines(root, color)
 		ShotSound.boom(Workspace.CurrentCamera.CFrame.Position, "bang", 0.3)
 		moveCard = Result.card(root, reveal, finish)
@@ -218,6 +229,7 @@ local function runActs(
 	stage: Stage,
 	acts: { Act },
 	climb: Result.Climb?,
+	elements: Elements.Handle,
 	hint: TextLabel,
 	finish: () -> ()
 ): Runner
@@ -226,6 +238,10 @@ local function runActs(
 	buildRoom(room)
 	room.Parent = stage.home
 	local current, startedAt = 0, 0
+	local before, total = 0, 0 -- seconds of the scenes that are over and of all together
+	for index = 1, #acts - 1 do
+		total += acts[index].seconds
+	end
 	local last = os.clock()
 	local flowed = 0
 	local push, orbit, zoom = 0, 0, 0
@@ -238,6 +254,9 @@ local function runActs(
 		local folder = Instance.new("Folder")
 		folder.Parent = stage.home
 		stage.folder = folder
+		if index == #acts then
+			elements.meet()
+		end
 		if climb and new.goal then
 			climb.goTo(new.goal, new.seconds)
 		end
@@ -263,6 +282,7 @@ local function runActs(
 			if not old.keep then
 				stage.folder:Destroy()
 			end
+			before += old.seconds
 			begin(current + 1)
 		end
 		local act = acts[current]
@@ -276,6 +296,7 @@ local function runActs(
 			move(now, flowed)
 		end
 		Kit.moveShards(stage, now)
+		elements.step(passed, math.clamp((before + time) / math.max(total, 0.01), 0, 1))
 
 		local follow = 1 - math.exp(-FOLLOW * passed)
 		push += (stage.push - push) * follow
@@ -305,7 +326,7 @@ local function runActs(
 			return
 		end
 		for _, child in stage.home:GetChildren() do
-			if child ~= room then
+			if child ~= room and child ~= elements.folder then
 				child:Destroy()
 			end
 		end
@@ -340,7 +361,7 @@ end
 -- The bricks of the result are built during the show, so that they are ready at its end. If there
 -- is room, the parents get theirs as well.
 local function orderBricks(reveal: Reveal, withParents: boolean)
-	local order = Kit.pieces(reveal.def)
+	local order = Kit.pieces(reveal.def, Kit.RESULT_SIZE)
 	local triangles = 0
 	for _, name in order do
 		triangles += BrickMesh.triangles(name)
@@ -349,7 +370,7 @@ local function orderBricks(reveal: Reveal, withParents: boolean)
 		for _, parent in reveal.parents do
 			local extra: { string } = {}
 			local cost = 0
-			for _, name in Kit.pieces(parent) do
+			for _, name in Kit.pieces(parent, Kit.PARENT_SIZE) do
 				if not table.find(order, name) then
 					table.insert(extra, name)
 					cost += BrickMesh.triangles(name)
@@ -378,7 +399,8 @@ function FusionShow.play(reveal: Reveal, done: (() -> ())?)
 	end
 	local color = Result.colorOf(reveal)
 	local rank = Catalog.rank(reveal.def.tier, reveal.trait)
-	local animation = Catalog.pick(rank, reveal.animation)
+	local planets = { reveal.parents[1].planet, reveal.parents[2].planet }
+	local animation = Catalog.pick(rank, planets, reveal.animation)
 	orderBricks(reveal, animation.parents == true and not reveal.quick)
 
 	local root = Ui.new("Frame", {
@@ -464,6 +486,9 @@ function FusionShow.play(reveal: Reveal, done: (() -> ())?)
 		movers = {},
 	}
 	stage.color = Kit.vivid(color, stage.themes[1])
+	if planets[1] == planets[2] then
+		stage.color = stage.color:Lerp(stage.themes[1].glow, 0.25)
+	end
 	if reveal.parents[1].id == reveal.parents[2].id then
 		-- Two of a kind: the second one in brighter colours.
 		local twin = stage.themes[2]
@@ -482,8 +507,8 @@ function FusionShow.play(reveal: Reveal, done: (() -> ())?)
 		ZIndex = 5,
 		Parent = root,
 	})
-	local runner =
-		runActs(stage, chooseActs(stage, reveal, animation, climb, rank), climb, hint, finish)
+	local acts = chooseActs(stage, reveal, animation, climb, rank)
+	local runner = runActs(stage, acts, climb, Elements.attach(stage, rank), hint, finish)
 	Ui.button("", BLACK, {
 		AutoButtonColor = false,
 		BackgroundTransparency = 1,
@@ -505,13 +530,29 @@ function FusionShow.play(reveal: Reveal, done: (() -> ())?)
 	run(runner.step)
 end
 
--- For the test panel: every animation in turn, without a real fusion. Returns its name.
+-- For the test panel: every animation in turn, without a real fusion. Every round has other
+-- planets for the same animation, and sometimes an extra mutation. Returns what is shown.
 local PREVIEW_PARENTS = {
-	{ "ember_scorpion", "thunder_ram" },
-	{ "shock_eel", "tesla_colossus" },
-	{ "spark_hedgehog", "volcano_turtle" },
+	{ "ember_scorpion", "thunder_ram" }, -- mixed
+	{ "shock_eel", "tesla_colossus" }, -- electro
+	{ "spark_hedgehog", "volcano_turtle" }, -- magma
 }
-local previewed = 0
+local PREVIEW_TRAITS = { "None", "Gold", "None", "Diamond", "None", "Rainbow" }
+local PREVIEW_UFO = 5 -- every fifth one has the UFO trait
+
+local function previewPair(count: number, planet: string?): { string }
+	for shift = 0, #PREVIEW_PARENTS - 1 do
+		local pair = PREVIEW_PARENTS[(count + shift) % #PREVIEW_PARENTS + 1]
+		for _, id in pair do
+			if not planet or Creatures.get(id).planet == planet then
+				return pair
+			end
+		end
+	end
+	return PREVIEW_PARENTS[1]
+end
+
+local previewed, previews = 0, 0
 function FusionShow.preview(id: string?): string
 	previewed = previewed % #Catalog.LIST + 1
 	local animation = Catalog.LIST[previewed]
@@ -520,19 +561,33 @@ function FusionShow.preview(id: string?): string
 			previewed, animation = index, other
 		end
 	end
-	local pair = PREVIEW_PARENTS[previewed % #PREVIEW_PARENTS + 1]
-	-- The same animation comes with another rarity in the next round.
-	local tier = math.random(animation.from, animation.to)
+	-- One step more after every round, so that nothing stays together for ever.
+	local round = previews // #Catalog.LIST
+	local pair = previewPair(previewed + round, animation.planet)
+	local traitId = PREVIEW_TRAITS[(previews + round) % #PREVIEW_TRAITS + 1]
+	local trait = MutationLogic.traitInfo(traitId)
+	local ufo = (previews + round) % PREVIEW_UFO == PREVIEW_UFO - 1
+	previews += 1
+	-- The extra mutation raises the rank, the animation must still fit.
+	local rank = math.random(animation.from, animation.to)
+	local tier = math.max(rank - (Catalog.rank(1, trait) - 1), 1)
 	local parts = math.random(1, Hybrids.ALL_PARTS)
+	local a, b = Creatures.get(pair[1]), Creatures.get(pair[2])
 	FusionShow.play({
 		def = Creatures.get(Hybrids.id(pair[1], pair[2], tier, parts)),
+		trait = trait,
+		ufo = ufo,
 		quality = Config.QUALITY_MAX,
-		odds = if tier >= Config.SHOW_MIN_TIER then MutationLogic.showOdds(tier, "None") else nil,
-		parents = { Creatures.get(pair[1]), Creatures.get(pair[2]) },
+		odds = if tier >= Config.SHOW_MIN_TIER then MutationLogic.showOdds(tier, traitId) else nil,
+		parents = { a, b },
 		quick = false,
 		animation = animation.id,
 	})
-	return `{animation.name} ({Creatures.RARITY_NAMES[tier]})`
+	local text = `{animation.name} ({Creatures.RARITY_NAMES[tier]}, {a.planet}+{b.planet}`
+	if trait then
+		text ..= `, {trait.name}`
+	end
+	return text .. (if ufo then ", UFO)" else ")")
 end
 
 function FusionShow.init()

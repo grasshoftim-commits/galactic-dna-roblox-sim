@@ -5,7 +5,8 @@
 -- TAG_CREATURE   BasePart, invisible anchored hitbox (wild or in a pen). Attributes:
 --                CreatureId: string, State: "Wander" | "Stunned" | "Chase" | "Pen",
 --                WakeAt: number? (server time, while Stunned),
---                Trait: string? / Quality: number? / Income: number? (while Pen)
+--                Trait: string? / Quality: number? / Income: number? (while Pen),
+--                Ufo: boolean? (has the UFO trait, wild or in a pen)
 -- TAG_MACHINE    BasePart, core of a mutation machine. Attributes:
 --                OwnerUserId: number (0 = nobody), ActiveUntil: number? (server time),
 --                Level: number. Beside it is the model "Skin" with the look of the level.
@@ -29,8 +30,9 @@
 --                size (Vector2). The server only places the hitbox once; every client lets it
 --                roam on its own, see PenLife.
 -- IN_LAVA        attribute on a character: true while it burns.
--- EVENT_ID, EVENT_CHANGES_AT   attributes of Workspace: id in Config.FUSION_EVENTS or nil, and
---                the server time when the event ends or, without one, when the next one starts.
+-- UFO_STARTED, UFO_CHANGES_AT   attributes of Workspace: server time when the running UFO event
+--                began, nil without one, and the server time when it ends or the next one starts.
+-- REBIRTHS       attribute of a player: number, for the title above the head, see Titles.
 --
 -- Remotes, server -> client:
 --   State(snapshot: Types.Snapshot)           full state, at least once per second
@@ -42,7 +44,8 @@
 --                                             Facing: Vector3 towards the free side
 --   Shot(from: Vector3, to: Vector3, hit: boolean, gunId: string)   to everyone
 --   MutationResult(creatureId: string, quality: number, trait: string,
---                                             parentA: string, parentB: string)
+--                                             parentA: string, parentB: string, ufo: boolean)
+--   RareSpawn(creatureId: string, ufo: boolean)   to everyone, a Cosmic or better creature
 --   Lightning(position: Vector3, strikeAt: number)   to everyone on the electric planet;
 --                                             the server checks at strikeAt who gets hurt
 -- Remotes, client -> server:
@@ -52,10 +55,11 @@
 --   Launch(planetId: string)   from the own launch pad, needs the right rocket level
 --   TrainPress(seconds: number)   seconds since trainingSince at the moment of the press
 --   TrainStop()
+--   SetPace(share: number)   regulator of the own speed, PACE_MIN to 1
 --   BuyResearch(id: string)   id in Research, only while sitting at the computer
 --   LeaveComputer()
 --   Cheat(command: "Money" | "Dna" | "Speed" | "ClearCreatures" | "Ultra" | "Look" | "Tier" |
---         "Event" | "Fusion")   Studio only
+--         "Ufo" | "Rare" | "Title" | "Fusion")   Studio only
 
 return table.freeze({
 	TAG_CREATURE = "Creature",
@@ -67,8 +71,9 @@ return table.freeze({
 	TAG_SPINNER = "Spinner",
 	TAG_UPGRADE = "UpgradeSign",
 	IN_LAVA = "InLava",
-	EVENT_ID = "FusionEvent",
-	EVENT_CHANGES_AT = "FusionEventChangesAt",
+	UFO_STARTED = "UfoStarted",
+	UFO_CHANGES_AT = "UfoChangesAt",
+	REBIRTHS = "Rebirths",
 	PEN_AREA = "PenArea",
 	PEN_SIZE = "PenSize",
 	BACKDROP = "Backdrop", -- model with parts named Planet and Asteroid, turned by clients

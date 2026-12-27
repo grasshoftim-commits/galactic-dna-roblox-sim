@@ -222,6 +222,7 @@ function Dark.claws(stage: Stage, seconds: number): Act
 						tint
 					)
 					plate.Material = Enum.Material.Metal
+					plate.Color = tint
 					table.insert(plates, plate)
 					table.insert(homes, Vector3.new(column * PLATE_X, row * PLATE_Y, WALL_Z))
 				end
@@ -270,6 +271,7 @@ function Dark.claws(stage: Stage, seconds: number): Act
 						place = place * CFrame.new(0, 0, -wide + 0.3)
 					end
 					claw.parts[1].Material = Enum.Material.Neon
+					claw.parts[1].Color = Kit.dim(stage.color)
 					claw.hub.CFrame = BASE * CFrame.new(0, 300, 0)
 					table.insert(swipe.claws, claw)
 				end
@@ -467,7 +469,8 @@ function Dark.heart(stage: Stage, seconds: number): Act
 			for i, part in heart.parts do
 				part.Size = Vector3.one * (CELL - 0.12) * size
 				Kit.place(part, CFrame.new(spots[i] * size))
-				part.Color = stage.color:Lerp(BLACK, math.min(dark + i * 7 % 5 * 0.08, 0.95))
+				local shade = math.min(dark + i * 7 % 5 * 0.08, 0.95)
+				part.Color = Kit.dim(stage.color:Lerp(BLACK, shade))
 			end
 			heart.hub.CFrame = BASE * CFrame.Angles(0, math.sin(time * 1.1) * 0.35, 0)
 

@@ -12,7 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Bolt = require(script.Parent.Parent.Bolt)
-local ClientState = require(script.Parent.Parent.ClientState)
+local Config = require(Shared.Config)
 local Contract = require(Shared.Contract)
 local Guns = require(Shared.Guns)
 local Net = require(Shared.Net)
@@ -40,15 +40,9 @@ local touchPoint: Vector2? = nil -- set when the last shot was a tap
 
 local AIM_DISTANCE = 1000
 
-local function cooldown(): number
-	local snapshot = ClientState.get()
-	local gun = snapshot and Guns.find(snapshot.gun)
-	return if gun then gun.cooldown else 1
-end
-
 local function shootAt(target: Vector3, tap: Vector2?)
 	local now = os.clock()
-	if now - lastShot < cooldown() then
+	if now - lastShot < Config.GUN_COOLDOWN then
 		return
 	end
 	lastShot = now
@@ -226,7 +220,7 @@ local function createCooldownBar()
 end
 
 local function updateCooldownBar()
-	local progress = (os.clock() - lastShot) / cooldown()
+	local progress = (os.clock() - lastShot) / Config.GUN_COOLDOWN
 	local visible = progress < 1 and toolConnection ~= nil
 	if cooldownGui.Enabled ~= visible then
 		cooldownGui.Enabled = visible

@@ -27,6 +27,8 @@ export type Profile = {
 	location: Types.Location,
 	planet: string?,
 	carrying: string?,
+	carryingUfo: boolean?,
+	pace: number, -- see Balance.limitSpeed
 	mutatingUntil: number?,
 	dna: { Types.DnaSample },
 	creatures: { Types.OwnedCreature },
@@ -41,6 +43,7 @@ function PlayerState.create(player: Player): Profile
 		money = 0,
 		rebirths = 0,
 		speed = Config.SPEED_START,
+		pace = 1,
 		treadmillLevel = 1,
 		labLevel = 1,
 		rocketLevel = 1,
@@ -96,6 +99,15 @@ function PlayerState.incomeOf(profile: Profile): number
 	return total * Balance.rebirthMultiplier(profile.rebirths)
 end
 
+-- Studs per second on foot, without the speed lanes.
+function PlayerState.walkSpeed(profile: Profile): number
+	return Balance.limitSpeed(
+		Balance.walkSpeed(profile.speed, Research.speed(profile.research)),
+		profile.pace,
+		profile.location == "Lab"
+	)
+end
+
 function PlayerState.push(player: Player)
 	local profile = profiles[player]
 	if not profile then
@@ -118,6 +130,8 @@ function PlayerState.push(player: Player)
 		location = profile.location,
 		planet = profile.planet,
 		carrying = profile.carrying,
+		carryingUfo = profile.carryingUfo,
+		pace = profile.pace,
 		mutatingUntil = profile.mutatingUntil,
 		dna = profile.dna,
 		creatures = profile.creatures,

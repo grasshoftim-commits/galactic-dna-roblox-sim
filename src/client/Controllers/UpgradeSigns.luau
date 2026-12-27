@@ -1,6 +1,6 @@
 --!strict
--- Draws the LED signs at the upgrade buttons: dot-matrix text, a running chain of lights and the
--- state in colour. On the own signs green means affordable, red too expensive, gold finished.
+-- Draws the LED signs at the upgrade buttons and the screens of the control panels: dot-matrix
+-- text, a running chain of lights or blinking lamps, and the state in colour. On the own signs green means affordable, red too expensive, gold finished.
 -- Signs far away are not touched.
 
 local CollectionService = game:GetService("CollectionService")
@@ -16,9 +16,12 @@ local Ui = require(script.Parent.Parent.Ui)
 local VISIBLE_DISTANCE = 110
 local STEP = 0.12 -- seconds between two steps of the chain
 local PIXELS = 40 -- per stud
+local PANEL_PIXELS = 64 -- the small screens are read from close by
 local GRID = 5 -- pixels from one dot to the next
 local PHASES = 3 -- every third light of the chain is on
 local SWAP_STEPS = 16 -- level and name of the next look take turns on the middle line
+local BLINK_STEPS = 4 -- a lamp of a panel changes at most this often
+local BRIGHTNESS = 1.9
 
 local GREEN = Color3.fromRGB(60, 255, 90)
 local RED = Color3.fromRGB(255, 70, 40)
@@ -31,7 +34,8 @@ type Face = {
 	title: TextLabel,
 	level: TextLabel,
 	price: TextLabel,
-	chain: { Frame }, -- one layer per phase
+	coming: TextLabel?, -- only panels have a line of its own for the next look
+	chain: { Frame }, -- one layer per phase, none on panels
 	lamps: { Frame },
 }
 
@@ -40,7 +44,8 @@ type Sign = {
 	at: Vector3, -- looking it up again and again is slow
 	faces: { Face },
 	status: { BasePart },
-	arrows: { { BasePart } },
+	arrows: { { BasePart } }, -- empty on panels
+	blinkers: { { part: BasePart, color: Color3 } }, -- little lamps of a panel
 	color: Color3?,
 	ready: boolean, -- affordable: the price blinks
 	key: string, -- what is on the screen
@@ -77,23 +82,25 @@ local function text(parent: Instance, y: number, height: number, color: Color3):
 	return label
 end
 
-local function drawFace(screen: BasePart, side: Enum.NormalId): Face
+-- Neon parts shine brighter than their colour.
+local function neon(color: Color3): Color3
+	return Color3.new(color.R ^ 1.6 * 0.6, color.G ^ 1.6 * 0.6, color.B ^ 1.6 * 0.6)
+end
+
+local function newGui(side: Enum.NormalId, pixels: number): SurfaceGui
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Led"
 	gui.Face = side
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = PIXELS
+	gui.PixelsPerStud = pixels
 	gui.LightInfluence = 0
-	gui.Brightness = 2.4
+	gui.Brightness = BRIGHTNESS
 	gui.MaxDistance = VISIBLE_DISTANCE + 40
-	local width, height = screen.Size.X * PIXELS, screen.Size.Y * PIXELS
-	local back = frame(gui, UDim2.new(), UDim2.fromScale(1, 1), PANEL)
+	return gui
+end
 
-	local title = text(back, 0.09, 0.27, WHITE)
-	local level = text(back, 0.39, 0.18, CYAN)
-	local price = text(back, 0.6, 0.32, GREEN)
-
-	-- Dark lines cut the letters into dots.
+-- Dark lines cut the letters into dots.
+local function drawGrid(back: Frame, width: number, height: number)
 	local function line(position: UDim2, size: UDim2)
 		local dark = frame(back, position, size, PANEL)
 		dark.BackgroundTransparency = 0.45
@@ -105,6 +112,38 @@ local function drawFace(screen: BasePart, side: Enum.NormalId): Face
 	for y = GRID, height - 1, GRID do
 		line(UDim2.fromOffset(0, y), UDim2.new(1, 0, 0, 1))
 	end
+end
+
+-- Everything at once on the small screen of a control panel.
+local function drawPanel(screen: BasePart): Face
+	local gui = newGui(Enum.NormalId.Front, PANEL_PIXELS)
+	local back = frame(gui, UDim2.new(), UDim2.fromScale(1, 1), PANEL)
+	local title = text(back, 0.05, 0.19, WHITE)
+	local level = text(back, 0.27, 0.17, CYAN)
+	local price = text(back, 0.46, 0.29, GREEN)
+	local coming = text(back, 0.79, 0.16, WHITE)
+	drawGrid(back, screen.Size.X * PANEL_PIXELS, screen.Size.Y * PANEL_PIXELS)
+	gui.Parent = screen
+	return {
+		title = title,
+		level = level,
+		price = price,
+		coming = coming,
+		chain = {},
+		lamps = {},
+	}
+end
+
+local function drawFace(screen: BasePart, side: Enum.NormalId): Face
+	local gui = newGui(side, PIXELS)
+	local width, height = screen.Size.X * PIXELS, screen.Size.Y * PIXELS
+	local back = frame(gui, UDim2.new(), UDim2.fromScale(1, 1), PANEL)
+
+	local title = text(back, 0.09, 0.27, WHITE)
+	local level = text(back, 0.39, 0.18, CYAN)
+	local price = text(back, 0.6, 0.32, GREEN)
+
+	drawGrid(back, width, height)
 
 	-- Chain of lights around the edge. Every phase is one layer, so that a step is just a switch.
 	local chain, lamps = {}, {}
@@ -140,7 +179,14 @@ local function drawFace(screen: BasePart, side: Enum.NormalId): Face
 		lamp(across * 2 + down + i, 0, 1 - i / down)
 	end
 	gui.Parent = screen
-	return { title = title, level = level, price = price, chain = chain, lamps = lamps }
+	return {
+		title = title,
+		level = level,
+		price = price,
+		coming = nil,
+		chain = chain,
+		lamps = lamps,
+	}
 end
 
 local function paint(sign: Sign, color: Color3)
@@ -148,8 +194,7 @@ local function paint(sign: Sign, color: Color3)
 		return
 	end
 	sign.color = color
-	-- Neon parts shine brighter than their colour.
-	local glow = Color3.new(color.R ^ 1.6 * 0.8, color.G ^ 1.6 * 0.8, color.B ^ 1.6 * 0.8)
+	local glow = neon(color)
 	for _, part in sign.status do
 		part.Color = glow
 	end
@@ -187,12 +232,21 @@ local function refresh(sign: Sign)
 		return
 	end
 	sign.key = key
-	sign.lines = { `STUFE {if typeof(cost) == "number" then level + 1 else level}` }
-	if typeof(coming) == "string" then
+	local upgradable = typeof(cost) == "number"
+	local compact = model:GetAttribute("Compact") == true
+	if compact and upgradable then
+		sign.lines = { `STUFE {level} > {level + 1}` }
+	else
+		sign.lines = { `STUFE {if upgradable then level + 1 else level}` }
+	end
+	if typeof(coming) == "string" and not compact then
 		table.insert(sign.lines, coming)
 	end
 	for _, face in sign.faces do
 		face.title.Text = string.upper(tostring(title))
+		if face.coming then
+			face.coming.Text = if typeof(coming) == "string" then `NEU: {coming}` else ""
+		end
 		if typeof(cost) == "number" then
 			face.price.Text = `{(string.gsub(Ui.money(cost), ",0", ""))} $`
 		else
@@ -215,7 +269,14 @@ local function animate(sign: Sign, step: number)
 		local lit = step // 2 % 4 == index
 		for _, part in arrow do
 			part.Transparency = if lit then 0 else 0.65
-			part.Color = if lit then WHITE else sign.color or CYAN
+			part.Color = neon(if lit then WHITE else sign.color or CYAN)
+		end
+	end
+	if step % BLINK_STEPS == 0 then
+		for index, lamp in sign.blinkers do
+			-- Every lamp has its own rhythm.
+			local lit = (step // BLINK_STEPS + index * 2) % (3 + index % 3) > 0
+			lamp.part.Color = if lit then lamp.color else lamp.color:Lerp(PANEL, 0.8)
 		end
 	end
 end
@@ -232,10 +293,16 @@ local function draw(sign: Sign): boolean
 				table.insert(sign.arrows[index], piece)
 			elseif piece.Name == "Status" then
 				table.insert(sign.status, piece)
+			elseif piece.Name == "Lamp" then
+				table.insert(sign.blinkers, { part = piece, color = piece.Color })
 			end
 		end
 	end
-	sign.faces = { drawFace(screen, Enum.NormalId.Front), drawFace(screen, Enum.NormalId.Back) }
+	if sign.model:GetAttribute("Compact") then
+		sign.faces = { drawPanel(screen) }
+	else
+		sign.faces = { drawFace(screen, Enum.NormalId.Front), drawFace(screen, Enum.NormalId.Back) }
+	end
 	return true
 end
 
@@ -247,6 +314,7 @@ local function onAdded(instance: Instance)
 			faces = {},
 			status = {},
 			arrows = { {}, {}, {} },
+			blinkers = {},
 			color = nil,
 			ready = false,
 			key = "",

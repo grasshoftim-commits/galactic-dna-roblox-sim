@@ -79,7 +79,7 @@ local function upgradeFusion(player: Player, lab: World.Lab)
 	local range = `{math.round(worst * 100)} bis {math.round(best * 100)} %`
 	PlayerState.notify(
 		player,
-		`Fusionsmaschine Stufe {profile.fusionLevel}! Qualität {range}, und Events wirken stärker.`,
+		`Fusionsmaschine Stufe {profile.fusionLevel}! Qualität {range}.`,
 		"Good"
 	)
 end

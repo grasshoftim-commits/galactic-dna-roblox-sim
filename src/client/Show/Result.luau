@@ -26,6 +26,7 @@ export type Reveal = {
 	trait: Types.Trait?,
 	quality: number,
 	odds: number?, -- the N of "1 in N", only for results that are really rare
+	ufo: boolean?, -- has the UFO trait on top
 	parents: { Types.CreatureDef }, -- two of them
 	quick: boolean, -- without the scenes, e.g. on the treadmill
 	animation: string?, -- id in the Catalog, else a random one
@@ -47,6 +48,8 @@ local COUNT_SECONDS = 0.8
 local LEDS = 22 -- in one row
 local LED_INTERVAL = 0.12
 local RAINBOW_INTERVAL = 0.1
+local RAINBOW_COLORS = 12 -- every colour of a brick is a picture of its own in the memory
+local GREEN = Config.UFO_COLOR
 local START = 0.35 -- until the creature comes out
 local PATIENCE = 1.4 -- longest wait for its bricks
 
@@ -54,7 +57,7 @@ local Result = {}
 
 function Result.colorOf(reveal: Reveal): Color3
 	local trait = reveal.trait
-	return (if trait then trait.color else nil) or Creatures.RARITY_COLORS[reveal.def.tier]
+	return if trait then trait.color else Creatures.RARITY_COLORS[reveal.def.tier]
 end
 
 ---------------------------------------------------------------------------
@@ -157,8 +160,10 @@ local function titleOf(reveal: Reveal): string
 	local trait = reveal.trait
 	if reveal.def.ultra then
 		return "ULTRA-PET!!!"
-	elseif trait and trait.look then
+	elseif trait then
 		return `{trait.name:upper()}-MUTATION!`
+	elseif reveal.ufo then
+		return "UFO-MUTATION!"
 	elseif reveal.def.tier >= 5 then
 		return "UNGLAUBLICH!"
 	end
@@ -168,7 +173,7 @@ end
 -- Fills `board` with everything about the creature. Returns what lets the lights run.
 local function fillBoard(board: Frame, reveal: Reveal, color: Color3): (time: number) -> ()
 	local def, trait = reveal.def, reveal.trait
-	local traitColor = if trait then trait.color or COLORS.gold else color
+	local traitColor = if trait then trait.color else color
 	local function line(
 		text: string,
 		x: number,
@@ -194,14 +199,18 @@ local function fillBoard(board: Frame, reveal: Reveal, color: Color3): (time: nu
 
 	local chips = {
 		{ text = Creatures.RARITY_NAMES[def.tier], color = Creatures.RARITY_COLORS[def.tier] },
-		{
-			text = if trait
-				then `{trait.name} x{Ui.income(trait.multiplier)}`
-				else "Keine Extra-Mutation",
-			color = if trait then traitColor else COLORS.muted,
-		},
-		{ text = `Qualität {Ui.percent(reveal.quality)}`, color = COLORS.cyan },
 	}
+	if trait then
+		local text = `{trait.name} x{Ui.income(trait.multiplier)}`
+		table.insert(chips, { text = text, color = traitColor })
+	elseif not reveal.ufo then
+		table.insert(chips, { text = "Keine Extra-Mutation", color = COLORS.muted })
+	end
+	if reveal.ufo then
+		local text = `UFO x{Ui.income(Config.UFO_MULTIPLIER)}`
+		table.insert(chips, { text = text, color = GREEN })
+	end
+	table.insert(chips, { text = `Qualität {Ui.percent(reveal.quality)}`, color = COLORS.cyan })
 	if def.strongBody then
 		local bonus = Ui.income(Config.MUTATION_BODY_BONUS)
 		table.insert(chips, { text = `Starker Körper x{bonus}`, color = COLORS.green })
@@ -229,7 +238,8 @@ local function fillBoard(board: Frame, reveal: Reveal, color: Color3): (time: nu
 			Parent = label,
 		})
 	end
-	local income = Balance.income(def.id, reveal.quality, if trait then trait.id else "None")
+	local income =
+		Balance.income(def.id, reveal.quality, if trait then trait.id else "None", reveal.ufo)
 	local money = line(`+{Ui.income(income)} pro Sekunde`, 0.05, 0.68, 0.9, 0.15, 30, COLORS.gold)
 	money.Font = Enum.Font.GothamBlack
 	line("Tippen zum Schließen", 0.05, 0.85, 0.9, 0.07, 13, COLORS.muted)
@@ -261,9 +271,9 @@ local function fillBoard(board: Frame, reveal: Reveal, color: Color3): (time: nu
 		for index, led in leds do
 			local lit = (index + step) % 4
 			led.BackgroundColor3 = if lit == 0
-				then WHITE
-				elseif lit == 1 then color
-				else traitColor:Lerp(BLACK, 0.65)
+				then Kit.dim(WHITE)
+				elseif lit == 1 then Kit.dim(if reveal.ufo then GREEN else color)
+				else traitColor:Lerp(BLACK, 0.7)
 		end
 	end
 end
@@ -287,9 +297,70 @@ end
 
 local function paintRainbow(sculpts: { Sculpt }, time: number)
 	for index, sculpt in sculpts do
-		sculpt.tint = Color3.fromHSV((time * 0.2 + index * 0.06) % 1, 0.7, 1)
-		CreatureModel.tintBricks(sculpt)
+		local hue = math.floor((time * 0.2 + index * 0.06) % 1 * RAINBOW_COLORS) / RAINBOW_COLORS
+		local tint = Color3.fromHSV(hue, 0.7, 1)
+		if sculpt.tint ~= tint then
+			sculpt.tint = tint
+			CreatureModel.tintBricks(sculpt)
+		end
 	end
+end
+
+-- Little UFO that circles above the creature, with a pale beam below.
+local function buildUfo(parent: Instance): Rig
+	local rig = Kit.rig(parent)
+	local cylinder, standing = Enum.PartType.Cylinder, CFrame.Angles(0, 0, math.rad(90))
+	local hull = Color3.fromRGB(70, 80, 95)
+	for _, layer in { { 0, 7, 0.7 }, { 0.6, 5, 0.6 }, { -0.6, 4.6, 0.6 } } do
+		local size = Vector3.new(layer[3], layer[2], layer[2])
+		local place = CFrame.new(0, layer[1], 0) * standing
+		Kit.solid(rig, size, place, hull, Enum.Material.Metal, cylinder)
+	end
+	local ball = Enum.PartType.Ball
+	local dome = Kit.solid(
+		rig,
+		Vector3.one * 3.2,
+		CFrame.new(0, 1.1, 0),
+		GREEN,
+		Enum.Material.SmoothPlastic,
+		ball
+	)
+	dome.Transparency = 0.35
+	for i = 1, 8 do
+		local spot = CFrame.Angles(0, i / 8 * TAU, 0) * CFrame.new(0, 0, -3.4)
+		Kit.attach(rig, Vector3.one * 0.7, spot, if i % 2 == 0 then GREEN else WHITE, true)
+	end
+	for i = 1, 3 do
+		local wide = 1.6 + i * 1.3
+		local place = CFrame.new(0, 0.6 - i * 2, 0) * standing
+		local beam = Kit.attach(rig, Vector3.new(2, wide, wide), place, GREEN)
+		beam.Shape = cylinder
+		beam.Transparency = 0.7 + i * 0.07
+	end
+	return rig
+end
+
+-- Glints on the skin of gold, diamond and rainbow creatures.
+-- Has to be called at full size: growing models enlarge their particles as well.
+local function addGlints(model: Model, color: Color3): ParticleEmitter?
+	local core = model.PrimaryPart
+	return if core
+		then Kit.emitter(core, {
+			Enabled = false,
+			Texture = Kit.SPARKLE,
+			Color = ColorSequence.new(WHITE, color),
+			Rate = 12,
+			Lifetime = NumberRange.new(0.4, 0.8),
+			Speed = NumberRange.new(0, 0.5),
+			Rotation = NumberRange.new(0, 90),
+			Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(0.5, 1.8, 0.8),
+				NumberSequenceKeypoint.new(1, 0),
+			}),
+			ZOffset = 3,
+		})
+		else nil
 end
 
 function Result.act(stage: Stage, reveal: Reveal, climb: Climb?, rank: number): Act
@@ -305,11 +376,20 @@ function Result.act(stage: Stage, reveal: Reveal, climb: Climb?, rank: number): 
 	local moveLeds: ((time: number) -> ())? = nil
 	local halo: Rig
 	local rays: Rig?
+	local ufo: Rig?
+	local glints: ParticleEmitter? = nil
 	local shot = rank >= 4 -- thrown at the camera instead of floating out
 	local outAt: number? = nil
 
 	local function comeOut(time: number)
 		outAt = time
+		Kit.cue(stage, "out", 1)
+		if glints then
+			glints.Enabled = true
+		end
+		if reveal.ufo then
+			ufo = buildUfo(stage.folder)
+		end
 		if shot then
 			Kit.speedLines(stage.root, color)
 			Kit.hit(stage, 0.6 + rank * 0.15)
@@ -337,10 +417,14 @@ function Result.act(stage: Stage, reveal: Reveal, climb: Climb?, rank: number): 
 			if reveal.odds then
 				moveNumber = buildNumber(stage.root, reveal.odds, color, from, rank >= 8)
 			end
-			model, sculpts = Kit.creature(stage.folder, reveal.def, reveal.trait, 18)
+			model, sculpts =
+				Kit.creature(stage.folder, reveal.def, reveal.trait, Kit.RESULT_SIZE, reveal.ufo)
 			-- Tall creatures must fit on the screen as well.
 			full = model:GetScale() * math.min(1, 13 / model:GetExtentsSize().Y)
 			model:ScaleTo(full)
+			if reveal.trait then
+				glints = addGlints(model, color)
+			end
 			middle = model:GetBoundingBox().Position.Y - model:GetPivot().Position.Y
 			bricked = Kit.brickUp(sculpts)
 			model:ScaleTo(full * 0.02)
@@ -415,6 +499,18 @@ function Result.act(stage: Stage, reveal: Reveal, climb: Climb?, rank: number): 
 					* CFrame.new(0, 3.4 - middle * math.min(grown, 1) + bob, z)
 					* CFrame.Angles(0, turn, math.sin(time * 1.3) * 0.02)
 			)
+			if ufo then
+				-- Flies in from above; narrow screens get a smaller circle.
+				local shape = workspace.CurrentCamera.ViewportSize
+				local wide = math.min(16, 26 * shape.X / math.max(shape.Y, 1))
+				local angle = since * 0.8
+				local high = 13.5 + (1 - Kit.smooth(0.3, 1.2, since)) * 30
+				local at = Vector3.new(math.cos(angle) * wide, high, math.sin(angle) * 6 - 10)
+				ufo.hub.CFrame = BASE
+					* CFrame.new(at + Vector3.new(0, math.sin(time * 2.4) * 0.5, 0))
+					* CFrame.Angles(0.2, 0, math.sin(angle) * 0.2)
+					* CFrame.Angles(0, time * 2, 0)
+			end
 			local shown = Kit.smooth(0.1, 0.7, since)
 			halo.hub.CFrame = BASE
 				* CFrame.new(0, 3.4, -4)
@@ -435,6 +531,34 @@ end
 
 ---------------------------------------------------------------------------
 -- As a card above the running game
+
+-- A flat UFO in the corner of the picture.
+local function addUfoSign(parent: Instance)
+	local holder = Ui.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.5, 0.1),
+		Rotation = -10,
+		Size = UDim2.fromScale(0.3, 0.3),
+		ZIndex = 5,
+		Parent = parent,
+	}, { Ui.new("UIAspectRatioConstraint", { AspectRatio = 2 }) })
+	local function piece(x: number, y: number, width: number, height: number, color: Color3)
+		Ui.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = color,
+			Position = UDim2.fromScale(x, y),
+			Size = UDim2.fromScale(width, height),
+			ZIndex = 5,
+			Parent = holder,
+		}, { Ui.round() })
+	end
+	piece(0.5, 0.36, 0.42, 0.62, Kit.dim(GREEN))
+	piece(0.5, 0.6, 1, 0.36, Color3.fromRGB(95, 108, 125))
+	for i = -1, 1 do
+		piece(0.5 + i * 0.28, 0.62, 0.09, 0.18, GREEN)
+	end
+end
 
 -- Returns what moves the card in every frame.
 function Result.card(root: Frame, reveal: Reveal, close: () -> ()): () -> ()
@@ -462,8 +586,11 @@ function Result.card(root: Frame, reveal: Reveal, close: () -> ()): () -> ()
 		ZIndex = 4,
 		Parent = root,
 	})
-	local model, _, _, sculpts = CreatureModel.build(reveal.def, 1, reveal.trait)
-	model.Parent = viewport
+	local model, sculpts =
+		Kit.creature(viewport, reveal.def, reveal.trait, Kit.RESULT_SIZE, reveal.ufo)
+	if reveal.ufo then
+		addUfoSign(viewport)
+	end
 	local middle, size = model:GetBoundingBox()
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 35

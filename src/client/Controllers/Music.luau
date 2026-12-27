@@ -37,7 +37,7 @@ end
 
 local function toggle()
 	muted = not muted
-	button.Text = if muted then "♪ Musik aus" else "♪ Musik an"
+	button.Text = if muted then "🔇" else "🎵"
 	button.BackgroundColor3 = if muted then Ui.COLORS.disabled else Ui.COLORS.blue
 	fade(QUICK_FADE)
 end
@@ -96,9 +96,9 @@ function Music.init()
 	end
 
 	local gui = Ui.screen("Music", 5)
-	button = Ui.button("♪ Musik an", Ui.COLORS.blue, {
+	button = Ui.button("🎵", Ui.COLORS.blue, {
 		Name = "MusicToggle",
-		Size = UDim2.fromOffset(110, 44),
+		Size = UDim2.fromOffset(46, 50),
 		Parent = gui,
 	}, toggle)
 	Ui.pinLeft(button, 164)

@@ -8,7 +8,9 @@ local Hybrids = require(Shared.Hybrids)
 local Types = require(Shared.Types)
 
 type Rng = () -> number
-type Result = { creatureId: string, quality: number, trait: string }
+type Result = { creatureId: string, quality: number, trait: string, ufo: boolean }
+-- From the upgrade tree, see Research.traitBonus: share by which a trait happens more often.
+export type TraitBonus = { [string]: number }
 
 local MAX_REGULAR_TIER = Hybrids.MAX_REGULAR_TIER
 local ULTRA_TIER = Hybrids.ULTRA_TIER
@@ -76,52 +78,25 @@ function MutationLogic.qualityRange(fusionLevel: number): (number, number)
 	return Config.QUALITY_MIN + bonus, Config.QUALITY_MAX + bonus
 end
 
--- How much more likely the extra mutation of an event is in a machine of this level.
-function MutationLogic.eventFactor(event: Types.FusionEvent, fusionLevel: number): number
-	return event.factor * (1 + Config.FUSION_EVENT_STEP * (fusionLevel - 1))
+function MutationLogic.traitChance(trait: Types.Trait, bonus: TraitBonus?): number
+	return trait.chance * (1 + (if bonus then bonus[trait.id] or 0 else 0))
 end
 
-function MutationLogic.eventInfo(id: unknown): Types.FusionEvent?
-	for _, event in Config.FUSION_EVENTS do
-		if event.id == id then
-			return event
-		end
-	end
-	return nil
-end
-
--- The event of the timetable at this server time, and when it ends or the next one starts.
-function MutationLogic.eventAt(now: number): (Types.FusionEvent?, number)
-	local slot = now // Config.FUSION_EVENT_PERIOD
-	local start = slot * Config.FUSION_EVENT_PERIOD
-	if now - start < Config.FUSION_EVENT_SECONDS then
-		local event = Config.FUSION_EVENTS[slot % #Config.FUSION_EVENTS + 1]
-		return event, start + Config.FUSION_EVENT_SECONDS
-	end
-	return nil, start + Config.FUSION_EVENT_PERIOD
-end
-
-function MutationLogic.traitChance(
-	trait: Types.Trait,
-	fusionLevel: number,
-	event: Types.FusionEvent?
-): number
-	if event and event.trait == trait.id then
-		return trait.chance * MutationLogic.eventFactor(event, fusionLevel)
-	end
-	return trait.chance
-end
-
-function MutationLogic.rollTrait(rng: Rng, fusionLevel: number, event: Types.FusionEvent?): string
+function MutationLogic.rollTrait(rng: Rng, bonus: TraitBonus?): string
 	local roll = rng()
 	for _, trait in Config.TRAITS do
-		local chance = MutationLogic.traitChance(trait, fusionLevel, event)
+		local chance = MutationLogic.traitChance(trait, bonus)
 		if roll < chance then
 			return trait.id
 		end
 		roll -= chance
 	end
 	return "None"
+end
+
+-- The UFO trait is inherited: `parents` says how many of the two have it.
+function MutationLogic.ufoChance(parents: number): number
+	return Config.UFO_CHANCES[parents] or 0
 end
 
 -- The big number of the reveal. Decoration, not the real chance.
@@ -190,19 +165,21 @@ function MutationLogic.mutate(
 	idB: string,
 	rng: Rng,
 	fusionLevel: number,
-	event: Types.FusionEvent?,
-	luck: number?
+	luck: number?,
+	bonus: TraitBonus?,
+	ufoParents: number? -- how many of the two have the UFO trait
 ): Result
 	local a, b = Creatures.get(idA), Creatures.get(idB)
 
 	local worst, best = MutationLogic.qualityRange(fusionLevel)
 	local quality = worst + rng() * (best - worst)
 	quality = math.round(quality * 100) / 100
-	local trait = MutationLogic.rollTrait(rng, fusionLevel, event)
+	local trait = MutationLogic.rollTrait(rng, bonus)
+	local ufo = rng() < MutationLogic.ufoChance(ufoParents or 0)
 
 	local recipe = findRecipe(idA, idB)
 	if recipe and rng() < recipe.chance * (1 + (luck or 0)) then
-		return { creatureId = recipe.result, quality = quality, trait = trait }
+		return { creatureId = recipe.result, quality = quality, trait = trait, ufo = ufo }
 	end
 
 	local tier = MutationLogic.rollTier(a.tier, b.tier, rng, luck)
@@ -211,7 +188,7 @@ function MutationLogic.mutate(
 		bodyId, otherId = idB, idA
 	end
 	local creatureId = Hybrids.id(bodyId, otherId, tier, MutationLogic.rollParts(rng))
-	return { creatureId = creatureId, quality = quality, trait = trait }
+	return { creatureId = creatureId, quality = quality, trait = trait, ufo = ufo }
 end
 
 return MutationLogic

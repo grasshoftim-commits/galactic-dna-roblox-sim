@@ -4,6 +4,7 @@
 
 local Kit = require(script.Parent.Kit)
 local Paving = require(script.Parent.Paving)
+local PlanetRow = require(script.Parent.PlanetRow)
 local SpeedPads = require(script.Parent.SpeedPads)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -234,25 +235,23 @@ local function buildPlanetRing(sky: Model, at: Vector3, radius: number, color: C
 	end
 end
 
--- Planets and asteroids; clients turn them and add stars and comets. Only the first planet can be
--- visited yet.
+-- Planets and asteroids; clients turn them and add stars and comets. The planets of the game stand
+-- in a row in the south (PlanetRow), the two behind the DNA tower are only decoration.
 local function buildSky(root: Folder)
 	-- Always replicated, no matter how far away, even with StreamingEnabled.
 	local sky = Instance.new("Model")
 	sky.Name = Contract.BACKDROP
 	sky.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	sky.Parent = root
+	PlanetRow.build(sky)
 	local planets = {
-		{ at = Vector3.new(-430, 170, -620), size = 230, color = Color3.fromRGB(230, 80, 35) },
-		{ at = Vector3.new(560, 210, -640), size = 460, color = Color3.fromRGB(45, 110, 235) },
-		{ at = Vector3.new(-820, 220, 250), size = 230, color = Color3.fromRGB(70, 190, 90) },
+		{ at = Vector3.new(-560, 250, -900), size = 230, color = Color3.fromRGB(80, 65, 130) },
 		{
-			at = Vector3.new(900, 260, 420),
+			at = Vector3.new(640, 260, -820),
 			size = 260,
-			color = Color3.fromRGB(200, 110, 255),
+			color = Color3.fromRGB(150, 95, 200),
 			ring = true,
 		},
-		{ at = Vector3.new(-300, 330, 1300), size = 300, color = Color3.fromRGB(80, 65, 130) },
 	}
 	for index, planet in planets do
 		local ball = Kit.part(sky, Vector3.one * planet.size, CFrame.new(planet.at), planet.color)
@@ -275,6 +274,9 @@ local function buildSky(root: Folder)
 			random:NextNumber(15, 140),
 			math.sin(angle) * distance
 		)
+		if centre.Z > 60 and centre.X < 80 then
+			continue -- free sight at the row of planets
+		end
 		local size = random:NextNumber(8, 26)
 		for _ = 1, 3 do
 			local turn = random:NextUnitVector() * math.pi

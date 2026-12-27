@@ -367,19 +367,9 @@ function ElectroPlanet.build(parent: Instance)
 		end
 	end
 
-	-- Shield around the rockets.
+	-- Edge of the shield against lightning, right inside the ring of the safe zone (SafeZone).
 	local safe = origin + ElectroMap.SAFE_CENTRE
-	Kit.ring(
-		root,
-		up(safe, 0.1),
-		ElectroMap.SAFE_RADIUS,
-		72,
-		0.25,
-		0.8,
-		Color3.fromRGB(90, 255, 170),
-		NEON
-	)
-	Kit.ring(root, up(safe, 0.08), ElectroMap.SAFE_RADIUS - 1.8, 72, 0.2, 0.3, ARC, NEON)
+	Kit.ring(root, up(safe, 0.1), ElectroMap.SAFE_RADIUS, 48, 0.2, 0.35, ARC, NEON)
 	for i = -1, 1, 2 do
 		local at = safe + Vector3.new(i * 26, 0, -ElectroMap.SAFE_RADIUS + 9)
 		Kit.beam(root, at, up(at, 7), 0.6, IRON, STEEL)

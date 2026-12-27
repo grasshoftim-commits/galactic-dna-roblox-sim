@@ -50,7 +50,8 @@ local function glow(parent: Instance, size: Vector3, color: Color3): Part
 	part.CanQuery = false
 	part.CastShadow = false
 	part.Material = Enum.Material.Neon
-	part.Color = color
+	-- Like Kit.neonColor on the server, neon parts shine brighter than their colour.
+	part.Color = Color3.new(color.R ^ 1.6 * 0.6, color.G ^ 1.6 * 0.6, color.B ^ 1.6 * 0.6)
 	part.Size = size
 	part.Parent = parent
 	return part

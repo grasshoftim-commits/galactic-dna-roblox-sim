@@ -156,7 +156,7 @@ function Ui.neon(target: GuiObject, color: Color3, thickness: number?, glow: num
 		Name = "Neon",
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		BorderOffset = UDim.new(0, 2),
-		Color = color:Lerp(WHITE, 0.3),
+		Color = color:Lerp(WHITE, 0.15),
 		Thickness = width,
 		Parent = target,
 	})
@@ -175,7 +175,7 @@ function Ui.neon(target: GuiObject, color: Color3, thickness: number?, glow: num
 			BlurRadius = UDim.new(0, blur),
 			Color = color,
 			Spread = UDim2.fromOffset(6, 6),
-			Transparency = 0.15,
+			Transparency = 0.4,
 			Parent = target,
 		})
 		line:GetPropertyChangedSignal("Color"):Connect(function()
@@ -205,7 +205,7 @@ end
 local function paint(target: GuiObject, color: Color3)
 	local line = target:FindFirstChild("Neon")
 	if line and line:IsA("UIStroke") then
-		line.Color = color:Lerp(WHITE, 0.3)
+		line.Color = color:Lerp(WHITE, 0.15)
 	end
 	local fill = target:FindFirstChild("PanelFill")
 	if fill and fill:IsA("UIGradient") then
@@ -245,7 +245,7 @@ function Ui.card(props: Props, accent: Color3): Frame
 	local glow: any = card:FindFirstChild("Glow")
 	if glow then
 		glow.BlurRadius = UDim.new(0, 7)
-		glow.Transparency = 0.45
+		glow.Transparency = 0.62
 		glow.Spread = UDim2.fromOffset(4, 4)
 	end
 	return card
@@ -260,7 +260,7 @@ function Ui.digits(maxSize: number, color: Color3, props: Props): TextLabel
 		Name = "DigitGlow",
 		Color = color,
 		Thickness = 2.5,
-		Transparency = 0.6,
+		Transparency = 0.72,
 		Parent = label,
 	})
 	return label
@@ -275,7 +275,7 @@ function Ui.flash(label: TextLabel, color: Color3)
 	local glow = label:FindFirstChild("DigitGlow")
 	if glow and glow:IsA("UIStroke") then
 		glow.Thickness, glow.Transparency = 5, 0.3
-		TweenService:Create(glow, FLASH, { Thickness = 2.5, Transparency = 0.6 }):Play()
+		TweenService:Create(glow, FLASH, { Thickness = 2.5, Transparency = 0.72 }):Play()
 	end
 end
 

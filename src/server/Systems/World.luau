@@ -17,6 +17,7 @@ local Planet = require(Build.Planet)
 local ElectroPlanet = require(Build.ElectroPlanet)
 local Planets = require(ReplicatedStorage.Shared.Planets)
 local Plaza = require(Build.Plaza)
+local SafeZone = require(Build.SafeZone)
 
 export type Lab = Lab.Lab
 
@@ -116,6 +117,9 @@ function World.init()
 	end
 	Planet.build(root)
 	ElectroPlanet.build(root)
+	for _, planet in Planets.LIST do
+		SafeZone.build(root, planet)
+	end
 
 	World.creatureFolder.Name = "Creatures"
 	World.creatureFolder.Parent = root

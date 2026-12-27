@@ -119,7 +119,7 @@ function Gentle.tubes(stage: Stage, seconds: number): Act
 			end
 			local a, b = stage.themes[1].glow, stage.themes[2].glow
 			local mixed = a:Lerp(b, 0.5 + 0.5 * math.sin(time * 6 + share * 20))
-			liquid.Color = mixed:Lerp(stage.color, Kit.smooth(0.5, 0.95, share))
+			liquid.Color = Kit.dim(mixed:Lerp(stage.color, Kit.smooth(0.5, 0.95, share)))
 			liquid.Size = Vector3.new(level, 11, 11)
 			liquid.CFrame = BASE
 				* CFrame.new(FLASK_AT + Vector3.new(0, (level - FLASK) / 2, 0))

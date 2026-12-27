@@ -5,7 +5,6 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Research = require(ReplicatedStorage.Shared.Research)
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
@@ -114,6 +113,7 @@ function Plots.refresh(player: Player)
 			hitbox:SetAttribute("CreatureId", creature.creatureId)
 			hitbox:SetAttribute("State", "Pen")
 			hitbox:SetAttribute("Trait", creature.trait)
+			hitbox:SetAttribute("Ufo", creature.ufo or nil)
 			hitbox:SetAttribute("Quality", creature.quality)
 			hitbox:SetAttribute("Income", creature.income)
 			CollectionService:AddTag(hitbox, Contract.TAG_CREATURE)
@@ -152,9 +152,7 @@ local function onCharacter(player: Player, character: Model)
 		return
 	end
 	local profile = PlayerState.get(player)
-	humanoid.WalkSpeed = if profile
-		then Balance.walkSpeed(profile.speed, Research.speed(profile.research))
-		else Balance.walkSpeed(0)
+	humanoid.WalkSpeed = if profile then PlayerState.walkSpeed(profile) else Balance.walkSpeed(0)
 	humanoid.Died:Once(function()
 		task.wait(RESPAWN_DELAY)
 		if player.Character == character or player.Character == nil then
@@ -185,6 +183,7 @@ local function onJoin(player: Player)
 
 	labByPlayer[player] = free
 	PlayerState.create(player)
+	player:SetAttribute(Contract.REBIRTHS, 0)
 	setOwner(free, player)
 	player.RespawnLocation = free.spawn
 	player.CharacterAdded:Connect(function(character)

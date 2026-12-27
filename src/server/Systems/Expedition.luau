@@ -85,6 +85,7 @@ end
 
 local function dropDna(player: Player, profile: PlayerState.Profile)
 	profile.carrying = nil
+	profile.carryingUfo = nil
 	Wildlife.endTheft(player)
 end
 
@@ -101,6 +102,7 @@ local function sendHome(player: Player)
 	profile.location = "Lab"
 	profile.planet = nil
 	removeGun(player)
+	Training.applySpeed(player)
 	showRockets(lab, nil)
 	local character, root = aliveCharacter(player)
 	if character and root then
@@ -116,8 +118,9 @@ local function sendHome(player: Player)
 end
 
 local function secure(player: Player, profile: PlayerState.Profile, creatureId: string)
+	local ufo = profile.carryingUfo
 	dropDna(player, profile)
-	table.insert(profile.dna, { uid = PlayerState.newUid(), creatureId = creatureId })
+	table.insert(profile.dna, { uid = PlayerState.newUid(), creatureId = creatureId, ufo = ufo })
 	Plots.refresh(player)
 	PlayerState.push(player)
 	PlayerState.notify(player, `{Creatures.get(creatureId).name}-DNA ist gesichert!`, "Good")
@@ -188,6 +191,7 @@ local function fly(player: Player, target: Planets.Planet?)
 	showRockets(lab, if target then planetId else nil)
 	profile.location = if target then "Planet" else "Lab"
 	profile.planet = if target then planetId else nil
+	Training.applySpeed(player)
 	character:PivotTo(destination * PAD_EXIT)
 	root.Anchored = false
 	if target then
@@ -196,7 +200,7 @@ local function fly(player: Player, target: Planets.Planet?)
 	PlayerState.push(player)
 end
 
-local function onGrab(player: Player, creatureId: string): boolean
+local function onGrab(player: Player, creatureId: string, ufo: boolean): boolean
 	local profile = PlayerState.get(player)
 	if not profile or profile.location ~= "Planet" then
 		return false
@@ -210,6 +214,7 @@ local function onGrab(player: Player, creatureId: string): boolean
 		return false
 	end
 	profile.carrying = creatureId
+	profile.carryingUfo = ufo or nil
 	PlayerState.push(player)
 	return true
 end
@@ -238,7 +243,7 @@ local function onShoot(player: Player, target: unknown)
 	local gun = Guns.get(profile.gun)
 	local time = os.clock()
 	-- Slightly lenient so latency jitter never eats a legitimate shot.
-	if time - (lastShot[player] or 0) < gun.cooldown * 0.9 then
+	if time - (lastShot[player] or 0) < Config.GUN_COOLDOWN * 0.9 then
 		return
 	end
 

@@ -17,9 +17,6 @@ local WHITE = Color3.fromRGB(236, 240, 252)
 local BLACK = Color3.fromRGB(24, 26, 38)
 local GREY = Color3.fromRGB(52, 56, 78)
 local SCREEN = Color3.fromRGB(10, 14, 36)
-local CYAN = Kit.CYAN
-local PINK = Color3.fromRGB(255, 80, 200)
-local GREEN = Color3.fromRGB(95, 240, 130)
 local ORANGE = Color3.fromRGB(255, 150, 50)
 local PAPER = Color3.fromRGB(255, 226, 90)
 
@@ -120,12 +117,13 @@ local function buildDesk(folder: Instance, at: CFrame, color: Color3)
 end
 
 local function buildScreens(folder: Instance, at: CFrame, color: Color3)
+	local tones = Kit.tones(color)
 	-- The big one in the middle stands in front of the player.
 	local middle = at * CFrame.new(0, 5.15, 0.75)
 	local wide = Vector2.new(4.2, 2.5)
-	local screen = monitor(folder, middle, wide, CYAN)
+	local screen = monitor(folder, middle, wide, tones.light)
 	screen.Name = "Screen"
-	title(folder, middle * CFrame.new(0, 0.62, -0.16), wide, "GALACTIC OS", CYAN)
+	title(folder, middle * CFrame.new(0, 0.62, -0.16), wide, "GALACTIC OS", tones.light)
 	-- Small picture of the upgrade tree.
 	local function dot(x: number, y: number, tint: Color3)
 		local spot = middle * CFrame.new(x, y, -0.17)
@@ -135,7 +133,7 @@ local function buildScreens(folder: Instance, at: CFrame, color: Color3)
 		local a, b = middle * Vector3.new(x1, y1, -0.15), middle * Vector3.new(x2, y2, -0.15)
 		detail(Kit.beam(folder, a, b, 0.07, tint, NEON))
 	end
-	for index, tint in { GREEN, PINK, ORANGE } do
+	for index, tint in { tones.cool, color, tones.warm } do
 		local x = (2 - index) * 1.2
 		line(0, -1, x, -0.62, WHITE)
 		line(x, -0.62, x, -0.22, tint)
@@ -152,7 +150,7 @@ local function buildScreens(folder: Instance, at: CFrame, color: Color3)
 
 	local small = Vector2.new(2, 1.7)
 	for _, side in { -1, 1 } do
-		local tint = if side == 1 then GREEN else ORANGE
+		local tint = if side == 1 then tones.cool else tones.warm
 		local frame = at
 			* CFrame.new(side * 3.35, 4.9, 0.35)
 			* CFrame.Angles(0, math.rad(side * 24), 0)
@@ -180,6 +178,7 @@ local function buildScreens(folder: Instance, at: CFrame, color: Color3)
 end
 
 local function buildThings(folder: Instance, at: CFrame, color: Color3)
+	local tones = Kit.tones(color)
 	-- Keyboard with glowing keys, mouse on its pad.
 	detail(part(folder, Vector3.new(4.4, 0.04, 1.3), at * CFrame.new(-0.4, 3.18, -0.75), BLACK))
 	local board = at * CFrame.new(0, 3.27, -0.75) * CFrame.Angles(math.rad(-4), 0, 0)
@@ -187,14 +186,14 @@ local function buildThings(folder: Instance, at: CFrame, color: Color3)
 	for row = 0, 2 do
 		for column = 0, 8 do
 			local key = board * CFrame.new(1.14 - column * 0.285, 0.12, 0.28 - row * 0.28)
-			local tint = Color3.fromHSV((column / 9 + row * 0.06) % 1, 0.65, 1)
+			local tint = tones.deep:Lerp(tones.light, (column + row) / 10)
 			detail(neon(folder, Vector3.new(0.22, 0.1, 0.2), key, tint))
 		end
 	end
 	detail(part(folder, Vector3.new(0.36, 0.2, 0.55), at * CFrame.new(-1.95, 3.29, -0.75), WHITE))
 	detail(neon(folder, Vector3.new(0.08, 0.06, 0.3), at * CFrame.new(-1.95, 3.4, -0.85), color))
 	-- Mug, and a little rocket as decoration.
-	Kit.disc(folder, 0.24, 0.55, at * Vector3.new(2.3, 3.42, -0.8), PINK)
+	Kit.disc(folder, 0.24, 0.55, at * Vector3.new(2.3, 3.42, -0.8), color)
 	local toy = at * CFrame.new(-4.2, 3.15, -0.6)
 	Kit.disc(folder, 0.3, 0.1, toy.Position + Vector3.new(0, 0.05, 0), GREY)
 	Kit.disc(folder, 0.18, 0.7, toy.Position + Vector3.new(0, 0.6, 0), WHITE)
@@ -208,7 +207,7 @@ local function buildThings(folder: Instance, at: CFrame, color: Color3)
 	local tower = at * CFrame.new(3, 1.25, -0.1)
 	part(folder, Vector3.new(1.6, 2.4, 2), tower, BLACK)
 	detail(neon(folder, Vector3.new(1.66, 0.1, 0.1), tower * CFrame.new(0, 1.2, -1), color))
-	for index, tint in { CYAN, PINK, GREEN } do
+	for index, tint in { tones.light, color, tones.cool } do
 		local fan = tower * CFrame.new(0, 1.55 - index * 0.75, -1.02)
 		wheel(folder, fan, 0.33, 0.06, tint, NEON)
 		wheel(folder, fan, 0.25, 0.1, BLACK)
@@ -220,7 +219,7 @@ local function buildThings(folder: Instance, at: CFrame, color: Color3)
 		end
 	end
 	local glass = detail(
-		part(folder, Vector3.new(0.05, 2.1, 1.7), tower * CFrame.new(-0.83, 0, 0), CYAN, GLASS)
+		part(folder, Vector3.new(0.05, 2.1, 1.7), tower * CFrame.new(-0.83, 0, 0), color, GLASS)
 	)
 	glass.Transparency = 0.6
 end

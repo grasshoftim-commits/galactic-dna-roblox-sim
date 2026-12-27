@@ -4,9 +4,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
 local Plots = require(script.Parent.Plots)
+local Titles = require(ReplicatedStorage.Shared.Titles)
 local Training = require(script.Parent.Training)
 
 local Rebirth = {}
@@ -22,12 +24,18 @@ function Rebirth.start()
 			PlayerState.notify(player, "Warte, bis die Fusion fertig ist.", "Info")
 			return
 		end
-		if profile.money < Balance.rebirthCost(profile.rebirths) then
+		local cost = Balance.rebirthCost(profile.rebirths)
+		if not cost then
+			PlayerState.notify(player, "Du hast schon den höchsten Titel erreicht!", "Info")
+			return
+		end
+		if profile.money < cost then
 			PlayerState.notify(player, "Dafür reicht dein Geld noch nicht.", "Bad")
 			return
 		end
 		Training.stop(player)
 		PlayerState.rebirth(profile)
+		player:SetAttribute(Contract.REBIRTHS, profile.rebirths)
 		Plots.showFirstLevels(lab)
 		Plots.refresh(player)
 		Training.applySpeed(player)
@@ -35,7 +43,7 @@ function Rebirth.start()
 		local factor = Balance.formatFactor(Balance.rebirthMultiplier(profile.rebirths))
 		PlayerState.notify(
 			player,
-			`Wiedergeburt {profile.rebirths}! Du verdienst jetzt für immer {factor}-mal so viel.`,
+			`Du bist jetzt {Titles.of(profile.rebirths).name} und verdienst für immer {factor}-mal so viel!`,
 			"Good"
 		)
 	end)

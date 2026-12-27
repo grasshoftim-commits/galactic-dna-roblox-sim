@@ -20,13 +20,29 @@ Kit.FIRE = "rbxasset://textures/particles/fire_main.dds"
 Kit.SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 Kit.SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 
+local GLOW = 0.6 -- of all neon parts
+local LIGHT = 0.8 -- of all lamps
+
 -- Neon is drawn much brighter than its colour, which turns orange into yellow and violet into
 -- pink. Darker, purer colours come out as intended.
 function Kit.neonColor(color: Color3): Color3
 	local function channel(value: number): number
-		return value ^ 1.6 * 0.78
+		return value ^ 1.6 * GLOW
 	end
 	return Color3.new(channel(color.R), channel(color.G), channel(color.B))
+end
+
+export type Tones = { light: Color3, deep: Color3, cool: Color3, warm: Color3 }
+
+-- Shades of one colour, so that everything in a lab matches without looking flat.
+function Kit.tones(color: Color3): Tones
+	local hue, saturation, value = color:ToHSV()
+	return {
+		light = color:Lerp(Color3.new(1, 1, 1), 0.4),
+		deep = Color3.fromHSV(hue, saturation, value * 0.65),
+		cool = Color3.fromHSV((hue + 0.045) % 1, saturation, value),
+		warm = Color3.fromHSV((hue - 0.045) % 1, saturation, value),
+	}
 end
 
 function Kit.part(
@@ -253,7 +269,7 @@ function Kit.light(parent: Instance, color: Color3, range: number, brightness: n
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = range
-	light.Brightness = brightness
+	light.Brightness = brightness * LIGHT
 	light.Shadows = false
 	light.Parent = parent
 	return light

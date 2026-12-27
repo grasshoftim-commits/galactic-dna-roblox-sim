@@ -48,13 +48,13 @@ local function buildHalf(parent: Instance, theme: Theme, side: number, random: R
 			* CFrame.Angles(0, 0, random:NextNumber(0, TAU))
 			* CFrame.new(0, 0, 0.8 - thick / 2)
 		local ground = if theme.electric then STEEL else BARK
-		local plate = Kit.attach(
+		Kit.solid(
 			rig,
 			Vector3.new(wide, wide, thick),
 			spot,
-			ground:Lerp(theme.main, random:NextNumber(0, 0.22))
+			ground:Lerp(theme.main, random:NextNumber(0, 0.22)),
+			if theme.electric then Enum.Material.SmoothPlastic else Enum.Material.Slate
 		)
-		plate.Material = if theme.electric then Enum.Material.SmoothPlastic else Enum.Material.Slate
 		if kind < 0.14 then
 			-- Peak: glowing coil on the electric side, crater on the volcanic side.
 			local tip = spot * CFrame.new(0, 0, -thick / 2 - 0.25)
@@ -219,6 +219,7 @@ function Worlds.act(stage: Stage, mode: Mode, seconds: number): Kit.Act
 			if not electric then
 				local rock = Kit.part(stage.folder, Vector3.one * 5, a.glow, true)
 				rock.Material = Enum.Material.CrackedLava
+				rock.Color = a.glow
 				Kit.emitter(rock, {
 					Texture = Kit.SMOKE,
 					Color = ColorSequence.new(a.glow:Lerp(WHITE, 0.4), a.accent),

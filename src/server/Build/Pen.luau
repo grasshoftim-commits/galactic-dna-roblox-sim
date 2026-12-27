@@ -35,7 +35,6 @@ local DOOR_WIDTH, DOOR_HEIGHT = 9, 8
 local PILLAR_STEP = 11
 local TANK_Z = -2.6
 local TANK_X = { 11.5, -11.5, 18.5, -18.5 } -- in the order in which they are added
-local ENERGY = Color3.fromRGB(90, 200, 255)
 local YELLOW = Color3.fromRGB(240, 180, 25)
 local WHITE = Color3.new(1, 1, 1)
 
@@ -53,6 +52,7 @@ end
 
 -- Coil with a glowing ball on top: decorates the roof of the higher levels.
 local function coil(parent: Instance, foot: Vector3, size: number, color: Color3)
+	local energy = Kit.tones(color).light
 	local function up(y: number): Vector3
 		return foot + Vector3.new(0, y * size, 0)
 	end
@@ -61,10 +61,11 @@ local function coil(parent: Instance, foot: Vector3, size: number, color: Color3
 	for i = 0, 3 do
 		Kit.disc(parent, 0.55 * size, 0.14 * size, up(0.7 + i * 0.4), color, NEON)
 	end
-	Kit.ellipsoid(parent, Vector3.one * 1.1 * size, CFrame.new(up(2.4)), ENERGY, NEON)
+	Kit.ellipsoid(parent, Vector3.one * 1.1 * size, CFrame.new(up(2.4)), energy, NEON)
 end
 
 local function buildCage(model: Model, front: CFrame, level: number, color: Color3)
+	local energy = Kit.tones(color).light
 	local length = Pen.LENGTH
 	local halfWidth = WIDTH / 2
 	local function block(size: Vector3, x: number, y: number, z: number): Part
@@ -88,7 +89,7 @@ local function buildCage(model: Model, front: CFrame, level: number, color: Colo
 		strip(Vector3.new(WIDTH - 2, 0.05, 0.16), 0, BASE + 0.07, length * i / (lines + 1), color)
 	end
 	for _, side in { -1, 1 } do
-		strip(Vector3.new(0.16, 0.05, length - 2), side * 9, BASE + 0.07, length / 2, ENERGY)
+		strip(Vector3.new(0.16, 0.05, length - 2), side * 9, BASE + 0.07, length / 2, energy)
 	end
 
 	local function glass(size: Vector3, x: number, y: number, z: number)
@@ -114,7 +115,7 @@ local function buildCage(model: Model, front: CFrame, level: number, color: Colo
 			side * (DOOR_WIDTH / 2 + 0.4),
 			BASE + DOOR_HEIGHT / 2,
 			-0.2,
-			ENERGY
+			energy
 		)
 	end
 	glass(Vector3.new(DOOR_WIDTH, above, 0.2), 0, top - above / 2, 0.4)
@@ -150,7 +151,7 @@ local function buildCage(model: Model, front: CFrame, level: number, color: Colo
 				inner,
 				middle,
 				z,
-				if i % 2 == 0 then color else ENERGY
+				if i % 2 == 0 then color else energy
 			)
 		end
 	end
@@ -182,7 +183,7 @@ local function buildCage(model: Model, front: CFrame, level: number, color: Colo
 				0,
 				top + 0.12,
 				z,
-				if i % 2 == 0 then color else ENERGY
+				if i % 2 == 0 then color else energy
 			)
 		end
 	end
@@ -208,18 +209,18 @@ local function buildCage(model: Model, front: CFrame, level: number, color: Colo
 			Kit.part(model, Vector3.new(6.4, 0.8, 1.4), slope, GOLD, STEEL).CanCollide = false
 		end
 		local gem = front * CFrame.new(0, BASE + 11.7, -0.8) * CFrame.Angles(0, 0, math.rad(45))
-		Kit.neon(model, Vector3.new(1.6, 1.6, 0.6), gem, ENERGY)
+		Kit.neon(model, Vector3.new(1.6, 1.6, 0.6), gem, energy)
 	end
 	-- Level 5: a reactor ring in the floor. Level 6: a core of energy floats above it.
 	local heart = front * Vector3.new(0, BASE + 0.1, length / 2)
 	if level >= 5 then
 		Kit.ring(model, heart, 7, 28, 0.1, 0.7, GOLD, STEEL)
-		Kit.ring(model, heart, 5.6, 24, 0.12, 0.4, ENERGY, NEON)
+		Kit.ring(model, heart, 5.6, 24, 0.12, 0.4, energy, NEON)
 	end
 	if level >= 6 then
 		local core = heart + Vector3.new(0, HEIGHT - 1.4, 0)
-		local ball = Kit.ellipsoid(model, Vector3.one * 2.6, CFrame.new(core), ENERGY, NEON)
-		Kit.light(ball, ENERGY, 40, 1.6)
+		local ball = Kit.ellipsoid(model, Vector3.one * 2.6, CFrame.new(core), energy, NEON)
+		Kit.light(ball, energy, 40, 1.6)
 		Kit.ring(model, core, 2.4, 16, 0.4, 0.4, GOLD, STEEL)
 		Kit.ring(model, core, 3.6, 20, 0.25, 0.3, color, NEON)
 		Kit.emitter(ball, {
@@ -231,7 +232,7 @@ local function buildCage(model: Model, front: CFrame, level: number, color: Colo
 			SpreadAngle = Vector2.new(180, 180),
 			LightEmission = 1,
 			Size = NumberSequence.new(0.7, 0),
-			Color = ColorSequence.new(WHITE, ENERGY),
+			Color = ColorSequence.new(WHITE, energy),
 		})
 		-- Golden crown along the front.
 		for i = -4, 4 do
@@ -250,6 +251,7 @@ local function buildTank(
 	color: Color3,
 	flow: { Beam | ParticleEmitter }
 ): BasePart
+	local energy = Kit.tones(color).light
 	local foot = front * Vector3.new(x, 0.4, TANK_Z)
 	local function up(y: number): Vector3
 		return foot + Vector3.new(0, y, 0)
@@ -262,9 +264,9 @@ local function buildTank(
 	local charge = Kit.disc(model, 1.05, 5.8, up(3.8), color, Enum.Material.ForceField)
 	charge.CanCollide = false
 	charge.CastShadow = false
-	Kit.helix(model, up(1.1), 5.4, 0.7, 5, 0.24, ENERGY, color)
+	Kit.helix(model, up(1.1), 5.4, 0.7, 5, 0.24, energy, color)
 	Kit.disc(model, 1.7, 0.9, up(7.2), DARK, STEEL)
-	Kit.disc(model, 1.75, 0.2, up(7), ENERGY, NEON)
+	Kit.disc(model, 1.75, 0.2, up(7), energy, NEON)
 	-- Pipe from the lid back to the roof of the cage.
 	local roofHeight = BASE + HEIGHT + 0.5 - 0.4
 	local bend = up(roofHeight)
@@ -279,7 +281,7 @@ local function buildTank(
 		* CFrame.new(0, 0, -1.3)
 	for _, flange in { outlet, inlet } do
 		local ring = flange * CFrame.Angles(0, math.rad(90), 0) -- cylinders lie along X
-		Kit.neon(model, Vector3.new(0.3, 1.8, 1.8), ring, ENERGY).Shape = Enum.PartType.Cylinder
+		Kit.neon(model, Vector3.new(0.3, 1.8, 1.8), ring, energy).Shape = Enum.PartType.Cylinder
 	end
 	local function attach(frame: CFrame): Attachment
 		local attachment = Instance.new("Attachment")
@@ -309,7 +311,7 @@ local function buildTank(
 		beam.Parent = glass
 		table.insert(flow, beam)
 	end
-	tube(1.3, ENERGY, 0.55)
+	tube(1.3, energy, 0.55)
 	tube(0.5, WHITE, 0.2)
 	tube(1.2, WHITE, 0, Kit.SPARKLE)
 	table.insert(
@@ -322,7 +324,7 @@ local function buildTank(
 			Speed = NumberRange.new(0.5, 1.5),
 			LightEmission = 1,
 			Size = NumberSequence.new(0.5, 0),
-			Color = ColorSequence.new(ENERGY, color),
+			Color = ColorSequence.new(energy, color),
 		})
 	)
 	return charge

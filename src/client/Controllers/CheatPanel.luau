@@ -16,9 +16,11 @@ local COMMANDS = {
 	{ command = "Speed", text = "Tempo" },
 	{ command = "ClearCreatures", text = "Gehege leeren" },
 	{ command = "Ultra", text = "Ultra-Pet" },
-	{ command = "Look", text = "Gold & Co." },
+	{ command = "Look", text = "Gold, UFO ..." },
 	{ command = "Tier", text = "Fusions-Show" },
-	{ command = "Event", text = "Event" },
+	{ command = "Ufo", text = "UFO-Event" },
+	{ command = "Rare", text = "Kosmisch rufen" },
+	{ command = "Title", text = "Titel +1" },
 	{ command = "Fusion", text = "Maschine +1" },
 	{ command = "Treadmill", text = "Laufband +1" },
 }
@@ -43,7 +45,7 @@ function CheatPanel.init()
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	Ui.pinLeft(column, 214) -- below the music button
+	Ui.pinLeft(column, 228) -- below the music button and the regulator
 
 	local commandButtons: { TextButton } = {}
 	Ui.button("TEST", Ui.COLORS.raised, {

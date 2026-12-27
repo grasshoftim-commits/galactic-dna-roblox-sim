@@ -2,6 +2,7 @@
 -- The planets a rocket can fly to. All have their landing zone at +Z and a landmark
 -- at the far end; the later ones are larger.
 
+local Config = require(script.Parent.Config)
 local ElectroMap = require(script.Parent.Util.ElectroMap)
 local PlanetMap = require(script.Parent.Util.PlanetMap)
 
@@ -69,6 +70,17 @@ end
 
 function Planets.find(id: string?): Planet?
 	return if id then byId[id] else nil
+end
+
+-- The middle of the zone around the rockets where nobody gets caught, on the ground.
+function Planets.safeCentre(planet: Planet): Vector3
+	return planet.origin + planet.landing + Vector3.new(0, 0, Config.SAFE_ZONE_OFFSET)
+end
+
+-- How far a position is outside of that zone; negative inside.
+function Planets.outsideSafeZone(planet: Planet, position: Vector3): number
+	local offset = (position - Planets.safeCentre(planet)) * Vector3.new(1, 0, 1)
+	return offset.Magnitude - Config.SAFE_ZONE_RADIUS
 end
 
 return Planets

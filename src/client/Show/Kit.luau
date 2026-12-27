@@ -16,7 +16,15 @@ local ShotSound = require(script.Parent.Parent.ShotSound)
 local Ui = require(script.Parent.Parent.Ui)
 
 -- Colours of one parent and of the planet it comes from.
-export type Theme = { main: Color3, accent: Color3, glow: Color3, electric: boolean }
+export type Theme = {
+	planet: string, -- id in Planets
+	main: Color3,
+	accent: Color3,
+	glow: Color3,
+	electric: boolean,
+}
+-- What the effects of the planets react to: a blow, or the creature comes out.
+export type Cue = "hit" | "out"
 export type Rig = { hub: Part, parts: { Part } } -- everything is welded to the hub
 export type Shard = {
 	part: Part,
@@ -48,6 +56,7 @@ export type Stage = {
 	flow: number, -- how fast time runs for the black hole; negative is backwards
 	tilt: number, -- 0: its disc lies flat, 1: it faces the camera
 	movers: { (now: number, flowed: number) -> () }, -- go on after their scene
+	cue: ((cue: Cue, power: number) -> ())?, -- set by Elements
 }
 
 export type Act = {
@@ -63,15 +72,20 @@ local Kit = {}
 
 local NEON = Enum.Material.Neon
 local TAU = math.pi * 2
+local GLOW = 0.8 -- brightness of everything that shines
 
 Kit.BASE = CFrame.new(9000, 4000, 0) -- creatures look to -Z, where the camera is
 Kit.EYE = Vector3.new(0, 2, -46)
 Kit.UPRIGHT = CFrame.Angles(math.rad(90), 0, 0) -- turns a flat ring towards the camera
 Kit.FLOOR = -16 -- height of the ground in scenes that have one
+-- Lengths of the creatures; their bricks are ordered for exactly these.
+Kit.RESULT_SIZE = 18
+Kit.PARENT_SIZE = 7.5
 Kit.WHITE = Color3.new(1, 1, 1)
 Kit.BLACK = Color3.new()
 Kit.SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 Kit.SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+Kit.FIRE = "rbxasset://textures/particles/fire_main.dds"
 
 local WHITE, BLACK = Kit.WHITE, Kit.BLACK
 
@@ -92,9 +106,27 @@ function Kit.vivid(color: Color3, theme: Theme): Color3
 	return if saturation < 0.3 then color:Lerp(theme.glow, 0.7) else color
 end
 
+-- Colour of something that shines, a bit calmer than the pure one.
+function Kit.dim(color: Color3): Color3
+	return color:Lerp(BLACK, 1 - GLOW)
+end
+
+-- Lends a colour that has nothing to do with the parents the one of a planet. With two planets
+-- chance decides, because mixed they would only be grey.
+function Kit.tinted(stage: Stage, color: Color3, share: number): Color3
+	return color:Lerp(stage.themes[math.random(#stage.themes)].glow, share)
+end
+
+-- The same for flashes and waves, but only if they are more or less white.
+local function tintPlain(stage: Stage, color: Color3, share: number): Color3
+	local _, saturation = color:ToHSV()
+	return if saturation < 0.25 then Kit.tinted(stage, color, share) else color
+end
+
 function Kit.themeOf(def: Types.CreatureDef): Theme
 	local planet = Planets.find(def.planet)
 	return {
+		planet = def.planet,
 		main = def.main:Lerp(def.accent, 0.35),
 		accent = def.accent,
 		glow = if planet then planet.accent else def.accent,
@@ -105,6 +137,7 @@ end
 ---------------------------------------------------------------------------
 -- Parts
 
+-- It shines. Whoever gives it another material afterwards sets the colour again as well.
 function Kit.part(parent: Instance, size: Vector3, color: Color3, ball: boolean?): Part
 	local part = Instance.new("Part")
 	part.Anchored = true
@@ -113,7 +146,7 @@ function Kit.part(parent: Instance, size: Vector3, color: Color3, ball: boolean?
 	part.CanQuery = false
 	part.CastShadow = false
 	part.Size = size
-	part.Color = color
+	part.Color = Kit.dim(color)
 	part.Material = NEON
 	if ball then
 		part.Shape = Enum.PartType.Ball
@@ -153,6 +186,7 @@ function Kit.solid(
 ): Part
 	local part = Kit.attach(rig, size, place, color)
 	part.Material = material or Enum.Material.SmoothPlastic
+	part.Color = color
 	if shape then
 		part.Shape = shape
 	end
@@ -239,6 +273,7 @@ function Kit.emitter(parent: Instance, props: { [string]: any }): ParticleEmitte
 	local created = Instance.new("ParticleEmitter")
 	created.LightEmission = 1
 	created.LightInfluence = 0
+	created.Brightness = GLOW
 	for key, value in props do
 		(created :: any)[key] = value
 	end
@@ -246,26 +281,33 @@ function Kit.emitter(parent: Instance, props: { [string]: any }): ParticleEmitte
 	return created
 end
 
+-- Scale of a creature that shall be `size` studs long.
+local function scaleFor(def: Types.CreatureDef, size: number): number
+	return size / math.max(def.size.X, def.size.Y, def.size.Z)
+end
+
 -- Creature that is `size` studs long, whatever it measures in the game.
 function Kit.creature(
 	parent: Instance,
 	def: Types.CreatureDef,
 	trait: Types.Trait?,
-	size: number
+	size: number,
+	ufo: boolean?
 ): (Model, { CreatureModel.Sculpt })
-	local longest = math.max(def.size.X, def.size.Y, def.size.Z)
-	local model, _, _, sculpts = CreatureModel.build(def, size / longest, trait)
+	local model, _, skins, sculpts = CreatureModel.build(def, scaleFor(def, size), trait)
+	if ufo then
+		CreatureModel.addUfoGlow(model, model.PrimaryPart :: BasePart, sculpts, skins)
+	end
 	model:PivotTo(Kit.BASE)
 	model.Parent = parent
 	return model, sculpts
 end
 
--- Names of the brick pieces of a creature.
-function Kit.pieces(def: Types.CreatureDef): { string }
+-- Names of the brick pieces of a creature that is `size` studs long.
+function Kit.pieces(def: Types.CreatureDef, size: number): { string }
 	local names: { string } = {}
-	for _, entry in def.body do
-		local name = (entry[1] :: string):match("^Mesh:(.+)$")
-		if name and not table.find(names, name) and not BrickMesh.isMissing(name) then
+	for _, name in CreatureModel.pieces(def, scaleFor(def, size)) do
+		if not BrickMesh.isMissing(name) then
 			table.insert(names, name)
 		end
 	end
@@ -299,7 +341,7 @@ function Kit.boom(effect: string, volume: number)
 end
 
 function Kit.flash(stage: Stage, color: Color3, seconds: number)
-	stage.flash.BackgroundColor3 = color
+	stage.flash.BackgroundColor3 = tintPlain(stage, color, 0.3)
 	stage.flash.BackgroundTransparency = 0
 	TweenService:Create(
 		stage.flash,
@@ -308,9 +350,16 @@ function Kit.flash(stage: Stage, color: Color3, seconds: number)
 	):Play()
 end
 
+function Kit.cue(stage: Stage, cue: Cue, power: number)
+	if stage.cue then
+		stage.cue(cue, power)
+	end
+end
+
 function Kit.hit(stage: Stage, power: number)
 	stage.jolt = power
 	stage.joltAt = os.clock()
+	Kit.cue(stage, "hit", power)
 end
 
 -- Impact frame of a fighting game: for a moment everything is hard black and white.
@@ -371,7 +420,8 @@ end
 
 -- Ball of light that grows and fades.
 function Kit.wave(stage: Stage, at: Vector3, color: Color3, size: number, seconds: number)
-	local wave = Kit.part(stage.home, Vector3.one * 2, color, true)
+	local tint = tintPlain(stage, color, 0.6)
+	local wave = Kit.part(stage.home, Vector3.one * 2, tint, true)
 	wave.CFrame = Kit.BASE * CFrame.new(at)
 	wave.Transparency = 0.72
 	local tween = TweenService:Create(
@@ -400,6 +450,7 @@ function Kit.burst(
 		local part = Kit.part(stage.home, size, color)
 		if material then
 			part.Material = material
+			part.Color = color
 		end
 		part.CFrame = Kit.BASE * CFrame.new(at)
 		table.insert(stage.shards, {

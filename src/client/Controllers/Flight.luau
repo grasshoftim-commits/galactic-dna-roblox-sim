@@ -13,6 +13,7 @@ local ClientState = require(script.Parent.Parent.ClientState)
 local Sfx = require(script.Parent.Parent.Sfx)
 local ShotSound = require(script.Parent.Parent.ShotSound)
 local Config = require(Shared.Config)
+local Glow = require(script.Parent.Parent.Ufo.Glow)
 local LaunchFx = require(script.Parent.Parent.LaunchFx)
 local Net = require(Shared.Net)
 local SpaceTrip = require(script.Parent.Parent.SpaceTrip)
@@ -113,6 +114,12 @@ local MAGMA_MOOD: Mood = {
 
 local PLANET_MOODS: { [string]: Mood } = { magma = MAGMA_MOOD, electro = ELECTRO_MOOD }
 
+-- The UFO event pulls every mood a little towards green; the tint is multiplied.
+local GREEN_AMBIENT, GREEN_AMBIENT_SHARE = Color3.fromRGB(84, 158, 104), 0.4
+local GREEN_SHIFT, GREEN_SHIFT_SHARE = Color3.fromRGB(12, 72, 24), 0.6
+local GREEN_FOG, GREEN_FOG_SHARE = Color3.fromRGB(34, 104, 52), 0.4
+local GREEN_TINT = Color3.fromRGB(222, 255, 226)
+
 local Flight = {}
 
 local FLYING = "Flying"
@@ -123,20 +130,24 @@ local fadeGui: ScreenGui
 local fadeFrame: Frame
 local colorCorrection: ColorCorrectionEffect
 local currentMood: Mood? = nil
+local currentGreen = 0 -- share of the UFO event
 
 local function applyMood(mood: Mood)
-	if currentMood == mood then
+	local green = Glow.amount()
+	if currentMood == mood and currentGreen == green then
 		return
 	end
-	currentMood = mood
-	Lighting.Ambient = mood.ambient
-	Lighting.OutdoorAmbient = mood.outdoor
+	currentMood, currentGreen = mood, green
+	Lighting.Ambient = mood.ambient:Lerp(GREEN_AMBIENT, GREEN_AMBIENT_SHARE * green)
+	Lighting.OutdoorAmbient = mood.outdoor:Lerp(GREEN_AMBIENT, GREEN_AMBIENT_SHARE * green)
 	Lighting.Brightness = mood.brightness
-	Lighting.ColorShift_Top = mood.shift
-	Lighting.FogColor = mood.fogColor
+	Lighting.ColorShift_Top = mood.shift:Lerp(GREEN_SHIFT, GREEN_SHIFT_SHARE * green)
+	Lighting.FogColor = mood.fogColor:Lerp(GREEN_FOG, GREEN_FOG_SHARE * green)
 	Lighting.FogStart = 0
 	Lighting.FogEnd = mood.fogEnd
-	colorCorrection.TintColor = mood.tint
+	local tint = mood.tint
+	local greenest = Color3.new(tint.R * GREEN_TINT.R, tint.G * GREEN_TINT.G, tint.B * GREEN_TINT.B)
+	colorCorrection.TintColor = tint:Lerp(greenest, green)
 	colorCorrection.Contrast = mood.contrast
 	colorCorrection.Saturation = mood.saturation
 end
@@ -368,6 +379,9 @@ local function moveCamera(flight: Flight, origin: Vector3, lift: number, elapsed
 end
 
 local function update(dt: number)
+	if currentMood then
+		applyMood(currentMood) -- follows the UFO event
+	end
 	local now = os.clock()
 	for _, flight in table.clone(flights) do
 		local elapsed = now - flight.started

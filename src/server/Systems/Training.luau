@@ -44,8 +44,7 @@ function Training.applySpeed(player: Player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if profile and humanoid then
-		humanoid.WalkSpeed = Balance.walkSpeed(profile.speed, Research.speed(profile.research))
-			* (boosts[player] or 1)
+		humanoid.WalkSpeed = PlayerState.walkSpeed(profile) * (boosts[player] or 1)
 	end
 end
 
@@ -163,7 +162,18 @@ local function onPress(player: Player, seconds: unknown)
 	end
 end
 
+local function onPace(player: Player, share: unknown)
+	local profile = PlayerState.get(player)
+	if typeof(share) ~= "number" or share ~= share or not profile then
+		return
+	end
+	profile.pace = math.clamp(share, Config.PACE_MIN, 1)
+	Training.applySpeed(player)
+	PlayerState.push(player)
+end
+
 function Training.start()
+	Net.handle("SetPace", 10, 15, onPace)
 	for _, lab in World.labs do
 		lab.treadmill.prompt.Triggered:Connect(function(player)
 			if Plots.labOf(player) == lab then

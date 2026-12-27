@@ -122,7 +122,7 @@ end
 
 -- Makes a creature look dangerous: darker colours, slanted glowing eyes and a jagged mouth on the
 -- head, horns and spikes on the back. The front is -Z. Rarer creatures get more and longer ones.
-local function menace(grid: Grid, name: string, tier: number, coarse: boolean): Grid
+local function menace(grid: Grid, name: string, tier: number): Grid
 	for slot, own in grid.palette do
 		if not grid.glow[slot] then
 			local h, s, v = own:ToHSV()
@@ -179,8 +179,7 @@ local function menace(grid: Grid, name: string, tier: number, coarse: boolean): 
 	local light = EYES[math.min(tier, #EYES)]
 	local horn = color(HORN, false)
 	local eye = color(light, true)
-	-- From far away shining tips would be big lumps.
-	local tip = if coarse then horn else eye
+	local tip = eye
 	local middle = side + (grid.x - 1) / 2
 
 	if isBody then
@@ -219,9 +218,6 @@ local function menace(grid: Grid, name: string, tier: number, coarse: boolean): 
 				local z = foremost(x, y)
 				if z then
 					set(x, y, z, eye)
-					if coarse then
-						set(x, y, z + 1, eye)
-					end
 					set(x, y + 1, math.min(foremost(x, y + 1) or z, z), black)
 				end
 			end
@@ -263,45 +259,90 @@ local function menace(grid: Grid, name: string, tier: number, coarse: boolean): 
 	return grid
 end
 
--- The same shape out of bricks that are twice as large, for creatures far away.
+-- The same shape out of other cells: `cell` is their width in the units of the smooth mesh. Between
+-- the old cells it is interpolated, so that a huge creature gets rounder instead of blockier.
 -- `eye`: a colour that must not get lost.
-local function coarsen(grid: Grid, eye: number?): Grid
-	local nx, ny, nz = math.ceil(grid.x / 2), math.ceil(grid.y / 2), math.ceil(grid.z / 2)
+local function resample(grid: Grid, cell: number, eye: number?): Grid
+	local ratio = cell / grid.width -- old cells per new one
+	local low = grid.corner - Vector3.one * 0.5
+	local high = low + Vector3.new(grid.x, grid.y, grid.z)
+	local from = Vector3.new(
+		math.floor(low.X / ratio + 0.5),
+		math.floor(low.Y / ratio + 0.5),
+		math.floor(low.Z / ratio + 0.5)
+	)
+	local to = Vector3.new(
+		math.ceil(high.X / ratio - 0.5),
+		math.ceil(high.Y / ratio - 0.5),
+		math.ceil(high.Z / ratio - 0.5)
+	)
+	local nx, ny, nz = to.X - from.X + 1, to.Y - from.Y + 1, to.Z - from.Z + 1
+	local ox, oy, oz, old = grid.x, grid.y, grid.z, grid.cells
 	local cells = table.create(nx * ny * nz, 0)
+	-- A few points in every new cell, more when it covers several old ones.
+	local count = if ratio > 1.1 then 3 elseif ratio > 0.8 then 2 else 1
+	local need = count ^ 3 * (if ratio > 1.6 then 0.34 else 0.42)
 	local votes: { [number]: number } = {}
 	for z = 0, nz - 1 do
 		for y = 0, ny - 1 do
 			for x = 0, nx - 1 do
 				table.clear(votes)
-				local filled, best = 0, 0
-				for i = 0, 7 do
-					local fx, fy, fz = x * 2 + i % 2, y * 2 + i // 2 % 2, z * 2 + i // 4
-					if fx < grid.x and fy < grid.y and fz < grid.z then
-						local color = grid.cells[(fz * grid.y + fy) * grid.x + fx + 1]
-						if color > 0 then
-							filled += 1
-							votes[color] = (votes[color] or 0) + (if color == eye then 4 else 1)
-							if best == 0 or votes[color] > votes[best] then
-								best = color
+				local solid, best = 0, 0
+				for i = 0, count ^ 3 - 1 do
+					local sx = (i % count + 0.5) / count - 0.5
+					local sy = (i // count % count + 0.5) / count - 0.5
+					local sz = (i // (count * count) + 0.5) / count - 0.5
+					local px = (from.X + x + sx) * ratio - grid.corner.X
+					local py = (from.Y + y + sy) * ratio - grid.corner.Y
+					local pz = (from.Z + z + sz) * ratio - grid.corner.Z
+					local bx, by, bz = math.floor(px), math.floor(py), math.floor(pz)
+					local fx, fy, fz = px - bx, py - by, pz - bz
+					for corner = 0, 7 do
+						local cx, cy, cz = corner % 2, corner // 2 % 2, corner // 4
+						local gx, gy, gz = bx + cx, by + cy, bz + cz
+						if gx >= 0 and gx < ox and gy >= 0 and gy < oy and gz >= 0 and gz < oz then
+							local color = old[(gz * oy + gy) * ox + gx + 1]
+							if color > 0 then
+								local share = (if cx == 1 then fx else 1 - fx)
+									* (if cy == 1 then fy else 1 - fy)
+									* (if cz == 1 then fz else 1 - fz)
+								solid += share
+								votes[color] = (votes[color] or 0)
+									+ (if color == eye then share * 4 else share)
+								if best == 0 or votes[color] > votes[best] then
+									best = color
+								end
 							end
 						end
 					end
 				end
-				if filled >= 3 or (best > 0 and best == eye) then
+				if solid >= need or (best > 0 and best == eye and solid >= need * 0.6) then
 					cells[(z * ny + y) * nx + x + 1] = best
 				end
 			end
 		end
 	end
 	grid.x, grid.y, grid.z = nx, ny, nz
-	grid.corner = (grid.corner + Vector3.one * 0.5) / 2
-	grid.width *= 2
-	grid.height *= 2
+	grid.corner = from
+	grid.width, grid.height = cell, cell * FLATNESS
 	grid.cells = cells
 	return grid
 end
 
-function BrickGrid.get(name: string, coarse: boolean?): Grid?
+-- Width of a brick as the workshop made it and the size of the smooth mesh.
+function BrickGrid.measures(name: string): (number, Vector3)
+	local creature = index()[name]
+	local head = if creature then creature.pieces[name]:match("^(.-)|") else nil
+	local numbers: { number } = {}
+	for value in (head or ""):gmatch("%S+") do
+		table.insert(numbers, tonumber(value) or 0)
+	end
+	assert(creature and #numbers == 9, `no grid {name}`)
+	return creature.width, Vector3.new(numbers[7], numbers[8], numbers[9])
+end
+
+-- `cell`: width of the cells that are wanted, without it they stay as they were made.
+function BrickGrid.get(name: string, cell: number?): Grid?
 	local creature = index()[name]
 	if not creature then
 		return nil
@@ -343,10 +384,10 @@ function BrickGrid.get(name: string, coarse: boolean?): Grid?
 	calm(grid, 2)
 	local plain = #palette
 	if tier then
-		grid = menace(grid, name, tier, coarse == true)
+		grid = menace(grid, name, tier)
 	end
 	-- The eyes are the second colour that `menace` adds.
-	return if coarse then coarsen(grid, plain + 2) else grid
+	return if cell then resample(grid, cell, plain + 2) else grid
 end
 
 return BrickGrid

@@ -11,8 +11,10 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local Planets = require(ReplicatedStorage.Shared.Planets)
+local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UfoEvent = require(script.Parent.UfoEvent)
 local World = require(script.Parent.World)
 
 type Planet = Planets.Planet
@@ -20,6 +22,7 @@ type State = "Wander" | "Stunned" | "Chase"
 
 export type Wild = {
 	def: Types.CreatureDef,
+	ufo: boolean, -- has the UFO trait
 	planet: Planets.Planet,
 	root: Part,
 	prompt: ProximityPrompt,
@@ -30,12 +33,13 @@ export type Wild = {
 	wakeAt: number,
 	shooter: Player?,
 	priorityUntil: number,
+	leavesAt: number, -- server time when somebody else takes its place
 	thief: Player?,
 }
 
 type Handlers = {
 	-- Returns true if the player may carry the DNA now.
-	onGrab: (player: Player, creatureId: string) -> boolean,
+	onGrab: (player: Player, creatureId: string, ufo: boolean) -> boolean,
 	onCaught: (player: Player, creatureId: string) -> (),
 }
 
@@ -70,12 +74,15 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+local function radiusOf(def: Types.CreatureDef): number
+	return math.max(def.size.X, def.size.Z) * def.scale / 2
+end
+
 -- Creatures live beside lava and machines; only when chasing a thief do they cross them.
 local function isClear(planet: Planet, position: Vector3, def: Types.CreatureDef): boolean
-	return not planet.isBlocked(
-		position - planet.origin,
-		math.min(math.max(def.size.X, def.size.Z) * def.scale / 2, 12)
-	)
+	local radius = radiusOf(def)
+	return Planets.outsideSafeZone(planet, position) > radius
+		and not planet.isBlocked(position - planet.origin, math.min(radius, 12))
 end
 
 -- Puts a position on the ground: up hills and over bridges.
@@ -117,7 +124,7 @@ local function onGrabbed(wild: Wild, player: Player)
 	if not root or (root.Position - wild.root.Position).Magnitude > reach then
 		return
 	end
-	if handlers.onGrab(player, wild.def.id) then
+	if handlers.onGrab(player, wild.def.id, wild.ufo) then
 		wild.thief = player
 		wild.root:SetAttribute(Contract.THIEF, player.UserId)
 		wild.prompt.Enabled = false
@@ -173,8 +180,10 @@ local function pickHome(planet: Planet, def: Types.CreatureDef): Vector3
 	return onGround(planet, best, def)
 end
 
-local function spawnOne(planet: Planet)
-	local def = pickDef(planet)
+-- `quiet`: without the news for everybody, `wanted`: a certain creature for tests.
+local function spawnOne(planet: Planet, quiet: boolean?, wanted: Types.CreatureDef?): Wild
+	local def = wanted or pickDef(planet)
+	local ufo = UfoEvent.isRunning() and rng:NextNumber() < Config.UFO_SPAWN_CHANCE
 	local home = pickHome(planet, def)
 
 	local root = Instance.new("Part")
@@ -187,6 +196,7 @@ local function spawnOne(planet: Planet)
 	root.Size = def.size * def.scale
 	root.CFrame = CFrame.new(home) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 	root:SetAttribute("CreatureId", def.id)
+	root:SetAttribute("Ufo", ufo or nil)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "DNA stehlen"
@@ -199,6 +209,7 @@ local function spawnOne(planet: Planet)
 
 	local wild: Wild = {
 		def = def,
+		ufo = ufo,
 		planet = planet,
 		root = root,
 		prompt = prompt,
@@ -208,6 +219,7 @@ local function spawnOne(planet: Planet)
 		state = "Wander",
 		wakeAt = 0,
 		priorityUntil = 0,
+		leavesAt = now() + Config.CREATURE_LIFETIME,
 	}
 	setState(wild, "Wander")
 	prompt.Triggered:Connect(function(player)
@@ -216,6 +228,10 @@ local function spawnOne(planet: Planet)
 	CollectionService:AddTag(root, Contract.TAG_CREATURE)
 	root.Parent = World.creatureFolder
 	table.insert(wilds, wild)
+	if not quiet and def.tier >= Config.ANNOUNCE_TIER then
+		Net.event("RareSpawn"):FireAllClients(def.id, ufo)
+	end
+	return wild
 end
 
 local function moveTowards(wild: Wild, target: Vector3, distance: number): boolean
@@ -225,7 +241,14 @@ local function moveTowards(wild: Wild, target: Vector3, distance: number): boole
 		return true
 	end
 	local step = delta.Unit * math.min(distance, delta.Magnitude)
-	local nextPosition = onGround(wild.planet, position + step, wild.def)
+	local wanted = position + step
+	local inside = radiusOf(wild.def) - Planets.outsideSafeZone(wild.planet, wanted)
+	if inside > 0 then
+		-- An angry creature paces along the edge of the zone.
+		local out = flat(wanted - Planets.safeCentre(wild.planet))
+		wanted += (if out.Magnitude > 0.1 then out.Unit else Vector3.zAxis) * inside
+	end
+	local nextPosition = onGround(wild.planet, wanted, wild.def)
 	wild.root.CFrame = CFrame.lookAt(nextPosition, nextPosition + delta)
 	return false
 end
@@ -259,7 +282,8 @@ local function step(wild: Wild, dt: number)
 		moveTowards(wild, target.Position, wild.def.chaseSpeed * dt)
 		local radius = math.max(wild.root.Size.X, wild.root.Size.Z) / 2
 		local gap = flat(target.Position - wild.root.Position).Magnitude
-		if gap <= radius + Config.CATCH_RANGE and handlers then
+		local safe = Planets.outsideSafeZone(wild.planet, target.Position) <= 0
+		if gap <= radius + Config.CATCH_RANGE and not safe and handlers then
 			remove(wild)
 			handlers.onCaught(thief, wild.def.id)
 		end
@@ -312,6 +336,21 @@ function Wildlife.stun(wild: Wild, player: Player, seconds: number): boolean
 	return true
 end
 
+-- For the test panel: a random creature that is worth the news.
+function Wildlife.spawnRare()
+	local rare: { Types.CreatureDef } = {}
+	for _, def in Creatures.LIST do
+		if def.spawnWeight > 0 and def.tier >= Config.ANNOUNCE_TIER then
+			table.insert(rare, def)
+		end
+	end
+	local def = rare[rng:NextInteger(1, #rare)]
+	local planet = Planets.find(def.planet)
+	if planet then
+		spawnOne(planet, false, def)
+	end
+end
+
 -- Planets without visitors stand still.
 local function visitedPlanets(): { [string]: boolean }
 	local visited: { [string]: boolean } = {}
@@ -331,7 +370,9 @@ end
 function Wildlife.start()
 	for _, planet in Planets.LIST do
 		for index = 1, crowd(planet) do
-			spawnOne(planet)
+			-- The first ones leave one after the other, not all at once.
+			local wild = spawnOne(planet, true)
+			wild.leavesAt = now() + Config.CREATURE_LIFETIME * index / crowd(planet)
 			if index % 10 == 0 then
 				task.wait()
 			end
@@ -341,6 +382,14 @@ function Wildlife.start()
 	task.spawn(function()
 		while true do
 			task.wait(Config.RESPAWN_SECONDS)
+			local time = now()
+			for _, wild in table.clone(wilds) do
+				local busy = wild.thief ~= nil or time < wild.wakeAt
+				if time >= wild.leavesAt and not busy then
+					remove(wild)
+					spawnOne(wild.planet)
+				end
+			end
 			for _, planet in Planets.LIST do
 				local count = 0
 				for _, wild in wilds do

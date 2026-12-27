@@ -8,9 +8,9 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Research = require(Shared.Research)
 local Balance = require(Shared.Util.Balance)
+local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Guns = require(Shared.Guns)
-local MutationLogic = require(Shared.Util.MutationLogic)
 local Net = require(Shared.Net)
 local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
@@ -24,6 +24,7 @@ type Snapshot = Types.Snapshot
 local COLORS = Ui.COLORS
 local MAX_TOASTS = 4
 local TOAST_SECONDS = 3.5
+local UFO_WARNING = 60 -- seconds before the event
 local FADE = TweenInfo.new(0.35)
 local PULSE = TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 
@@ -91,14 +92,15 @@ local function nextStep(snapshot: Snapshot): string
 	end
 	local fusionCost = Balance.fusionCost(snapshot.fusionLevel)
 	if fusionCost and snapshot.money >= fusionCost then
-		return "Rüste deine Fusionsmaschine auf! Der grüne Knopf liegt links vor ihr."
+		return "Rüste deine Fusionsmaschine auf! Das Kontrollpult steht direkt daneben."
 	end
 	local upgrade = Research.cheapest(snapshot.research)
 	if upgrade and snapshot.money >= upgrade.cost then
 		return "Setz dich an den Computer in deinem Labor: Du kannst dir ein Upgrade leisten!"
 	end
-	if snapshot.money >= Balance.rebirthCost(snapshot.rebirths) then
-		return "Du kannst wiedergeboren werden und danach für immer mehr verdienen!"
+	local rebirthCost = Balance.rebirthCost(snapshot.rebirths)
+	if rebirthCost and snapshot.money >= rebirthCost then
+		return "Du kannst wiedergeboren werden: neuer Titel und für immer mehr Geld!"
 	end
 	local rocketCost = Balance.rocketCost(snapshot.rocketLevel)
 	if not rocketCost then
@@ -133,19 +135,18 @@ local function updateTeleport()
 	end
 end
 
--- Shown while a fusion event runs: what it does in the player's own machine and how long.
+-- Shown while the UFO event runs and shortly before: what it does and how long it takes.
 local function updateEvent()
-	local snapshot = ClientState.get()
-	local event, left = ClientState.fusionEvent()
-	local trait = event and MutationLogic.traitInfo(event.trait)
-	if not snapshot or not event or not trait then
+	local started, left = ClientState.ufoEvent()
+	if not ClientState.get() or (not started and (left > UFO_WARNING or left <= 0)) then
 		eventLabel.Visible = false
 		return
 	end
-	local factor = Ui.income(MutationLogic.eventFactor(event, snapshot.fusionLevel))
 	local time = string.format("%d:%02d", left // 60, left % 60)
-	eventLabel.Text = `EVENT {event.name}: {trait.name}-Chance x{factor}, noch {time}`
-	eventLabel.TextColor3 = trait.color or COLORS.gold
+	eventLabel.Text = if started
+		then `🛸 UFO-EVENT! Neue Tiere sind zu {Ui.percent(Config.UFO_SPAWN_CHANCE)} UFO-Tiere: x{Config.UFO_MULTIPLIER} Geld! Noch {time}`
+		else `🛸 Am Himmel tut sich etwas ... UFO-Event in {time}`
+	eventLabel.TextColor3 = Config.UFO_COLOR:Lerp(COLORS.text, 0.35)
 	if not eventLabel.Visible then
 		eventLabel.Visible = true
 		Ui.popIn(eventLabel, 0.6)
@@ -179,7 +180,8 @@ local function render(snapshot: Snapshot, previous: Snapshot?)
 	if carrying then
 		local def = Creatures.find(carrying)
 		local name = if def then def.name else "Unbekannt"
-		bannerLabel.Text = `UNGESICHERTE DNA: {name} - lauf zu deiner Rakete!`
+		bannerLabel.Text =
+			`UNGESICHERTE {if snapshot.carryingUfo then "UFO-" else ""}DNA: {name} - lauf in die sichere Zone!`
 		if not previous or previous.carrying == nil then
 			Ui.popIn(banner, 0.6)
 		end
@@ -378,8 +380,8 @@ local function buildCenter(gui: ScreenGui)
 	})
 	Ui.corner(12).Parent = eventLabel
 	Ui.padding(6).Parent = eventLabel
-	Ui.neon(eventLabel, COLORS.gold, 2, 12)
-	Ui.leds(eventLabel, COLORS.gold)
+	Ui.neon(eventLabel, Config.UFO_COLOR, 2, 12)
+	Ui.leds(eventLabel, Config.UFO_COLOR)
 
 	-- The displays always sit on the left. In portrait the column takes what is left of the width.
 	Ui.onOrientation(gui, function(portrait)

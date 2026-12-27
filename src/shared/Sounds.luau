@@ -110,6 +110,21 @@ local UI: { [string]: { layers: { Layer }, seconds: number? } } = {
 			{ asset = "rbxassetid://9126083117", start = 0, volume = 1.3, speed = 0.5 },
 		},
 	},
+	-- The mothership: a deep tone that falls out of nowhere; then a howl and a blow when it leaves.
+	ufoArrive = {
+		seconds = 5,
+		layers = {
+			{ asset = "rbxassetid://9116226996", start = 0.14, volume = 0.8, speed = 0.4 },
+			{ asset = "rbxassetid://9126083117", start = 0, volume = 0.8, speed = 0.5 },
+		},
+	},
+	ufoLeave = {
+		seconds = 4,
+		layers = {
+			{ asset = "rbxassetid://9119413354", start = 0, volume = 0.9, speed = 1.5 },
+			{ asset = "rbxassetid://9116225841", start = 0.22, volume = 0.9, speed = 0.5 },
+		},
+	},
 	flight = {
 		layers = { { asset = "rbxassetid://9119413402", start = 0, volume = 0.45, speed = 1 } },
 	},

@@ -9,6 +9,7 @@ local Classics = require(script.Parent.Classics)
 local Clock = require(script.Parent.Clock)
 local Dark = require(script.Parent.Dark)
 local Gentle = require(script.Parent.Gentle)
+local Homes = require(script.Parent.Homes)
 local Kit = require(script.Parent.Kit)
 local Wild = require(script.Parent.Wild)
 local Worlds = require(script.Parent.Worlds)
@@ -23,6 +24,7 @@ export type Animation = {
 	from: number, -- first and last rank
 	to: number,
 	parents: boolean?, -- shows both parents as creatures
+	planet: string?, -- only if a parent comes from there
 	acts: (stage: Stage, seconds: number, def: CreatureDef, parents: { CreatureDef }) -> { Act },
 }
 
@@ -75,6 +77,7 @@ local LIST: { Animation } = {
 		name = "Laborgewitter",
 		from = 4,
 		to = 6,
+		planet = "electro",
 		acts = function(stage, seconds)
 			return { Wild.storm(stage, seconds) }
 		end,
@@ -84,6 +87,7 @@ local LIST: { Animation } = {
 		name = "Schmelztiegel",
 		from = 4,
 		to = 6,
+		planet = "magma",
 		acts = function(stage, seconds)
 			return { Wild.magma(stage, seconds) }
 		end,
@@ -113,6 +117,26 @@ local LIST: { Animation } = {
 		to = 6,
 		acts = function(stage, seconds)
 			return { Worlds.act(stage, "split", math.min(seconds, 4.6)) }
+		end,
+	},
+	{
+		id = "volcano",
+		name = "Vulkanausbruch",
+		from = 6,
+		to = 9,
+		planet = "magma",
+		acts = function(stage, seconds)
+			return { Homes.volcano(stage, math.min(seconds, 9)) }
+		end,
+	},
+	{
+		id = "tempest",
+		name = "Blitztürme",
+		from = 6,
+		to = 9,
+		planet = "electro",
+		acts = function(stage, seconds)
+			return { Homes.tempest(stage, math.min(seconds, 9)) }
 		end,
 	},
 	{
@@ -206,7 +230,8 @@ local LIST: { Animation } = {
 
 Catalog.LIST = LIST
 
--- hype: how rare the extra mutation is, see Config.TRAITS.
+-- hype: how rare the extra mutation is, see Config.TRAITS. Gold is one rank more, Diamond and
+-- Rainbow are two.
 function Catalog.rank(tier: number, trait: Types.Trait?): number
 	local hype = if trait then trait.hype else 1
 	local extra = if hype >= 50 then 2 elseif hype >= 25 then 1 else 0
@@ -219,14 +244,27 @@ end
 
 local last: string? = nil
 
--- A random animation of this rank, never the same twice in a row; or the one with this id.
-function Catalog.pick(rank: number, id: string?): Animation
+-- A random animation of this rank, never the same twice in a row; or the one with this id. The
+-- scenes of a planet come more often if both parents are from there, and never without any.
+function Catalog.pick(rank: number, planets: { string }, id: string?): Animation
 	local fitting: { Animation } = {}
 	for _, animation in LIST do
 		if animation.id == id then
 			return animation
 		end
-		if rank >= animation.from and rank <= animation.to and animation.id ~= last then
+		if rank < animation.from or rank > animation.to or animation.id == last then
+			continue
+		end
+		local lots = 1
+		if animation.planet then
+			lots = 0
+			for _, planet in planets do
+				if planet == animation.planet then
+					lots += 2
+				end
+			end
+		end
+		for _ = 1, lots do
 			table.insert(fitting, animation)
 		end
 	end

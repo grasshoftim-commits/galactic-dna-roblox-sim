@@ -56,6 +56,7 @@ type Visual = {
 	dirty: boolean,
 	creatureId: string?,
 	trait: string?,
+	ufo: boolean,
 	state: string?,
 	wakeAt: number?,
 	-- Only set while a model exists:
@@ -177,6 +178,9 @@ local function buildModel(visual: Visual)
 	local scale = own * (if trait then trait.scale else 1)
 	local model, limbs, skins, sculpts = CreatureModel.build(def, scale, trait)
 	local core = model.PrimaryPart :: BasePart
+	if visual.ufo then
+		CreatureModel.addUfoGlow(model, core, sculpts, skins)
+	end
 	local extents = model:GetExtentsSize()
 
 	for _, child in model:GetChildren() do
@@ -305,9 +309,9 @@ local function speedTip(visual: Visual): string
 	if not def or not snapshot or not planet then
 		return ""
 	end
-	local home = (visual.hitbox.Position - planet.origin - planet.landing) * Vector3.new(1, 0, 1)
+	local home = Planets.outsideSafeZone(planet, visual.hitbox.Position)
 	local wanted = Balance.escapeSpeed(
-		math.max(home.Magnitude - Config.SECURE_RANGE, 1),
+		math.max(home, 1),
 		TIP_APPROACH,
 		Balance.stunSeconds(def.id, snapshot.gun),
 		def.chaseSpeed
@@ -334,6 +338,9 @@ local function updateText(visual: Visual)
 		return
 	end
 	local text = visual.header
+	if visual.ufo then
+		text ..= `\n<font color="#{Config.UFO_COLOR:ToHex()}" size="19">🛸 UFO x{Config.UFO_MULTIPLIER}</font>`
+	end
 	if visual.state ~= "Pen" then
 		text ..= speedTip(visual)
 	end
@@ -347,8 +354,7 @@ local function updateText(visual: Visual)
 	elseif visual.state == "Pen" then
 		local trait = if visual.trait then MutationLogic.traitInfo(visual.trait) else nil
 		if trait then
-			local color = (trait.color or Color3.new(1, 1, 1)):ToHex()
-			text ..= `\n<font color="#{color}">{trait.name}</font>`
+			text ..= `\n<font color="#{trait.color:ToHex()}">{trait.name} x{trait.multiplier}</font>`
 		end
 		local quality = visual.hitbox:GetAttribute("Quality")
 		if typeof(quality) == "number" then
@@ -369,6 +375,7 @@ local function refresh(visual: Visual)
 	local hitbox = visual.hitbox
 	local id = hitbox:GetAttribute("CreatureId")
 	local trait = hitbox:GetAttribute("Trait")
+	local ufo = hitbox:GetAttribute("Ufo") == true
 	local state = hitbox:GetAttribute("State")
 	local wakeAt = hitbox:GetAttribute("WakeAt")
 
@@ -376,10 +383,13 @@ local function refresh(visual: Visual)
 	local traitId = if typeof(trait) == "string" then trait else nil
 	local newState = if typeof(state) == "string" then state else nil
 	local stateChanged = newState ~= visual.state
-	local lookChanged = creatureId ~= visual.creatureId or traitId ~= visual.trait
+	local lookChanged = creatureId ~= visual.creatureId
+		or traitId ~= visual.trait
+		or ufo ~= visual.ufo
 
 	visual.creatureId = creatureId
 	visual.trait = traitId
+	visual.ufo = ufo
 	visual.state = newState
 	visual.wakeAt = if typeof(wakeAt) == "number" then wakeAt else nil
 
@@ -758,6 +768,7 @@ local function onAdded(instance: Instance)
 		dirty = true,
 		creatureId = nil,
 		trait = nil,
+		ufo = false,
 		state = nil,
 		wakeAt = nil,
 		def = nil,

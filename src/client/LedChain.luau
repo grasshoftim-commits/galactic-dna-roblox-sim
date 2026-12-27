@@ -46,10 +46,10 @@ end
 
 local function paletteOf(color: Color3): { Color3 }
 	return {
-		color:Lerp(DARK, 0.35),
-		color:Lerp(WHITE, 0.15),
-		color:Lerp(WHITE, 0.5),
-		color:Lerp(WHITE, 0.92),
+		color:Lerp(DARK, 0.5),
+		color:Lerp(DARK, 0.12),
+		color:Lerp(WHITE, 0.25),
+		color:Lerp(WHITE, 0.65),
 	}
 end
 

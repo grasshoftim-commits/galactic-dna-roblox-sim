@@ -60,6 +60,7 @@ end
 
 function Clock.act(stage: Stage, seconds: number): Kit.Act
 	local gears: { Gear } = {}
+	local gold = Kit.tinted(stage, GOLD, 0.45) -- metal in the light of a planet
 	local face: Rig
 	local long: Rig
 	local short: Rig
@@ -73,8 +74,8 @@ function Clock.act(stage: Stage, seconds: number): Kit.Act
 		seconds = seconds,
 		begin = function()
 			local a, b = stage.themes[1], stage.themes[2]
-			local dim = GOLD:Lerp(BLACK, 0.62)
-			local middle = GOLD:Lerp(BLACK, 0.42)
+			local dim = gold:Lerp(BLACK, 0.62)
+			local middle = gold:Lerp(BLACK, 0.42)
 			local back = Vector3.new(0, 0, -9)
 			-- Teeth and radius have the same ratio, so the gears really mesh.
 			table.insert(
@@ -95,7 +96,7 @@ function Clock.act(stage: Stage, seconds: number): Kit.Act
 				local main = i % 3 == 0
 				local size =
 					Vector3.new(if main then 0.42 else 0.2, if main then 1.3 else 0.7, 0.14)
-				local tint = if main then WHITE else GOLD
+				local tint = if main then WHITE else gold
 				Kit.attach(face, size, turn * CFrame.new(0, 6 - size.Y / 2, 0), tint)
 			end
 			rim = Kit.rig(stage.folder)
@@ -104,7 +105,7 @@ function Clock.act(stage: Stage, seconds: number): Kit.Act
 			Kit.attach(long, Vector3.new(0.3, 5.6, 0.16), CFrame.new(0, 2.2, 0), WHITE)
 			Kit.attach(long, Vector3.new(0.9, 0.9, 0.2), CFrame.Angles(0, 0, math.rad(45)), WHITE)
 			short = Kit.rig(stage.folder)
-			Kit.attach(short, Vector3.new(0.5, 3.6, 0.16), CFrame.new(0, 1.5, 0), GOLD)
+			Kit.attach(short, Vector3.new(0.5, 3.6, 0.16), CFrame.new(0, 1.5, 0), gold)
 		end,
 		update = function(share, time)
 			while times[ticked + 1] and time >= times[ticked + 1] do
@@ -162,12 +163,12 @@ function Clock.act(stage: Stage, seconds: number): Kit.Act
 			Kit.impact(stage, 0.4)
 			Kit.hit(stage, 3)
 			Kit.flash(stage, WHITE, 0.4)
-			Kit.speedLines(stage.root, GOLD)
+			Kit.speedLines(stage.root, gold)
 			Kit.boom("bang", 1)
-			Kit.wave(stage, front, GOLD, 120, 0.9)
+			Kit.wave(stage, front, gold, 120, 0.9)
 			Kit.burst(stage, front, 70, 60, function(i)
 				local long_ = if i % 2 == 0 then 2.4 else 0.8
-				return Vector3.new(0.3, 0.3, long_), if i % 4 == 0 then WHITE else GOLD
+				return Vector3.new(0.3, 0.3, long_), if i % 4 == 0 then WHITE else gold
 			end)
 		end,
 	}

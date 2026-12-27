@@ -92,7 +92,7 @@ function Wild.storm(stage: Stage, seconds: number): Act
 			local size = 2 + share * 7
 			ball.Size = Vector3.one * (size + math.sin(time * 16) * 0.4)
 			ball.CFrame = BASE * CFrame.new(0, 0, 0)
-			ball.Color = WHITE:Lerp(stage.color, share)
+			ball.Color = Kit.dim(WHITE:Lerp(stage.color, share))
 			shell.hub.CFrame = BASE * CFrame.Angles(time * 1.3, time * 2, time * 0.7)
 			if time >= nextArc then
 				nextArc = time + 0.09
@@ -235,7 +235,7 @@ function Wild.magma(stage: Stage, seconds: number): Act
 				* CFrame.Angles(0, 0, tilt * (1 - away))
 			local level = FLOOR - 3 + Kit.smooth(0.2, 0.7, share) * 6
 			pool.CFrame = BASE * CFrame.new(0, level, 0) * STANDING
-			pool.Color = hot:Lerp(stage.color, Kit.smooth(0.5, 1, share))
+			pool.Color = Kit.dim(hot:Lerp(stage.color, Kit.smooth(0.5, 1, share)))
 			steam.Rate = 40 + share * 160
 			local top = 17 - Kit.smooth(0.64, 0.74, share) ^ 2 * (17 - level)
 			local bottom = 17 - Kit.smooth(0.18, 0.3, share) ^ 2 * (17 - level)
@@ -398,7 +398,7 @@ function Wild.cage(stage: Stage, seconds: number): Act
 				* CFrame.new(0, FLOOR + CAGE_HEIGHT + jump, 0)
 				* CFrame.Angles(toward.Z * lunge * 0.12, 0, -toward.X * lunge * 0.12)
 			for _, eye in eyes do
-				eye.Color = stage.color:Lerp(WHITE, lunge * 0.4)
+				eye.Color = Kit.dim(stage.color:Lerp(WHITE, lunge * 0.4))
 			end
 			stage.tremble = share ^ 2 * 0.18
 			stage.push = share * 11

@@ -1,12 +1,12 @@
 --!strict
--- Mutation, creature and gun shop menus. FusionShow presents the results.
+-- Opens and closes all menus; has the creature list, the gun shop and the destinations. The fusion
+-- and the rebirth menu are in the folder Menus. FusionShow presents the results of a fusion.
 -- Everything here is a request or a preview; the server decides.
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Research = require(Shared.Research)
@@ -14,7 +14,6 @@ local Balance = require(Shared.Util.Balance)
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local GunModel = require(Shared.GunModel)
-local Hybrids = require(Shared.Hybrids)
 local Guns = require(Shared.Guns)
 local MutationLogic = require(Shared.Util.MutationLogic)
 local Net = require(Shared.Net)
@@ -22,22 +21,23 @@ local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
 
 local ClientState = require(script.Parent.Parent.ClientState)
+local Fusion = require(script.Parent.Parent.Menus.Fusion)
 local FusionShow = require(script.Parent.Parent.FusionShow)
+local Panel = require(script.Parent.Parent.Menus.Panel)
+local Rebirth = require(script.Parent.Parent.Menus.Rebirth)
 local Sfx = require(script.Parent.Parent.Sfx)
 local Ui = require(script.Parent.Parent.Ui)
 local UiIcons = require(script.Parent.Parent.UiIcons)
 
 type Snapshot = Types.Snapshot
 type MenuName = "Mutation" | "Creatures" | "Shop" | "Planets" | "Rebirth"
--- The shop has no tab: it only opens at the trader.
-type Tab = (active: boolean) -> () -- lights up the button of the open menu
-type Menu = { frame: Frame, tab: Tab?, refresh: (Snapshot) -> (), onClose: (() -> ())? }
-type SampleRow = { button: TextButton, color: Color3, mark: TextLabel }
-type OddsRow = { frame: Frame, setBar: (share: number) -> (), percent: TextLabel }
+type Tab = Panel.Tab
+type Menu = Panel.Menu
 type GunCard = { frame: Frame, button: TextButton, color: Color3 }
 type CreatureRow = {
 	frame: Frame,
 	details: TextLabel,
+	traits: TextLabel, -- extra mutations, hidden without any
 	income: TextLabel,
 	button: TextButton,
 	stage: "Idle" | "Confirm" | "Sent",
@@ -45,15 +45,10 @@ type CreatureRow = {
 }
 
 local COLORS = Ui.COLORS
-local LEFT = Enum.TextXAlignment.Left
 local CENTER = Enum.TextXAlignment.Center
-local RIGHT = Enum.TextXAlignment.Right
 
 local REQUEST_TIMEOUT = 2 -- seconds until an unanswered request may be repeated
 local CONFIRM_SECONDS = 4
-local ODDS_TIERS = Hybrids.MAX_REGULAR_TIER
-local ODDS_SHOWN = 6 -- rows at the same time
-local ODDS_ROW = 1 / (ODDS_SHOWN + 5.8) -- height: all tiers, ultra, secret and the texts below
 
 local Menus = {}
 
@@ -94,6 +89,9 @@ local function openMenu(name: MenuName)
 	end
 	menu.frame.Visible = true
 	Ui.popIn(menu.frame, 0.85)
+	if menu.onOpen then
+		menu.onOpen()
+	end
 end
 
 local function refreshIfOpen(name: MenuName)
@@ -103,440 +101,37 @@ local function refreshIfOpen(name: MenuName)
 	end
 end
 
--- Panel frame with title and close button; returns the content area below the title.
-local function buildPanel(title: string, accent: Color3): (Frame, Frame)
-	local frame = Ui.panel({
-		Name = title,
-		Active = true, -- taps on the panel must not fire the stun gun
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Visible = false,
-		Parent = menuGui,
-	}, accent)
-	Ui.sizeLimit(Vector2.zero, Vector2.new(740, 560)).Parent = frame
-	Ui.onOrientation(menuGui, function(portrait)
-		frame.Position =
-			UDim2.fromScale(if portrait then 0.5 else 0.46, if portrait then 0.58 else 0.48)
-		frame.Size = if portrait then UDim2.fromScale(0.94, 0.62) else UDim2.fromScale(0.68, 0.92)
-	end)
-
-	Ui.leds(frame, accent)
-	-- Glowing strip behind the title that fades out to the right.
-	Ui.new("Frame", {
-		BackgroundColor3 = accent,
-		Position = UDim2.fromOffset(6, 6),
-		Size = UDim2.new(1, -66, 0, 42),
-		Parent = frame,
-	}, {
-		Ui.corner(9),
-		Ui.new("UIGradient", { Transparency = NumberSequence.new(0.35, 1) }),
-	})
-	local heading = Ui.label(title, 26, {
-		Font = Enum.Font.GothamBlack,
-		Position = UDim2.fromOffset(18, 11),
-		Size = UDim2.new(1, -90, 0, 32),
-		Parent = frame,
-	})
-	Ui.new("UIStroke", { Color = COLORS.dark, Thickness = 2, Parent = heading })
-	Ui.button("X", COLORS.red, {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -9, 0, 8),
-		Size = UDim2.fromOffset(46, 44),
-		Parent = frame,
-	}, closeMenu)
-
-	local content = Ui.new("Frame", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(12, 58),
-		Size = UDim2.new(1, -24, 1, -70),
-		Parent = frame,
-	})
-	return frame, content
-end
-
----------------------------------------------------------------------------
--- Mutation
-
-local function buildMutation(tab: Tab): Menu
-	local frame, content = buildPanel("Mutation", COLORS.cyan)
-
-	local rows: { [string]: SampleRow } = {}
-	local selected: { string } = {}
-	local pendingUntil = 0
-	local animatedUntil: number? = nil
-	local progressTween: Tween? = nil
-
-	local countLabel = Ui.label("", 15, {
-		Size = UDim2.new(0.5, -8, 0, 20),
-		TextColor3 = COLORS.muted,
-		Parent = content,
-	})
-	local list = Ui.list({
-		Position = UDim2.fromOffset(0, 24),
-		Size = UDim2.new(0.5, -8, 1, -24),
-		Parent = content,
-	})
-	local emptyLabel = Ui.label("Noch keine DNA. Flieg mit der Rakete los und sammle Proben!", 17, {
-		Position = UDim2.fromOffset(4, 34),
-		Size = UDim2.new(0.5, -20, 0, 70),
-		TextColor3 = COLORS.muted,
-		Parent = content,
-	})
-
-	local side = Ui.new("Frame", {
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0.5, 4, 0, 0),
-		Size = UDim2.new(0.5, -4, 1, 0),
-		Parent = content,
-	})
-	local pairLabel = Ui.label("", 16, {
-		Size = UDim2.new(1, 0, 0, 24),
-		TextXAlignment = CENTER,
-		Parent = side,
-	})
-	local oddsBox = Ui.new("Frame", {
-		BackgroundColor3 = COLORS.dark,
-		Position = UDim2.fromOffset(4, 30),
-		Size = UDim2.new(1, -8, 1, -114),
-		Parent = side,
-	}, { Ui.corner(10), Ui.padding(5) })
-	Ui.neon(oddsBox, COLORS.violet, 1.5, 6)
-	local oddsHint = Ui.label("Wähle zwei Proben, um die Chancen zu sehen.", 16, {
-		Size = UDim2.fromScale(1, 1),
-		TextColor3 = COLORS.muted,
-		TextXAlignment = CENTER,
-		Parent = oddsBox,
-	})
-	local oddsList = Ui.new("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		Visible = false,
-		Parent = oddsBox,
-	}, { Ui.new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
-
-	local function buildOddsRow(order: number, name: string, color: Color3): OddsRow
-		local row = Ui.new("Frame", {
-			BackgroundTransparency = 1,
-			LayoutOrder = order,
-			Size = UDim2.fromScale(1, ODDS_ROW),
-			Parent = oddsList,
-		}, { Ui.sizeLimit(Vector2.zero, Vector2.new(math.huge, 34)) })
-		Ui.label(name, 15, {
-			Size = UDim2.new(0.4, -4, 1, 0),
-			TextColor3 = color,
-			Parent = row,
-		})
-		local setBar = Ui.ledBar(10, color, {
-			AnchorPoint = Vector2.new(0, 0.5),
-			BackgroundTransparency = 1,
-			Position = UDim2.fromScale(0.4, 0.5),
-			Size = UDim2.fromScale(0.35, 0.62),
-			Parent = row,
-		})
-		setBar(0)
-		local percent = Ui.label("", 15, {
-			Position = UDim2.fromScale(0.76, 0),
-			Size = UDim2.fromScale(0.24, 1),
-			TextXAlignment = RIGHT,
-			Parent = row,
-		})
-		return { frame = row, setBar = setBar, percent = percent }
-	end
-
-	local oddsRows: { [number]: OddsRow } = {}
-	for tier = 1, ODDS_TIERS do
-		oddsRows[tier] =
-			buildOddsRow(tier, Creatures.RARITY_NAMES[tier], Creatures.RARITY_COLORS[tier])
-	end
-	local ultraTier = Hybrids.ULTRA_TIER
-	oddsRows[ultraTier] = buildOddsRow(
-		ultraTier,
-		Creatures.RARITY_NAMES[ultraTier],
-		Creatures.RARITY_COLORS[ultraTier]
-	)
-	buildOddsRow(ultraTier + 1, "???", COLORS.violet).percent.Text = "?"
-
-	-- Extra mutations have the same chance for every pair, but events and the machine change it.
-	local function looksText(fusionLevel: number): string
-		local event = ClientState.fusionEvent()
-		local looks: { string } = {}
-		for _, trait in Config.TRAITS do
-			local boosted = event ~= nil and event.trait == trait.id
-			if trait.look or boosted then
-				local color = (trait.color or COLORS.text):ToHex()
-				local chance = Ui.percent(MutationLogic.traitChance(trait, fusionLevel, event))
-				local text = if boosted
-					then `<b>EVENT {trait.name} {chance}</b>`
-					else `{trait.name} {chance}`
-				table.insert(looks, 1, `<font color="#{color}">{text}</font>`)
-			end
-		end
-		return table.concat(looks, "  ")
-	end
-	local looksLabel = Ui.label("", 14, {
-		LayoutOrder = ultraTier + 2,
-		RichText = true,
-		Size = UDim2.fromScale(1, ODDS_ROW),
-		TextXAlignment = CENTER,
-		Parent = oddsList,
-	})
-	local bodyLabel = Ui.label("", 14, {
-		LayoutOrder = ultraTier + 3,
-		Size = UDim2.fromScale(1, ODDS_ROW * 1.7),
-		TextColor3 = COLORS.gold,
-		TextXAlignment = CENTER,
-		Parent = oddsList,
-	})
-	local machineLabel = Ui.label("", 14, {
-		LayoutOrder = ultraTier + 4,
-		Size = UDim2.fromScale(1, ODDS_ROW),
-		TextColor3 = COLORS.cyan,
-		TextXAlignment = CENTER,
-		Parent = oddsList,
-	})
-
-	-- One strip for both the progress bar and the reason why the button is disabled.
-	local strip = Ui.new("Frame", {
-		AnchorPoint = Vector2.new(0, 1),
-		BackgroundTransparency = 1,
-		BackgroundColor3 = COLORS.dark,
-		Position = UDim2.new(0, 4, 1, -54),
-		Size = UDim2.new(1, -8, 0, 24),
-		Parent = side,
-	}, { Ui.corner(8) })
-	local progress = Ui.new("Frame", {
-		BackgroundColor3 = COLORS.violet,
-		Size = UDim2.fromScale(0, 1),
-		Visible = false,
-		Parent = strip,
-	}, { Ui.corner(8) })
-	local reasonLabel = Ui.label("", 15, {
-		Size = UDim2.fromScale(1, 1),
-		TextXAlignment = CENTER,
-		ZIndex = 2,
-		Parent = strip,
-	})
-
-	-- Second value: true while waiting is all there is to do.
-	local function blocker(snapshot: Snapshot): (string?, boolean)
-		local mutatingUntil = snapshot.mutatingUntil
-		if mutatingUntil and mutatingUntil > Workspace:GetServerTimeNow() then
-			return "Mutation läuft ...", true
-		elseif os.clock() < pendingUntil then
-			return "Maschine startet ...", true
-		elseif snapshot.location ~= "Lab" then
-			return "Nur im Labor möglich", false
-		elseif #snapshot.creatures >= Balance.penCapacity(snapshot.labLevel) then
-			return "Dein Gehege ist voll", false
-		elseif #selected < 2 then
-			return "Wähle zwei Proben aus", false
-		end
-		return nil, false
-	end
-
-	local mutateButton = Ui.button("MUTIEREN", COLORS.violet, {
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 4, 1, -2),
-		Size = UDim2.new(1, -8, 0, 46),
-		Parent = side,
-	}, function()
-		local snapshot = ClientState.get()
-		if not snapshot or blocker(snapshot) then
-			return
-		end
-		pendingUntil = os.clock() + REQUEST_TIMEOUT
-		Net.event("Mutate"):FireServer(selected[1], selected[2])
-		refreshIfOpen("Mutation")
-		task.delay(REQUEST_TIMEOUT + 0.05, refreshIfOpen, "Mutation")
-	end)
-
-	local function toggle(uid: string)
-		local index = table.find(selected, uid)
-		if index then
-			table.remove(selected, index)
-		else
-			if #selected >= 2 then
-				table.remove(selected, 1)
-			end
-			table.insert(selected, uid)
-		end
-		refreshIfOpen("Mutation")
-	end
-
-	local function buildSampleRow(sample: Types.DnaSample): SampleRow
-		local def = Creatures.get(sample.creatureId)
-		local color = Creatures.RARITY_COLORS[def.tier]
-		local button = Ui.button("", COLORS.surface, {
-			Size = UDim2.new(1, 0, 0, 46),
-			Parent = list,
-		}, function()
-			toggle(sample.uid)
-		end)
-		Ui.setAccent(button, color)
-		Ui.new("Frame", {
-			AnchorPoint = Vector2.new(0, 0.5),
-			BackgroundColor3 = color,
-			Position = UDim2.new(0, 8, 0.5, 0),
-			Size = UDim2.fromOffset(8, 30),
-			Parent = button,
-		}, { Ui.round() })
-		Ui.label(def.name, 17, {
-			Position = UDim2.fromOffset(24, 4),
-			Size = UDim2.new(1, -66, 0, 21),
-			TextXAlignment = LEFT,
-			Parent = button,
-		})
-		Ui.label(Creatures.RARITY_NAMES[def.tier], 13, {
-			Position = UDim2.fromOffset(24, 25),
-			Size = UDim2.new(1, -66, 0, 16),
-			TextColor3 = color,
-			Parent = button,
-		})
-		local mark = Ui.label("", 16, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			BackgroundColor3 = COLORS.cyan,
-			BackgroundTransparency = 0,
-			Position = UDim2.new(1, -6, 0.5, 0),
-			Size = UDim2.fromOffset(30, 30),
-			TextColor3 = COLORS.dark,
-			TextXAlignment = CENTER,
-			Visible = false,
-			Parent = button,
-		})
-		Ui.round().Parent = mark
-		return { button = button, color = color, mark = mark }
-	end
-
-	local function showProgress(mutatingUntil: number?)
-		local remaining = if mutatingUntil then mutatingUntil - Workspace:GetServerTimeNow() else 0
-		if remaining <= 0 then
-			if progressTween then
-				progressTween:Cancel()
-				progressTween = nil
-			end
-			animatedUntil = nil
-			progress.Visible = false
-			strip.BackgroundTransparency = 1
-			return
-		end
-		if animatedUntil == mutatingUntil then
-			return
-		end
-		animatedUntil = mutatingUntil
-		pendingUntil = 0
-		if progressTween then
-			progressTween:Cancel()
-		end
-		local done = math.clamp(1 - remaining / Config.MUTATION_SECONDS, 0, 1)
-		progress.Size = UDim2.fromScale(done, 1)
-		progress.Visible = true
-		strip.BackgroundTransparency = 0
-		local tween = TweenService:Create(
-			progress,
-			TweenInfo.new(remaining, Enum.EasingStyle.Linear),
-			{ Size = UDim2.fromScale(1, 1) }
-		)
-		progressTween = tween
-		tween:Play()
-		task.delay(remaining + 0.05, refreshIfOpen, "Mutation")
-	end
-
-	local function refresh(snapshot: Snapshot)
-		local present: { [string]: Types.DnaSample } = {}
-		for index, sample in snapshot.dna do
-			present[sample.uid] = sample
-			local row = rows[sample.uid]
-			if not row then
-				row = buildSampleRow(sample)
-				rows[sample.uid] = row
-			end
-			row.button.LayoutOrder = index
-		end
-		for uid, row in rows do
-			if not present[uid] then
-				row.button:Destroy()
-				rows[uid] = nil
-			end
-		end
-		for index = #selected, 1, -1 do
-			if not present[selected[index]] then
-				table.remove(selected, index)
-			end
-		end
-
-		for uid, row in rows do
-			local slot = table.find(selected, uid)
-			row.mark.Visible = slot ~= nil
-			row.mark.Text = if slot then tostring(slot) else ""
-			row.button.BackgroundColor3 = if slot
-				then row.color:Lerp(COLORS.dark, 0.35)
-				else row.color:Lerp(COLORS.dark, 0.78)
-			Ui.setAccent(row.button, if slot then COLORS.cyan else row.color:Lerp(COLORS.dark, 0.4))
-			if slot then
-				Ui.leds(row.button, COLORS.cyan)
-			else
-				Ui.clearLeds(row.button)
-			end
-		end
-
-		countLabel.Text = `DNA-Proben: {#snapshot.dna}/{Research.capacity(snapshot.research)}`
-		emptyLabel.Visible = #snapshot.dna == 0
-
-		local names: { string } = {}
-		for _, uid in selected do
-			table.insert(names, Creatures.get(present[uid].creatureId).name)
-		end
-		local ready = #selected == 2
-		pairLabel.Text = `{names[1] or "Probe 1"} + {names[2] or "Probe 2"}`
-
-		oddsHint.Visible = not ready
-		oddsList.Visible = ready
-		if ready then
-			local a = Creatures.get(present[selected[1]].creatureId)
-			local b = Creatures.get(present[selected[2]].creatureId)
-			local luck = Research.luck(snapshot.research)
-			looksLabel.Text = looksText(snapshot.fusionLevel)
-			local worst, best = MutationLogic.qualityRange(snapshot.fusionLevel)
-			machineLabel.Text = `Maschine Stufe {snapshot.fusionLevel}: Qualität {math.round(
-				worst * 100
-			)} bis {Ui.percent(best)}{if luck > 0 then `, Glück +{Ui.percent(luck)}` else ""}`
-			local odds = MutationLogic.odds(a.tier, b.tier, luck)
-			local better = if a.tier > b.tier then a else b
-			bodyLabel.Text = if a.tier == b.tier
-				then "Der Zufall wählt die Körperteile."
-				else `Der Zufall wählt die Körperteile. Kommt der Körper vom {better.name}: x{Ui.income(
-					Config.MUTATION_BODY_BONUS
-				)} Geld!`
-			for tier, row in oddsRows do
-				local chance = odds[tier] or 0
-				row.frame.Visible = chance > 0
-				row.setBar(chance)
-				row.percent.Text = Ui.percent(chance)
-			end
-		end
-
-		showProgress(snapshot.mutatingUntil)
-		local reason, waiting = blocker(snapshot)
-		reasonLabel.Text = reason or "Bereit!"
-		reasonLabel.TextColor3 = if waiting
-			then COLORS.text
-			elseif reason then COLORS.gold
-			else COLORS.green
-		Ui.setButton(mutateButton, reason == nil, "MUTIEREN", COLORS.violet)
-		if reason == nil then
-			Ui.leds(mutateButton, COLORS.cyan)
-		else
-			Ui.clearLeds(mutateButton)
-		end
-	end
-
-	return { frame = frame, tab = tab, refresh = refresh }
+local function hostOf(name: MenuName): Panel.Host
+	return {
+		gui = menuGui,
+		close = closeMenu,
+		refresh = function()
+			refreshIfOpen(name)
+		end,
+	}
 end
 
 ---------------------------------------------------------------------------
 -- Creatures
 
+-- "Gold x3   UFO x7", every one in its colour.
+local function traitText(creature: Types.OwnedCreature): string
+	local texts: { string } = {}
+	local function add(name: string, multiplier: number, color: Color3)
+		table.insert(texts, `<font color="#{color:ToHex()}">{name} x{multiplier}</font>`)
+	end
+	local trait = MutationLogic.traitInfo(creature.trait)
+	if trait then
+		add(trait.name, trait.multiplier, trait.color)
+	end
+	if creature.ufo then
+		add("🛸 UFO", Config.UFO_MULTIPLIER, Config.UFO_COLOR)
+	end
+	return table.concat(texts, "   ")
+end
+
 local function buildCreatures(tab: Tab): Menu
-	local frame, content = buildPanel("Kreaturen", COLORS.green)
+	local frame, content = Panel.build(hostOf("Creatures"), "Kreaturen", COLORS.green)
 	local rows: { [string]: CreatureRow } = {}
 
 	local countLabel = Ui.label("", 15, {
@@ -579,15 +174,16 @@ local function buildCreatures(tab: Tab): Menu
 	local function buildRow(creature: Types.OwnedCreature): CreatureRow
 		local def = Creatures.get(creature.creatureId)
 		local color = Creatures.RARITY_COLORS[def.tier]
+		local special = creature.ufo == true or MutationLogic.traitInfo(creature.trait) ~= nil
 		local rowFrame = Ui.card({
-			Size = UDim2.new(1, 0, 0, 62),
+			Size = UDim2.new(1, 0, 0, if special then 83 else 62),
 			Parent = list,
 		}, color)
 		Ui.new("Frame", {
 			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundColor3 = color,
 			Position = UDim2.new(0, 8, 0.5, 0),
-			Size = UDim2.fromOffset(8, 44),
+			Size = UDim2.new(0, 8, 1, -18),
 			Parent = rowFrame,
 		}, { Ui.round() })
 		Ui.label(def.name, 18, {
@@ -601,8 +197,16 @@ local function buildCreatures(tab: Tab): Menu
 			TextColor3 = color,
 			Parent = rowFrame,
 		})
+		local traits = Ui.label("", 16, {
+			Font = Enum.Font.GothamBlack,
+			Position = UDim2.fromOffset(26, 43),
+			RichText = true,
+			Size = UDim2.new(0.62, -30, 0, 18),
+			Visible = special,
+			Parent = rowFrame,
+		})
 		local income = Ui.label("", 14, {
-			Position = UDim2.fromOffset(26, 42),
+			Position = UDim2.fromOffset(26, if special then 62 else 42),
 			Size = UDim2.new(0.62, -30, 0, 15),
 			TextColor3 = COLORS.gold,
 			Parent = rowFrame,
@@ -626,6 +230,7 @@ local function buildCreatures(tab: Tab): Menu
 		row = {
 			frame = rowFrame,
 			details = details,
+			traits = traits,
 			income = income,
 			button = button,
 			stage = "Idle",
@@ -645,14 +250,10 @@ local function buildCreatures(tab: Tab): Menu
 				rows[creature.uid] = row
 			end
 			local def = Creatures.get(creature.creatureId)
-			local trait = MutationLogic.traitInfo(creature.trait)
-			local details =
-				`{Creatures.RARITY_NAMES[def.tier]} | Qualität {Ui.percent(creature.quality)}`
-			if trait then
-				details ..= ` | {trait.name}`
-			end
 			row.frame.LayoutOrder = order
-			row.details.Text = details
+			row.details.Text =
+				`{Creatures.RARITY_NAMES[def.tier]} | Qualität {Ui.percent(creature.quality)}`
+			row.traits.Text = traitText(creature)
 			row.income.Text = `+{Ui.income(creature.income)} pro Sekunde`
 		end
 		for uid, row in rows do
@@ -706,7 +307,7 @@ local function gunPicture(gun: Types.GunDef, parent: Instance)
 end
 
 local function buildShop(): Menu
-	local frame, content = buildPanel("Waffenhändler", COLORS.gold)
+	local frame, content = Panel.build(hostOf("Shop"), "Waffenhändler", COLORS.gold)
 	local moneyLabel = Ui.label("", 16, {
 		Size = UDim2.new(1, 0, 0, 20),
 		TextColor3 = COLORS.gold,
@@ -719,11 +320,10 @@ local function buildShop(): Menu
 	})
 
 	-- The bars compare with the best gun of the shop.
-	local bestPower, bestRange, bestCooldown = 0, 0, math.huge
+	local bestPower, bestRange = 0, 0
 	for _, gun in Guns.LIST do
 		bestPower = math.max(bestPower, gun.power)
 		bestRange = math.max(bestRange, gun.range)
-		bestCooldown = math.min(bestCooldown, gun.cooldown)
 	end
 
 	local cards: { [string]: GunCard } = {}
@@ -744,27 +344,26 @@ local function buildShop(): Menu
 			Parent = info,
 		})
 		local function stat(row: number, name: string, value: string, share: number)
-			local y = 28 + (row - 1) * 21
-			Ui.label(name, 13, {
+			local y = 34 + (row - 1) * 29
+			Ui.label(name, 15, {
 				Position = UDim2.fromOffset(0, y),
-				Size = UDim2.new(0.36, -4, 0, 17),
+				Size = UDim2.new(0.36, -4, 0, 21),
 				TextColor3 = COLORS.muted,
 				Parent = info,
 			})
 			Ui.ledBar(8, gun.glow, {
 				Position = UDim2.new(0.36, 0, 0, y + 2),
-				Size = UDim2.new(0.38, 0, 0, 13),
+				Size = UDim2.new(0.38, 0, 0, 17),
 				Parent = info,
 			})(share)
-			Ui.label(value, 13, {
+			Ui.label(value, 15, {
 				Position = UDim2.new(0.74, 5, 0, y),
-				Size = UDim2.new(0.26, -5, 0, 17),
+				Size = UDim2.new(0.26, -5, 0, 21),
 				Parent = info,
 			})
 		end
 		stat(1, "Betäubung", `+{Ui.percent(gun.power - 1)}`, gun.power / bestPower)
 		stat(2, "Reichweite", tostring(gun.range), gun.range / bestRange)
-		stat(3, "Nachladen", `{Ui.income(gun.cooldown)} s`, bestCooldown / gun.cooldown)
 
 		local button = Ui.button("", COLORS.green, {
 			AnchorPoint = Vector2.new(1, 1),
@@ -831,120 +430,6 @@ local function buildShop(): Menu
 end
 
 ---------------------------------------------------------------------------
--- Rebirth
-
-local function buildRebirth(tab: Tab): Menu
-	local frame, content = buildPanel("Wiedergeburt", COLORS.orange)
-	local function text(y: number, height: number, size: number, color: Color3): TextLabel
-		return Ui.label("", size, {
-			Position = UDim2.fromScale(0, y),
-			Size = UDim2.fromScale(1, height),
-			TextColor3 = color,
-			TextXAlignment = CENTER,
-			Parent = content,
-		})
-	end
-	local factorLabel = text(0, 0.2, 60, COLORS.gold)
-	factorLabel.Font = Enum.Font.GothamBlack
-	Ui.new("UIStroke", {
-		Color = COLORS.orange,
-		Thickness = 4,
-		Transparency = 0.55,
-		Parent = factorLabel,
-	})
-	local explain = text(0.2, 0.09, 20, COLORS.text)
-	local function box(x: number, title: string, color: Color3, lines: { string })
-		local side = Ui.card({
-			Position = UDim2.new(x, 3, 0.32, 0),
-			Size = UDim2.new(0.485, -6, 0.42, 0),
-			Parent = content,
-		}, color)
-		Ui.padding(8).Parent = side
-		Ui.label(title, 20, {
-			Size = UDim2.fromScale(1, 0.2),
-			TextColor3 = color,
-			TextXAlignment = CENTER,
-			Parent = side,
-		})
-		Ui.label(table.concat(lines, "\n"), 18, {
-			Position = UDim2.fromScale(0, 0.22),
-			Size = UDim2.fromScale(1, 0.78),
-			TextXAlignment = CENTER,
-			Parent = side,
-		})
-	end
-	box(0, "Das behältst du", COLORS.green, {
-		"Alles vom Computer:",
-		"Glück, Tempo und Frachtraum",
-		"Deine Wiedergeburten",
-	})
-	box(0.515, "Das verlierst du", COLORS.red, {
-		"Geld und Tempo",
-		"Kreaturen und DNA",
-		"Waffen und Rakete",
-		"Laufband, Labor, Fusionsmaschine",
-	})
-
-	local sure = false
-	local snapshotNow: Snapshot? = nil
-	local button: TextButton
-	local function show()
-		local snapshot = snapshotNow
-		if not snapshot then
-			return
-		end
-		local cost = Balance.rebirthCost(snapshot.rebirths)
-		local enough = snapshot.money >= cost and snapshot.location == "Lab"
-		local title = if sure and enough
-			then "Wirklich? Noch einmal tippen!"
-			else `Wiedergeboren werden: {Ui.money(cost)} $`
-		Ui.setButton(button, enough, title, if sure then COLORS.red else COLORS.orange)
-		if enough then
-			Ui.leds(button, COLORS.gold)
-		else
-			Ui.clearLeds(button)
-		end
-	end
-	button = Ui.button("", COLORS.orange, {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.fromScale(0.5, 0.98),
-		Size = UDim2.fromScale(0.7, 0.17),
-		Parent = content,
-	}, function()
-		if sure then
-			sure = false
-			Net.event("Rebirth"):FireServer()
-		else
-			sure = true
-			task.delay(CONFIRM_SECONDS, function()
-				sure = false
-				show()
-			end)
-		end
-		show()
-	end)
-
-	local function refresh(snapshot: Snapshot)
-		snapshotNow = snapshot
-		local now = Balance.formatFactor(Balance.rebirthMultiplier(snapshot.rebirths))
-		local after = Balance.formatFactor(Balance.rebirthMultiplier(snapshot.rebirths + 1))
-		factorLabel.Text = `Geld x{now}  »  x{after}`
-		explain.Text =
-			`Du fängst neu an, verdienst aber für immer mehr. Bisher: {snapshot.rebirths}`
-		show()
-	end
-
-	return {
-		frame = frame,
-		tab = tab,
-		refresh = refresh,
-		onClose = function()
-			sure = false
-		end,
-	}
-end
-
----------------------------------------------------------------------------
 -- Destination of the rocket
 
 local function planetPicture(planet: Planets.Planet, parent: Instance)
@@ -985,7 +470,7 @@ local function planetPicture(planet: Planets.Planet, parent: Instance)
 end
 
 local function buildPlanets(): Menu
-	local frame, content = buildPanel("Wohin fliegst du?", COLORS.cyan)
+	local frame, content = Panel.build(hostOf("Planets"), "Wohin fliegst du?", COLORS.cyan)
 	local list = Ui.list({
 		Size = UDim2.fromScale(1, 1),
 		Parent = content,
@@ -1149,7 +634,8 @@ local function onResult(
 	quality: number,
 	traitId: string,
 	parentA: string,
-	parentB: string
+	parentB: string,
+	ufo: boolean?
 )
 	local def, a, b = Creatures.find(creatureId), Creatures.find(parentA), Creatures.find(parentB)
 	if not def or not a or not b then
@@ -1162,6 +648,7 @@ local function onResult(
 	FusionShow.play({
 		def = def,
 		trait = MutationLogic.traitInfo(traitId),
+		ufo = ufo == true,
 		quality = quality,
 		-- The big number is only for results that are really rare.
 		odds = if rare then MutationLogic.showOdds(def.tier, traitId) else nil,
@@ -1184,10 +671,10 @@ function Menus.init()
 	popupGui.IgnoreGuiInset = true
 
 	local tabs = buildMenuButtons(buttonGui)
-	menus.Mutation = buildMutation(tabs.Mutation)
+	menus.Mutation = Fusion.build(hostOf("Mutation"), tabs.Mutation)
 	menus.Creatures = buildCreatures(tabs.Creatures)
 	menus.Shop = buildShop()
-	menus.Rebirth = buildRebirth(tabs.Rebirth)
+	menus.Rebirth = Rebirth.build(hostOf("Rebirth"), tabs.Rebirth)
 	menus.Planets = buildPlanets()
 end
 

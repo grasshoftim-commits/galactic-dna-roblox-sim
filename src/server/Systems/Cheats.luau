@@ -6,8 +6,8 @@ local RunService = game:GetService("RunService")
 
 local Research = require(ReplicatedStorage.Shared.Research)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
-local FusionEvents = require(script.Parent.FusionEvents)
 local Machine = require(script.Parent.Parent.Build.Machine)
 local Treadmill = require(script.Parent.Parent.Build.Treadmill)
 local Mutation = require(script.Parent.Mutation)
@@ -15,6 +15,8 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
 local Plots = require(script.Parent.Plots)
 local Training = require(script.Parent.Training)
+local UfoEvent = require(script.Parent.UfoEvent)
+local Wildlife = require(script.Parent.Wildlife)
 
 local Cheats = {}
 
@@ -38,7 +40,11 @@ function Cheats.start()
 			Random.new():Shuffle(natives)
 			for _, def in natives do
 				if def.spawnWeight > 0 and #profile.dna < Research.capacity(profile.research) then
-					table.insert(profile.dna, { uid = PlayerState.newUid(), creatureId = def.id })
+					table.insert(profile.dna, {
+						uid = PlayerState.newUid(),
+						creatureId = def.id,
+						ufo = if #profile.dna % 3 == 0 then true else nil,
+					})
 				end
 			end
 		elseif command == "ClearCreatures" then
@@ -49,8 +55,14 @@ function Cheats.start()
 			Mutation.giveLook(player)
 		elseif command == "Tier" then
 			Mutation.giveTier(player)
-		elseif command == "Event" then
-			FusionEvents.force()
+		elseif command == "Ufo" then
+			UfoEvent.force()
+		elseif command == "Rare" then
+			Wildlife.spawnRare()
+		elseif command == "Title" then
+			-- The next title for free, after the last one none again.
+			profile.rebirths = (profile.rebirths + 1) % (#Config.REBIRTH_COSTS + 1)
+			player:SetAttribute(Contract.REBIRTHS, profile.rebirths)
 		elseif command == "Fusion" then
 			-- Next level of the machine for free, after the last one the first again.
 			local lab = Plots.labOf(player)

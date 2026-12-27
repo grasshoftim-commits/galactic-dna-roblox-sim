@@ -1,0 +1,164 @@
+--!strict
+-- Small 3D pictures of creatures. They are built one per frame, so that a menu full of them never
+-- hitches, and only with the smooth meshes: the bricks belong to the creatures in the world.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CreatureModel = require(script.Parent.Parent.CreatureModel)
+local Types = require(Shared.Types)
+local Ui = require(script.Parent.Parent.Ui)
+
+export type Picture = {
+	view: ViewportFrame,
+	camera: Camera,
+	blank: TextLabel, -- until the model is there
+	wanted: Types.CreatureDef?,
+	shown: Types.CreatureDef?,
+	model: Model?,
+	middle: Vector3,
+	size: Vector3,
+	angle: number,
+	queued: boolean,
+}
+
+local FIELD_OF_VIEW = 30
+local HALF_TAN = math.tan(math.rad(FIELD_OF_VIEW / 2))
+local START_ANGLE = -0.6
+
+local Picture = {}
+
+local queue: { Picture } = {}
+local working = false
+
+-- Moves the camera so that the creature just fits, seen from the front and a little from above.
+local function aim(picture: Picture)
+	if not picture.model then
+		return
+	end
+	local shape = picture.view.AbsoluteSize
+	local aspect = if shape.X > 1 and shape.Y > 1 then shape.X / shape.Y else 1
+	local size = picture.size
+	local long = Vector2.new(size.X, size.Z).Magnitude
+	local needed = math.max(size.Y / 2 + long * 0.12, long * 0.46 / aspect)
+	local distance = needed / HALF_TAN + long * 0.3
+	local angle = picture.angle
+	local away = Vector3.new(math.sin(angle), 0.28, -math.cos(angle)).Unit
+	picture.camera.CFrame = CFrame.lookAt(picture.middle + away * distance, picture.middle)
+end
+
+local function remove(picture: Picture)
+	if picture.model then
+		picture.model:Destroy()
+		picture.model = nil
+	end
+	picture.shown = nil
+	picture.blank.Visible = true
+end
+
+local function build(picture: Picture, def: Types.CreatureDef)
+	local model = CreatureModel.build(def, 1)
+	-- Viewports do not show them, they would only cost memory.
+	for _, child in model:GetDescendants() do
+		if child:IsA("ParticleEmitter") or child:IsA("Light") then
+			child:Destroy()
+		end
+	end
+	local frame, size = model:GetBoundingBox()
+	picture.middle, picture.size = frame.Position, size
+	picture.model, picture.shown = model, def
+	picture.blank.Visible = false
+	model.Parent = picture.view
+	aim(picture)
+end
+
+local function work()
+	while #queue > 0 do
+		RunService.PreRender:Wait()
+		local picture = table.remove(queue, 1) :: Picture
+		picture.queued = false
+		local def = picture.wanted
+		if def and picture.shown ~= def then
+			remove(picture)
+			local ok, problem = pcall(build, picture, def)
+			if not ok then
+				warn(`no picture of {def.id}: {problem}`)
+			end
+		end
+	end
+	working = false
+end
+
+function Picture.create(props: { [string]: any }, placeholder: string?): Picture
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = FIELD_OF_VIEW
+	local view = Ui.new("ViewportFrame", {
+		Ambient = Color3.fromRGB(150, 150, 172),
+		BackgroundTransparency = 1,
+		CurrentCamera = camera,
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(0.5, -1, 1),
+	}, { camera })
+	for key, value in props do
+		if key ~= "Parent" then
+			view[key] = value
+		end
+	end
+	local blank = Ui.label(placeholder or "🧬", 60, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.6, 0.6),
+		TextTransparency = if placeholder then 0 else 0.6,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = view,
+	})
+	local picture: Picture = {
+		view = view,
+		camera = camera,
+		blank = blank,
+		wanted = nil,
+		shown = nil,
+		model = nil,
+		middle = Vector3.zero,
+		size = Vector3.one,
+		angle = START_ANGLE,
+		queued = false,
+	}
+	view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		aim(picture)
+	end)
+	view.Parent = props.Parent
+	return picture
+end
+
+-- Shows this creature as soon as it is its turn; nil frees the model.
+function Picture.show(picture: Picture, def: Types.CreatureDef?)
+	if picture.wanted == def then
+		return
+	end
+	picture.wanted = def
+	picture.angle = START_ANGLE
+	if not def then
+		remove(picture)
+		return
+	end
+	if picture.shown and picture.shown ~= def then
+		remove(picture)
+	end
+	if not picture.queued then
+		picture.queued = true
+		table.insert(queue, picture)
+		if not working then
+			working = true
+			task.spawn(work)
+		end
+	end
+end
+
+function Picture.turn(picture: Picture, angle: number)
+	picture.angle = START_ANGLE + angle
+	aim(picture)
+end
+
+return Picture

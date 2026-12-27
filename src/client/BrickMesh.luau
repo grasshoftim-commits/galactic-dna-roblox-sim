@@ -1,16 +1,21 @@
 --!strict
--- Builds creature pieces out of many small bricks with studs, like a set of building bricks.
+-- Builds creature pieces out of many small bricks with studs, like a set of building bricks. The
+-- bricks have the same size on every creature: a huge one simply consists of more of them.
 -- The grids are in Shared.Bricks, see BrickGrid there. Every piece is built once and then cloned.
+-- The joints are painted, see BrickPaint; a cell of the grid can be several bricks wide. Only where
+-- it is a single brick the studs really stick out.
 -- Needs the setting "Allow Mesh / Image APIs" of the experience; without it the smooth meshes stay.
 -- The engine has little memory for built meshes, enough for a handful of creatures. So whoever uses
 -- them says with BrickMesh.want which pieces matter now; the others make room when it gets tight.
--- A name with FAR in front means the same piece out of few large bricks, for creatures far away.
+-- A piece is called "mesh@step", see BrickMesh.sized. With FAR in front it means the same piece out
+-- of cells that are twice as large, for creatures far away.
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BrickGrid = require(Shared.BrickGrid)
+local BrickPaint = require(script.Parent.BrickPaint)
 
 -- One mesh of a piece; size and offset are shares of the size of the smooth mesh.
 export type Block = {
@@ -21,19 +26,21 @@ export type Block = {
 }
 
 local MAX_TRIANGLES = 19000 -- of one mesh, the engine allows 20000
-local SHADES = { 1, 0.86, 0.94 } -- neighbouring bricks differ a little, that shows the joints
 local STUD_SIDES, STUD_RADIUS, STUD_HEIGHT = 5, 0.32, 0.22
+local BRICK = 0.36 -- studs, everywhere in the world
+local STEP = 1.03 -- pieces that differ less in size share their mesh
+local MOST = 3 -- bricks along a cell; larger creatures get more cells instead
+local MOST_STUDS = 900 -- cells on the sides of a piece; a larger one has painted studs only
 local BUDGET = 0.007 -- seconds of work per frame
 
 local FAR = "~"
-local GUESS_FAR = 3
 
 local BrickMesh = {}
 
 -- Triangles that fit; shrinks when a device has less room. In Studio 138000 fit, and the unfinished
 -- mesh takes the room of 20000.
 local limit = 108000
-local GUESS = 5 -- triangles for every cell on the sides of the box around a piece
+local GUESS, GUESS_STUDS = 1.8, 6 -- triangles for every cell on the sides of the box around a piece
 
 type Entry = { blocks: { Block }, meshes: { EditableMesh }, triangles: number }
 
@@ -49,12 +56,38 @@ local working = false
 local frameStart = 0
 local broken = false -- the experience or the device does not allow it at all
 
--- Name of the mesh and whether the coarse version is meant.
-local function parse(name: string): (string, boolean)
-	if name:sub(1, 1) == FAR then
-		return name:sub(2), true
+type Piece = {
+	mesh: string,
+	cell: number, -- width of the cells in units of the smooth mesh
+	bricks: number, -- along the width of a cell
+	far: boolean,
+}
+
+local pieces: { [string]: Piece } = {}
+
+local function parse(name: string): Piece
+	local known = pieces[name]
+	if known then
+		return known
 	end
-	return name, false
+	local far = name:sub(1, 1) == FAR
+	local mesh, step = (if far then name:sub(2) else name):match("^(.-)@(-?%d+)$")
+	assert(mesh and step, `no brick size in {name}`)
+	local brick = STEP ^ (tonumber(step) :: number)
+	local bricks = math.clamp(math.round(BrickGrid.measures(mesh) / brick), 1, MOST)
+	if far then
+		bricks *= 2
+	end
+	local piece = { mesh = mesh, cell = brick * bricks, bricks = bricks, far = far }
+	pieces[name] = piece
+	return piece
+end
+
+-- Name of a piece of this size in studs.
+function BrickMesh.sized(mesh: string, size: Vector3): string
+	local _, own = BrickGrid.measures(mesh)
+	local units = (own.X * own.Y * own.Z / (size.X * size.Y * size.Z)) ^ (1 / 3)
+	return `{mesh}@{math.round(math.log(BRICK * units, STEP))}`
 end
 
 local function isNeeded(name: string): boolean
@@ -75,7 +108,13 @@ end
 
 -- Faces of one future mesh. They are collected first and written in one go, because every
 -- unfinished mesh takes the room of a full one.
-type Face = { at: { Vector3 }, normal: Vector3, color: number, shade: number, foot: boolean }
+type Face = {
+	at: { Vector3 },
+	uv: { Vector2 },
+	normal: Vector3,
+	color: number,
+	shade: number,
+}
 type Sink = {
 	faces: { Face },
 	triangles: number,
@@ -84,8 +123,6 @@ type Sink = {
 	low: Vector3,
 	high: Vector3,
 }
-
-local FOOT = 0 -- shade of the foot of the studs
 
 local function newSink(glowing: boolean, hue: number): Sink
 	return {
@@ -98,40 +135,20 @@ local function newSink(glowing: boolean, hue: number): Sink
 	}
 end
 
--- Corners in the order that points outside. With `foot` the first and the last one are darker.
+-- Corners in the order that points outside.
 local function face(
 	sink: Sink,
 	at: { Vector3 },
-	normal: Vector3,
-	color: number,
-	shade: number,
-	foot: boolean?
-)
-	for _, corner in at do
-		sink.low, sink.high = sink.low:Min(corner), sink.high:Max(corner)
-	end
-	table.insert(sink.faces, {
-		at = at,
-		normal = normal,
-		color = color,
-		shade = shade,
-		foot = foot == true,
-	})
-	sink.triangles += #at - 2
-end
-
--- Rectangle around `middle`; a x b points outside.
-local function quad(
-	sink: Sink,
-	middle: Vector3,
-	a: Vector3,
-	b: Vector3,
+	uv: { Vector2 },
 	normal: Vector3,
 	color: number,
 	shade: number
 )
-	local corners = { middle - a - b, middle + a - b, middle + a + b, middle - a + b }
-	face(sink, corners, normal, color, shade)
+	for _, corner in at do
+		sink.low, sink.high = sink.low:Min(corner), sink.high:Max(corner)
+	end
+	table.insert(sink.faces, { at = at, uv = uv, normal = normal, color = color, shade = shade })
+	sink.triangles += #at - 2
 end
 
 local function ringOf(sides: number): { Vector3 }
@@ -142,28 +159,20 @@ local function ringOf(sides: number): { Vector3 }
 	end
 	return ring
 end
-local RING, RING_FAR = ringOf(STUD_SIDES), ringOf(4)
+local RING = ringOf(STUD_SIDES)
+local PLAIN: { Vector2 } = table.create(STUD_SIDES, BrickPaint.PLAIN)
 
-local function stud(
-	sink: Sink,
-	foot: Vector3,
-	width: number,
-	height: number,
-	color: number,
-	shade: number,
-	ring: { Vector3 }
-)
+local function stud(sink: Sink, foot: Vector3, width: number, height: number, color: number)
 	local up = Vector3.new(0, STUD_HEIGHT * height, 0)
 	local lid: { Vector3 } = {}
-	for i, direction in ring do
-		local nextOne = ring[i % #ring + 1]
+	for i, direction in RING do
+		local nextOne = RING[i % #RING + 1]
 		local a = foot + direction * STUD_RADIUS * width
 		local b = foot + nextOne * STUD_RADIUS * width
-		local normal = (direction + nextOne).Unit
-		face(sink, { a, a + up, b + up, b }, normal, color, shade, true)
-		lid[#ring + 1 - i] = a + up
+		face(sink, { a, a + up, b + up, b }, PLAIN, (direction + nextOne).Unit, color, 0.72)
+		lid[#RING + 1 - i] = a + up
 	end
-	face(sink, lid, Vector3.yAxis, color, shade)
+	face(sink, lid, PLAIN, Vector3.yAxis, color, 1)
 end
 
 -- Writes the faces into a mesh around the origin: a part does not move its mesh to the middle.
@@ -171,17 +180,17 @@ local function write(sink: Sink, palette: { Color3 }, middle: Vector3): Editable
 	local mesh = AssetService:CreateEditableMesh()
 	assert(mesh, "no memory for another mesh")
 	table.insert(made, mesh)
-	local colors: { [number]: number } = {}
+	local colors: { [string]: number } = {}
 	local function colorOf(color: number, shade: number): number
-		local key = color * 10 + shade
+		local key = `{color} {shade}`
 		if not colors[key] then
 			-- Neon does not show vertex colours, there the part has the colour.
 			local own = if sink.glowing then Color3.new(1, 1, 1) else palette[color]
-			local share = if shade == FOOT then 0.5 else SHADES[shade]
-			colors[key] = mesh:AddColor(gamma(Color3.new():Lerp(own, share)), 1)
+			colors[key] = mesh:AddColor(gamma(Color3.new():Lerp(own, shade)), 1)
 		end
 		return colors[key]
 	end
+	local spots: { [Vector2]: number } = {}
 	local normals: { [Vector3]: number } = {}
 	local corners: { [Vector3]: number } = {} -- shared by all faces that meet there
 	for number, entry in sink.faces do
@@ -193,7 +202,7 @@ local function write(sink: Sink, palette: { Color3 }, middle: Vector3): Editable
 			normal = mesh:AddNormal(entry.normal)
 			normals[entry.normal] = normal
 		end
-		local ids: { number } = {}
+		local ids: { number }, uvs: { number } = {}, {}
 		for i, at in entry.at do
 			local id = corners[at]
 			if not id then
@@ -201,32 +210,27 @@ local function write(sink: Sink, palette: { Color3 }, middle: Vector3): Editable
 				corners[at] = id
 			end
 			ids[i] = id
+			local uv = entry.uv[i]
+			local spot = spots[uv]
+			if not spot then
+				spot = mesh:AddUV(uv)
+				spots[uv] = spot
+			end
+			uvs[i] = spot
 		end
 		local color = colorOf(entry.color, entry.shade)
-		local first = if entry.foot then colorOf(entry.color, FOOT) else color
 		for i = 2, #ids - 1 do
 			local triangle = mesh:AddTriangle(ids[1], ids[i], ids[i + 1])
-			local last = if i + 1 == #ids then first else color
-			mesh:SetFaceColors(triangle, { first, color, last })
+			mesh:SetFaceColors(triangle, { color, color, color })
 			mesh:SetFaceNormals(triangle, { normal, normal, normal })
+			mesh:SetFaceUVs(triangle, { uvs[1], uvs[i], uvs[i + 1] })
 		end
 	end
 	return mesh
 end
 
-local X, Y, Z = Vector3.xAxis, Vector3.yAxis, Vector3.zAxis
--- Normal and the two axes of the face: a x b = normal.
-local FACES = {
-	{ n = X, a = -Z, b = Y },
-	{ n = -X, a = Z, b = Y },
-	{ n = Y, a = X, b = -Z },
-	{ n = -Y, a = X, b = Z },
-	{ n = Z, a = X, b = Y },
-	{ n = -Z, a = -X, b = Y },
-}
-
--- `coarse`: whole rows instead of single bricks, half of the studs and nothing underneath.
-local function build(grid: BrickGrid.Grid, coarse: boolean): Entry
+-- `bricks`: along the width of a cell. `studs`: they stick out instead of being only painted.
+local function build(grid: BrickGrid.Grid, bricks: number, studs: boolean): Entry
 	-- One free layer all around, so that everything outside is connected.
 	local nx, ny, nz = grid.x + 2, grid.y + 2, grid.z + 2
 	local stepY, stepZ = nx, nx * ny
@@ -293,6 +297,9 @@ local function build(grid: BrickGrid.Grid, coarse: boolean): Entry
 		local part = AssetService:CreateMeshPartAsync(Content.fromObject(compact), {
 			CollisionFidelity = Enum.CollisionFidelity.Box,
 		})
+		if not sink.glowing then
+			part.TextureContent = BrickPaint.get(Color3.new(1, 1, 1))
+		end
 		frameStart = os.clock()
 		entry.triangles += sink.triangles
 		table.insert(entry.blocks, {
@@ -320,109 +327,107 @@ local function build(grid: BrickGrid.Grid, coarse: boolean): Entry
 		return sink
 	end
 
-	-- The bricks: up to four long and two wide, their direction changes with every layer.
-	local taken: { [number]: boolean } = {}
-	table.sort(solid, function(a, b)
-		local ya, yb = (a - 1) // stepY % ny, (b - 1) // stepY % ny
-		if ya ~= yb then
-			return ya < yb
+	-- The visible sides, as large as possible; the paint shows the bricks in them. A rectangle must
+	-- not be wider than the picture, but as long as it likes.
+	local widest = BrickPaint.WIDTH // bricks
+	local sizes = { nx, ny, nz }
+	local steps = { 1, stepY, stepZ }
+	local units = { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis }
+	local function sideOf(axis: number, sign: number)
+		-- `a` runs along the joints between the layers, `b` across them.
+		local a = if axis == 1 then 3 else 1
+		local b = if axis == 2 then 3 else 2
+		local toward = steps[axis] * sign
+		local normal = units[axis] * sign
+		local flip = units[a]:Cross(units[b]):Dot(normal) < 0
+		local lit = 1
+		if axis == 2 and sign < 0 then
+			lit = 0.8
 		end
-		return a < b
-	end)
-	for number, at in solid do
-		if taken[at] then
-			continue
-		end
-		if number % 50 == 0 then
+		local mask: { number } = {}
+		for layer = 1, sizes[axis] - 2 do
 			pause()
-		end
-		local color = cells[at]
-		local index = at - 1
-		local x, y, z = index % nx, index // stepY % ny, index // stepZ
-		local lengthwise = y % 2 == 0
-		if coarse then
-			-- Along the longer row of the two.
-			local i, k = 1, 1
-			while cells[at + i] == color and not taken[at + i] do
-				i += 1
+			local na, nb = sizes[a], sizes[b]
+			local any = false
+			for j = 0, nb - 1 do
+				for i = 0, na - 1 do
+					local at = 1 + layer * steps[axis] + i * steps[a] + j * steps[b]
+					local color = cells[at]
+					local seen = color > 0 and outside[at + toward]
+					mask[j * na + i + 1] = if seen then color else 0
+					any = any or seen
+				end
 			end
-			while cells[at + stepZ * k] == color and not taken[at + stepZ * k] do
-				k += 1
+			if not any then
+				continue
 			end
-			lengthwise = i >= k
-		end
-		local along, across = if lengthwise then 1 else stepZ, if lengthwise then stepZ else 1
-		local longest = if coarse then nx + nz else 2 + (x * 7 + y * 13 + z * 5) % 3
-		local long, wide = 1, if coarse then 1 else 2
-		while
-			long < longest
-			and cells[at + along * long] == color
-			and not taken[at + along * long]
-		do
-			long += 1
-		end
-		for i = 0, long - 1 do
-			local beside = at + along * i + across
-			if cells[beside] ~= color or taken[beside] then
-				wide = 1
-			end
-		end
-		for i = 0, long - 1 do
-			for j = 0, wide - 1 do
-				taken[at + along * i + across * j] = true
-			end
-		end
-		local countX, countZ = if along == 1 then long else wide, if along == 1 then wide else long
-		local sink = sinkFor(color)
-		local shade = 1 + (x * 5 + y * 7 + z * 11) % #SHADES
-
-		-- A side of the brick, only where it is visible.
-		local function side(
-			plane: any,
-			start: number,
-			step: number,
-			count: number,
-			from: Vector3,
-			axis: Vector3
-		)
-			local toward = plane.n.X + plane.n.Y * stepY + plane.n.Z * stepZ
-			local begun: number? = nil
-			for i = 0, count do
-				local visible = i < count and outside[start + step * i + toward]
-				if visible and not begun then
-					begun = i
-				elseif not visible and begun then
-					local middle = from + axis * (begun + i - 1) / 2 + plane.n / 2
-					local a, b = plane.a * scale / 2, plane.b * scale / 2
-					if plane.a:Abs() == axis then
-						a *= i - begun
-					else
-						b *= i - begun
+			for j = 0, nb - 1 do
+				for i = 0, na - 1 do
+					local color = mask[j * na + i + 1]
+					if color == 0 then
+						continue
 					end
-					quad(sink, place(middle.X, middle.Y, middle.Z), a, b, plane.n, color, shade)
-					begun = nil
+					local long, tall = 1, 1
+					while
+						long < widest
+						and i + long < na
+						and mask[j * na + i + long + 1] == color
+					do
+						long += 1
+					end
+					while j + tall < nb do
+						local same = true
+						for k = 0, long - 1 do
+							same = same and mask[(j + tall) * na + i + k + 1] == color
+						end
+						if not same then
+							break
+						end
+						tall += 1
+					end
+					for l = 0, tall - 1 do
+						for k = 0, long - 1 do
+							mask[(j + l) * na + i + k + 1] = 0
+						end
+					end
+
+					local corner = units[axis] * (layer + sign / 2)
+						+ units[a] * (i - 0.5)
+						+ units[b] * (j - 0.5)
+					local function point(k: number, l: number): Vector3
+						local spot = corner + units[a] * k + units[b] * l
+						return place(spot.X, spot.Y, spot.Z)
+					end
+					local free = BrickPaint.WIDTH - long * bricks
+					local u0 = if free > 0 then (i * bricks + j) % (free + 1) else 0
+					local v0 = j * bricks % BrickPaint.ROWS
+					local function paint(k: number, l: number): Vector2
+						return BrickPaint.at(axis == 2, u0 + k * bricks, v0 + l * bricks)
+					end
+					local at = { point(0, 0), point(long, 0), point(long, tall), point(0, tall) }
+					local uv = { paint(0, 0), paint(long, 0), paint(long, tall), paint(0, tall) }
+					if flip then
+						at[2], at[4] = at[4], at[2]
+						uv[2], uv[4] = uv[4], uv[2]
+					end
+					face(sinkFor(color), at, uv, normal, color, lit)
 				end
 			end
 		end
-		local corner = Vector3.new(x, y, z)
-		side(FACES[1], at + countX - 1, stepZ, countZ, corner + X * (countX - 1), Z)
-		side(FACES[2], at, stepZ, countZ, corner, Z)
-		side(FACES[5], at + (countZ - 1) * stepZ, 1, countX, corner + Z * (countZ - 1), X)
-		side(FACES[6], at, 1, countX, corner, X)
-		for j = 0, countZ - 1 do
-			side(FACES[3], at + j * stepZ, 1, countX, corner + Z * j, X)
-			if not coarse then
-				side(FACES[4], at + j * stepZ, 1, countX, corner + Z * j, X)
+	end
+	for axis = 1, 3 do
+		sideOf(axis, 1)
+		sideOf(axis, -1)
+	end
+	if studs then
+		for number, at in solid do
+			if number % 50 == 0 then
+				pause()
 			end
-			for i = 0, countX - 1 do
-				if coarse and (x + i + z + j) % 2 == 1 then
-					continue
-				end
-				if outside[at + i + j * stepZ + stepY] then
-					local foot = place(x + i, y + 0.5, z + j)
-					local ring = if coarse then RING_FAR else RING
-					stud(sink, foot, width, height, color, shade, ring)
-				end
+			if outside[at + stepY] then
+				local index = at - 1
+				local x, y, z = index % nx, index // stepY % ny, index // stepZ
+				stud(sinkFor(cells[at]), place(x, y + 0.5, z), width, height, cells[at])
 			end
 		end
 	end
@@ -470,17 +475,27 @@ local function dropUnwanted(): boolean
 	return any
 end
 
+-- Cells on three sides of the box around the piece.
+local function sidesOf(piece: Piece): number
+	return BrickGrid.sides(piece.mesh) * (BrickGrid.measures(piece.mesh) / piece.cell) ^ 2
+end
+
+local function hasStuds(piece: Piece): boolean
+	return piece.bricks == 1 and sidesOf(piece) < MOST_STUDS
+end
+
 local function work()
 	working = true
 	frameStart = os.clock()
 	while #queue > 0 do
 		local name = table.remove(queue, 1) :: string
-		local mesh, coarse = parse(name)
-		local grid = if isNeeded(name) and not broken then BrickGrid.get(mesh, coarse) else nil
+		local piece = parse(name)
+		local needed = isNeeded(name) and not broken
+		local grid = if needed then BrickGrid.get(piece.mesh, piece.cell) else nil
 		if grid and makeRoom(BrickMesh.triangles(name)) then
 			local before = used
 			table.clear(made)
-			local ok, result = pcall(build, grid, coarse)
+			local ok, result = pcall(build, grid, piece.bricks, hasStuds(piece))
 			if not ok then
 				for _, unfinished in made do
 					unfinished:Destroy()
@@ -510,8 +525,8 @@ function BrickMesh.triangles(name: string): number
 	if entry then
 		guesses[name] = entry.triangles
 	elseif not guesses[name] then
-		local mesh, far = parse(name)
-		guesses[name] = BrickGrid.sides(mesh) * (if far then GUESS_FAR else GUESS)
+		local piece = parse(name)
+		guesses[name] = sidesOf(piece) * (if hasStuds(piece) then GUESS_STUDS else GUESS)
 	end
 	return guesses[name]
 end
@@ -562,7 +577,7 @@ end
 
 -- Will there never be bricks for this mesh?
 function BrickMesh.isMissing(name: string): boolean
-	return broken or not BrickGrid.has((parse(name)))
+	return broken or not BrickGrid.has(parse(name).mesh)
 end
 
 return BrickMesh

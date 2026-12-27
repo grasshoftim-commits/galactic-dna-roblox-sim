@@ -8,7 +8,6 @@ local Research = require(ReplicatedStorage.Shared.Research)
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
-local FusionEvents = require(script.Parent.FusionEvents)
 local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -32,7 +31,7 @@ local function findSample(profile: PlayerState.Profile, uid: string): Types.DnaS
 	return nil
 end
 
-type Result = { creatureId: string, quality: number, trait: string }
+type Result = { creatureId: string, quality: number, trait: string, ufo: boolean }
 type Parents = { a: string, b: string } -- creature ids, for the show on the client
 
 local function deliver(
@@ -46,12 +45,20 @@ local function deliver(
 		creatureId = result.creatureId,
 		quality = result.quality,
 		trait = result.trait,
-		income = Balance.income(result.creatureId, result.quality, result.trait),
+		ufo = result.ufo,
+		income = Balance.income(result.creatureId, result.quality, result.trait, result.ufo),
 	})
 	Plots.refresh(player)
 	PlayerState.push(player)
-	Net.event("MutationResult")
-		:FireClient(player, result.creatureId, result.quality, result.trait, parents.a, parents.b)
+	Net.event("MutationResult"):FireClient(
+		player,
+		result.creatureId,
+		result.quality,
+		result.trait,
+		parents.a,
+		parents.b,
+		result.ufo
+	)
 end
 
 -- For the test panel: an ultra creature of two random parents.
@@ -71,10 +78,11 @@ function Mutation.giveUltra(player: Player)
 		creatureId = Hybrids.id(a, b, Hybrids.ULTRA_TIER, MutationLogic.rollParts(rng)),
 		quality = 1,
 		trait = "None",
+		ufo = false,
 	}, { a = a, b = b })
 end
 
--- For the test panel: Gold, Rainbow and Shiny in turn.
+-- For the test panel: every extra mutation in turn, each second round with the UFO trait.
 local nextLook = 0
 function Mutation.giveLook(player: Player)
 	local profile = PlayerState.get(player)
@@ -83,14 +91,13 @@ function Mutation.giveLook(player: Player)
 	end
 	local looks: { string } = {}
 	for _, trait in Config.TRAITS do
-		if trait.look then
-			table.insert(looks, trait.id)
-		end
+		table.insert(looks, trait.id)
 	end
-	nextLook = nextLook % #looks + 1
+	nextLook = nextLook % (#looks * 2) + 1
 	local parents = { a = "ember_scorpion", b = "comet_lion" }
 	local result = MutationLogic.mutate(parents.a, parents.b, rng, profile.fusionLevel)
-	result.trait = looks[nextLook]
+	result.trait = looks[(nextLook - 1) % #looks + 1]
+	result.ufo = nextLook > #looks
 	deliver(player, profile, result, parents)
 end
 
@@ -116,6 +123,7 @@ function Mutation.giveTier(player: Player)
 			else Hybrids.id(parents.a, parents.b, nextTier, MutationLogic.rollParts(rng)),
 		quality = 1,
 		trait = "None",
+		ufo = false,
 	}
 	if Plots.hasRoom(profile) then
 		deliver(player, profile, result, parents)
@@ -155,10 +163,15 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 			table.remove(profile.dna, index)
 		end
 	end
-	local event = FusionEvents.current()
-	local luck = Research.luck(profile.research)
-	local result =
-		MutationLogic.mutate(a.creatureId, b.creatureId, rng, profile.fusionLevel, event, luck)
+	local result = MutationLogic.mutate(
+		a.creatureId,
+		b.creatureId,
+		rng,
+		profile.fusionLevel,
+		Research.luck(profile.research),
+		Research.traitBonus(profile.research),
+		(if a.ufo then 1 else 0) + (if b.ufo then 1 else 0)
+	)
 	local readyAt = Workspace:GetServerTimeNow() + Config.MUTATION_SECONDS
 	profile.mutatingUntil = readyAt
 	lab.machine.core:SetAttribute("ActiveUntil", readyAt)

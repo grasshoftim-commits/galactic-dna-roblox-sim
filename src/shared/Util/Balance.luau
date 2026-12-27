@@ -9,9 +9,14 @@ local MutationLogic = require(script.Parent.MutationLogic)
 
 local Balance = {}
 
-function Balance.income(creatureId: string, quality: number, trait: string): number
+-- Factor of all extra mutations together; the UFO trait multiplies the other one.
+function Balance.traitMultiplier(trait: string, ufo: boolean?): number
 	local info = MutationLogic.traitInfo(trait)
-	local multiplier = if info then info.multiplier else 1
+	return (if info then info.multiplier else 1) * (if ufo then Config.UFO_MULTIPLIER else 1)
+end
+
+function Balance.income(creatureId: string, quality: number, trait: string, ufo: boolean?): number
+	local multiplier = Balance.traitMultiplier(trait, ufo)
 	return math.floor(Creatures.get(creatureId).income * quality * multiplier * 10 + 0.5) / 10
 end
 
@@ -27,6 +32,13 @@ function Balance.walkSpeed(speed: number, boost: number?): number
 	-- Close to the maximum the steps get smaller.
 	local room = Config.WALK_SPEED_MAX - start
 	return start + room * (1 - math.exp(-wanted / room))
+end
+
+-- What is left of the own speed: `pace` is the share chosen at the regulator, and the lobby has a
+-- limit for everybody.
+function Balance.limitSpeed(walkSpeed: number, pace: number, inLobby: boolean): number
+	local wanted = math.max(walkSpeed * pace, math.min(walkSpeed, Config.WALK_SPEED_MIN))
+	return if inLobby then math.min(wanted, Config.LOBBY_SPEED_MAX) else wanted
 end
 
 -- The training value that gives this walking speed, the opposite of walkSpeed; nil if nobody can be
@@ -65,13 +77,9 @@ function Balance.formatFactor(factor: number): string
 	return (string.gsub(string.format("%.4g", factor), "%.", ","))
 end
 
--- Price of the next rebirth: the first ones are close together, later ones far apart.
-function Balance.rebirthCost(rebirths: number): number
-	local cost = Config.REBIRTH_COST
-	for index = 1, rebirths do
-		cost *= Config.REBIRTH_COST_GROWTH + Config.REBIRTH_COST_STEP * (index - 1)
-	end
-	return cost
+-- Price of the next rebirth, or nil after the last one.
+function Balance.rebirthCost(rebirths: number): number?
+	return Config.REBIRTH_COSTS[rebirths + 1]
 end
 
 -- How many creatures fit into the enclosure of a lab of this level.

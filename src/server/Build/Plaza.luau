@@ -50,6 +50,7 @@ local function buildTrader(parent: Instance, at: CFrame): BasePart
 	end
 	local function glow(p: Part): Part
 		p.Material = Enum.Material.Neon
+		p.Color = Kit.neonColor(p.Color)
 		return p
 	end
 

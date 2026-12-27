@@ -61,15 +61,11 @@ export type GunDef = {
 	cost: number,
 	power: number, -- multiplies how long creatures stay stunned
 	range: number,
-	cooldown: number,
 	-- Look:
 	body: Color3,
 	glow: Color3,
 	length: number, -- of the barrel; the rest of the look is in GunSkins
 }
-
--- Runs for everybody at the same time and makes one extra mutation more likely.
-export type FusionEvent = { id: string, name: string, trait: string, factor: number }
 
 export type Trait = {
 	id: string,
@@ -78,19 +74,20 @@ export type Trait = {
 	hype: number, -- factor of the show number in the reveal
 	multiplier: number,
 	scale: number,
-	color: Color3?,
-	look: string?, -- "Gold" | "Rainbow" | "Shiny": repaints the whole creature
+	color: Color3,
+	look: string, -- "Gold" | "Diamond" | "Rainbow": repaints the whole creature
 }
 
 export type Recipe = { a: string, b: string, result: string, chance: number }
 
-export type DnaSample = { uid: string, creatureId: string }
+export type DnaSample = { uid: string, creatureId: string, ufo: boolean? }
 
 export type OwnedCreature = {
 	uid: string,
 	creatureId: string,
 	quality: number,
 	trait: string, -- trait id or "None"
+	ufo: boolean?, -- has the UFO trait on top of it
 	income: number, -- per second
 }
 
@@ -114,6 +111,8 @@ export type Snapshot = {
 	location: Location,
 	planet: string?, -- id in Planets, while there or on the way there or back
 	carrying: string?, -- creature id of the unsecured sample
+	carryingUfo: boolean?,
+	pace: number, -- share of the own speed that the player has chosen
 	mutatingUntil: number?, -- workspace:GetServerTimeNow() based
 	dna: { DnaSample },
 	creatures: { OwnedCreature },

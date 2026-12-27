@@ -1,5 +1,5 @@
 --!strict
--- DNA fusion machine with the upgrade button on the floor beside it. The looks are in
+-- DNA fusion machine with its control panel beside it. The looks are in
 -- MachineSkins, the core and the collision parts stay the same on every level.
 
 local CollectionService = game:GetService("CollectionService")
@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local ControlPanel = require(script.Parent.ControlPanel)
 local Kit = require(script.Parent.Kit)
 local MachineSkins = require(script.Parent.MachineSkins)
 local UpgradeButton = require(script.Parent.UpgradeButton)
@@ -21,7 +22,7 @@ export type Machine = {
 
 local Machine = {}
 
--- Shows the look of a level, and the next price at the button. Clients read the level to
+-- Shows the look of a level, and the next price on the panel. Clients read the level to
 -- celebrate an upgrade.
 function Machine.setLevel(machine: Machine, level: number)
 	local core = machine.core
@@ -42,8 +43,8 @@ function Machine.setLevel(machine: Machine, level: number)
 	UpgradeButton.show(machine.upgrade, level, Balance.fusionCost(level), coming and coming.name)
 end
 
--- The front looks to -Z.
-function Machine.build(folder: Folder, at: CFrame, buttonAt: CFrame): Machine
+-- The front looks to -Z. `panelAt` is the floor below whoever stands at the control panel.
+function Machine.build(folder: Folder, at: CFrame, panelAt: CFrame, color: Color3): Machine
 	local model = Instance.new("Model")
 	model.Name = "FusionMachine"
 	model.Parent = folder
@@ -69,12 +70,16 @@ function Machine.build(folder: Folder, at: CFrame, buttonAt: CFrame): Machine
 	core.Shape = Enum.PartType.Ball
 	core:SetAttribute("OwnerUserId", 0)
 
+	-- The cable of the panel ends at the edge of the platform.
+	local towards = ((panelAt.Position - at.Position) * Vector3.new(1, 0, 1)).Unit
+	local socket = at.Position + towards * 6.9 + Vector3.new(0, 0.4, 0)
+
 	local machine: Machine = {
 		model = model,
 		floor = at,
 		core = core,
 		light = Kit.light(core, Kit.VIOLET, 18, 1),
-		upgrade = UpgradeButton.build(folder, buttonAt, "Fusion", Vector2.new(6, 3.4)),
+		upgrade = ControlPanel.build(folder, panelAt, "Fusion", color, socket),
 	}
 	Machine.setLevel(machine, 1)
 	CollectionService:AddTag(core, Contract.TAG_MACHINE)

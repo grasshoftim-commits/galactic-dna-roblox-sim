@@ -12,13 +12,20 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientState = require(script.Parent.Parent.ClientState)
 local Config = require(Shared.Config)
+local MutationLogic = require(Shared.Util.MutationLogic)
 local Net = require(Shared.Net)
 local Research = require(Shared.Research)
 local Types = require(Shared.Types)
 local Sfx = require(script.Parent.Parent.Sfx)
 local Ui = require(script.Parent.Parent.Ui)
 
-type Look = { name: string, icon: string, color: Color3, effect: string }
+type Look = {
+	name: string,
+	icon: string,
+	color: Color3,
+	effect: string,
+	colors: { Color3 }?, -- the fields get all of them instead of the one colour
+}
 type NodeView = {
 	node: Research.Node,
 	holder: Frame, -- carries the glow and the button
@@ -67,13 +74,38 @@ local LOOKS: { [Research.Branch]: Look } = {
 		color = Color3.fromRGB(255, 160, 60),
 		effect = "In deine Rakete passt mehr DNA!",
 	},
+	Gold = {
+		name = "GOLD",
+		icon = "🥇",
+		color = Color3.fromRGB(255, 214, 50),
+		effect = "Beim Verschmelzen entsteht öfter Gold (x3 Geld)!",
+	},
+	Diamond = {
+		name = "DIAMANT",
+		icon = "💎",
+		color = Color3.fromRGB(110, 220, 255),
+		effect = "Beim Verschmelzen entsteht öfter Diamant (x5 Geld)!",
+	},
+	Rainbow = {
+		name = "RAINBOW",
+		icon = "🌈",
+		color = Color3.fromRGB(185, 125, 255),
+		effect = "Beim Verschmelzen entsteht öfter Rainbow (x10 Geld)!",
+		colors = {
+			Color3.fromRGB(255, 85, 105),
+			Color3.fromRGB(255, 190, 55),
+			Color3.fromRGB(80, 225, 120),
+			Color3.fromRGB(70, 170, 255),
+			Color3.fromRGB(190, 90, 255),
+		},
+	},
 }
 
 -- Seconds of the start; the second visit is faster.
 local TYPE_SECONDS, TYPE_SECONDS_AGAIN = 0.32, 0.12
 local WELCOME_SECONDS, WELCOME_SECONDS_AGAIN = 0.55, 0.25
 
-local MIN_CELL = 74 -- pixels between two upgrades, smaller screens scroll
+local MIN_CELL = 68 -- pixels between two upgrades, smaller screens scroll
 local NODE_SHARE = 0.68 -- of the cell
 local GRID_LINES = 16
 
@@ -100,6 +132,7 @@ local detail: Frame
 local detailIcon: TextLabel
 local detailTitle: TextLabel
 local detailText: TextLabel
+local taskbarIcon: TextLabel
 local savings: Frame -- how much of the price the player already has
 local savingsBar: Frame
 local buyButton: TextButton
@@ -113,6 +146,7 @@ local session = 0 -- cancels the start sequence when the player gets up
 local startedBefore = false
 local cell = MIN_CELL
 local upright = false -- phones held upright see the tree turned by 90 degrees
+local viewSize = Vector2.zero -- of the scroller, without the pop of the window
 local selected: string? = nil
 local recommended: string? = nil
 
@@ -131,12 +165,33 @@ local function place(node: Research.Node): Vector2
 	return if upright then Vector2.new(node.y, node.x) else Vector2.new(node.x, -node.y)
 end
 
+-- Upright the totals stand in two rows, else there is room for all of them side by side.
+local function layoutTaskbar()
+	local columns = if upright then 3 else #Research.BRANCHES
+	local left = if upright then 0.015 else 0.055
+	local room = 0.735 - left
+	taskbarIcon.Visible = not upright
+	for index, branch in Research.BRANCHES do
+		local column, row = (index - 1) % columns, (index - 1) // columns
+		local label = totals[branch]
+		label.Position = UDim2.fromScale(
+			left + column * room / columns,
+			if upright then 0.05 + row * 0.48 else 0.14
+		)
+		label.Size = UDim2.fromScale(room / columns - 0.008, if upright then 0.42 else 0.72)
+	end
+end
+
 local function layout()
-	local size = scroller.AbsoluteSize
+	-- The window pops up with a UIScale, the tree must not change with it.
+	local pop = window:FindFirstChildOfClass("UIScale")
+	local size = scroller.AbsoluteSize / (if pop then math.max(pop.Scale, 0.01) else 1)
 	if size.X < 1 or size.Y < 1 then
 		return
 	end
 	upright = size.X < size.Y
+	viewSize = size
+	layoutTaskbar()
 	local reach = Research.REACH
 	local cells = Vector2.new(reach.X, reach.Y) * 2 + Vector2.new(1.1, 1.25)
 	if upright then
@@ -158,13 +213,55 @@ local function layout()
 		view.holder.Position = UDim2.new(0.5, at.X * cell, 0.5, at.Y * cell)
 		view.holder.Size = UDim2.fromOffset(side, side)
 		local middle = (from + at) / 2 * cell
-		local across = math.abs(at.X - from.X) > 0.5
-		local thick = math.max(cell * 0.1, 7)
+		local way = (at - from) * cell
 		view.line.Position = UDim2.new(0.5, middle.X, 0.5, middle.Y)
-		view.line.Size = if across
-			then UDim2.fromOffset(cell, thick)
-			else UDim2.fromOffset(thick, cell)
+		-- Neighbours can be diagonal, then the line is turned.
+		view.line.Rotation = math.deg(math.atan2(way.Y, way.X))
+		view.line.Size = UDim2.fromOffset(way.Magnitude, math.max(cell * 0.1, 7))
 	end
+end
+
+-- Moves the tree so that this upgrade is in the middle, as far as the edges allow.
+local function focus(id: string?)
+	local view = if id then views[id] else nil
+	local at = if view then place(view.node) * cell else Vector2.zero
+	local whole = Vector2.new(canvas.Size.X.Offset, canvas.Size.Y.Offset)
+	local spare = (whole - viewSize):Max(Vector2.zero)
+	scroller.CanvasPosition = ((whole - viewSize) / 2 + at):Max(Vector2.zero):Min(spare)
+end
+
+-- Fields in the colour of their branch; `dim` is how much of `shade` covers it.
+local function fillOf(look: Look, shade: Color3, dim: number): ColorSequence
+	local colors = look.colors
+	if not colors then
+		local color = look.color:Lerp(shade, dim)
+		return ColorSequence.new(color:Lerp(WHITE, 0.22), color:Lerp(BLACK, 0.22))
+	end
+	local points: { ColorSequenceKeypoint } = {}
+	for index, color in colors do
+		points[index] =
+			ColorSequenceKeypoint.new((index - 1) / (#colors - 1), color:Lerp(shade, dim))
+	end
+	return ColorSequence.new(points)
+end
+
+-- "Chance: 6 % » 7,2 %" for the upgrades that make an extra mutation more likely.
+local function chanceText(
+	node: Research.Node,
+	state: Research.State,
+	owned: Research.Owned
+): string?
+	local trait = MutationLogic.traitInfo(node.branch)
+	if not trait then
+		return nil
+	end
+	local bonus = Research.traitBonus(owned)
+	local now = Ui.percent(MutationLogic.traitChance(trait, bonus))
+	if state == "Owned" then
+		return `Chance: {now}`
+	end
+	bonus[trait.id] += node.value
+	return `Chance: {now} » {Ui.percent(MutationLogic.traitChance(trait, bonus))}`
 end
 
 local function refreshDetail(snapshot: Types.Snapshot)
@@ -179,7 +276,8 @@ local function refreshDetail(snapshot: Types.Snapshot)
 	detailIcon.Text = look.icon
 	detailTitle.Text = `{look.name} {bonusText(node.branch, node.value)}`
 	detailTitle.TextColor3 = look.color
-	detailText.Text = look.effect
+	local chance = chanceText(node, state, snapshot.research)
+	detailText.Text = if chance then `{look.effect}\n{chance}` else look.effect
 	Ui.setAccent(detail, look.color)
 	savings.Visible = state == "Open"
 	if state == "Owned" then
@@ -215,11 +313,10 @@ local function refresh(snapshot: Types.Snapshot, previous: Types.Snapshot?)
 		local state = Research.state(node, snapshot.research)
 		view.owned = state == "Owned"
 		view.affordable = state == "Open" and snapshot.money >= node.cost
-		local color = if state == "Owned"
-			then look.color
-			elseif state == "Open" then look.color:Lerp(COLORS.background, 0.55)
-			else look.color:Lerp(COLORS.dark, 0.78)
-		view.fill.Color = ColorSequence.new(color:Lerp(WHITE, 0.22), color:Lerp(BLACK, 0.22))
+		view.fill.Color = if state == "Owned"
+			then fillOf(look, COLORS.background, 0)
+			elseif state == "Open" then fillOf(look, COLORS.background, 0.55)
+			else fillOf(look, COLORS.dark, 0.78)
 		view.stroke.Color = if id == selected
 			then WHITE
 			elseif state == "Locked" then look.color:Lerp(COLORS.dark, 0.55)
@@ -451,19 +548,19 @@ local function buildDetail()
 	})
 	detailTitle = Ui.label("", 38, {
 		Font = Enum.Font.FredokaOne,
-		Position = UDim2.fromScale(0.14, 0.08),
-		Size = UDim2.fromScale(0.5, 0.38),
+		Position = UDim2.fromScale(0.14, 0.06),
+		Size = UDim2.fromScale(0.5, 0.34),
 		Parent = detail,
 	})
 	detailText = Ui.label("", 24, {
-		Position = UDim2.fromScale(0.14, 0.46),
-		Size = UDim2.fromScale(0.5, 0.26),
+		Position = UDim2.fromScale(0.14, 0.4),
+		Size = UDim2.fromScale(0.51, 0.38),
 		Parent = detail,
 	})
 	savings = Ui.new("Frame", {
 		BackgroundColor3 = COLORS.dark,
-		Position = UDim2.fromScale(0.14, 0.77),
-		Size = UDim2.fromScale(0.48, 0.13),
+		Position = UDim2.fromScale(0.14, 0.82),
+		Size = UDim2.fromScale(0.48, 0.1),
 		Parent = detail,
 	}, { Ui.round() })
 	savingsBar = Ui.new("Frame", { Parent = savings }, { Ui.round() })
@@ -492,18 +589,16 @@ local function buildTaskbar()
 		Size = UDim2.fromScale(1, 0.085),
 		Parent = desktop,
 	}, { Ui.corner(12), Ui.stroke(COLORS.cyan, 2, 0.6) })
-	Ui.label("🧬", 44, {
-		Position = UDim2.fromScale(0.01, 0.12),
-		Size = UDim2.fromScale(0.07, 0.76),
+	taskbarIcon = Ui.label("🧬", 44, {
+		Position = UDim2.fromScale(0.008, 0.12),
+		Size = UDim2.fromScale(0.042, 0.76),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = bar,
 	})
-	for index, branch in Research.BRANCHES do
+	for _, branch in Research.BRANCHES do
 		totals[branch] = Ui.label("", 28, {
 			BackgroundColor3 = COLORS.dark,
 			BackgroundTransparency = 0.3,
-			Position = UDim2.fromScale(0.09 + (index - 1) * 0.185, 0.14),
-			Size = UDim2.fromScale(0.175, 0.72),
 			TextColor3 = LOOKS[branch].color,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Parent = bar,
@@ -514,7 +609,7 @@ local function buildTaskbar()
 		AnchorPoint = Vector2.new(1, 0),
 		Font = Enum.Font.FredokaOne,
 		Position = UDim2.fromScale(0.985, 0.12),
-		Size = UDim2.fromScale(0.32, 0.76),
+		Size = UDim2.fromScale(0.24, 0.76),
 		TextColor3 = COLORS.gold,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Parent = bar,
@@ -596,14 +691,15 @@ local function showDesktop()
 	boot.Visible = false
 	desktop.Visible = true
 	Ui.popIn(window, 0.7)
-	-- The core is in the middle.
-	scroller.CanvasPosition = (canvas.AbsoluteSize - scroller.AbsoluteSize) / 2
 	local snapshot = ClientState.get()
 	if snapshot then
 		local cheapest = Research.cheapest(snapshot.research)
 		selected = if cheapest then cheapest.id else selected
 		refresh(snapshot, nil)
 	end
+	focus(selected)
+	-- Again at full size: while the window pops up, the scroller cannot go as far.
+	task.delay(Ui.BOUNCY.Time + 0.05, focus, selected)
 end
 
 ---------------------------------------------------------------------------

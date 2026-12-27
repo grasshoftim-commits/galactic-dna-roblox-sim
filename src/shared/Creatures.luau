@@ -109,7 +109,7 @@ local RARITIES: { Rarity } = {
 		name = "Divine",
 		color = Color3.fromRGB(120, 235, 255),
 		income = 700,
-		weight = 2.6,
+		weight = 1.7,
 		length = 36,
 		stunSeconds = 4.3,
 		chaseSpeed = 68,
@@ -120,7 +120,7 @@ local RARITIES: { Rarity } = {
 		name = "Cosmic",
 		color = Color3.fromRGB(150, 85, 255),
 		income = 1900,
-		weight = 1,
+		weight = 0.45,
 		length = 52,
 		stunSeconds = 4,
 		chaseSpeed = 78,
@@ -131,7 +131,7 @@ local RARITIES: { Rarity } = {
 		name = "Eternal",
 		color = Color3.fromRGB(255, 255, 235),
 		income = 5000,
-		weight = 0.3,
+		weight = 0.1,
 		length = 70,
 		stunSeconds = 3.8,
 		chaseSpeed = 88,
@@ -170,8 +170,10 @@ local GRADE_STEP = 0.18 -- between two creatures of the same rarity
 -- planet before. They are faster, too.
 local PLANET_SPEED: { [string]: { base: number, factor: number } } = {
 	magma = { base = 0, factor = 1.1 },
-	electro = { base = 29, factor = 0.8 },
+	electro = { base = 32, factor = 0.82 },
 }
+-- And they wake up sooner.
+local PLANET_STUN: { [string]: number } = { magma = 1, electro = 0.75 }
 local PLANET_INCOME: { [string]: number } = { magma = 1, electro = 4500 }
 -- Every farther planet has a larger share of the rare ones: factor for every tier.
 local PLANET_RARE: { [string]: number } = { magma = 1, electro = 1.22 }
@@ -660,7 +662,7 @@ for _, planet in Planets.LIST do
 			grade = grade,
 			spawnWeight = rarity.weight * PLANET_RARE[planet.id] ^ (tier - 1) / counts[tier],
 			income = rarity.income * grade * PLANET_INCOME[planet.id],
-			stunSeconds = rarity.stunSeconds,
+			stunSeconds = rarity.stunSeconds * PLANET_STUN[planet.id],
 			chaseSpeed = (pace.base + rarity.chaseSpeed * pace.factor) * (1 + (grade - 1) * 0.2),
 			minDistance = depth * rarity.near,
 			maxDistance = depth * rarity.far,

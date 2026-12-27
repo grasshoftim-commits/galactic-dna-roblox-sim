@@ -141,7 +141,7 @@ local function buildSegment(
 	local width = HALF * 2
 	local middle = at * CFrame.new(0, 0, length / 2)
 	part(parent, Vector3.new(width, 0.22, length), middle * CFrame.new(0, 0.11, 0), DARK, STEEL)
-	local paving = Paving.glowing(Paving.LAB, Reactor.LIQUID)
+	local paving = Paving.glowing(Paving.LAB, color)
 	local seed = math.round(math.abs(at.X * 3 + at.Z * 7))
 	Paving.lay(parent, at * CFrame.new(0, 0.4, 0), width, length, paving, seed, function(x, z)
 		return hiddenFrom ~= nil and z > hiddenFrom and math.abs(x) < 20
@@ -169,7 +169,7 @@ local function buildBack(folder: Folder, origin: CFrame, color: Color3)
 		panel.CanCollide = false
 		neon(model, Vector3.new(0.25, 11, 0.3), at * CFrame.new(4.9, 0, -0.2), color)
 	end
-	Reactor.window(model, wall * CFrame.new(0, 6, -1), 3.4)
+	Reactor.window(model, wall * CFrame.new(0, 6, -1), 3.4, color)
 	for i = 0, 18 do
 		local x, angle = -18 + i * 2, i * 0.55
 		local rise = math.sin(angle) * 1.7
@@ -178,7 +178,7 @@ local function buildBack(folder: Folder, origin: CFrame, color: Color3)
 				model,
 				Vector3.one * 0.9,
 				wall * CFrame.new(x, 13.6 + rise * side, -1.4 + math.cos(angle) * 0.4 * side),
-				if side < 0 then Kit.CYAN else color,
+				if side < 0 then Kit.tones(color).light else color,
 				NEON
 			)
 		end
@@ -330,19 +330,26 @@ function Lab.build(
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Size = Vector3.new(7, 0.3, 7)
-	spawn.Color = color
+	spawn.Color = Kit.neonColor(color)
 	spawn.Material = NEON
 	spawn.CFrame = origin * CFrame.new(-8.6, 0.5, -22)
 	spawn.Parent = folder
 
-	local machine = Machine.build(folder, origin * MACHINE, origin * CFrame.new(-13, 0.4, -14.5))
+	-- The players stand here, their consoles lead towards the machine and the treadmill.
+	local machine = Machine.build(
+		folder,
+		origin * MACHINE,
+		origin * CFrame.new(-13.4, 0.4, -13.3) * CFrame.Angles(0, math.rad(20), 0),
+		color
+	)
 	local mutatePrompt =
 		Kit.ownedPrompt(machine.core, "DNA verschmelzen", "Verschmelzungsmaschine", "Mutation")
 	mutatePrompt.MaxActivationDistance = 16
 	local treadmill = Treadmill.build(
 		folder,
 		origin * CFrame.new(17.2, 0.4, -18.5),
-		origin * CFrame.new(7, 0.4, -21.5)
+		origin * CFrame.new(6.55, 0.4, -20.1) * CFrame.Angles(0, math.rad(30), 0),
+		color
 	)
 
 	-- In the corner beside the entrance, facing the front wall.

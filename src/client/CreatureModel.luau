@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BrickGrid = require(Shared.BrickGrid)
+local Config = require(Shared.Config)
 local BrickMesh = require(script.Parent.BrickMesh)
+local BrickPaint = require(script.Parent.BrickPaint)
 local Types = require(Shared.Types)
 
 local Meshes = Shared:WaitForChild("CreatureMeshes")
@@ -35,7 +37,7 @@ export type Skin = {
 -- A textured mesh that turns into building bricks when somebody comes near.
 export type Sculpt = {
 	part: MeshPart,
-	mesh: string, -- name in CreatureMeshes and Bricks
+	mesh: string, -- name in BrickMesh
 	tint: Color3?,
 	reflectance: number,
 	bricks: { MeshPart }?,
@@ -79,7 +81,7 @@ function CreatureModel.isRainbow(slot: string, ultra: boolean?, trait: Types.Tra
 	return (trait ~= nil and trait.look == "Rainbow") or (ultra == true and glows)
 end
 
--- Colours of one parent, repainted by a mutation like Gold or Shiny.
+-- Colours of one parent, repainted by a mutation like Gold.
 local function paintSet(
 	main: Color3,
 	accent: Color3,
@@ -97,17 +99,12 @@ local function paintSet(
 		main = Color3.fromRGB(240, 165, 20):Lerp(Color3.fromRGB(255, 205, 50), value)
 		accent, shade = Color3.fromRGB(255, 220, 90), Color3.fromRGB(150, 80, 0)
 		skin, gloss = SMOOTH, 0.2
-	elseif look == "Shiny" then
-		-- Opposite colours, bright and polished.
-		local hue, saturation, value = main:ToHSV()
-		main = Color3.fromHSV(
-			(hue + 0.5) % 1,
-			math.clamp(saturation, 0.35, 0.75),
-			math.max(value, 0.85)
-		)
-		local accentHue, accentSaturation = accent:ToHSV()
-		accent = Color3.fromHSV((accentHue + 0.5) % 1, accentSaturation * 0.7, 1)
-		skin, gloss = SMOOTH, 0.25
+	elseif look == "Diamond" then
+		-- Cut ice: pale blue, but light and dark parts stay apart.
+		local _, _, value = main:ToHSV()
+		main = Color3.fromRGB(95, 190, 235):Lerp(Color3.fromRGB(225, 250, 255), value)
+		accent, shade = Color3.fromRGB(200, 250, 255), Color3.fromRGB(30, 90, 170)
+		skin, gloss = SMOOTH, 0.3
 	elseif look == "Rainbow" then
 		skin, gloss = SMOOTH, 0.15
 	elseif tint then
@@ -127,6 +124,15 @@ end
 -- Is it a part with flowing lava? CreatureVisuals keeps it moving.
 function CreatureModel.isLava(slot: string): boolean
 	return slot == "lava" or slot == "lava2"
+end
+
+-- Painted bricks have no colour of their own, their picture comes in the wanted one.
+local function paintBrick(brick: MeshPart, own: Color3?, color: Color3)
+	if own then
+		brick.Color = color
+	else
+		brick.TextureContent = BrickPaint.get(color)
+	end
 end
 
 -- Swaps between the smooth mesh and its bricks, `coarse` means the large ones for far away. Returns
@@ -154,7 +160,7 @@ function CreatureModel.setBricks(sculpt: Sculpt, wanted: boolean, coarse: boolea
 			brick.Size = block.size * part.Size
 			brick.Material = if block.color then NEON else SMOOTH
 			brick.Reflectance = if block.color then 0 else sculpt.reflectance
-			brick.Color = CreatureModel.brickColor(sculpt, block.color)
+			paintBrick(brick, block.color, CreatureModel.brickColor(sculpt, block.color))
 			brick:SetAttribute("Own", block.color)
 			brick.Massless = true
 			brick.Anchored = false
@@ -197,7 +203,7 @@ function CreatureModel.tintBricks(sculpt: Sculpt, tint: Color3?)
 	for _, brick in sculpt.bricks or {} do
 		local own = brick:GetAttribute("Own") :: Color3?
 		local color = CreatureModel.brickColor(sculpt, own)
-		brick.Color = if tint then color:Lerp(tint, 0.5) else color
+		paintBrick(brick, own, if tint then color:Lerp(tint, 0.5) else color)
 	end
 end
 
@@ -517,6 +523,21 @@ function addHalo(core: BasePart, tier: number)
 	end
 end
 
+-- Names of the brick pieces of a creature that is built with this scale, for BrickMesh.pin.
+function CreatureModel.pieces(def: Types.CreatureDef, scale: number): { string }
+	local names: { string } = {}
+	for _, entry in def.body do
+		local mesh = (entry[1] :: string):match("^Mesh:(.+)$")
+		if mesh and BrickGrid.has(mesh) then
+			local name = BrickMesh.sized(mesh, (entry[2] :: Vector3) * scale)
+			if not table.find(names, name) then
+				table.insert(names, name)
+			end
+		end
+	end
+	return names
+end
+
 function CreatureModel.build(
 	def: Types.CreatureDef,
 	scale: number,
@@ -589,7 +610,7 @@ function CreatureModel.build(
 			local toxic = if base ~= slot and second then second.tint else nil
 			table.insert(sculpts, {
 				part = part,
-				mesh = meshName,
+				mesh = BrickMesh.sized(meshName, part.Size),
 				tint = if gold
 					then GOLD
 					elseif trait and trait.look == "Rainbow" then color
@@ -676,6 +697,52 @@ function CreatureModel.build(
 		addGlow(core, core.Size, traitColor, if trait and trait.look then 14 else 6)
 	end
 	return model, limbs, skins, sculpts
+end
+
+-- Greenish shimmer of a creature from the UFO event: tinted bricks, a soft light and rising sparks.
+function CreatureModel.addUfoGlow(
+	model: Model,
+	core: BasePart,
+	sculpts: { Sculpt },
+	skins: { Skin }
+)
+	local green = Config.UFO_COLOR
+	for _, sculpt in sculpts do
+		sculpt.tint = (sculpt.tint or WHITE):Lerp(green, 0.4)
+	end
+	for _, skin in skins do
+		skin.color = skin.color:Lerp(green, 0.4)
+		skin.tint = skin.tint:Lerp(green, 0.6)
+		skin.surface.Color, skin.surface.EmissiveTint = skin.color, skin.tint
+	end
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") and child ~= core and child.Name ~= CreatureModel.JOINT then
+			child.Color = child.Color:Lerp(green, 0.35)
+		end
+	end
+	local radius = math.max(core.Size.X, core.Size.Y, core.Size.Z)
+	local light = Instance.new("PointLight")
+	light.Name = "UfoLight"
+	light.Color = green
+	light.Brightness = 1.2
+	light.Range = math.clamp(radius * 1.6, 8, 40)
+	light.Parent = core
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Name = "UfoSparks"
+	sparks.Texture = SPARKLE
+	sparks.Color = ColorSequence.new(green, Color3.fromRGB(215, 255, 120))
+	sparks.LightEmission = 0.9
+	sparks.Rate = 10
+	sparks.Lifetime = NumberRange.new(1, 1.8)
+	sparks.Speed = NumberRange.new(1, 2.5)
+	sparks.EmissionDirection = Enum.NormalId.Top
+	sparks.SpreadAngle = Vector2.new(12, 12)
+	sparks.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, math.clamp(radius * 0.07, 0.5, 2.5)),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	sparks.Parent = core
 end
 
 return CreatureModel
