@@ -13,7 +13,7 @@ export type Planet = {
 	color: Color3,
 	accent: Color3,
 	rocketLevel: number, -- needed to get there
-	scenic: boolean, -- the flight there leads past the volcano planet
+	tripSeconds: number, -- of the flight through space, after the launch
 	origin: Vector3,
 	landing: Vector3, -- offset from the origin
 	radius: number,
@@ -32,7 +32,7 @@ local LIST: { Planet } = {
 		color = Color3.fromRGB(190, 60, 30),
 		accent = Color3.fromRGB(255, 150, 50),
 		rocketLevel = 1,
-		scenic = false,
+		tripSeconds = 8,
 		origin = PlanetMap.ORIGIN,
 		landing = PlanetMap.LANDING,
 		radius = PlanetMap.RADIUS,
@@ -48,7 +48,7 @@ local LIST: { Planet } = {
 		color = Color3.fromRGB(45, 70, 190),
 		accent = Color3.fromRGB(110, 220, 255),
 		rocketLevel = 2,
-		scenic = true,
+		tripSeconds = 10,
 		origin = ElectroMap.ORIGIN,
 		landing = ElectroMap.LANDING,
 		radius = ElectroMap.RADIUS,

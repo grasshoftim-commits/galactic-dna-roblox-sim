@@ -160,8 +160,8 @@ local function fly(player: Player, target: Planets.Planet?)
 	local rocket = if target then lab.labRocket else lab.planetRockets[planetId]
 	local destination = if target then lab.planetPads[planetId] else lab.labPad
 	local seconds = Config.FLIGHT_SECONDS
-	if target and target.scenic then
-		seconds += Config.SPACE_TRIP_SECONDS
+	if target then
+		seconds += target.tripSeconds
 	end
 	profile.location = "Flying"
 	profile.planet = planetId
@@ -170,7 +170,8 @@ local function fly(player: Player, target: Planets.Planet?)
 	character:PivotTo(CFrame.new(rocket:GetPivot().Position))
 	root.Anchored = true
 	PlayerState.push(player)
-	Net.event("Flight"):FireAllClients(player.UserId, rocket, seconds)
+	Net.event("Flight")
+		:FireAllClients(player.UserId, rocket, seconds, if target then planetId else nil)
 
 	task.spawn(function()
 		pcall(function()

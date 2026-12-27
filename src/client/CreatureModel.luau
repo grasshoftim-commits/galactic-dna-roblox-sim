@@ -44,7 +44,6 @@ local FIXED: { [string]: Paint } = {
 	rainbow = { color = ULTRA, material = NEON },
 	metal = { color = Color3.fromRGB(235, 165, 45), material = Enum.Material.Metal, gloss = 0.12 },
 	ice = { color = Color3.fromRGB(110, 235, 250), material = SMOOTH, gloss = 0.05 },
-	wool = { color = Color3.fromRGB(245, 245, 250), material = SMOOTH },
 	steel = { color = Color3.fromRGB(62, 64, 76), material = SMOOTH },
 	plasma = { color = Color3.fromRGB(150, 120, 255), material = NEON },
 }

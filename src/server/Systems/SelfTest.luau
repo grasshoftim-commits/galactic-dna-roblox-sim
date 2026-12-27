@@ -70,22 +70,35 @@ local tests: { [string]: () -> () } = {
 		end
 	end,
 
-	["the upgrade tree grows upwards"] = function()
+	["the upgrade tree grows in all directions"] = function()
 		local owned: Research.Owned = {}
+		local cells: { [string]: string } = { ["0,0"] = "core" }
+		local left, right, up, down = 0, 0, 0, 0
 		for _, branch in Research.BRANCHES do
 			local value, cost = 0, 0
 			for _, node in Research.NODES do
 				if node.branch == branch then
 					assert(node.value >= value and node.cost > cost, `{node.id} is no step up`)
 					value, cost = node.value, node.cost
-					local below = if node.needs then Research.find(node.needs) else nil
-					assert(node.needs == nil or below, `{node.id} needs something unknown`)
-					assert(not below or below.row == node.row - 1, `{node.id} skips a row`)
+					local before = if node.needs then Research.find(node.needs) else nil
+					assert(node.needs == nil or before, `{node.id} needs something unknown`)
+					local fromX = if before then before.x else 0
+					local fromY = if before then before.y else 0
+					local steps = math.abs(node.x - fromX) + math.abs(node.y - fromY)
+					assert(steps == 1, `{node.id} is not next to the one before it`)
+					local cell = `{node.x},{node.y}`
+					assert(not cells[cell], `{node.id} covers {cells[cell]}`)
+					cells[cell] = node.id
+					left, right = math.min(left, node.x), math.max(right, node.x)
+					down, up = math.min(down, node.y), math.max(up, node.y)
 					assert(Research.state(node, owned) == "Open", `{node.id} cannot be reached`)
 					owned[node.id] = true
 				end
 			end
 		end
+		local reach = Research.REACH
+		assert(left == -reach.X and right == reach.X, "width of the tree")
+		assert(down == -reach.Y and up == reach.Y, "height of the tree")
 		assert(Research.cheapest({}) ~= nil and Research.cheapest(owned) == nil, "cheapest")
 		local boost = Research.speed(owned)
 		assert(Balance.walkSpeed(0, boost) > Balance.walkSpeed(0), "speed does not help")

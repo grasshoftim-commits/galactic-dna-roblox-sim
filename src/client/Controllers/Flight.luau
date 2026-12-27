@@ -29,7 +29,11 @@ local ARRIVAL_ZOOM = 16
 local NEAREST_ZOOM = 0.5
 local MAX_PROGRESS = 2.6
 local CUT_SECONDS = 0.1
-local FLASH = Color3.fromRGB(205, 235, 255)
+-- Colour of the arrival after a trip through space.
+local FLASHES: { [string]: Color3 } = {
+	magma = Color3.fromRGB(255, 170, 90),
+	electro = Color3.fromRGB(205, 235, 255),
+}
 
 local localPlayer = Players.LocalPlayer
 
@@ -210,7 +214,8 @@ local function finish(flight: Flight)
 	end
 end
 
-local function onFlight(userId: number, rocket: Model?, seconds: number)
+-- `planetId` is the planet ahead, nil on the way home.
+local function onFlight(userId: number, rocket: Model?, seconds: number, planetId: string?)
 	local previous = flights[userId]
 	if previous then
 		finish(previous)
@@ -281,8 +286,10 @@ local function onFlight(userId: number, rocket: Model?, seconds: number)
 	if userId == localPlayer.UserId and flight.origin and camera then
 		flight.cameraStart = camera.CFrame
 		camera.CameraType = Enum.CameraType.Scriptable
-		if flight.seconds > flight.launch + 1 then
-			flight.trip = SpaceTrip.create(rocket)
+		if planetId and flight.seconds > flight.launch + 1 then
+			local snapshot = ClientState.get()
+			flight.trip =
+				SpaceTrip.create(rocket, planetId, if snapshot then snapshot.rocketLevel else 1)
 		end
 	end
 end
@@ -391,8 +398,9 @@ local function update(dt: number)
 			and elapsed >= own.launch - FADE_LEAD
 			and elapsed < own.launch + CUT_SECONDS
 		dark = arriving or cut
-		-- The trip ends in a flash of lightning instead of darkness.
-		fadeFrame.BackgroundColor3 = if own.trip and arriving then FLASH else Color3.new(0, 0, 0)
+		-- The trip ends in a flash of lightning or lava instead of darkness.
+		local flash = if own.trip and arriving then FLASHES[own.trip.goal] else nil
+		fadeFrame.BackgroundColor3 = flash or Color3.new(0, 0, 0)
 	end
 	local before = fade
 	if dark then

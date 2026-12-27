@@ -103,7 +103,6 @@ return table.freeze({
 	SPEED_START = 10,
 	FLIGHT_SECONDS = 5.5,
 	IGNITION_SECONDS = 1.6, -- part of the flight: engines burn, rocket still on the pad
-	SPACE_TRIP_SECONDS = 10, -- added to flights that lead past the volcano planet
 
 	-- Treadmill
 	TRAIN_PER_SECOND = 1, -- just by running
