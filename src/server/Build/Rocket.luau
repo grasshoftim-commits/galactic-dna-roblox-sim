@@ -11,13 +11,23 @@ local STEEL = Color3.fromRGB(135, 142, 160)
 local SOOT = Color3.fromRGB(38, 40, 50)
 local PLASMA = Color3.fromRGB(90, 210, 255)
 local METAL = Enum.Material.Metal
+local NEON = Enum.Material.Neon
 
 local RADIUS = 3.4
 local BODY_BOTTOM = 5
 local BODY_HEIGHT = 15
 
--- Bell-shaped engine whose exhaust leaves at `bottom`.
-local function engine(model: Model, bottom: Vector3, radius: number, strength: number)
+-- Bell-shaped engine whose exhaust leaves at `bottom`; `tint` colours the flames, fire by default.
+local function engine(
+	model: Model,
+	bottom: Vector3,
+	radius: number,
+	strength: number,
+	tint: Color3?
+)
+	local function flame(fire: ColorSequence): ColorSequence
+		return if tint then ColorSequence.new(tint:Lerp(WHITE, 0.6), tint) else fire
+	end
 	for i = 0, 3 do
 		local ring = Kit.disc(
 			model,
@@ -34,7 +44,7 @@ local function engine(model: Model, bottom: Vector3, radius: number, strength: n
 		radius * 0.75,
 		0.1,
 		bottom + Vector3.new(0, 0.04, 0),
-		Color3.fromRGB(255, 140, 60),
+		tint or Color3.fromRGB(255, 140, 60),
 		Enum.Material.Neon
 	)
 	outlet.CanCollide = false
@@ -60,7 +70,9 @@ local function engine(model: Model, bottom: Vector3, radius: number, strength: n
 		ZOffset = 1,
 		Size = NumberSequence.new(radius * 2.2, radius * 0.6),
 		Transparency = NumberSequence.new(0, 1),
-		Color = ColorSequence.new(Color3.fromRGB(255, 250, 215), Color3.fromRGB(255, 190, 70)),
+		Color = flame(
+			ColorSequence.new(Color3.fromRGB(255, 250, 215), Color3.fromRGB(255, 190, 70))
+		),
 	})
 	Kit.emitter(attachment, {
 		Name = "Flame",
@@ -84,11 +96,11 @@ local function engine(model: Model, bottom: Vector3, radius: number, strength: n
 			NumberSequenceKeypoint.new(0.6, 0.35),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
-		Color = ColorSequence.new({
+		Color = flame(ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 225, 120)),
 			ColorSequenceKeypoint.new(0.4, Color3.fromRGB(255, 130, 30)),
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 35, 10)),
-		}),
+		})),
 	})
 	Kit.emitter(attachment, {
 		Name = "Flame",
@@ -124,7 +136,9 @@ local function engine(model: Model, bottom: Vector3, radius: number, strength: n
 			LightEmission = 1,
 			LightInfluence = 0,
 			Size = NumberSequence.new(0.7, 0),
-			Color = ColorSequence.new(Color3.fromRGB(255, 220, 130), Color3.fromRGB(255, 90, 20)),
+			Color = flame(
+				ColorSequence.new(Color3.fromRGB(255, 220, 130), Color3.fromRGB(255, 90, 20))
+			),
 		})
 	end
 end
@@ -155,61 +169,149 @@ local function window(model: Model, at: CFrame, radius: number)
 	shine.CastShadow = false
 end
 
--- From level 2 on the rocket has a plasma drive: rings of light, and coils on the boosters.
+-- Everything a look needs to add its parts. Its frame is the middle of the pad, the hatch looks
+-- to -Z.
+type Yard = { model: Model, frame: CFrame }
+
+type Look = {
+	name: string,
+	hull: Color3?, -- repaints the white parts
+	build: ((Yard) -> ())?,
+}
+
+local function point(yard: Yard, x: number, y: number, z: number): Vector3
+	return yard.frame * Vector3.new(x, y, z)
+end
+
+-- Collar of light around the fuselage, on spokes.
+local function collar(yard: Yard, y: number, radius: number, tint: Color3, orbs: number)
+	local at = point(yard, 0, y, 0)
+	Kit.ring(yard.model, at, radius, 16, 0.8, 0.6, SOOT, METAL)
+	Kit.ring(yard.model, at, radius + 0.42, 16, 0.32, 0.25, tint, NEON)
+	for i = 0, 3 do
+		local spoke = yard.frame * CFrame.Angles(0, math.rad(45 + 90 * i), 0)
+		local long = radius - RADIUS + 0.4
+		local size = Vector3.new(0.5, 0.5, long)
+		Kit.part(yard.model, size, spoke * CFrame.new(0, y, -(RADIUS + long / 2)), Kit.GOLD, METAL)
+	end
+	for i = 1, orbs do
+		local place = yard.frame * CFrame.Angles(0, math.rad(360 / orbs * (i + 0.5)), 0)
+		local orb = place * CFrame.new(0, y, -(radius + 0.5))
+		Kit.neon(yard.model, Vector3.one, orb, tint).Shape = Enum.PartType.Ball
+	end
+end
+
+-- Heavy booster beside the rocket, with an engine of its own.
+local function heavyBooster(yard: Yard, turn: number, hull: Color3, tint: Color3)
+	local side = yard.frame * CFrame.Angles(0, math.rad(turn), 0) * CFrame.new(0, 0, -7)
+	local at = side.Position
+	local model = yard.model
+	local function up(y: number): Vector3
+		return at + Vector3.new(0, y, 0)
+	end
+	Kit.disc(model, 1.5, 12.5, up(9), hull, METAL)
+	Kit.ellipsoid(model, Vector3.new(3, 7, 3), side * CFrame.new(0, 15.2, 0), Kit.GOLD, METAL)
+	for i = 0, 3 do
+		Kit.disc(model, 1.62, 0.35, up(5 + i * 2.6), tint, NEON)
+	end
+	Kit.disc(model, 0.16, 2, up(19.2), STEEL, METAL)
+	Kit.neon(model, Vector3.one * 0.9, side * CFrame.new(0, 20.3, 0), tint).Shape =
+		Enum.PartType.Ball
+	-- Struts to the fuselage and a swept blade on the outside.
+	for _, y in { 5.5, 13 } do
+		Kit.part(model, Vector3.new(0.8, 0.8, 3.4), side * CFrame.new(0, y, 2.4), STEEL, METAL)
+	end
+	local root, tip = side * Vector3.new(0, 9, -1), side * Vector3.new(0, 3.4, -3.4)
+	Kit.beam(model, root, tip, 0.7, hull, METAL)
+	Kit.beam(model, root + Vector3.new(0, 0.5, 0), tip + Vector3.new(0, 0.5, 0), 0.25, tint, NEON)
+	engine(model, up(1.4), 1.35, 1, tint)
+end
+
+-- One row per level; a further level just needs another row.
+local LOOKS: { Look } = {
+	{ name = "MAGMA-FLIEGER" },
+	{
+		name = "PLASMA-KREUZER",
+		hull = Color3.fromRGB(38, 42, 84),
+		build = function(yard)
+			local hull = Color3.fromRGB(38, 42, 84)
+			for _, turn in { 90, 180, 270 } do
+				heavyBooster(yard, turn, hull, PLASMA)
+			end
+			collar(yard, 18.6, RADIUS + 1.3, PLASMA, 0)
+			collar(yard, 22.5, RADIUS + 2, Kit.VIOLET, 6)
+			-- Lightning stripes up the hull on both sides of the hatch.
+			for _, side in { -1, 1 } do
+				local last: Vector3? = nil
+				for i = 0, 4 do
+					local angle = math.rad(side * (if i % 2 == 0 then 34 else 48))
+					local out = RADIUS + 0.12
+					local to =
+						point(yard, math.sin(angle) * out, 6.6 + i * 2.6, -math.cos(angle) * out)
+					if last then
+						Kit.beam(yard.model, last, to, 0.4, PLASMA, NEON)
+					end
+					last = to
+				end
+			end
+			-- Golden spikes around the nose and a shining tip.
+			for i = 0, 3 do
+				local turn = math.rad(45 + 90 * i)
+				local x, z = math.sin(turn), math.cos(turn)
+				local from = point(yard, x * 3.6, 20.6, z * 3.6)
+				local to = point(yard, x * 5.6, 26, z * 5.6)
+				Kit.beam(yard.model, from, to, 0.6, Kit.GOLD, METAL)
+				Kit.neon(yard.model, Vector3.one * 0.9, CFrame.new(to), PLASMA).Shape =
+					Enum.PartType.Ball
+			end
+			local tip = yard.frame * CFrame.new(0, 30.4, 0)
+			local star = Kit.neon(yard.model, Vector3.one * 1.8, tip, PLASMA)
+			star.Shape = Enum.PartType.Ball
+			Kit.light(star, PLASMA, 30, 2)
+		end,
+	},
+}
+
+-- Name of the look of a level, nil behind the last one.
+function Rocket.nameOf(level: number): string?
+	local look = LOOKS[level]
+	return if look then look.name else nil
+end
+
+-- Gives a rocket the look of a level.
 function Rocket.setLevel(rocket: Model, level: number)
-	local old = rocket:FindFirstChild("PlasmaDrive")
-	if (level > 1) == (old ~= nil) then
+	level = math.clamp(level, 1, #LOOKS)
+	if rocket:GetAttribute("Look") == level then
 		return
 	end
+	rocket:SetAttribute("Look", level)
+	local old = rocket:FindFirstChild("Look")
 	if old then
 		old:Destroy()
+	end
+	local look = LOOKS[level]
+	for _, piece in rocket:GetChildren() do
+		if piece:IsA("BasePart") and piece:GetAttribute("Hull") then
+			piece.Color = look.hull or WHITE
+		end
+	end
+	if not look.build then
 		return
 	end
-	local drive = Instance.new("Model")
-	drive.Name = "PlasmaDrive"
+	local model = Instance.new("Model")
+	model.Name = "Look"
 	local base = rocket:GetPivot().Position - Vector3.new(0, BODY_BOTTOM + BODY_HEIGHT / 2, 0)
 	local facing = rocket:GetAttribute("Facing") :: Vector3
-	local frame = CFrame.lookAt(base, base + facing)
-	local function up(y: number): Vector3
-		return base + Vector3.new(0, y, 0)
-	end
-	for index, y in { 6.6, 18.9 } do
-		Kit.ring(drive, up(y), RADIUS + 0.9, 20, 0.7, 0.6, SOOT, METAL)
-		Kit.ring(drive, up(y), RADIUS + 1.35, 20, 0.3, 0.25, PLASMA, Enum.Material.Neon)
-		for i = 0, 3 do
-			local spoke = frame * CFrame.Angles(0, math.rad(45 + 90 * i), 0)
-			local size = Vector3.new(0.5, 0.5, 1.2)
-			local at = spoke * CFrame.new(0, y, -(RADIUS + 0.5))
-			Kit.part(drive, size, at, if index == 1 then STEEL else Kit.GOLD, METAL).CanCollide =
-				false
-		end
-	end
-	for i = 0, 3 do
-		local axis = frame
-			* CFrame.Angles(0, math.rad(45 + 90 * i), 0)
-			* CFrame.new(0, 0, -(RADIUS + 1.1))
-		local at = axis.Position
-		for turn = 0, 2 do
-			Kit.disc(
-				drive,
-				1.42,
-				0.25,
-				at + Vector3.new(0, 6 + turn * 1.1, 0),
-				PLASMA,
-				Enum.Material.Neon
-			)
-		end
-		Kit.disc(drive, 0.2, 1.6, at + Vector3.new(0, 14.4, 0), Kit.GOLD, METAL)
-		local orb = CFrame.new(at + Vector3.new(0, 15.4, 0))
-		Kit.ellipsoid(drive, Vector3.one * 1.1, orb, PLASMA, Enum.Material.Neon)
-	end
-	for _, piece in drive:GetChildren() do
+	look.build({ model = model, frame = CFrame.lookAlong(base, facing) })
+	for _, piece in model:GetDescendants() do
 		if piece:IsA("BasePart") then
 			piece.CanCollide = false
-			piece.CastShadow = false
+			piece.CanTouch = false
+			piece.CanQuery = false
+			piece.CastShadow = piece.Size.Magnitude > 6
 		end
 	end
-	drive.Parent = rocket
+	model.Parent = rocket
 end
 
 -- `base` is the centre of the launch pad. The hatch faces its -Z side.
@@ -227,6 +329,7 @@ function Rocket.build(base: CFrame, color: Color3, action: string): (Model, Prox
 	local body =
 		Kit.disc(model, RADIUS, BODY_HEIGHT, up(BODY_BOTTOM + BODY_HEIGHT / 2), WHITE, METAL)
 	body.Name = "Body"
+	body:SetAttribute("Hull", true)
 	body.Reflectance = 0.08
 	Kit.ellipsoid(
 		model,
@@ -308,7 +411,7 @@ function Rocket.build(base: CFrame, color: Color3, action: string): (Model, Prox
 		local side = base * CFrame.Angles(0, math.rad(45 + 90 * i), 0)
 		local axis = side * CFrame.new(0, 0, -(RADIUS + 1.1))
 		local at = axis.Position
-		Kit.disc(model, 1.25, 9, at + Vector3.new(0, 7, 0), WHITE, METAL)
+		Kit.disc(model, 1.25, 9, at + Vector3.new(0, 7, 0), WHITE, METAL):SetAttribute("Hull", true)
 		Kit.ellipsoid(
 			model,
 			Vector3.new(2.5, 5, 2.5),
@@ -329,7 +432,7 @@ function Rocket.build(base: CFrame, color: Color3, action: string): (Model, Prox
 		end
 		engine(model, at + Vector3.new(0, 1.1, 0), 1.05, 0.5)
 
-		if i ~= 1 then -- the ladder side stays free
+		if i ~= 2 then -- the ladder side stays free
 			local fin = base * CFrame.Angles(0, math.rad(90 * (i + 2)), 0)
 			-- The slope of a wedge rises towards +Z, i.e. towards the fuselage.
 			Kit.wedge(
@@ -361,6 +464,7 @@ function Rocket.build(base: CFrame, color: Color3, action: string): (Model, Prox
 	-- Clients need the ground below the rocket for the launch cloud.
 	model:SetAttribute("PadOffset", BODY_BOTTOM + BODY_HEIGHT / 2)
 	model:SetAttribute("Facing", base.LookVector)
+	model:SetAttribute("Look", 1)
 	return model, Kit.ownedPrompt(hatch, action, "Rakete")
 end
 

@@ -329,6 +329,11 @@ local function buildTank(
 end
 
 -- `front` is the middle of the front glass on the ground; the cage reaches from there to +Z.
+-- The six looks are spread over all levels.
+function Pen.lookOf(level: number): number
+	return 1 + level // 2
+end
+
 function Pen.build(parent: Instance, front: CFrame, level: number, color: Color3): Pen
 	local model = Instance.new("Model")
 	model.Name = "Pen"

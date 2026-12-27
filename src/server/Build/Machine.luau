@@ -30,15 +30,16 @@ function Machine.setLevel(machine: Machine, level: number)
 		if old then
 			old:Destroy()
 		end
-		local style = MachineSkins.LIST[level]
+		local look = MachineSkins.LIST[level]
 		MachineSkins.build(level, machine.floor).Parent = machine.model
-		core.Size = Vector3.one * style.coreSize
-		core.Color = Kit.neonColor(style.coreColor)
-		machine.light.Color = style.color
-		machine.light.Range = 16 + level * 2
+		core.Size = Vector3.one * MachineSkins.coreSize(level)
+		core.Color = Kit.neonColor(look.core)
+		machine.light.Color = look.theme.color
+		machine.light.Range = 16 + level
 		core:SetAttribute("Level", level)
 	end
-	UpgradeButton.show(machine.upgrade, "UPGRADE\nFUSION", Balance.fusionCost(level), true)
+	local coming = MachineSkins.LIST[level + 1]
+	UpgradeButton.show(machine.upgrade, level, Balance.fusionCost(level), coming and coming.name)
 end
 
 -- The front looks to -Z.
@@ -73,7 +74,7 @@ function Machine.build(folder: Folder, at: CFrame, buttonAt: CFrame): Machine
 		floor = at,
 		core = core,
 		light = Kit.light(core, Kit.VIOLET, 18, 1),
-		upgrade = UpgradeButton.build(folder, buttonAt, "Fusionsmaschine", Vector2.new(6, 3)),
+		upgrade = UpgradeButton.build(folder, buttonAt, "Fusion", Vector2.new(6, 3.4)),
 	}
 	Machine.setLevel(machine, 1)
 	CollectionService:AddTag(core, Contract.TAG_MACHINE)

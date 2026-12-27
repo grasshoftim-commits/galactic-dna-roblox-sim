@@ -10,14 +10,15 @@ local Types = require(Shared.Types)
 type Rng = () -> number
 type Result = { creatureId: string, quality: number, trait: string }
 
-local MAX_REGULAR_TIER = 6
+local MAX_REGULAR_TIER = Hybrids.MAX_REGULAR_TIER
 local ULTRA_TIER = Hybrids.ULTRA_TIER
 
 local MutationLogic = {}
 
 -- Better parents, better chance. `luck` is the bonus of the upgrade tree: 0.05 = 5 % more.
 function MutationLogic.ultraChance(tierA: number, tierB: number, luck: number?): number
-	return Config.MUTATION_ULTRA_CHANCE[tierA + tierB - 1] * (1 + (luck or 0))
+	local grown = Config.MUTATION_ULTRA_CHANCE * Config.MUTATION_ULTRA_GROWTH ^ (tierA + tierB - 2)
+	return grown * (1 + (luck or 0))
 end
 
 -- Probability of each resulting tier, without secret recipes.
@@ -127,6 +128,37 @@ end
 function MutationLogic.showOdds(tier: number, traitId: string): number
 	local trait = MutationLogic.traitInfo(traitId)
 	return Config.SHOW_ODDS[tier] * (if trait then trait.hype else 1)
+end
+
+-- How likely exactly this result was, for the decision whether it is worth the big number.
+function MutationLogic.resultChance(
+	resultId: string,
+	traitId: string,
+	idA: string,
+	idB: string,
+	luck: number?
+): number
+	local trait = MutationLogic.traitInfo(traitId)
+	local chance = if trait then trait.chance else 1
+	local tier = Creatures.get(resultId).tier
+	local tierA, tierB = Creatures.get(idA).tier, Creatures.get(idB).tier
+	return chance * (MutationLogic.odds(tierA, tierB, luck)[tier] or 0)
+end
+
+-- Every fusion has a show, but only the really rare ones get the number "1 in N" in it.
+function MutationLogic.deservesShow(
+	resultId: string,
+	traitId: string,
+	idA: string,
+	idB: string,
+	luck: number?
+): boolean
+	local trait = MutationLogic.traitInfo(traitId)
+	if trait and trait.chance <= Config.SHOW_CHANCE then
+		return true
+	end
+	return Creatures.get(resultId).tier >= Config.SHOW_MIN_TIER
+		and MutationLogic.resultChance(resultId, traitId, idA, idB, luck) <= Config.SHOW_CHANCE
 end
 
 function MutationLogic.traitInfo(id: string): Types.Trait?

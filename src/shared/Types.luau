@@ -27,13 +27,15 @@ export type CreatureDef = {
 	name: string,
 	planet: string,
 	tier: number,
+	grade: number, -- compared with the others of the same rarity, 1 is average
 	spawnWeight: number,
 	income: number,
 	stunSeconds: number,
 	chaseSpeed: number,
 	minDistance: number, -- studs from the landing zone
 	maxDistance: number,
-	size: Vector3,
+	size: Vector3, -- of the body as it was made; `scale` turns it into studs
+	scale: number,
 	motion: string, -- "Walk" | "Hop" | "Stomp" | "Float"
 	main: Color3,
 	accent: Color3,
@@ -99,6 +101,7 @@ export type Snapshot = {
 	money: number,
 	income: number,
 	speed: number, -- training value; Balance.walkSpeed turns it into studs per second
+	rebirths: number,
 	treadmillLevel: number,
 	labLevel: number,
 	rocketLevel: number,

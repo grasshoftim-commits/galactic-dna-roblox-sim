@@ -1,5 +1,5 @@
 --!strict
--- Mutation, creature and gun shop menus plus the mutation result popup.
+-- Mutation, creature and gun shop menus. FusionShow presents the results.
 -- Everything here is a request or a preview; the server decides.
 
 local Players = game:GetService("Players")
@@ -22,16 +22,19 @@ local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
 
 local ClientState = require(script.Parent.Parent.ClientState)
-local CreatureModel = require(script.Parent.Parent.CreatureModel)
 local FusionShow = require(script.Parent.Parent.FusionShow)
+local Sfx = require(script.Parent.Parent.Sfx)
 local Ui = require(script.Parent.Parent.Ui)
+local UiIcons = require(script.Parent.Parent.UiIcons)
 
 type Snapshot = Types.Snapshot
-type MenuName = "Mutation" | "Creatures" | "Shop" | "Planets"
+type MenuName = "Mutation" | "Creatures" | "Shop" | "Planets" | "Rebirth"
 -- The shop has no tab: it only opens at the trader.
-type Menu = { frame: Frame, tab: UIStroke?, refresh: (Snapshot) -> (), onClose: (() -> ())? }
-type SampleRow = { button: TextButton, stroke: UIStroke, mark: TextLabel }
-type OddsRow = { frame: Frame, fill: Frame, percent: TextLabel }
+type Tab = (active: boolean) -> () -- lights up the button of the open menu
+type Menu = { frame: Frame, tab: Tab?, refresh: (Snapshot) -> (), onClose: (() -> ())? }
+type SampleRow = { button: TextButton, color: Color3, mark: TextLabel }
+type OddsRow = { frame: Frame, setBar: (share: number) -> (), percent: TextLabel }
+type GunCard = { frame: Frame, button: TextButton, color: Color3 }
 type CreatureRow = {
 	frame: Frame,
 	details: TextLabel,
@@ -48,9 +51,9 @@ local RIGHT = Enum.TextXAlignment.Right
 
 local REQUEST_TIMEOUT = 2 -- seconds until an unanswered request may be repeated
 local CONFIRM_SECONDS = 4
-local ODDS_TIERS = 6
-local ODDS_ROW = 1 / (ODDS_TIERS + 5.8) -- height: all tiers, ultra, secret and the texts below
-local SPIN = TweenInfo.new(14, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1)
+local ODDS_TIERS = Hybrids.MAX_REGULAR_TIER
+local ODDS_SHOWN = 6 -- rows at the same time
+local ODDS_ROW = 1 / (ODDS_SHOWN + 5.8) -- height: all tiers, ultra, secret and the texts below
 
 local Menus = {}
 
@@ -68,8 +71,7 @@ local function closeMenu()
 	local menu = menus[name]
 	menu.frame.Visible = false
 	if menu.tab then
-		menu.tab.Color = Color3.new(1, 1, 1)
-		menu.tab.Transparency = 0.65
+		menu.tab(false)
 	end
 	if menu.onClose then
 		menu.onClose()
@@ -88,8 +90,7 @@ local function openMenu(name: MenuName)
 		menu.refresh(snapshot)
 	end
 	if menu.tab then
-		menu.tab.Color = COLORS.gold
-		menu.tab.Transparency = 0
+		menu.tab(true)
 	end
 	menu.frame.Visible = true
 	Ui.popIn(menu.frame, 0.85)
@@ -113,27 +114,40 @@ local function buildPanel(title: string, accent: Color3): (Frame, Frame)
 	}, accent)
 	Ui.sizeLimit(Vector2.zero, Vector2.new(740, 560)).Parent = frame
 	Ui.onOrientation(menuGui, function(portrait)
-		frame.Position = UDim2.fromScale(if portrait then 0.5 else 0.46, 0.48)
+		frame.Position =
+			UDim2.fromScale(if portrait then 0.5 else 0.46, if portrait then 0.58 else 0.48)
 		frame.Size = if portrait then UDim2.fromScale(0.94, 0.62) else UDim2.fromScale(0.68, 0.92)
 	end)
 
-	Ui.label(title, 24, {
-		Position = UDim2.fromOffset(16, 8),
-		Size = UDim2.new(1, -80, 0, 32),
-		TextColor3 = accent,
+	Ui.leds(frame, accent)
+	-- Glowing strip behind the title that fades out to the right.
+	Ui.new("Frame", {
+		BackgroundColor3 = accent,
+		Position = UDim2.fromOffset(6, 6),
+		Size = UDim2.new(1, -66, 0, 42),
+		Parent = frame,
+	}, {
+		Ui.corner(9),
+		Ui.new("UIGradient", { Transparency = NumberSequence.new(0.35, 1) }),
+	})
+	local heading = Ui.label(title, 26, {
+		Font = Enum.Font.GothamBlack,
+		Position = UDim2.fromOffset(18, 11),
+		Size = UDim2.new(1, -90, 0, 32),
 		Parent = frame,
 	})
+	Ui.new("UIStroke", { Color = COLORS.dark, Thickness = 2, Parent = heading })
 	Ui.button("X", COLORS.red, {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -6, 0, 4),
-		Size = UDim2.fromOffset(44, 40),
+		Position = UDim2.new(1, -9, 0, 8),
+		Size = UDim2.fromOffset(46, 44),
 		Parent = frame,
 	}, closeMenu)
 
 	local content = Ui.new("Frame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(12, 50),
-		Size = UDim2.new(1, -24, 1, -60),
+		Position = UDim2.fromOffset(12, 58),
+		Size = UDim2.new(1, -24, 1, -70),
 		Parent = frame,
 	})
 	return frame, content
@@ -142,7 +156,7 @@ end
 ---------------------------------------------------------------------------
 -- Mutation
 
-local function buildMutation(tab: UIStroke): Menu
+local function buildMutation(tab: Tab): Menu
 	local frame, content = buildPanel("Mutation", COLORS.cyan)
 
 	local rows: { [string]: SampleRow } = {}
@@ -180,11 +194,12 @@ local function buildMutation(tab: UIStroke): Menu
 		Parent = side,
 	})
 	local oddsBox = Ui.new("Frame", {
-		BackgroundColor3 = COLORS.surface,
-		Position = UDim2.fromOffset(0, 28),
-		Size = UDim2.new(1, 0, 1, -110),
+		BackgroundColor3 = COLORS.dark,
+		Position = UDim2.fromOffset(4, 30),
+		Size = UDim2.new(1, -8, 1, -114),
 		Parent = side,
 	}, { Ui.corner(10), Ui.padding(5) })
+	Ui.neon(oddsBox, COLORS.violet, 1.5, 6)
 	local oddsHint = Ui.label("Wähle zwei Proben, um die Chancen zu sehen.", 16, {
 		Size = UDim2.fromScale(1, 1),
 		TextColor3 = COLORS.muted,
@@ -210,25 +225,21 @@ local function buildMutation(tab: UIStroke): Menu
 			TextColor3 = color,
 			Parent = row,
 		})
-		local track = Ui.new("Frame", {
+		local setBar = Ui.ledBar(10, color, {
 			AnchorPoint = Vector2.new(0, 0.5),
-			BackgroundColor3 = COLORS.background,
+			BackgroundTransparency = 1,
 			Position = UDim2.fromScale(0.4, 0.5),
-			Size = UDim2.fromScale(0.34, 0.4),
+			Size = UDim2.fromScale(0.35, 0.62),
 			Parent = row,
-		}, { Ui.round() })
-		local fill = Ui.new("Frame", {
-			BackgroundColor3 = color,
-			Size = UDim2.fromScale(0, 1),
-			Parent = track,
-		}, { Ui.round() })
+		})
+		setBar(0)
 		local percent = Ui.label("", 15, {
 			Position = UDim2.fromScale(0.76, 0),
 			Size = UDim2.fromScale(0.24, 1),
 			TextXAlignment = RIGHT,
 			Parent = row,
 		})
-		return { frame = row, fill = fill, percent = percent }
+		return { frame = row, setBar = setBar, percent = percent }
 	end
 
 	local oddsRows: { [number]: OddsRow } = {}
@@ -287,9 +298,9 @@ local function buildMutation(tab: UIStroke): Menu
 	local strip = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0, 1),
 		BackgroundTransparency = 1,
-		BackgroundColor3 = COLORS.surface,
-		Position = UDim2.new(0, 0, 1, -50),
-		Size = UDim2.new(1, 0, 0, 26),
+		BackgroundColor3 = COLORS.dark,
+		Position = UDim2.new(0, 4, 1, -54),
+		Size = UDim2.new(1, -8, 0, 24),
 		Parent = side,
 	}, { Ui.corner(8) })
 	local progress = Ui.new("Frame", {
@@ -324,8 +335,8 @@ local function buildMutation(tab: UIStroke): Menu
 
 	local mutateButton = Ui.button("MUTIEREN", COLORS.violet, {
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, 46),
+		Position = UDim2.new(0, 4, 1, -2),
+		Size = UDim2.new(1, -8, 0, 46),
 		Parent = side,
 	}, function()
 		local snapshot = ClientState.get()
@@ -360,7 +371,7 @@ local function buildMutation(tab: UIStroke): Menu
 		}, function()
 			toggle(sample.uid)
 		end)
-		local stroke = button:FindFirstChildOfClass("UIStroke") :: UIStroke
+		Ui.setAccent(button, color)
 		Ui.new("Frame", {
 			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundColor3 = color,
@@ -370,13 +381,13 @@ local function buildMutation(tab: UIStroke): Menu
 		}, { Ui.round() })
 		Ui.label(def.name, 17, {
 			Position = UDim2.fromOffset(24, 4),
-			Size = UDim2.new(1, -58, 0, 21),
+			Size = UDim2.new(1, -66, 0, 21),
 			TextXAlignment = LEFT,
 			Parent = button,
 		})
 		Ui.label(Creatures.RARITY_NAMES[def.tier], 13, {
 			Position = UDim2.fromOffset(24, 25),
-			Size = UDim2.new(1, -58, 0, 16),
+			Size = UDim2.new(1, -66, 0, 16),
 			TextColor3 = color,
 			Parent = button,
 		})
@@ -385,14 +396,14 @@ local function buildMutation(tab: UIStroke): Menu
 			BackgroundColor3 = COLORS.cyan,
 			BackgroundTransparency = 0,
 			Position = UDim2.new(1, -6, 0.5, 0),
-			Size = UDim2.fromOffset(24, 24),
+			Size = UDim2.fromOffset(30, 30),
 			TextColor3 = COLORS.dark,
 			TextXAlignment = CENTER,
 			Visible = false,
 			Parent = button,
 		})
 		Ui.round().Parent = mark
-		return { button = button, stroke = stroke, mark = mark }
+		return { button = button, color = color, mark = mark }
 	end
 
 	local function showProgress(mutatingUntil: number?)
@@ -456,9 +467,15 @@ local function buildMutation(tab: UIStroke): Menu
 			local slot = table.find(selected, uid)
 			row.mark.Visible = slot ~= nil
 			row.mark.Text = if slot then tostring(slot) else ""
-			row.stroke.Color = if slot then COLORS.cyan else Color3.new(1, 1, 1)
-			row.stroke.Transparency = if slot then 0 else 0.75
-			row.button.BackgroundColor3 = if slot then COLORS.raised else COLORS.surface
+			row.button.BackgroundColor3 = if slot
+				then row.color:Lerp(COLORS.dark, 0.35)
+				else row.color:Lerp(COLORS.dark, 0.78)
+			Ui.setAccent(row.button, if slot then COLORS.cyan else row.color:Lerp(COLORS.dark, 0.4))
+			if slot then
+				Ui.leds(row.button, COLORS.cyan)
+			else
+				Ui.clearLeds(row.button)
+			end
 		end
 
 		countLabel.Text = `DNA-Proben: {#snapshot.dna}/{Research.capacity(snapshot.research)}`
@@ -492,7 +509,7 @@ local function buildMutation(tab: UIStroke): Menu
 			for tier, row in oddsRows do
 				local chance = odds[tier] or 0
 				row.frame.Visible = chance > 0
-				row.fill.Size = UDim2.fromScale(chance, 1)
+				row.setBar(chance)
 				row.percent.Text = Ui.percent(chance)
 			end
 		end
@@ -505,6 +522,11 @@ local function buildMutation(tab: UIStroke): Menu
 			elseif reason then COLORS.gold
 			else COLORS.green
 		Ui.setButton(mutateButton, reason == nil, "MUTIEREN", COLORS.violet)
+		if reason == nil then
+			Ui.leds(mutateButton, COLORS.cyan)
+		else
+			Ui.clearLeds(mutateButton)
+		end
 	end
 
 	return { frame = frame, tab = tab, refresh = refresh }
@@ -513,7 +535,7 @@ end
 ---------------------------------------------------------------------------
 -- Creatures
 
-local function buildCreatures(tab: UIStroke): Menu
+local function buildCreatures(tab: Tab): Menu
 	local frame, content = buildPanel("Kreaturen", COLORS.green)
 	local rows: { [string]: CreatureRow } = {}
 
@@ -557,11 +579,10 @@ local function buildCreatures(tab: UIStroke): Menu
 	local function buildRow(creature: Types.OwnedCreature): CreatureRow
 		local def = Creatures.get(creature.creatureId)
 		local color = Creatures.RARITY_COLORS[def.tier]
-		local rowFrame = Ui.new("Frame", {
-			BackgroundColor3 = COLORS.surface,
+		local rowFrame = Ui.card({
 			Size = UDim2.new(1, 0, 0, 62),
 			Parent = list,
-		}, { Ui.corner(10), Ui.stroke(color, 1.5, 0.4) })
+		}, color)
 		Ui.new("Frame", {
 			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundColor3 = color,
@@ -669,6 +690,7 @@ local function gunPicture(gun: Types.GunDef, parent: Instance)
 		Size = UDim2.new(0.26, 0, 1, -16),
 		Parent = parent,
 	}, { Ui.corner(8), Ui.stroke(gun.glow, 1.5, 0.3) })
+	viewport.Name = "Picture"
 	local model = GunModel.build(gun)
 	GunModel.anchor(model)
 	model.Parent = viewport
@@ -696,41 +718,79 @@ local function buildShop(): Menu
 		Parent = content,
 	})
 
-	local buttons: { [string]: TextButton } = {}
+	-- The bars compare with the best gun of the shop.
+	local bestPower, bestRange, bestCooldown = 0, 0, math.huge
+	for _, gun in Guns.LIST do
+		bestPower = math.max(bestPower, gun.power)
+		bestRange = math.max(bestRange, gun.range)
+		bestCooldown = math.min(bestCooldown, gun.cooldown)
+	end
+
+	local cards: { [string]: GunCard } = {}
 	local pendingUntil = 0
 	local shownGun: string? = nil
 	for order, gun in Guns.LIST do
-		local row = Ui.new("Frame", {
-			BackgroundColor3 = COLORS.surface,
+		local card = Ui.card({
 			LayoutOrder = order,
-			Size = UDim2.new(1, 0, 0, 84),
+			Size = UDim2.new(1, 0, 0, 104),
 			Parent = list,
-		}, { Ui.corner(10), Ui.stroke(gun.glow, 1.5, 0.5) })
-		gunPicture(gun, row)
-		local function line(text: string, y: number, height: number, size: number, color: Color3)
-			Ui.label(text, size, {
-				Position = UDim2.new(0.26, 20, 0, y),
-				Size = UDim2.new(0.44, -20, 0, height),
-				TextColor3 = color,
-				Parent = row,
+		}, gun.glow)
+		gunPicture(gun, card)
+		local info = Ui.new("Frame", { BackgroundTransparency = 1, Parent = card })
+		Ui.label(gun.name, 20, {
+			Font = Enum.Font.GothamBlack,
+			Size = UDim2.new(1, 0, 0, 24),
+			TextColor3 = gun.glow:Lerp(COLORS.text, 0.25),
+			Parent = info,
+		})
+		local function stat(row: number, name: string, value: string, share: number)
+			local y = 28 + (row - 1) * 21
+			Ui.label(name, 13, {
+				Position = UDim2.fromOffset(0, y),
+				Size = UDim2.new(0.36, -4, 0, 17),
+				TextColor3 = COLORS.muted,
+				Parent = info,
+			})
+			Ui.ledBar(8, gun.glow, {
+				Position = UDim2.new(0.36, 0, 0, y + 2),
+				Size = UDim2.new(0.38, 0, 0, 13),
+				Parent = info,
+			})(share)
+			Ui.label(value, 13, {
+				Position = UDim2.new(0.74, 5, 0, y),
+				Size = UDim2.new(0.26, -5, 0, 17),
+				Parent = info,
 			})
 		end
-		line(gun.name, 7, 23, 19, gun.glow)
-		line(`Betäubung +{Ui.percent(gun.power - 1)}`, 31, 15, 14, COLORS.text)
-		line(`Reichweite {gun.range}`, 46, 15, 14, COLORS.muted)
-		line(`Lädt in {Ui.income(gun.cooldown)} s nach`, 61, 15, 14, COLORS.muted)
+		stat(1, "Betäubung", `+{Ui.percent(gun.power - 1)}`, gun.power / bestPower)
+		stat(2, "Reichweite", tostring(gun.range), gun.range / bestRange)
+		stat(3, "Nachladen", `{Ui.income(gun.cooldown)} s`, bestCooldown / gun.cooldown)
 
-		buttons[gun.id] = Ui.button("", COLORS.green, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -8, 0.5, 0),
-			Size = UDim2.new(0.3, -12, 0, 50),
-			Parent = row,
+		local button = Ui.button("", COLORS.green, {
+			AnchorPoint = Vector2.new(1, 1),
+			Parent = card,
 		}, function()
 			-- One request per answer, so a double tap cannot buy twice.
 			if os.clock() >= pendingUntil then
 				pendingUntil = os.clock() + REQUEST_TIMEOUT
 				Net.event("SelectGun"):FireServer(gun.id)
 			end
+		end)
+		cards[gun.id] = { frame = card, button = button, color = gun.glow }
+
+		-- In portrait the button moves below, so that name and values keep their room.
+		local picture = card:FindFirstChild("Picture") :: ViewportFrame
+		Ui.onOrientation(menuGui, function(portrait)
+			card.Size = UDim2.new(1, 0, 0, if portrait then 158 else 104)
+			picture.Size = if portrait
+				then UDim2.new(0.32, 0, 0, 88)
+				else UDim2.new(0.26, 0, 1, -16)
+			info.Position = UDim2.new(if portrait then 0.32 else 0.26, 20, 0, 7)
+			info.Size = UDim2.new(if portrait then 0.68 else 0.46, -28, 0, 92)
+			button.Position = if portrait
+				then UDim2.new(1, -10, 1, -9)
+				else UDim2.new(1, -10, 1, -24)
+			button.Size = if portrait then UDim2.new(1, -20, 0, 44) else UDim2.new(0.28, -16, 0, 56)
 		end)
 	end
 
@@ -741,19 +801,147 @@ local function buildShop(): Menu
 		end
 		moneyLabel.Text = `Dein Geld: {Ui.money(snapshot.money)} $`
 		for _, gun in Guns.LIST do
-			local button = buttons[gun.id]
-			if gun.id == snapshot.gun then
-				Ui.setButton(button, false, "Ausgerüstet", COLORS.green)
-			elseif table.find(snapshot.guns, gun.id) then
-				Ui.setButton(button, true, "Ausrüsten", COLORS.cyan:Lerp(COLORS.dark, 0.4))
+			local card = cards[gun.id]
+			local button = card.button
+			local equipped = gun.id == snapshot.gun
+			Ui.setAccent(card.frame, if equipped then COLORS.gold else card.color)
+			if equipped then
+				Ui.leds(card.frame, COLORS.gold)
+				Ui.setButton(button, false, "Ausgerüstet", COLORS.gold)
+				button.TextColor3 = COLORS.gold
+				continue
+			end
+			Ui.clearLeds(card.frame)
+			if table.find(snapshot.guns, gun.id) then
+				Ui.setButton(button, true, "Ausrüsten", COLORS.blue)
 			else
 				local enough = snapshot.money >= gun.cost
-				Ui.setButton(button, enough, `Kaufen: {Ui.money(gun.cost)} $`, COLORS.green)
+				local price = `{Ui.money(gun.cost)} $`
+				Ui.setButton(
+					button,
+					enough,
+					if enough then `KAUFEN\n{price}` else price,
+					COLORS.green
+				)
 			end
 		end
 	end
 
 	return { frame = frame, refresh = refresh }
+end
+
+---------------------------------------------------------------------------
+-- Rebirth
+
+local function buildRebirth(tab: Tab): Menu
+	local frame, content = buildPanel("Wiedergeburt", COLORS.orange)
+	local function text(y: number, height: number, size: number, color: Color3): TextLabel
+		return Ui.label("", size, {
+			Position = UDim2.fromScale(0, y),
+			Size = UDim2.fromScale(1, height),
+			TextColor3 = color,
+			TextXAlignment = CENTER,
+			Parent = content,
+		})
+	end
+	local factorLabel = text(0, 0.2, 60, COLORS.gold)
+	factorLabel.Font = Enum.Font.GothamBlack
+	Ui.new("UIStroke", {
+		Color = COLORS.orange,
+		Thickness = 4,
+		Transparency = 0.55,
+		Parent = factorLabel,
+	})
+	local explain = text(0.2, 0.09, 20, COLORS.text)
+	local function box(x: number, title: string, color: Color3, lines: { string })
+		local side = Ui.card({
+			Position = UDim2.new(x, 3, 0.32, 0),
+			Size = UDim2.new(0.485, -6, 0.42, 0),
+			Parent = content,
+		}, color)
+		Ui.padding(8).Parent = side
+		Ui.label(title, 20, {
+			Size = UDim2.fromScale(1, 0.2),
+			TextColor3 = color,
+			TextXAlignment = CENTER,
+			Parent = side,
+		})
+		Ui.label(table.concat(lines, "\n"), 18, {
+			Position = UDim2.fromScale(0, 0.22),
+			Size = UDim2.fromScale(1, 0.78),
+			TextXAlignment = CENTER,
+			Parent = side,
+		})
+	end
+	box(0, "Das behältst du", COLORS.green, {
+		"Alles vom Computer:",
+		"Glück, Tempo und Frachtraum",
+		"Deine Wiedergeburten",
+	})
+	box(0.515, "Das verlierst du", COLORS.red, {
+		"Geld und Tempo",
+		"Kreaturen und DNA",
+		"Waffen und Rakete",
+		"Laufband, Labor, Fusionsmaschine",
+	})
+
+	local sure = false
+	local snapshotNow: Snapshot? = nil
+	local button: TextButton
+	local function show()
+		local snapshot = snapshotNow
+		if not snapshot then
+			return
+		end
+		local cost = Balance.rebirthCost(snapshot.rebirths)
+		local enough = snapshot.money >= cost and snapshot.location == "Lab"
+		local title = if sure and enough
+			then "Wirklich? Noch einmal tippen!"
+			else `Wiedergeboren werden: {Ui.money(cost)} $`
+		Ui.setButton(button, enough, title, if sure then COLORS.red else COLORS.orange)
+		if enough then
+			Ui.leds(button, COLORS.gold)
+		else
+			Ui.clearLeds(button)
+		end
+	end
+	button = Ui.button("", COLORS.orange, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.98),
+		Size = UDim2.fromScale(0.7, 0.17),
+		Parent = content,
+	}, function()
+		if sure then
+			sure = false
+			Net.event("Rebirth"):FireServer()
+		else
+			sure = true
+			task.delay(CONFIRM_SECONDS, function()
+				sure = false
+				show()
+			end)
+		end
+		show()
+	end)
+
+	local function refresh(snapshot: Snapshot)
+		snapshotNow = snapshot
+		local now = Balance.formatFactor(Balance.rebirthMultiplier(snapshot.rebirths))
+		local after = Balance.formatFactor(Balance.rebirthMultiplier(snapshot.rebirths + 1))
+		factorLabel.Text = `Geld x{now}  »  x{after}`
+		explain.Text =
+			`Du fängst neu an, verdienst aber für immer mehr. Bisher: {snapshot.rebirths}`
+		show()
+	end
+
+	return {
+		frame = frame,
+		tab = tab,
+		refresh = refresh,
+		onClose = function()
+			sure = false
+		end,
+	}
 end
 
 ---------------------------------------------------------------------------
@@ -805,12 +993,11 @@ local function buildPlanets(): Menu
 	local buttons: { [string]: TextButton } = {}
 	local pendingUntil = 0
 	for order, planet in Planets.LIST do
-		local row = Ui.new("Frame", {
-			BackgroundColor3 = COLORS.surface,
+		local row = Ui.card({
 			LayoutOrder = order,
 			Size = UDim2.new(1, 0, 0, 136),
 			Parent = list,
-		}, { Ui.corner(10), Ui.stroke(planet.accent, 2, 0.3) })
+		}, planet.accent)
 		planetPicture(planet, row)
 		local function line(text: string, y: number, height: number, size: number, color: Color3)
 			Ui.label(text, size, {
@@ -840,7 +1027,13 @@ local function buildPlanets(): Menu
 		for _, planet in Planets.LIST do
 			local open = snapshot.rocketLevel >= planet.rocketLevel
 			local text = if open then "Start!" else "Rakete zu schwach"
-			Ui.setButton(buttons[planet.id], open, text, COLORS.green)
+			local button = buttons[planet.id]
+			Ui.setButton(button, open, text, COLORS.green)
+			if open then
+				Ui.leds(button, planet.accent)
+			else
+				Ui.clearLeds(button)
+			end
 		end
 	end
 
@@ -850,27 +1043,19 @@ end
 ---------------------------------------------------------------------------
 -- Menu buttons
 
-local function dot(x: number, y: number, size: number, color: Color3): Frame
-	return Ui.new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = color,
-		Position = UDim2.fromScale(x, y),
-		Size = UDim2.fromScale(size, size),
-	}, { Ui.round() })
-end
-
--- Returns the outline, which lights up while the menu is open.
+-- Returns the switch for the highlight.
 local function buildMenuButton(
 	column: Frame,
 	order: number,
 	text: string,
 	name: MenuName,
-	icon: { Instance }
-): UIStroke
-	local button = Ui.button("", COLORS.raised, {
+	color: Color3,
+	icon: UiIcons.Kind
+): Tab
+	local button = Ui.button("", color, {
 		Name = text,
 		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 0.5, -4),
+		Size = UDim2.new(1, 0, 1 / 3, -10),
 		Parent = column,
 	}, function()
 		if openName == name then
@@ -879,54 +1064,58 @@ local function buildMenuButton(
 			openMenu(name)
 		end
 	end)
-	Ui.new("Frame", {
+	-- Dark socket with the icon, like a coin slot.
+	local socket = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 8, 0.5, 0),
-		Size = UDim2.fromOffset(24, 24),
+		BackgroundColor3 = COLORS.dark,
+		BackgroundTransparency = 0.35,
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromScale(0.96, 0.96),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
 		Parent = button,
-	}, icon)
-	Ui.label(text, 18, {
+	}, { Ui.corner(9), Ui.padding(4), Ui.sizeLimit(Vector2.zero, Vector2.new(44, 44)) })
+	UiIcons.build(icon, socket)
+	local label = Ui.label(text, 20, {
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 38, 0.5, 0),
-		Size = UDim2.new(1, -44, 0.6, 0),
+		Font = Enum.Font.GothamBlack,
+		Position = UDim2.fromScale(0.36, 0.5),
+		Size = UDim2.fromScale(0.63, 0.62),
 		Parent = button,
 	})
-	return button:FindFirstChildOfClass("UIStroke") :: UIStroke
+	Ui.new("UIStroke", { Color = COLORS.dark, Thickness = 1.8, Parent = label })
+	local function setActive(active: boolean)
+		Ui.setAccent(button, if active then COLORS.text else color)
+		Ui.leds(button, if active then COLORS.gold else color)
+	end
+	setActive(false)
+	return setActive
 end
 
-local function buildMenuButtons(gui: ScreenGui): { [MenuName]: UIStroke }
+local function buildMenuButtons(gui: ScreenGui): { [MenuName]: Tab }
 	-- Right edge: below the player list on PC, above the jump button on phones.
 	local column = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 1,
 		Position = UDim2.new(1, -10, 0.4, 0),
-		Size = UDim2.fromScale(0.16, 0.3),
+		Size = UDim2.fromScale(0.17, 0.42),
 		Parent = gui,
 	}, {
-		Ui.sizeLimit(Vector2.new(112, 84), Vector2.new(170, 132)),
+		-- Every button stays at least 44 pixels high.
+		Ui.sizeLimit(Vector2.new(134, 166), Vector2.new(205, 214)),
 		Ui.new("UIListLayout", {
-			Padding = UDim.new(0, 8),
+			Padding = UDim.new(0, 14),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
 	return {
-		Mutation = buildMenuButton(column, 1, "Mutation", "Mutation", {
-			dot(0.35, 0.35, 0.65, COLORS.cyan),
-			dot(0.65, 0.65, 0.65, COLORS.violet),
-		}),
-		Creatures = buildMenuButton(column, 2, "Kreaturen", "Creatures", {
-			dot(0.5, 0.5, 1, COLORS.green),
-			dot(0.32, 0.42, 0.2, COLORS.dark),
-			dot(0.68, 0.42, 0.2, COLORS.dark),
-		}),
+		Mutation = buildMenuButton(column, 1, "Mutation", "Mutation", COLORS.violet, "Dna"),
+		Creatures = buildMenuButton(column, 2, "Kreaturen", "Creatures", COLORS.green, "Monster"),
+		Rebirth = buildMenuButton(column, 3, "Rebirth", "Rebirth", COLORS.orange, "Rebirth"),
 	}
 end
 
 ---------------------------------------------------------------------------
 -- Mutation result popup
-
-local closeResult: (() -> ())? = nil
 
 local function burstConfetti(layer: Frame, count: number, colors: { Color3 })
 	for index = 1, count do
@@ -954,172 +1143,7 @@ local function burstConfetti(layer: Frame, count: number, colors: { Color3 })
 	end
 end
 
--- Picture of the new creature, seen from the front and slightly from the side.
-local function creaturePicture(def: Types.CreatureDef, trait: Types.Trait?, card: Instance)
-	local viewport = Ui.new("ViewportFrame", {
-		Ambient = Color3.fromRGB(175, 175, 195),
-		BackgroundTransparency = 1,
-		LightColor = Color3.new(1, 1, 1),
-		LightDirection = Vector3.new(0.5, -1, 1),
-		Position = UDim2.fromScale(0.1, 0.12),
-		Size = UDim2.fromScale(0.8, 0.44),
-		Parent = card,
-	})
-	local model = CreatureModel.build(def, 1, trait)
-	model.Parent = viewport
-	local middle, size = model:GetBoundingBox()
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 35
-	local from = middle.Position + Vector3.new(-0.6, 0.3, -1).Unit * size.Magnitude * 1.02
-	camera.CFrame = CFrame.lookAt(from, middle.Position)
-	camera.Parent = viewport
-	viewport.CurrentCamera = camera
-end
-
-local function showResult(creatureId: string, quality: number, traitId: string)
-	local def = Creatures.find(creatureId)
-	if not def then
-		return
-	end
-	if closeResult then
-		closeResult()
-	end
-
-	local trait = MutationLogic.traitInfo(traitId)
-	local color = Creatures.RARITY_COLORS[def.tier]
-	local traitColor = if trait then trait.color or COLORS.gold else color
-	-- 1 (Common, plain) up to 7 and more.
-	local spectacle = def.tier + (if trait then 2 else 0)
-
-	local root = Ui.new("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		Parent = popupGui,
-	})
-	local spin: Tween? = nil
-
-	if spectacle >= 3 then
-		local flash = Ui.new("Frame", {
-			BackgroundColor3 = color,
-			BackgroundTransparency = 0.35,
-			Size = UDim2.fromScale(1, 1),
-			Parent = root,
-		})
-		TweenService:Create(flash, TweenInfo.new(0.7), { BackgroundTransparency = 1 }):Play()
-
-		local rays = Ui.new("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundTransparency = 1,
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(1.3, 1.3),
-			SizeConstraint = Enum.SizeConstraint.RelativeYY,
-			Parent = root,
-		})
-		local rayCount = 2 + spectacle
-		for index = 1, rayCount do
-			Ui.new("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				BackgroundColor3 = if index % 2 == 0 then traitColor else color,
-				BackgroundTransparency = 0.7,
-				Position = UDim2.fromScale(0.5, 0.5),
-				Rotation = (index - 1) * 180 / rayCount,
-				Size = UDim2.fromScale(0.05, 1),
-				Parent = rays,
-			}, {
-				Ui.new("UIGradient", {
-					Rotation = 90,
-					Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0, 1),
-						NumberSequenceKeypoint.new(0.5, 0),
-						NumberSequenceKeypoint.new(1, 1),
-					}),
-				}),
-			})
-		end
-		local tween = TweenService:Create(rays, SPIN, { Rotation = 360 })
-		tween:Play()
-		spin = tween
-	end
-
-	burstConfetti(root, math.min(spectacle * 8, 64), { color, traitColor, COLORS.text })
-
-	local card = Ui.button("", COLORS.background, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		AutoButtonColor = false,
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.8, 0.84),
-		ZIndex = 2,
-		Parent = root,
-	})
-	Ui.sizeLimit(Vector2.zero, Vector2.new(440, 480)).Parent = card
-	local stroke = card:FindFirstChildOfClass("UIStroke") :: UIStroke
-	stroke.Color = traitColor
-	stroke.Transparency = 0
-	stroke.Thickness = math.min(2 + spectacle * 0.5, 6)
-
-	local function line(text: string, y: number, height: number, maxSize: number, lineColor: Color3)
-		Ui.label(text, maxSize, {
-			Position = UDim2.fromScale(0.05, y),
-			Size = UDim2.fromScale(0.9, height),
-			TextColor3 = lineColor,
-			TextXAlignment = CENTER,
-			Parent = card,
-		})
-	end
-	local income = Balance.income(creatureId, quality, traitId)
-	creaturePicture(def, trait, card)
-	local title = if def.ultra
-		then "ULTRA-PET!!!"
-		elseif trait and trait.look then `{trait.name:upper()}-MUTATION!`
-		elseif def.tier >= 5 then "UNGLAUBLICH!"
-		else "Neues Mutanten-Pet!"
-	local titleColor = if def.ultra
-		then color
-		elseif trait and trait.look then traitColor
-		else COLORS.text
-	line(title, 0.03, 0.08, if titleColor == COLORS.text then 24 else 34, titleColor)
-	line(def.name, 0.56, 0.11, 40, color)
-	local odds = MutationLogic.showOdds(def.tier, traitId)
-	line(`{Creatures.RARITY_NAMES[def.tier]}  |  1 in {Ui.dots(odds)}`, 0.66, 0.055, 20, color)
-	line(
-		if trait
-			then `Mutation: {trait.name} (x{Ui.income(trait.multiplier)})`
-			else "Keine Extra-Mutation",
-		0.72,
-		0.055,
-		20,
-		if trait then traitColor else COLORS.muted
-	)
-	if def.strongBody then
-		local bonus = Ui.income(Config.MUTATION_BODY_BONUS)
-		line(`Körper vom besseren Tier (x{bonus})`, 0.78, 0.055, 18, COLORS.green)
-	end
-	line(
-		`Qualität {Ui.percent(quality)} | +{Ui.income(income)} pro Sekunde`,
-		0.845,
-		0.06,
-		18,
-		COLORS.gold
-	)
-	line("Zum Schließen tippen", 0.92, 0.05, 14, COLORS.muted)
-	Ui.popIn(card, 0.3)
-
-	local function close()
-		if closeResult ~= close then
-			return
-		end
-		closeResult = nil
-		if spin then
-			spin:Cancel()
-		end
-		root:Destroy()
-	end
-	closeResult = close
-	card.Activated:Connect(close)
-	task.delay(4 + spectacle * 0.5, close)
-end
-
--- First the show, then the card with all details.
+-- Every fusion has its own animation, which also shows the result.
 local function onResult(
 	creatureId: string,
 	quality: number,
@@ -1132,23 +1156,22 @@ local function onResult(
 		return
 	end
 	closeMenu()
-	if closeResult then
-		closeResult()
-	end
 	local snapshot = ClientState.get()
+	local luck = if snapshot then Research.luck(snapshot.research) else 0
+	local rare = MutationLogic.deservesShow(creatureId, traitId, parentA, parentB, luck)
 	FusionShow.play({
 		def = def,
 		trait = MutationLogic.traitInfo(traitId),
-		odds = MutationLogic.showOdds(def.tier, traitId),
+		quality = quality,
+		-- The big number is only for results that are really rare.
+		odds = if rare then MutationLogic.showOdds(def.tier, traitId) else nil,
 		parents = { a, b },
 		-- The camera must not leave a flight, the treadmill or the computer.
 		quick = not snapshot
 			or snapshot.location ~= "Lab"
 			or snapshot.trainingSince ~= nil
 			or snapshot.atComputer,
-	}, function()
-		showResult(creatureId, quality, traitId)
-	end)
+	})
 end
 
 ---------------------------------------------------------------------------
@@ -1164,6 +1187,7 @@ function Menus.init()
 	menus.Mutation = buildMutation(tabs.Mutation)
 	menus.Creatures = buildCreatures(tabs.Creatures)
 	menus.Shop = buildShop()
+	menus.Rebirth = buildRebirth(tabs.Rebirth)
 	menus.Planets = buildPlanets()
 end
 
@@ -1181,6 +1205,14 @@ function Menus.start()
 			or (snapshot.atComputer and previous and not previous.atComputer)
 		then
 			closeMenu()
+		end
+		if previous and snapshot.rebirths > previous.rebirths then
+			closeMenu()
+			Sfx.play("rebirth")
+			local flash = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), Parent = popupGui })
+			TweenService:Create(flash, TweenInfo.new(2), { BackgroundTransparency = 1 }):Play()
+			burstConfetti(flash, 60, { COLORS.gold, COLORS.orange, COLORS.text })
+			task.delay(2.2, flash.Destroy, flash)
 		end
 		if openName then
 			menus[openName].refresh(snapshot)

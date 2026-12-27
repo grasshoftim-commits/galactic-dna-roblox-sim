@@ -1,145 +1,312 @@
 --!strict
--- The ground of the lobby: a floating island made of terrain with a ridge around the labs, Tesla
--- coils on top, crystals on the slopes and chunks of rock that break off underneath.
--- LobbyMap decides about every shape.
+-- The ground of the lobby: a floating island of chunky blocks. Terraces with grass climb up to
+-- coloured peaks, below hangs a stepped cone of rock. LobbyMap decides about every shape; here
+-- equal columns are joined to as few blocks as possible.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local Kit = require(script.Parent.Kit)
 local LobbyMap = require(ReplicatedStorage.Shared.Util.LobbyMap)
 local Paving = require(script.Parent.Paving)
-local TeslaCoil = require(script.Parent.TeslaCoil)
+local TeslaTower = require(script.Parent.TeslaTower)
 
 local Island = {}
 
+type Rect = { column: number, row: number, width: number, length: number, key: number }
+type Grid = { [number]: number } -- key by column and row, see at(); missing = nothing there
+
+local CELL, LEVELS = LobbyMap.CELL, LobbyMap.LEVELS
+local REACH_X, REACH_Z = LobbyMap.REACH_X, LobbyMap.REACH_Z
+local ROW = 1000
+local CAP = 2 -- thickness of the coloured tops
+local FLOOR = -0.35 -- top of the rock below the plates of the deck
+
 local ARC = Color3.fromRGB(90, 210, 255)
 local VIOLET = Color3.fromRGB(165, 95, 255)
-local BLUE = Color3.fromRGB(60, 120, 255)
-local ROCK = Color3.fromRGB(62, 52, 118)
-local STEEL = Enum.Material.Metal
+local WHITE = Color3.new(1, 1, 1)
+local BLACK = Color3.new()
 local NEON = Enum.Material.Neon
-local SLATE = Enum.Material.Slate
-local CLIFF = Enum.Material.Rock
-local GRASS = Enum.Material.LeafyGrass
-local AIR = Enum.Material.Air
+local PLASTIC = Enum.Material.SmoothPlastic
 
-local VOXEL = 4
-local HALF_X, NORTH, SOUTH = 240, -288, 256
-local BOTTOM, TOP = -176, 112
-local SLAB = 32 -- rows of voxels that are written at once
--- The terrain hides below the plates of the deck. Far away it is drawn coarsely and would show
--- through them, so it lies deeper wherever it is not needed.
-local UNDER_DECK, DEEP = -4, -18
+-- Tops of the terraces from the floor to the peaks.
+local TOPS = {
+	Color3.fromRGB(62, 176, 112),
+	Color3.fromRGB(70, 196, 118),
+	Color3.fromRGB(52, 172, 124),
+	Color3.fromRGB(42, 150, 134),
+	Color3.fromRGB(44, 130, 158),
+	Color3.fromRGB(64, 112, 186),
+	Color3.fromRGB(92, 100, 204),
+	Color3.fromRGB(122, 104, 218),
+	Color3.fromRGB(158, 130, 236),
+	Color3.fromRGB(222, 228, 255),
+	Color3.fromRGB(236, 242, 255),
+	Color3.fromRGB(244, 248, 255),
+	Color3.fromRGB(250, 252, 255),
+}
+-- Bands of rock from the floor to the peaks.
+local ROCKS = {
+	Color3.fromRGB(44, 104, 128),
+	Color3.fromRGB(58, 92, 168),
+	Color3.fromRGB(92, 84, 194),
+	Color3.fromRGB(136, 98, 212),
+	Color3.fromRGB(190, 132, 226),
+}
+local ROCK_LOW = Color3.fromRGB(74, 60, 128)
+local DEEP_TOP, DEEP_END = Color3.fromRGB(66, 54, 118), Color3.fromRGB(34, 28, 74)
 
-local function groundAt(x: number, z: number): number
-	local beyond = LobbyMap.edge(x, z) + LobbyMap.FOOT
-	if beyond < 0 then
-		return math.max(DEEP, UNDER_DECK + beyond)
-	end
-	return UNDER_DECK * (1 - math.min(beyond / 8, 1)) + LobbyMap.heightAt(x, z)
+-- Undersides of the layers below the floor. The first one follows the outline of the island.
+local DEPTHS = { 5, 11, 19, 30, 43, 58, 75, 94, 115, 140 }
+local FINE = 1 -- so many layers use the small grid, deeper ones the double
+local PLAIN, SNOW, GLOW_A, GLOW_B = 0, 1, 2, 3
+
+local function at(column: number, row: number): number
+	return column * ROW + row
 end
 
-local function buildTerrain()
-	local terrain = Workspace.Terrain
-	terrain:SetMaterialColor(SLATE, ROCK)
-	terrain:SetMaterialColor(CLIFF, Color3.fromRGB(70, 58, 130))
-	terrain:SetMaterialColor(GRASS, Color3.fromRGB(58, 78, 138))
-
-	local columns, layers = HALF_X * 2 / VOXEL, (TOP - BOTTOM) / VOXEL
-	local rows = (SOUTH - NORTH) / VOXEL
-	for first = 0, rows - 1, SLAB do
-		local count = math.min(SLAB, rows - first)
-		local materials: { { { Enum.Material } } } = table.create(columns)
-		local fill: { { { number } } } = table.create(columns)
-		for i = 1, columns do
-			materials[i], fill[i] = table.create(layers), table.create(layers)
-			for j = 1, layers do
-				materials[i][j] = table.create(count, AIR)
-				fill[i][j] = table.create(count, 0)
-			end
-			local x = -HALF_X + (i - 0.5) * VOXEL
-			for k = 1, count do
-				local z = NORTH + (first + k - 0.5) * VOXEL
-				if LobbyMap.across(x, z) >= 1 then
-					continue
+-- Covers all cells of the grid with rectangles of equal keys. `hidden` cells may be covered, but
+-- nobody would see a hole there.
+local function merge(grid: Grid, longest: number, hidden: Grid?): { Rect }
+	local rects: { Rect } = {}
+	local done: { [number]: boolean } = {}
+	local function fits(column: number, row: number, width: number, length: number, key: number)
+		for c = column, column + width - 1 do
+			for r = row, row + length - 1 do
+				if grid[at(c, r)] ~= key or done[at(c, r)] then
+					return false
 				end
-				local top, bottom = groundAt(x, z), -LobbyMap.depthAt(x, z)
-				local slope = math.max(
-					math.abs(groundAt(x + VOXEL, z) - top),
-					math.abs(groundAt(x, z + VOXEL) - top)
-				) / VOXEL
-				local surface = if slope < 0.5 then GRASS elseif slope < 0.85 then SLATE else CLIFF
-				for j = 1, layers do
-					local y = BOTTOM + (j - 0.5) * VOXEL
-					local share = math.clamp(math.min(top - y, y - bottom) / VOXEL + 0.5, 0, 1)
-					if share > 0 then
-						fill[i][j][k] = share
-						materials[i][j][k] = if y > top - VOXEL * 1.5
-							then surface
-							elseif math.noise(x / 40, y / 14, z / 40) > 0.1 then CLIFF
-							else SLATE
+			end
+		end
+		return true
+	end
+	local function grow(column: number, row: number, key: number, alongFirst: boolean): Rect
+		local width, length = 1, 1
+		local function widen()
+			while width < longest and fits(column + width, row, 1, length, key) do
+				width += 1
+			end
+		end
+		if alongFirst then
+			widen()
+		end
+		while length < longest and fits(column, row + length, width, 1, key) do
+			length += 1
+		end
+		widen()
+		return { column = column, row = row, width = width, length = length, key = key }
+	end
+	for row = -REACH_Z, REACH_Z do
+		for column = -REACH_X, REACH_X do
+			local cell = at(column, row)
+			local key = grid[cell]
+			if key and not done[cell] and not (hidden and hidden[cell]) then
+				local a, b = grow(column, row, key, true), grow(column, row, key, false)
+				local best = if a.width * a.length >= b.width * b.length then a else b
+				for c = column, column + best.width - 1 do
+					for r = row, row + best.length - 1 do
+						done[at(c, r)] = true
+					end
+				end
+				table.insert(rects, best)
+			end
+		end
+	end
+	return rects
+end
+
+local function block(
+	parent: Instance,
+	rect: Rect,
+	cell: number,
+	bottom: number,
+	top: number,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local size = Vector3.new(rect.width * cell, top - bottom, rect.length * cell)
+	local middle = Vector3.new(
+		(rect.column + (rect.width - 1) / 2) * cell,
+		(top + bottom) / 2,
+		(rect.row + (rect.length - 1) / 2) * cell
+	)
+	return Kit.part(parent, size, CFrame.new(middle), color, material or PLASTIC)
+end
+
+-- A little lighter or darker, so that single blocks can be told apart.
+local function shade(random: Random, color: Color3): Color3
+	local change = random:NextNumber(-0.09, 0.09)
+	return color:Lerp(if change > 0 then WHITE else BLACK, math.abs(change))
+end
+
+-- Lower edge of the coloured top of a terrace.
+local function capBottom(level: number): number
+	return if level <= 1 then FLOOR else LEVELS[level] - math.min(CAP, level * 0.7)
+end
+
+-- Peaks that stand above all their neighbours are covered with snow or glow.
+local function kindOf(column: number, row: number, level: number): number
+	if level < 5 then
+		return PLAIN
+	end
+	for _, step in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+		if LobbyMap.levelAt(column + step[1], row + step[2]) > level then
+			return PLAIN
+		end
+	end
+	local patch = math.noise(column * 0.37, row * 0.37, 6.2)
+	return if patch > 0.24 then GLOW_A elseif patch < -0.24 then GLOW_B else SNOW
+end
+
+local function rockAt(share: number): Color3
+	local place = 1 + share * (#ROCKS - 1)
+	local index = math.min(math.floor(place), #ROCKS - 1)
+	return ROCKS[index]:Lerp(ROCKS[index + 1], place - index)
+end
+
+local function buildTerraces(folder: Folder)
+	local random = Random.new(41)
+	local caps: Grid = {}
+	for column = -REACH_X, REACH_X do
+		for row = -REACH_Z, REACH_Z do
+			local level = LobbyMap.levelAt(column, row)
+			if level > 0 then
+				caps[at(column, row)] = level * 10 + kindOf(column, row, level)
+			end
+		end
+	end
+	for _, rect in merge(caps, 5) do
+		local level, kind = rect.key // 10, rect.key % 10
+		local color = if kind == GLOW_A
+			then ARC
+			elseif kind == GLOW_B then VIOLET
+			elseif kind == SNOW then TOPS[#TOPS]
+			else TOPS[level]
+		local glows = kind == GLOW_A or kind == GLOW_B
+		block(
+			folder,
+			rect,
+			CELL,
+			capBottom(level),
+			LEVELS[level],
+			if glows then color else shade(random, color),
+			if glows then NEON else PLASTIC
+		)
+	end
+
+	-- Bands of rock, two terraces high; a column that ends at the lower one gets half a band.
+	for first = 2, #LEVELS, 2 do
+		local last = math.min(first + 1, #LEVELS)
+		local grid: Grid, hidden: Grid = {}, {}
+		for column = -REACH_X, REACH_X do
+			for row = -REACH_Z, REACH_Z do
+				local own = LobbyMap.levelAt(column, row)
+				if own >= first then
+					grid[at(column, row)] = math.min(own, last)
+					local covered = own > last
+						and LobbyMap.levelAt(column + 1, row) >= last
+						and LobbyMap.levelAt(column - 1, row) >= last
+						and LobbyMap.levelAt(column, row + 1) >= last
+						and LobbyMap.levelAt(column, row - 1) >= last
+					if covered then
+						hidden[at(column, row)] = 1
 					end
 				end
 			end
 		end
-		local from = NORTH + first * VOXEL
-		local region = Region3.new(
-			Vector3.new(-HALF_X, BOTTOM, from),
-			Vector3.new(HALF_X, TOP, from + count * VOXEL)
-		)
-		terrain:WriteVoxels(region, VOXEL, materials, fill)
-	end
-
-	-- Chunks that have broken off below the island.
-	local random = Random.new(5)
-	for i = 1, 16 do
-		local angle = i * 2.4
-		local reach = random:NextNumber(0.35, 1.05)
-		local at = LobbyMap.ring(angle, 1) * reach
-		local deep = if reach < 0.9 then LobbyMap.depthAt(at.X, at.Z) else 0
-		local size = random:NextNumber(6, 13)
-		local centre = at - Vector3.new(0, deep + size + random:NextNumber(12, 40), 0)
-		terrain:FillBall(centre, size, if i % 3 == 0 then CLIFF else SLATE)
-		terrain:FillBall(centre - Vector3.new(size * 0.3, size, 0), size * 0.6, SLATE)
+		local color = rockAt((first - 2) / (#LEVELS - 2))
+		for _, rect in merge(grid, 8, hidden) do
+			local rock = shade(random, color)
+			block(folder, rect, CELL, capBottom(first - 1), capBottom(rect.key), rock)
+		end
 	end
 end
 
--- Rounded steel deck with plates; the foot of the ridge covers its edge.
-local function buildDeck(folder: Folder)
-	local width = LobbyMap.HALF_WIDTH
-	local north, south = LobbyMap.NORTH_RADIUS, LobbyMap.SOUTH_RADIUS
-	local function box(halfWidth: number, from: number, to: number)
-		local size = Vector3.new(halfWidth * 2, 3.7, to - from)
-		Kit.part(folder, size, CFrame.new(0, -2.15, (from + to) / 2), Kit.DARK, STEEL)
-	end
-	box(width, LobbyMap.NORTH + north, LobbyMap.SOUTH - south)
-	box(width - north, LobbyMap.NORTH, LobbyMap.NORTH + north)
-	box(width - south, LobbyMap.SOUTH - south, LobbyMap.SOUTH)
-	for _, side in { -1, 1 } do
-		local a = Vector3.new(side * (width - north), -2.17, LobbyMap.NORTH + north)
-		local b = Vector3.new(side * (width - south), -2.17, LobbyMap.SOUTH - south)
-		Kit.disc(folder, north, 3.7, a, Kit.DARK, STEEL)
-		Kit.disc(folder, south, 3.7, b, Kit.DARK, STEEL)
-	end
-	local start = CFrame.new(0, 0.03, LobbyMap.NORTH)
-	local length = LobbyMap.SOUTH - LobbyMap.NORTH
-	Paving.lay(folder, start, width * 2, length, Paving.DECK, 11, function(x, z)
-		return LobbyMap.edge(x, z + LobbyMap.NORTH) > 2
-	end)
-
-	-- Line of light along the foot of the ridge, wherever no lab stands.
-	local count = 120
-	local last = LobbyMap.ring(0, -0.03)
-	for i = 1, count do
-		local point = LobbyMap.ring(i / count * math.pi * 2, -0.03)
-		local middle = (last + point) / 2
-		if math.abs(middle.X) < 150 then
-			local up = Vector3.new(0, 0.1, 0)
-			Kit.beam(folder, last + up, point + up, 0.5, if i % 4 == 0 then VIOLET else BLUE, NEON)
+local function buildUnderside(folder: Folder)
+	local random = Random.new(17)
+	local top = FLOOR
+	for layer, depth in DEPTHS do
+		local cell = if layer <= FINE then CELL else CELL * 2
+		local grid: Grid = {}
+		for column = -REACH_X, REACH_X do
+			for row = -REACH_Z, REACH_Z do
+				local x, z = column * cell, row * cell
+				local solid = LobbyMap.levelAt(x // CELL, z // CELL) >= 0
+				if solid and (layer == 1 or LobbyMap.depthAt(x, z) >= depth) then
+					grid[at(column, row)] = 1
+				end
+			end
 		end
-		last = point
+		local color = DEEP_TOP:Lerp(DEEP_END, (layer - 1) / (#DEPTHS - 1))
+		if layer % 2 == 0 then
+			color = color:Lerp(WHITE, 0.1)
+		end
+		for index, rect in merge(grid, if layer == 1 then 100 else 12) do
+			local tint = if layer == 1 then color else shade(random, color)
+			local rock = block(folder, rect, cell, -depth, top, tint)
+			rock.CastShadow = false
+			if layer > 1 then
+				rock.CanCollide = false
+				rock.CanQuery = false
+			end
+			-- Crystals hang from some of the lowest blocks.
+			if layer > 3 and index % 4 == 0 then
+				local tall = random:NextNumber(10, 20)
+				local below = rock.Position - Vector3.new(0, rock.Size.Y / 2 + tall / 2 - 2, 0)
+				local size = Vector3.new(4, tall, 4)
+				Kit.trim(
+					folder,
+					size,
+					CFrame.new(below),
+					if index % 8 == 0 then VIOLET else ARC,
+					NEON
+				)
+			end
+		end
+		top = -depth
 	end
+end
+
+-- Chunks that have broken off, around and below the island.
+local function buildChunks(folder: Folder)
+	local random = Random.new(5)
+	for i = 1, 18 do
+		local reach = random:NextNumber(1.1, 1.3)
+		local spot = LobbyMap.ring(i / 18 * math.pi * 2, 1) * reach
+		local size = random:NextNumber(9, 20)
+		local centre = CFrame.new(spot - Vector3.new(0, random:NextNumber(8, 60), 0))
+			* CFrame.Angles(0, random:NextInteger(0, 3) * math.rad(15), 0)
+		local rock = shade(random, ROCK_LOW)
+		local function piece(width: number, height: number, y: number, color: Color3)
+			Kit.trim(
+				folder,
+				Vector3.new(width, height, width * 0.85) * size,
+				centre * CFrame.new(0, y * size, 0),
+				color
+			)
+		end
+		piece(1, 0.16, 0.38, TOPS[i % 4 + 1])
+		piece(1, 0.4, 0.1, rock)
+		piece(0.66, 0.4, -0.3, rock:Lerp(BLACK, 0.15))
+		piece(0.32, 0.4, -0.7, rock:Lerp(BLACK, 0.3))
+	end
+end
+
+-- Plates everywhere where the ground is flat; the first terraces simply lie on top of them.
+local function buildDeck(folder: Folder)
+	local width, length = LobbyMap.HALF_WIDTH * 2, LobbyMap.SOUTH + 24 - LobbyMap.NORTH
+	local start = CFrame.new(0, 0.03, LobbyMap.NORTH)
+	Paving.lay(folder, start, width, length, Paving.DECK, 11, function(x, z)
+		for _, dx in { -6, 0, 6 } do
+			for _, dz in { -6, 0, 6 } do
+				local column = math.round((x + dx) / CELL)
+				local row = math.round((z + dz + LobbyMap.NORTH) / CELL)
+				if LobbyMap.levelAt(column, row) == 0 then
+					return false
+				end
+			end
+		end
+		return true
+	end)
 end
 
 -- Invisible wall behind the peaks: nobody should fall off the island by accident.
@@ -151,8 +318,8 @@ local function buildWall(folder: Folder)
 		local middle = (last + point) / 2
 		local wall = Kit.part(
 			folder,
-			Vector3.new(1, 170, (point - last).Magnitude + 1),
-			CFrame.lookAt(middle, point) + Vector3.new(0, 75, 0),
+			Vector3.new(1, 190, (point - last).Magnitude + 1),
+			CFrame.lookAt(middle, point) + Vector3.new(0, 85, 0),
 			Kit.METAL
 		)
 		wall.Transparency = 1
@@ -162,35 +329,67 @@ local function buildWall(folder: Folder)
 	end
 end
 
-local function buildCrystals(folder: Folder)
-	local random = Random.new(23)
-	local colors = { ARC, VIOLET, Color3.fromRGB(120, 150, 255) }
-	for index = 1, 38 do
-		local spot = LobbyMap.ring(index / 38 * math.pi * 2, random:NextNumber(0.1, 0.62))
-		local free = true
-		for _, coil in LobbyMap.COILS do
-			free = free and (Vector3.new(coil.x, 0, coil.z) - spot).Magnitude > coil.radius * 2
+local function nearTower(spot: Vector3): boolean
+	for _, coil in LobbyMap.COILS do
+		if (Vector3.new(coil.x, 0, coil.z) - spot).Magnitude < coil.radius + 5 then
+			return true
 		end
-		if not free then
+	end
+	return false
+end
+
+local function buildTree(folder: Folder, foot: Vector3, size: number, color: Color3)
+	local function box(width: number, height: number, y: number, tint: Color3)
+		local middle = CFrame.new(foot + Vector3.new(0, y, 0) * size)
+		Kit.part(folder, Vector3.new(width, height, width) * size, middle, tint)
+	end
+	box(1.1, 4, 2, Color3.fromRGB(96, 66, 104))
+	box(5, 2.2, 4.6, color)
+	box(3.6, 1.8, 6.6, color:Lerp(WHITE, 0.12))
+	box(1.8, 1.4, 8.2, color:Lerp(WHITE, 0.25))
+end
+
+local function buildCrystal(folder: Folder, foot: Vector3, random: Random, color: Color3)
+	for i = 1, 4 do
+		local tall = if i == 1 then random:NextNumber(9, 14) else random:NextNumber(4, 8)
+		local lean = if i == 1 then 0.08 else random:NextNumber(0.3, 0.6)
+		local place = CFrame.new(foot)
+			* CFrame.Angles(0, i / 3 * math.pi * 2 + foot.X, 0)
+			* CFrame.Angles(lean, 0, 0)
+			* CFrame.new(0, tall * 0.42, 0)
+		local size = Vector3.new(tall * 0.24, tall, tall * 0.24)
+		local lit = i % 2 == 1
+		local tint = if lit then color else color:Lerp(WHITE, 0.45)
+		Kit.part(folder, size, place, tint, if lit then NEON else PLASTIC).CastShadow = false
+	end
+end
+
+-- Block trees on the grass, crystals on the rock above it.
+local function buildPlants(folder: Folder)
+	local random = Random.new(23)
+	local leaves = {
+		Color3.fromRGB(50, 205, 150),
+		Color3.fromRGB(236, 96, 190),
+		Color3.fromRGB(70, 190, 230),
+	}
+	local trees, crystals = 0, 0
+	for index = 1, 220 do
+		local angle = index * 2.39996
+		local raw = LobbyMap.ring(angle, random:NextNumber(-0.25, 0.75))
+		local column, row = math.round(raw.X / CELL), math.round(raw.Z / CELL)
+		local level = LobbyMap.levelAt(column, row)
+		local spot = Vector3.new(column * CELL, 0, row * CELL)
+		if level < 1 or nearTower(spot) or (spot.Z > 0 and math.abs(spot.X) < 68) then
 			continue
 		end
-		local foot = spot + Vector3.new(0, LobbyMap.heightAt(spot.X, spot.Z) - 0.8, 0)
-		for i = 1, 5 do
-			local tall = random:NextNumber(4, 11)
-			local at = CFrame.new(foot)
-				* CFrame.Angles(0, i / 5 * math.pi * 2, 0)
-				* CFrame.Angles(random:NextNumber(0.1, 0.6), 0, 0)
-				* CFrame.new(0, tall * 0.4, 0)
-			local lit = i % 2 == 0
-			local shard = Kit.part(
-				folder,
-				Vector3.new(tall * 0.2, tall, tall * 0.2),
-				at,
-				colors[index % 3 + 1],
-				if lit then NEON else Enum.Material.Glass
-			)
-			shard.Transparency = if lit then 0.1 else 0.3
-			shard.CastShadow = false
+		local foot = spot + Vector3.new(0, LEVELS[level], 0)
+		if level <= 4 and trees < 34 then
+			trees += 1
+			buildTree(folder, foot, random:NextNumber(0.9, 1.5), leaves[index % #leaves + 1])
+		elseif level >= 4 and crystals < 26 then
+			crystals += 1
+			local color = if index % 2 == 0 then ARC else VIOLET
+			buildCrystal(folder, foot - Vector3.new(0, 0.6, 0), random, color)
 		end
 	end
 end
@@ -198,15 +397,14 @@ end
 function Island.build(root: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "Island"
-	buildTerrain()
+	buildUnderside(folder)
+	buildTerraces(folder)
+	buildChunks(folder)
 	buildDeck(folder)
 	buildWall(folder)
-	buildCrystals(folder)
+	buildPlants(folder)
 	for index, coil in LobbyMap.COILS do
-		-- Sunk in a little: the surface of the terrain is not exact.
-		local foot = LobbyMap.footOf(coil) - Vector3.new(0, 0.7, 0)
-		local glow = if (index - 1) // 2 % 3 == 1 then VIOLET else ARC
-		TeslaCoil.build(folder, foot, coil.radius, coil.height, glow)
+		TeslaTower.build(folder, LobbyMap.footOf(coil), coil.radius, coil.height, index)
 	end
 	folder.Parent = root
 end

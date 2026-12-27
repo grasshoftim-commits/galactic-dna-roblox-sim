@@ -4,7 +4,7 @@
 
 local Kit = require(script.Parent.Kit)
 local Paving = require(script.Parent.Paving)
-local TeslaCoil = require(script.Parent.TeslaCoil)
+local SpeedPads = require(script.Parent.SpeedPads)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
@@ -87,8 +87,6 @@ local function buildStage(folder: Folder)
 		end
 		Kit.rail(folder, at(stairs / 2 + 1.5, 0.5), at(width / 2 - 0.5, 0.5), gold)
 		Kit.rail(folder, at(width / 2 - 0.5, 0.5), at(width / 2 - 0.5, depth), gold)
-		local coil = at(width / 2 - 4.5, depth / 2)
-		TeslaCoil.build(folder, coil, 3, 15, CYAN)
 	end
 end
 
@@ -118,12 +116,10 @@ local function buildAvenue(folder: Folder)
 	Kit.part(folder, Vector3.new(26, 0.14, length), CFrame.new(0, 0, middle), DARK, STEEL)
 	local paving = Paving.glowing(Paving.AVENUE, CYAN)
 	Paving.lay(folder, CFrame.new(0, 0.14, from), 26, length, paving, 5)
-	-- Broken light lines on both sides.
+	-- Broken light lines on both sides; the speed lanes run between them and the middle.
 	for i = 0, 8 do
 		local z = from + 9 + i * 16
 		for _, side in { -1, 1 } do
-			local color = if i % 3 == 2 then VIOLET else CYAN
-			Kit.neon(folder, Vector3.new(0.5, 0.16, 11), CFrame.new(side * 9.6, 0.1, z), color)
 			Kit.neon(folder, Vector3.new(0.35, 0.16, 15), CFrame.new(side * 20.5, 0.02, z), BLUE)
 		end
 	end
@@ -132,7 +128,7 @@ local function buildAvenue(folder: Folder)
 	Kit.beam(folder, Vector3.new(-12, 0.1, 138), Vector3.new(12, 0.1, 138), 0.5, LIME, NEON)
 	for _, z in { 118, 88, 46, 6 } do
 		for _, side in { -1, 1 } do
-			buildPlanter(folder, CFrame.new(side * 15.5, 0.1, z), if z == 46 then VIOLET else CYAN)
+			buildPlanter(folder, CFrame.new(side * 16.6, 0.1, z), if z == 46 then VIOLET else CYAN)
 		end
 	end
 end
@@ -309,6 +305,7 @@ function Hub.build(root: Folder)
 	folder.Name = "Hub"
 	folder.Parent = root
 	buildAvenue(folder)
+	SpeedPads.build(folder)
 	buildStage(folder)
 	buildTower(folder)
 	for _, side in { -1, 1 } do

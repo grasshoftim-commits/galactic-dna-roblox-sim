@@ -10,6 +10,8 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientState = require(script.Parent.Parent.ClientState)
+local Sfx = require(script.Parent.Parent.Sfx)
+local ShotSound = require(script.Parent.Parent.ShotSound)
 local Config = require(Shared.Config)
 local LaunchFx = require(script.Parent.Parent.LaunchFx)
 local Net = require(Shared.Net)
@@ -57,6 +59,7 @@ type Flight = {
 	nameDisplay: Enum.HumanoidDisplayDistanceType?,
 	sawAnchored: boolean,
 	sawFlying: boolean,
+	sounds: { AudioPlayer },
 	cameraStart: CFrame?,
 }
 
@@ -90,7 +93,7 @@ local ELECTRO_MOOD: Mood = {
 	brightness = 2.6,
 	shift = Color3.fromRGB(10, 25, 80),
 	fogColor = Color3.fromRGB(26, 32, 84),
-	fogEnd = 1000,
+	fogEnd = 2200,
 	tint = Color3.fromRGB(226, 236, 255),
 	contrast = 0.08,
 	saturation = 0.1,
@@ -102,7 +105,7 @@ local MAGMA_MOOD: Mood = {
 	brightness = 2.4,
 	shift = Color3.fromRGB(70, 25, 5),
 	fogColor = Color3.fromRGB(120, 38, 18),
-	fogEnd = 1100,
+	fogEnd = 2000,
 	tint = Color3.fromRGB(255, 232, 218),
 	contrast = 0.06,
 	saturation = 0.08,
@@ -111,6 +114,8 @@ local MAGMA_MOOD: Mood = {
 local PLANET_MOODS: { [string]: Mood } = { magma = MAGMA_MOOD, electro = ELECTRO_MOOD }
 
 local Flight = {}
+
+local FLYING = "Flying"
 
 local flights: { [number]: Flight } = {} -- by user id
 local fade = 0 -- 0 clear, 1 black
@@ -184,6 +189,10 @@ local function finish(flight: Flight)
 		return
 	end
 	flights[flight.userId] = nil
+	if flight.userId == localPlayer.UserId then
+		localPlayer:SetAttribute(FLYING, nil)
+	end
+	Sfx.stop(flight.sounds, 1.2)
 
 	for part, cframe in flight.parts do
 		part.CFrame = cframe
@@ -239,9 +248,17 @@ local function onFlight(userId: number, rocket: Model?, seconds: number, planetI
 		nameDisplay = nil,
 		sawAnchored = false,
 		sawFlying = false,
+		sounds = {},
 		cameraStart = nil,
 	}
 	flights[userId] = flight
+	if userId == localPlayer.UserId then
+		localPlayer:SetAttribute(FLYING, true) -- for the music
+		Sfx.play("launch")
+		flight.sounds = Sfx.play("flight")
+	elseif rocket then
+		ShotSound.boom(rocket:GetPivot().Position, "eruption", 0.6)
+	end
 
 	if rocket then
 		for _, descendant in rocket:GetDescendants() do

@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
 
+local BrickMesh = require(script.Parent.Parent.BrickMesh)
 local CreatureModel = require(script.Parent.Parent.CreatureModel)
 local ShotSound = require(script.Parent.Parent.ShotSound)
 local Ui = require(script.Parent.Parent.Ui)
@@ -32,7 +33,9 @@ export type Stage = {
 	root: Frame,
 	flash: Frame,
 	tone: ColorCorrectionEffect,
-	themes: { Theme },
+	themes: { Theme }, -- of both parents
+	color: Color3, -- of the rarity of the result
+	hole: boolean, -- a black hole stays behind the result
 	shards: { Shard },
 	-- The camera follows these smoothly.
 	push: number, -- studs closer
@@ -64,6 +67,7 @@ local TAU = math.pi * 2
 Kit.BASE = CFrame.new(9000, 4000, 0) -- creatures look to -Z, where the camera is
 Kit.EYE = Vector3.new(0, 2, -46)
 Kit.UPRIGHT = CFrame.Angles(math.rad(90), 0, 0) -- turns a flat ring towards the camera
+Kit.FLOOR = -16 -- height of the ground in scenes that have one
 Kit.WHITE = Color3.new(1, 1, 1)
 Kit.BLACK = Color3.new()
 Kit.SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
@@ -80,6 +84,12 @@ end
 function Kit.overshoot(share: number): number
 	local t = math.clamp(share, 0, 1) - 1
 	return 1 + 2.7 * t ^ 3 + 1.7 * t ^ 2
+end
+
+-- Some rarities are almost white; scenes borrow colour from a parent, else nothing stands out.
+function Kit.vivid(color: Color3, theme: Theme): Color3
+	local _, saturation = color:ToHSV()
+	return if saturation < 0.3 then color:Lerp(theme.glow, 0.7) else color
 end
 
 function Kit.themeOf(def: Types.CreatureDef): Theme
@@ -132,6 +142,49 @@ function Kit.attach(rig: Rig, size: Vector3, place: CFrame, color: Color3, ball:
 	return part
 end
 
+-- Like attach, but of a material that does not shine.
+function Kit.solid(
+	rig: Rig,
+	size: Vector3,
+	place: CFrame,
+	color: Color3,
+	material: Enum.Material?,
+	shape: Enum.PartType?
+): Part
+	local part = Kit.attach(rig, size, place, color)
+	part.Material = material or Enum.Material.SmoothPlastic
+	if shape then
+		part.Shape = shape
+	end
+	return part
+end
+
+-- Moves a part of a rig, seen from its hub.
+function Kit.place(part: Part, place: CFrame)
+	local weld = part:FindFirstChildOfClass("Weld")
+	if weld then
+		weld.C0 = place
+	end
+end
+
+function Kit.lamp(
+	parent: Instance,
+	at: Vector3,
+	color: Color3,
+	range: number,
+	power: number
+): PointLight
+	local lamp = Kit.part(parent, Vector3.one, BLACK)
+	lamp.Transparency = 1
+	lamp.CFrame = Kit.BASE * CFrame.new(at)
+	local light = Instance.new("PointLight")
+	light.Range = range
+	light.Brightness = power
+	light.Color = color
+	light.Parent = lamp
+	return light
+end
+
 function Kit.bar(rig: Rig, a: Vector3, b: Vector3, width: number, color: Color3): Part
 	local size = Vector3.new(width, width, (b - a).Magnitude + width * 0.4)
 	local up = if math.abs((b - a).Unit.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis
@@ -153,6 +206,26 @@ function Kit.ring(
 		local spot = place * CFrame.Angles(0, i / pieces * TAU, 0) * CFrame.new(0, 0, -radius)
 		local blend = 0.5 + 0.5 * math.cos(i / pieces * TAU)
 		Kit.attach(rig, Vector3.new(length, 0.14, width), spot, colors[1]:Lerp(colors[2], blend))
+	end
+end
+
+-- Dark floor of a lab with a glowing grid.
+function Kit.floor(stage: Stage, color: Color3)
+	local rig = Kit.rig(stage.folder)
+	local dim = color:Lerp(BLACK, 0.5)
+	Kit.solid(
+		rig,
+		Vector3.new(150, 1, 90),
+		CFrame.new(0, Kit.FLOOR - 1, 10),
+		Color3.fromRGB(16, 18, 30)
+	)
+	for i = -7, 7 do
+		local line = CFrame.new(i * 10, Kit.FLOOR - 0.45, 10)
+		Kit.attach(rig, Vector3.new(0.3, 0.1, 90), line, dim)
+	end
+	for i = -3, 5 do
+		local line = CFrame.new(0, Kit.FLOOR - 0.45, i * 10)
+		Kit.attach(rig, Vector3.new(150, 0.1, 0.3), line, dim)
 	end
 end
 
@@ -179,12 +252,43 @@ function Kit.creature(
 	def: Types.CreatureDef,
 	trait: Types.Trait?,
 	size: number
-): Model
+): (Model, { CreatureModel.Sculpt })
 	local longest = math.max(def.size.X, def.size.Y, def.size.Z)
-	local model = CreatureModel.build(def, size / longest, trait)
+	local model, _, _, sculpts = CreatureModel.build(def, size / longest, trait)
 	model:PivotTo(Kit.BASE)
 	model.Parent = parent
-	return model
+	return model, sculpts
+end
+
+-- Names of the brick pieces of a creature.
+function Kit.pieces(def: Types.CreatureDef): { string }
+	local names: { string } = {}
+	for _, entry in def.body do
+		local name = (entry[1] :: string):match("^Mesh:(.+)$")
+		if name and not table.find(names, name) and not BrickMesh.isMissing(name) then
+			table.insert(names, name)
+		end
+	end
+	return names
+end
+
+-- Turns a creature into bricks as soon as all of its pieces are ready. Only for pinned pieces.
+-- Returns whether there is nothing left to wait for.
+function Kit.brickUp(sculpts: { CreatureModel.Sculpt }): boolean
+	local ready = true
+	for _, sculpt in sculpts do
+		if not BrickMesh.get(sculpt.mesh) and not BrickMesh.isMissing(sculpt.mesh) then
+			ready = false
+		end
+	end
+	if ready then
+		for _, sculpt in sculpts do
+			if not BrickMesh.isMissing(sculpt.mesh) then
+				CreatureModel.setBricks(sculpt, true)
+			end
+		end
+	end
+	return ready
 end
 
 ---------------------------------------------------------------------------

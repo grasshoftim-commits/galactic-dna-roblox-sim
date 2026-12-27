@@ -348,6 +348,388 @@ local function quantum(b: Builder)
 	b.ball(0.2, CFrame.new(0, AXIS, b.tip), b.glow, NEON)
 end
 
+-- Pointed blade growing out of `base` along its Y axis.
+local function spike(
+	b: Builder,
+	base: CFrame,
+	thick: number,
+	length: number,
+	depth: number,
+	color: Color3,
+	material: Enum.Material?
+)
+	for half = 0, 1 do
+		local at = base
+			* CFrame.Angles(0, half * math.pi, 0)
+			* CFrame.new(0, length / 2, -depth / 4)
+		b.wedge(Vector3.new(thick, length, depth / 2), at, color, material)
+	end
+end
+
+-- Closed ring of blocks in the XY plane of `at`; `height` is its width, seen from the front.
+local function hoop(
+	b: Builder,
+	at: CFrame,
+	radius: number,
+	height: number,
+	depth: number,
+	pieces: number,
+	color: Color3,
+	material: Enum.Material?
+)
+	local side = 2 * (radius + height / 2) * math.tan(math.pi / pieces)
+	for i = 1, pieces do
+		local piece = at * CFrame.Angles(0, 0, i / pieces * math.pi * 2) * CFrame.new(0, radius, 0)
+		b.block(Vector3.new(side, height, depth), piece, color, material)
+	end
+end
+
+-- Sound breaker: a trumpet of ever wider bells, equalizer bars and a floating sound wave.
+local function sonic(b: Builder)
+	local pink = Color3.fromRGB(255, 80, 170)
+	grip(b, pink)
+	b.block(Vector3.new(0.56, 0.64, 1.5), CFrame.new(0, AXIS, -0.1), b.body)
+	b.block(Vector3.new(0.3, 0.14, 1.3), CFrame.new(0, 1.08, -0.1), DARK)
+	b.block(Vector3.new(0.36, 0.44, 0.6), CFrame.new(0, 0.62, 0.9), DARK)
+	b.tube(1.2, 1.28, 0.6, pink)
+	for _, side in { -1, 1 } do
+		for i = 0, 4 do
+			local height = 0.2 + math.abs(math.sin(i * 1.9 + 0.6)) * 0.36
+			local at = CFrame.new(side * 0.29, AXIS, 0.4 - i * 0.22)
+			b.block(Vector3.new(0.05, height, 0.13), at, b.glow, NEON)
+		end
+	end
+	b.tube(-0.8, b.tip + 0.9, 0.3, STEEL)
+	for i = 0, 5 do
+		local z = -0.95 - i * 0.4
+		local width = 0.44 + i * i * 0.032
+		b.tube(z, z - 0.26, width, b.body)
+		b.tube(z - 0.26, z - 0.32, width + 0.08, if i % 2 == 0 then b.glow else pink, NEON)
+	end
+	b.tube(-3.35, -3.5, 1.5, DARK)
+	b.tube(-3.5, -3.53, 1.3, b.glow, NEON)
+	b.ball(0.5, CFrame.new(0, AXIS, -3.5), pink, NEON)
+	hoop(b, CFrame.new(0, AXIS, b.tip + 0.2), 0.52, 0.07, 0.07, 8, b.glow, NEON)
+end
+
+-- Crystal lance: one huge crystal as the barrel, smaller ones break out around its foot.
+local function crystal(b: Builder)
+	local pale = b.glow:Lerp(WHITE, 0.45)
+	local deep = Color3.fromRGB(130, 50, 190)
+	grip(b, GOLD)
+	b.block(Vector3.new(0.5, 0.6, 1.5), CFrame.new(0, AXIS, -0.1), b.body)
+	b.block(Vector3.new(0.54, 0.1, 1.4), CFrame.new(0, AXIS, -0.1), b.glow, NEON)
+	b.tube(-0.85, -1.05, 0.95, GOLD)
+	b.tube(-1.05, -1.15, 0.8, b.glow, NEON)
+	-- The lance: two crossed blades.
+	local foot = turned(0, AXIS, -1.1, -90, 0, 0)
+	local length = -b.tip - 1.1
+	spike(b, foot, 0.2, length, 0.64, pale, GLASS)
+	spike(b, foot * CFrame.Angles(0, math.pi / 2, 0), 0.2, length, 0.64, b.glow, NEON)
+	for i = 0, 5 do
+		local shard = around(i * math.pi / 3, 0.28, -1.05) * CFrame.Angles(math.rad(-52), 0, 0)
+		local long = 1.05 + i % 2 * 0.4
+		spike(b, shard, 0.14, long, 0.3, if i % 2 == 0 then deep else pale, GLASS)
+	end
+	-- Splinters floating around the point.
+	for i = 0, 3 do
+		local shard = around(math.pi / 4 + i * math.pi / 2, 0.42, -2.5 - i * 0.22)
+			* CFrame.Angles(math.rad(-75), 0, 0)
+		spike(b, shard, 0.09, 0.55, 0.18, b.glow, NEON)
+	end
+	-- Crest on the stock.
+	for i = 0, 2 do
+		local crest = turned(0, 0.92, 0.1 + i * 0.28, 25 + i * 18, 0, 0)
+		spike(b, crest, 0.16, 0.95 - i * 0.12, 0.3, if i == 1 then pale else deep, GLASS)
+	end
+end
+
+-- Twin thunder: two coil barrels with arcs jumping between them.
+local function twin(b: Builder)
+	local blue = Color3.fromRGB(70, 170, 255)
+	grip(b, GOLD)
+	b.block(Vector3.new(1.1, 0.56, 1.3), CFrame.new(0, AXIS, -0.1), b.body)
+	b.block(Vector3.new(1.16, 0.1, 1.34), CFrame.new(0, 0.5, -0.1), GOLD)
+	b.wedge(Vector3.new(0.4, 0.4, 1.1), turned(0, 1.16, -0.2, 0, 0, 0), GOLD)
+	b.wedge(Vector3.new(0.8, 0.5, 0.9), turned(0, 0.7, 0.98, 0, 180, 0), b.body)
+	for _, side in { -1, 1 } do
+		local x = side * 0.42
+		b.tube(-0.7, b.tip + 0.2, 0.26, STEEL, METAL, x)
+		for i = 0, 3 do
+			local z = -0.95 - i * 0.62
+			b.tube(z, z - 0.34, 0.5 - i * 0.03, if i % 2 == 0 then b.body else BRASS, METAL, x)
+			b.tube(z - 0.34, z - 0.42, 0.58 - i * 0.03, b.glow, NEON, x)
+		end
+		b.tube(b.tip + 0.42, b.tip + 0.1, 0.52, GOLD, METAL, x)
+		b.ball(0.36, CFrame.new(x, AXIS, b.tip + 0.1), blue, NEON)
+		-- Capacitor on the receiver.
+		b.tube(0.4, -0.5, 0.3, blue, NEON, side * 0.38, 0.38)
+		b.tube(0.5, 0.36, 0.36, DARK, METAL, side * 0.38, 0.38)
+	end
+	for i = 0, 2 do
+		local z = -1.45 - i * 1.15
+		local kink = Vector3.new(0.05, AXIS + 0.18, z - 0.12)
+		b.bar(Vector3.new(-0.32, AXIS, z), kink, 0.06, WHITE, NEON)
+		b.bar(kink, Vector3.new(0.32, AXIS, z), 0.06, b.glow, NEON)
+	end
+end
+
+-- Phoenix wing: burning feathers on both sides, a tail and a golden beak.
+local function phoenix(b: Builder)
+	local ember = Color3.fromRGB(255, 205, 60)
+	grip(b, GOLD)
+	b.block(Vector3.new(0.46, 0.6, 1.5), CFrame.new(0, AXIS, -0.1), b.body)
+	for _, side in { -1, 1 } do
+		for i = 0, 4 do
+			local feather = CFrame.new(side * 0.2, 0.86, -0.75 + i * 0.2)
+				* CFrame.Angles(math.rad(5 + i * 17), 0, 0)
+				* CFrame.Angles(0, 0, math.rad(side * (-74 + i * 9)))
+			local color = if i % 2 == 0 then b.glow else ember
+			spike(b, feather, 0.06, 1.45 - i * 0.12, 0.52, color, NEON)
+		end
+		b.ball(0.16, CFrame.new(side * 0.22, AXIS + 0.12, b.tip + 0.95), ember, NEON)
+	end
+	for i = -1, 1 do
+		local tail = turned(i * 0.12, 0.72, 0.6, 78, 0, i * -20)
+		spike(b, tail, 0.07, 1.0, 0.24, if i == 0 then ember else b.glow, NEON)
+	end
+	-- Neck with fire inside, then the head.
+	b.tube(-0.8, b.tip + 1.1, 0.26, ember, NEON)
+	b.tube(-0.85, -1.05, 0.62, GOLD)
+	b.tube(-1.05, -2, 0.44, b.body)
+	b.block(Vector3.new(0.42, 0.44, 0.7), CFrame.new(0, AXIS + 0.04, b.tip + 1), b.body)
+	b.wedge(Vector3.new(0.34, 0.26, 0.8), CFrame.new(0, AXIS + 0.13, b.tip + 0.3), GOLD)
+	b.wedge(Vector3.new(0.3, 0.16, 0.6), turned(0, AXIS - 0.14, b.tip + 0.4, 0, 0, 180), GOLD)
+	b.ball(0.2, CFrame.new(0, AXIS - 0.02, b.tip + 0.1), b.glow, NEON)
+	spike(b, turned(0, AXIS + 0.2, b.tip + 1.1, 50, 0, 0), 0.08, 0.7, 0.24, b.glow, NEON)
+end
+
+-- Gravity thrower: the barrel floats in pieces and a ringed planet hangs in front of it.
+local function gravity(b: Builder)
+	local silver = Color3.fromRGB(205, 215, 235)
+	local sand = Color3.fromRGB(255, 190, 120)
+	grip(b, silver)
+	b.block(Vector3.new(0.6, 0.64, 1.4), CFrame.new(0, AXIS, -0.05), b.body)
+	b.block(Vector3.new(0.64, 0.08, 1.2), CFrame.new(0, 0.86, -0.05), b.glow, NEON)
+	b.wedge(Vector3.new(0.44, 0.3, 1), turned(0, 1.16, 0.05, 0, 180, 0), silver)
+	b.block(Vector3.new(0.36, 0.4, 0.6), CFrame.new(0, 0.64, 0.92), silver)
+	b.tube(-0.75, b.tip + 0.8, 0.12, b.glow, NEON)
+	for i = 0, 4 do
+		local size = 0.66 - i * 0.07
+		local cube = turned(0, AXIS, -1.02 - i * 0.42, 0, 0, 45 + i * 18)
+		b.block(Vector3.new(size, size, 0.24), cube, if i % 2 == 0 then silver else b.body)
+	end
+	-- Two arms reach around the planet.
+	local centre = b.tip + 0.45
+	for _, side in { -1, 1 } do
+		local root = Vector3.new(0, AXIS + side * 0.3, -0.7)
+		local bend = Vector3.new(0, AXIS + side * 0.72, centre + 0.9)
+		local claw = Vector3.new(0, AXIS + side * 0.6, centre - 0.15)
+		b.bar(root, bend, 0.14, b.body)
+		b.bar(bend, claw, 0.11, silver)
+		b.ball(0.2, CFrame.new(claw), b.glow, NEON)
+	end
+	local planet = CFrame.new(0, AXIS, centre)
+	b.ball(0.76, planet, sand, SMOOTH)
+	b.ball(0.86, planet, b.glow, Enum.Material.ForceField)
+	hoop(
+		b,
+		planet * CFrame.Angles(math.rad(72), math.rad(18), 0),
+		0.66,
+		0.2,
+		0.04,
+		12,
+		b.glow,
+		NEON
+	)
+	for i = 0, 2 do
+		local moon = around(i * 2.1 + 0.8, 0.62, -1.3 - i * 0.55)
+		b.ball(0.24 - i * 0.04, moon, if i == 1 then sand else silver, SMOOTH)
+	end
+end
+
+-- Dragon's maw: scaly neck, horns, teeth and fire behind the tongue.
+local function dragon(b: Builder)
+	local bone = Color3.fromRGB(240, 228, 195)
+	local belly = Color3.fromRGB(200, 165, 70)
+	local head = b.tip + 0.75
+	grip(b, belly)
+	b.block(Vector3.new(0.54, 0.62, 1.5), CFrame.new(0, AXIS, -0.1), b.body)
+	b.block(Vector3.new(0.4, 0.12, 1.4), CFrame.new(0, 0.36, -0.1), belly)
+	-- Tail as a stock.
+	local bend = Vector3.new(0, 0.45, 1.2)
+	b.bar(Vector3.new(0, 0.7, 0.6), bend, 0.32, b.body)
+	b.bar(bend, Vector3.new(0, 0.85, 1.6), 0.2, b.body)
+	-- Neck.
+	for i = 0, 4 do
+		local z = -0.85 - i * 0.42
+		b.tube(z, z - 0.38, 0.6 - i % 2 * 0.1, if i % 2 == 0 then b.body else belly)
+	end
+	for i = 0, 4 do
+		local fin = turned(0, 1.12, 0.35 - i * 0.55, 0, 180, 0)
+		b.wedge(Vector3.new(0.09, 0.42, 0.42), fin, b.glow, NEON)
+	end
+	-- Head: skull, snout and an open lower jaw.
+	b.block(Vector3.new(0.76, 0.5, 0.75), CFrame.new(0, AXIS + 0.2, head + 0.3), b.body)
+	b.wedge(Vector3.new(0.6, 0.38, 0.95), CFrame.new(0, AXIS + 0.24, head - 0.5), b.body)
+	b.block(Vector3.new(0.58, 0.1, 0.95), CFrame.new(0, AXIS + 0.05, head - 0.5), b.body)
+	b.block(Vector3.new(0.54, 0.14, 1.1), turned(0, AXIS - 0.42, head - 0.32, -18, 0, 0), belly)
+	b.ball(0.42, CFrame.new(0, AXIS - 0.14, head - 0.1), b.glow, NEON)
+	b.ball(0.24, CFrame.new(0, AXIS - 0.18, head - 0.5), WHITE, NEON)
+	for _, side in { -1, 1 } do
+		b.block(
+			Vector3.new(0.06, 0.13, 0.26),
+			turned(side * 0.38, 1.08, head + 0.12, -18, 0, 0),
+			b.glow,
+			NEON
+		)
+		for i = 0, 2 do
+			local tooth = turned(side * 0.24, AXIS - 0.08, head - 0.35 - i * 0.26, 0, 0, 180)
+			b.wedge(Vector3.new(0.08, 0.24, 0.12), tooth, bone, SMOOTH)
+		end
+		-- Horns swing back and up.
+		local knee = Vector3.new(side * 0.5, 1.35, head + 0.9)
+		b.bar(Vector3.new(side * 0.26, 1.08, head + 0.45), knee, 0.18, bone, SMOOTH)
+		b.bar(knee, Vector3.new(side * 0.52, 1.75, head + 1.25), 0.11, bone, SMOOTH)
+		-- Cheek fins.
+		b.wedge(
+			Vector3.new(0.07, 0.5, 0.6),
+			turned(side * 0.5, 0.85, head + 0.85, 0, 180, side * -35),
+			b.glow,
+			NEON
+		)
+	end
+end
+
+-- Sun forge: a small star burns in a golden cage and sends out rays.
+local function sun(b: Builder)
+	local fire = Color3.fromRGB(255, 120, 30)
+	grip(b, GOLD)
+	b.block(Vector3.new(0.54, 0.62, 1.2), CFrame.new(0, AXIS, 0.05), b.body)
+	b.wedge(Vector3.new(0.4, 0.5, 0.8), turned(0, 0.66, 1.02, 0, 180, 0), GOLD)
+	b.tube(-0.45, -0.8, 0.8, GOLD)
+	b.tube(-0.8, -1.2, 0.4, fire, NEON)
+	local star = CFrame.new(0, AXIS, -1.4)
+	b.ball(0.9, star, b.glow, NEON)
+	b.ball(1.1, star, fire, Enum.Material.ForceField)
+	hoop(b, star, 0.72, 0.13, 0.24, 10, GOLD)
+	for i = 0, 7 do
+		local ray = around(i * math.pi / 4, 0.76, -1.4)
+		local long = if i % 2 == 0 then 0.62 else 0.38
+		spike(b, ray, 0.1, long, 0.26, if i % 2 == 0 then b.glow else fire, NEON)
+	end
+	-- Three rails carry the light to the front.
+	b.tube(-1.8, b.tip + 0.05, 0.2, b.glow, NEON)
+	for i = 0, 2 do
+		local angle = i * math.pi * 2 / 3
+		local from = around(angle, 0.5, -1.7).Position
+		b.bar(from, around(angle, 0.24, b.tip + 0.3).Position, 0.13, GOLD)
+	end
+	b.tube(b.tip + 0.5, b.tip + 0.25, 0.72, GOLD)
+	b.tube(b.tip + 0.25, b.tip + 0.2, 0.6, fire, NEON)
+	b.ball(0.34, CFrame.new(0, AXIS, b.tip + 0.05), WHITE, NEON)
+end
+
+-- Black hole thrower: the hole at the muzzle bends the barrel and swallows its pieces.
+local function hole(b: Builder)
+	local hot = Color3.fromRGB(255, 170, 70)
+	local ash = Color3.fromRGB(62, 58, 78)
+	grip(b, b.glow)
+	b.block(Vector3.new(0.6, 0.7, 1.5), CFrame.new(0, AXIS, -0.05), b.body)
+	b.wedge(Vector3.new(0.5, 0.4, 1.3), turned(0, 1.24, 0, 0, 180, 0), ash)
+	b.block(Vector3.new(0.64, 0.07, 1.3), CFrame.new(0, 0.82, -0.05), b.glow, NEON)
+	b.block(Vector3.new(0.4, 0.5, 0.6), CFrame.new(0, 0.62, 0.95), ash)
+	b.tube(-0.8, -1.05, 0.86, ash)
+	b.tube(-1.05, -1.1, 0.7, hot, NEON)
+	local z = b.tip + 0.6
+	local centre = CFrame.new(0, AXIS, z)
+	b.ball(0.9, centre, BLACK, SMOOTH)
+	-- Glowing disc and the light bent over the top.
+	local disc = centre * CFrame.Angles(math.rad(78), math.rad(-16), 0)
+	hoop(b, disc, 0.66, 0.24, 0.04, 12, hot, NEON)
+	hoop(b, centre * CFrame.Angles(0, math.rad(70), 0), 0.54, 0.09, 0.09, 8, b.glow, NEON)
+	-- Three ribs instead of a barrel.
+	for i = 0, 2 do
+		local angle = math.pi / 3 + i * math.pi * 2 / 3
+		local bend = around(angle, 0.66, -2.1).Position
+		b.bar(around(angle, 0.32, -1).Position, bend, 0.2, b.body)
+		b.bar(bend, around(angle, 0.62, z + 0.5).Position, 0.13, ash)
+	end
+	b.tube(-1.1, z + 0.4, 0.1, b.glow, NEON)
+	for i = 0, 3 do
+		local at = around(i * 1.7, 0.4 - i * 0.05, -1.5 - i * 0.42)
+			* CFrame.Angles(i * 0.9, i * 1.3, 0)
+		b.block(Vector3.one * (0.24 - i * 0.035), at, if i % 2 == 0 then ash else hot)
+	end
+end
+
+-- Galaxy storm: a spiral galaxy turns around the barrel, a smaller one follows it.
+local function galaxy(b: Builder)
+	local rose = Color3.fromRGB(255, 120, 220)
+	local cyan = Color3.fromRGB(90, 225, 255)
+	grip(b, rose)
+	b.block(Vector3.new(0.52, 0.64, 1.4), CFrame.new(0, AXIS, 0.05), b.body)
+	b.wedge(Vector3.new(0.52, 0.34, 1.2), CFrame.new(0, 1.18, 0.05), b.body)
+	b.block(Vector3.new(0.56, 0.07, 1.3), CFrame.new(0, 0.94, 0.05), cyan, NEON)
+	b.wedge(Vector3.new(0.4, 0.55, 0.9), turned(0, 0.64, 1.15, 0, 180, 0), rose)
+	b.tube(-0.65, b.tip + 0.5, 0.42, b.glow, GLASS).Transparency = 0.6
+	b.tube(-0.65, b.tip + 0.3, 0.16, WHITE, NEON)
+	-- Big spiral with three arms.
+	b.ball(0.74, CFrame.new(0, AXIS, -1.3), b.glow, NEON)
+	for arm = 0, 2 do
+		for i = 0, 4 do
+			local angle = arm * math.pi * 2 / 3 + i * 0.42
+			local at = around(angle, 0.46 + i * 0.19, -1.3 + i * 0.05)
+			b.ball(0.34 - i * 0.045, at, cyan:Lerp(rose, i / 4), NEON)
+		end
+	end
+	-- Small one with two arms.
+	b.tube(-3, -3.12, 0.6, b.body)
+	for arm = 0, 1 do
+		for i = 0, 2 do
+			local at = around(arm * math.pi - i * 0.55, 0.36 + i * 0.13, -3.06 + i * 0.03)
+			b.ball(0.24 - i * 0.035, at, rose:Lerp(cyan, i / 2), NEON)
+		end
+	end
+	-- Star at the muzzle, one long point forward.
+	local star = CFrame.new(0, AXIS, b.tip + 0.5)
+	for i = 0, 3 do
+		local point = star * CFrame.Angles(0, 0, i * math.pi / 2) * CFrame.new(0, 0.33, 0)
+		b.wedge(Vector3.new(0.12, 0.66, 0.2), point, WHITE, NEON)
+	end
+	spike(b, star * CFrame.Angles(math.rad(-90), 0, 0), 0.14, 0.6, 0.24, b.glow, NEON)
+end
+
+-- Big bang: the beginning of everything in a white and golden shell, with wings and a halo.
+local function bang(b: Builder)
+	grip(b, GOLD)
+	b.block(Vector3.new(0.5, 0.66, 1.6), CFrame.new(0, AXIS, 0), b.body)
+	b.block(Vector3.new(0.54, 0.12, 1.64), CFrame.new(0, AXIS, 0), GOLD)
+	-- Six wings of light.
+	for _, side in { -1, 1 } do
+		for i = 0, 2 do
+			local wing = CFrame.new(side * 0.2, 0.8 + i * 0.08, -0.2 + i * 0.25)
+				* CFrame.Angles(math.rad(35 + i * 8), 0, 0)
+				* CFrame.Angles(0, 0, math.rad(side * (-80 + i * 26)))
+			spike(b, wing, 0.07, 1.6 - i * 0.1, 0.56, if i == 1 then GOLD else WHITE, NEON)
+		end
+	end
+	hoop(b, turned(0, 1.35, 0.75, -20, 0, 0), 0.5, 0.09, 0.09, 8, GOLD, NEON)
+	-- The explosion, held still, with all colours around it.
+	local core = CFrame.new(0, AXIS, -1.7)
+	b.ball(0.95, core, WHITE, NEON)
+	b.tube(-0.75, -1.4, 0.5, GOLD)
+	for i = 0, 5 do
+		local color = Color3.fromHSV(i / 6, 0.85, 1)
+		local at = around(i * math.pi / 3, 0.82, -1.7)
+		b.ball(0.32, at, color, NEON)
+		-- Every colour runs along the barrel into the muzzle.
+		b.bar(at.Position, around(i * math.pi / 3, 0.24, b.tip + 0.55).Position, 0.08, color, NEON)
+	end
+	b.tube(b.tip + 0.6, b.tip + 0.3, 0.8, GOLD)
+	b.ball(0.46, CFrame.new(0, AXIS, b.tip + 0.15), b.glow, NEON)
+end
+
 GunSkins.BUILD = {
 	spark = spark,
 	volt = volt,
@@ -355,6 +737,16 @@ GunSkins.BUILD = {
 	plasma = plasma,
 	photon = photon,
 	quantum = quantum,
+	sonic = sonic,
+	crystal = crystal,
+	twin = twin,
+	phoenix = phoenix,
+	gravity = gravity,
+	dragon = dragon,
+	sun = sun,
+	hole = hole,
+	galaxy = galaxy,
+	bang = bang,
 } :: { [string]: (Builder) -> () }
 
 return GunSkins

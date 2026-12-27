@@ -5,14 +5,20 @@ local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Util.Balance)
+local Config = require(Shared.Config)
 local Contract = require(Shared.Contract)
+local BrickMesh = require(script.Parent.Parent.BrickMesh)
+local ClientState = require(script.Parent.Parent.ClientState)
 local CreatureModel = require(script.Parent.Parent.CreatureModel)
 local Creatures = require(Shared.Creatures)
 local MutationLogic = require(Shared.Util.MutationLogic)
+local Planets = require(Shared.Planets)
+local Research = require(Shared.Research)
 local Types = require(Shared.Types)
 
 local FOLLOW_RATE = 14 -- higher = tighter to the hitbox, lower = smoother
@@ -29,7 +35,13 @@ local RAINBOW_INTERVAL = 0.1 -- also for flowing lava
 local LAVA_SPEED = 5
 -- The strongest creature rears up now and then and spits plasma and lava.
 local ROAR_EVERY, ROAR_SECONDS = 9, 2.4
-local WILD_LABEL_DISTANCE = 130
+local WILD_LABEL_DISTANCE = 180
+-- Small bricks are only worth it near the camera, and only for a few creatures at a time.
+local BRICK_DISTANCE, BRICK_CREATURES = 85, 14
+local BRICK_DISTANCE_TOUCH, BRICK_CREATURES_TOUCH = 50, 7
+local BRICK_INTERVAL = 0.2
+local BRICK_FAR_DISTANCE = 1500
+local TIP_APPROACH, TIP_INTERVAL = 20, 1 -- way to the creature after the shot; seconds
 local PEN_LABEL_DISTANCE = 34 -- up to twenty of them share one enclosure
 
 local ANGRY_RED = Color3.fromRGB(255, 35, 25)
@@ -54,6 +66,8 @@ type Visual = {
 	rainbow: { BasePart }, -- parts that change their colour all the time
 	lava: { Lava },
 	skins: { CreatureModel.Skin },
+	sculpts: { CreatureModel.Sculpt },
+	detail: number, -- of the bricks, see showBricks
 	roars: { ParticleEmitter },
 	roar: number, -- 0 calm, 1 in the middle of a roar
 	winged: boolean, -- wings or a ring, too wide to fall over
@@ -92,6 +106,9 @@ local function clearStateEffects(visual: Visual)
 		skin.surface.Color = skin.color
 		skin.surface.EmissiveTint = skin.tint
 	end
+	for _, sculpt in visual.sculpts do
+		CreatureModel.tintBricks(sculpt)
+	end
 	if visual.stars then
 		visual.stars:Destroy()
 		visual.stars = nil
@@ -111,6 +128,8 @@ local function clearModel(visual: Visual)
 	visual.rainbow = {}
 	visual.lava = {}
 	visual.skins = {}
+	visual.sculpts = {}
+	visual.detail = 0
 	visual.roars = {}
 	visual.label = nil
 end
@@ -154,8 +173,9 @@ local function buildModel(visual: Visual)
 	end
 
 	local trait = if visual.trait then MutationLogic.traitInfo(visual.trait) else nil
-	local scale = if trait then trait.scale else 1
-	local model, limbs, skins = CreatureModel.build(def, scale, trait)
+	local own = if visual.state == "Pen" then Creatures.penScale(def) else def.scale
+	local scale = own * (if trait then trait.scale else 1)
+	local model, limbs, skins, sculpts = CreatureModel.build(def, scale, trait)
 	local core = model.PrimaryPart :: BasePart
 	local extents = model:GetExtentsSize()
 
@@ -180,6 +200,7 @@ local function buildModel(visual: Visual)
 	visual.core = core
 	visual.limbs = limbs
 	visual.skins = skins
+	visual.sculpts = sculpts
 	for _, child in model:GetDescendants() do
 		if child:IsA("ParticleEmitter") and child.Name == CreatureModel.ROAR then
 			table.insert(visual.roars, child)
@@ -216,11 +237,14 @@ local function addAngryEffects(visual: Visual, core: BasePart)
 		skin.surface.Color = skin.color:Lerp(ANGRY_RED, 0.55)
 		skin.surface.EmissiveTint = ANGRY_RED
 	end
+	for _, sculpt in visual.sculpts do
+		CreatureModel.tintBricks(sculpt, ANGRY_RED)
+	end
 
 	local light = Instance.new("PointLight")
 	light.Color = ANGRY_RED
 	light.Brightness = 4
-	light.Range = 20
+	light.Range = math.clamp(visual.halfWidth * 5, 20, 60)
 	light.Parent = core
 
 	local steam = Instance.new("ParticleEmitter")
@@ -231,7 +255,7 @@ local function addAngryEffects(visual: Visual, core: BasePart)
 	steam.Lifetime = NumberRange.new(0.3, 0.6)
 	steam.Speed = NumberRange.new(4, 7)
 	steam.SpreadAngle = Vector2.new(25, 25)
-	steam.Size = NumberSequence.new(1.8, 0)
+	steam.Size = NumberSequence.new(math.max(1.8, visual.halfWidth * 0.5), 0)
 	steam.Transparency = NumberSequence.new(0.2, 1)
 	steam.Parent = core
 
@@ -255,7 +279,7 @@ local function createStars(radius: number): BasePart
 			* CFrame.new(0, 0, -radius)
 			* CFrame.Angles(math.rad(45), 0, math.rad(45))
 		local star = Instance.new("Part")
-		star.Size = Vector3.one * 0.55
+		star.Size = Vector3.one * (0.3 + radius * 0.17)
 		star.Color = STAR_YELLOW
 		star.Material = Enum.Material.Neon
 		star.Massless = true
@@ -274,12 +298,45 @@ local function createStars(radius: number): BasePart
 	return hub
 end
 
+-- The training value that is enough to get away from a wild creature, with the gun in the hand.
+local function speedTip(visual: Visual): string
+	local def, snapshot = visual.def, ClientState.get()
+	local planet = def and Planets.find(def.planet)
+	if not def or not snapshot or not planet then
+		return ""
+	end
+	local home = (visual.hitbox.Position - planet.origin - planet.landing) * Vector3.new(1, 0, 1)
+	local wanted = Balance.escapeSpeed(
+		math.max(home.Magnitude - Config.SECURE_RANGE, 1),
+		TIP_APPROACH,
+		Balance.stunSeconds(def.id, snapshot.gun),
+		def.chaseSpeed
+	)
+	local training = Balance.trainingFor(wanted, Research.speed(snapshot.research))
+	if not training then
+		return '\n<font color="#FF5A46">Hol dir erst ein besseres Gewehr</font>'
+	end
+	-- Two digits are enough and do not change all the time.
+	if training > 10 then
+		local unit = 10 ^ (math.floor(math.log10(training)) - 1)
+		training = math.ceil(training / unit) * unit
+	end
+	local enough = snapshot.speed >= training
+	local text = Balance.formatMoney(math.max(training, Config.SPEED_START))
+	return `\n<font color="{if enough then "#7CFF8A" else "#FF5A46"}">Tempo-Tipp: {text}{if enough
+		then " ✓"
+		else ""}</font>`
+end
+
 local function updateText(visual: Visual)
 	local label = visual.label
 	if not label then
 		return
 	end
 	local text = visual.header
+	if visual.state ~= "Pen" then
+		text ..= speedTip(visual)
+	end
 	if visual.state == "Stunned" and visual.wakeAt then
 		local left = math.max(0, visual.wakeAt - Workspace:GetServerTimeNow())
 		local seconds = string.format("%.1f", left):gsub("%.", ",")
@@ -343,7 +400,7 @@ local function refresh(visual: Visual)
 		if newState == "Chase" then
 			addAngryEffects(visual, core)
 		elseif newState == "Stunned" then
-			local stars = createStars(math.clamp(visual.halfHeight * 0.7, 1.4, 3.5))
+			local stars = createStars(math.clamp(visual.halfHeight * 0.7, 1.4, 9))
 			stars.Parent = folder
 			visual.stars = stars
 		end
@@ -549,6 +606,148 @@ local function animate(visual: Visual, frameTime: number, time: number, camera: 
 	end
 end
 
+-- detail 0: smooth, 1: large bricks, 2: many small ones
+local function showBricks(visual: Visual, detail: number)
+	visual.detail = detail
+	for _, sculpt in visual.sculpts do
+		-- A piece without bricks stays smooth.
+		local wanted = detail > 0 and not BrickMesh.isMissing(sculpt.mesh)
+		CreatureModel.setBricks(sculpt, wanted, detail == 1)
+		if wanted and visual.state == "Chase" then
+			CreatureModel.tintBricks(sculpt, ANGRY_RED)
+		end
+	end
+end
+
+local function pieceName(sculpt: CreatureModel.Sculpt, detail: number): string
+	return if detail == 1 then BrickMesh.far(sculpt.mesh) else sculpt.mesh
+end
+
+-- All creatures are built from bricks: from large ones far away, from many small ones nearby.
+local function updateBricks(camera: CFrame)
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local reach = if touch then BRICK_DISTANCE_TOUCH else BRICK_DISTANCE
+	local most = if touch then BRICK_CREATURES_TOUCH else BRICK_CREATURES
+	local all: { { visual: Visual, distance: number } } = {}
+	local later: { { visual: Visual, distance: number } } = {} -- on another planet
+	for hitbox, visual in visuals do
+		if #visual.sculpts == 0 then
+			continue
+		end
+		local distance = (hitbox.Position - camera.Position).Magnitude - visual.halfWidth * 2
+		if visual.detail == 2 then
+			distance *= 0.85 -- no flickering at the border
+		end
+		local entry = { visual = visual, distance = distance }
+		if distance < BRICK_FAR_DISTANCE then
+			table.insert(all, entry)
+		else
+			table.insert(later, entry)
+			if visual.detail > 0 then
+				showBricks(visual, 0)
+			end
+		end
+	end
+	table.sort(all, function(a, b)
+		return a.distance < b.distance
+	end)
+
+	-- Everybody gets the large bricks, the nearest ones the rest of the memory for small ones. A
+	-- second creature of the same kind costs nothing.
+	local wanted: { [string]: boolean } = {}
+	local spent = BrickMesh.pinnedTriangles()
+	local function reserve(visual: Visual, detail: number): boolean
+		local cost = 0
+		for _, sculpt in visual.sculpts do
+			local name = pieceName(sculpt, detail)
+			if not wanted[name] then
+				cost += BrickMesh.triangles(name)
+			end
+		end
+		if spent + cost > BrickMesh.limit() then
+			return false
+		end
+		spent += cost
+		for _, sculpt in visual.sculpts do
+			wanted[pieceName(sculpt, detail)] = true
+		end
+		return true
+	end
+	-- All pieces at once, so that no creature is half smooth and half brick.
+	local function isReady(visual: Visual, detail: number): boolean
+		local ready = true
+		for _, sculpt in visual.sculpts do
+			local name = pieceName(sculpt, detail)
+			if not BrickMesh.get(name) and not BrickMesh.isMissing(name) then
+				ready = false
+			end
+		end
+		return ready
+	end
+
+	local far: { [Visual]: boolean } = {}
+	for _, entry in all do
+		far[entry.visual] = reserve(entry.visual, 1)
+	end
+	local near: { [Visual]: boolean } = {}
+	local count = 0
+	for _, entry in all do
+		if entry.distance < reach and count < most and reserve(entry.visual, 2) then
+			count += 1
+			near[entry.visual] = true
+		end
+	end
+	-- What is left gets the creatures ready that the player may visit next.
+	table.sort(later, function(a, b)
+		return a.distance < b.distance
+	end)
+	local prepared: { Visual } = {}
+	for _, entry in later do
+		if reserve(entry.visual, 1) then
+			table.insert(prepared, entry.visual)
+		end
+	end
+	for _, entry in all do
+		local visual = entry.visual
+		if
+			(visual.detail == 2 and not near[visual]) or (visual.detail == 1 and not far[visual])
+		then
+			-- The memory of the small ones goes to somebody else.
+			showBricks(visual, if far[visual] and isReady(visual, 1) then 1 else 0)
+		end
+	end
+	BrickMesh.want(wanted)
+
+	local waiting = false
+	for _, entry in all do
+		local visual = entry.visual
+		if visual.detail == 0 and far[visual] then
+			if isReady(visual, 1) then
+				showBricks(visual, 1)
+			else
+				waiting = true
+			end
+		end
+	end
+	for _, entry in all do
+		-- The small ones take longer; first of all nobody should be smooth any more.
+		if near[entry.visual] and entry.visual.detail ~= 2 and not waiting then
+			if isReady(entry.visual, 2) then
+				showBricks(entry.visual, 2)
+			else
+				waiting = true
+			end
+		end
+	end
+	if not waiting then
+		for _, visual in prepared do
+			if not isReady(visual, 1) then
+				break
+			end
+		end
+	end
+end
+
 local function onAdded(instance: Instance)
 	if not instance:IsA("BasePart") or visuals[instance] then
 		return
@@ -568,6 +767,8 @@ local function onAdded(instance: Instance)
 		rainbow = {},
 		lava = {},
 		skins = {},
+		sculpts = {},
+		detail = 0,
 		roars = {},
 		roar = 0,
 		winged = false,
@@ -620,6 +821,19 @@ function CreatureVisuals.start()
 		onAdded(instance)
 	end
 
+	-- The tip depends on the place of the creature, the training and the gun.
+	task.spawn(function()
+		while true do
+			task.wait(TIP_INTERVAL)
+			for _, visual in visuals do
+				if visual.state ~= "Pen" and visual.state ~= "Stunned" then
+					updateText(visual)
+				end
+			end
+		end
+	end)
+
+	local nextBricks = 0
 	RunService.PreRender:Connect(function(dt)
 		local camera = Workspace.CurrentCamera
 		if not camera then
@@ -633,6 +847,10 @@ function CreatureVisuals.start()
 				refresh(visual)
 			end
 			animate(visual, dt, time, cameraFrame)
+		end
+		if time >= nextBricks then
+			nextBricks = time + BRICK_INTERVAL
+			updateBricks(cameraFrame)
 		end
 	end)
 end

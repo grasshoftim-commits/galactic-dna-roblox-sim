@@ -28,14 +28,17 @@ function Plots.labOf(player: Player): World.Lab?
 	return labByPlayer[player]
 end
 
-local function setOwner(lab: World.Lab, player: Player?)
-	local userId = if player then player.UserId else 0
-	lab.sign.Text = `Labor {lab.index}\n{if player then player.DisplayName else "frei"}`
-	-- A new owner starts from scratch.
+function Plots.showFirstLevels(lab: World.Lab)
 	Treadmill.showLevel(lab.treadmill, 1)
 	Lab.setLevel(lab, 1)
 	Lab.setRocketLevel(lab, 1)
 	Machine.setLevel(lab.machine, 1)
+end
+
+local function setOwner(lab: World.Lab, player: Player?)
+	local userId = if player then player.UserId else 0
+	lab.sign.Text = `Labor {lab.index}\n{if player then player.DisplayName else "frei"}`
+	Plots.showFirstLevels(lab) -- a new owner starts from scratch
 	lab.machine.core:SetAttribute("OwnerUserId", userId)
 	lab.machine.core:SetAttribute("ActiveUntil", nil)
 	for _, prompt in lab.prompts do
@@ -89,7 +92,7 @@ function Plots.refresh(player: Player)
 			existing[creature.uid] = nil
 			setArea(known, pen)
 		else
-			local size = Creatures.get(creature.creatureId).size
+			local size = Creatures.penSize(Creatures.get(creature.creatureId))
 			local hitbox = Instance.new("Part")
 			hitbox.Name = creature.uid
 			hitbox.Anchored = true

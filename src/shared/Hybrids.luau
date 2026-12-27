@@ -38,7 +38,8 @@ local SIDEWAYS = CFrame.Angles(0, math.rad(-90), 0)
 local RAISED = CFrame.Angles(math.rad(-30), 0, 0) * SIDEWAYS
 local DIAMOND = CFrame.Angles(math.rad(45), 0, math.rad(35)) -- a cube standing on its corner
 
-local ULTRA_TIER = 8
+local MAX_REGULAR_TIER = 9
+local ULTRA_TIER = 11 -- after the regular ones and the secret one
 local ORBIT_PIECES = 12
 
 -- Bits that say which parts come from the second creature.
@@ -47,6 +48,7 @@ local ALL_PARTS = HEAD + BACK + SIDES + TAIL
 
 local Hybrids = {}
 
+Hybrids.MAX_REGULAR_TIER = MAX_REGULAR_TIER
 Hybrids.ULTRA_TIER = ULTRA_TIER
 Hybrids.ALL_PARTS = ALL_PARTS
 
@@ -340,8 +342,159 @@ function Hybrids.parse(id: string): (string?, string?, number?, number?)
 	return body, other, tonumber(tier), mask
 end
 
-function Hybrids.canMix(id: string): boolean
-	return GRAFTS[id] ~= nil
+-- Halves of the names of the newer creatures.
+local HALVES: { [string]: { string } } = {
+	ash_rat = { "Asche", "ratte" },
+	cinder_bat = { "Flatter", "fledermaus" },
+	lava_toad = { "Lava", "unke" },
+	magma_crab = { "Magma", "krabbe" },
+	smoke_vulture = { "Rauch", "geier" },
+	coal_wolf = { "Kohlen", "wolf" },
+	slag_golem = { "Schlacken", "golem" },
+	obsidian_spider = { "Obsidian", "spinne" },
+	ember_cobra = { "Gift", "kobra" },
+	magma_bull = { "Horn", "stier" },
+	lava_mantis = { "Sichel", "mantis" },
+	hell_horse = { "Höllen", "ross" },
+	fire_phoenix = { "Feuer", "phönix" },
+	magma_titan = { "Titanen", "titan" },
+	lava_hydra = { "Hydra", "hydra" },
+	inferno_demon = { "Dämonen", "dämon" },
+	ember_leviathan = { "Leviathan", "leviathan" },
+	sun_devourer = { "Sonnen", "fresser" },
+	volt_beetle = { "Volt", "käfer" },
+	spark_gecko = { "Gecko", "gecko" },
+	plasma_jelly = { "Plasma", "qualle" },
+	chrome_fox = { "Chrom", "fuchs" },
+	storm_raven = { "Raben", "rabe" },
+	neon_viper = { "Neon", "viper" },
+	thunder_panther = { "Panther", "panther" },
+	tesla_spider = { "Spulen", "weberin" },
+	cyber_rhino = { "Cyber", "nashorn" },
+	robo_rex = { "Robo", "rex" },
+	storm_mammoth = { "Mammut", "mammut" },
+	volt_griffin = { "Greifen", "greif" },
+	storm_kraken = { "Sturm", "kraken" },
+	mecha_gorilla = { "Mecha", "gorilla" },
+	volt_wyvern = { "Wyvern", "wyvern" },
+	thunder_reaper = { "Schnitter", "schnitter" },
+	omega_guard = { "Omega", "wächter" },
+	galaxy_serpent = { "Galaxie", "schlange" },
+	storm_god = { "Götter", "gott" },
+}
+
+local function select(parts: { BodyPart }, test: (part: BodyPart) -> boolean): { BodyPart }
+	local found: { BodyPart } = {}
+	for _, part in parts do
+		if test(part) then
+			table.insert(found, part)
+		end
+	end
+	return found
+end
+
+-- The newer creatures consist of named pieces, so what they give away can be derived from those.
+local function derive(def: CreatureDef): Graft
+	local halves = HALVES[def.id]
+	local length = math.max(def.size.X, def.size.Y, def.size.Z)
+	local main = def.body[1] -- the trunk is always the first piece
+	local trunk, middle = main[2] :: Vector3, main[3] :: Vector3
+	local function motionIs(...: string): { BodyPart }
+		local wanted = { ... }
+		return select(def.body, function(part)
+			return table.find(wanted, part[6]) ~= nil
+		end)
+	end
+	local function centered(part: BodyPart, motion: string, turn: any?): BodyPart
+		local copy = table.clone(part)
+		local joint = (part[7] :: Vector3?) or (part[3] :: Vector3)
+		copy[3] = (part[3] :: Vector3) - joint
+		copy[5] = turn or part[5]
+		copy[6], copy[7] = motion, ORIGIN
+		return copy
+	end
+
+	local heads = motionIs("head")
+	local ownHead = main[6] == "head" -- kraken and jellyfish are nothing but a head
+	local headAt, headFrom = middle, math.max(trunk.X, trunk.Y, trunk.Z)
+	if #heads > 0 and not ownHead then
+		local biggest = heads[1]
+		headAt = biggest[3]
+		local size = biggest[2] :: Vector3
+		headFrom = math.max(size.X, size.Y, size.Z)
+	end
+
+	local crest = if def.planet == "magma" then SPIKES else BOLT
+	local bulk = length * 0.24
+	local fins = motionIs("wingL")
+	local arms = motionIs("clawL", "strideA")
+	local side: { BodyPart }
+	if #fins > 0 then
+		side = { centered(fins[1], "wingL") }
+	elseif #arms > 0 then
+		side = { centered(arms[1], arms[1][6]) }
+	else
+		side = { { crest, V(0.7, 1, 0.8) * bulk, V(-0.3, 0.2, 0) * bulk, "skin", 60 } }
+	end
+	local tails = motionIs("tail")
+	local tail = if #tails > 0
+		then { centered(tails[1], "tail") }
+		else {
+			{
+				crest,
+				V(0.7, 1.3, 0.7) * bulk,
+				V(0, 0.1, 0.5) * bulk,
+				"skin",
+				TIPPED,
+				"tail",
+				ORIGIN,
+			},
+		}
+	return {
+		first = halves[1],
+		last = halves[2],
+		isHead = function(part)
+			return part[6] == "head" and not ownHead
+		end,
+		face = if ownHead or #heads == 0
+			then { { main[1], trunk, middle, "skin", main[5], "head" } }
+			else nil,
+		neck = headAt,
+		headSize = headFrom * (if ownHead then 0.6 else 1),
+		back = CFrame.new(middle.X, middle.Y + trunk.Y * 0.36, middle.Z + trunk.Z * 0.1),
+		side = V(-trunk.X * 0.36, middle.Y + trunk.Y * 0.18, middle.Z),
+		tail = V(0, middle.Y - trunk.Y * 0.1, middle.Z + trunk.Z * 0.42),
+		scale = length / 9,
+		headAt = headAt,
+		headFrom = headFrom,
+		onBack = { { crest, V(0.8, 1, 1.2) * bulk, V(0, 0.25, 0) * bulk, "skin" } },
+		onSide = side,
+		asTail = tail,
+	}
+end
+
+-- Grafts are written for bodies about nine units long, the derived ones are measured in their own.
+local function graftOf(def: CreatureDef): Graft
+	local known = GRAFTS[def.id]
+	if known then
+		return known
+	end
+	local graft = derive(def)
+	local unit = 9 / math.max(def.size.X, def.size.Y, def.size.Z)
+	for _, list in { graft.onBack, graft.onSide, graft.asTail } do
+		for index, part in list do
+			local copy = table.clone(part)
+			copy[2] = (part[2] :: Vector3) * unit
+			copy[3] = (part[3] :: Vector3) * unit
+			list[index] = copy
+		end
+	end
+	GRAFTS[def.id] = graft
+	return graft
+end
+
+function Hybrids.canMix(def: CreatureDef): boolean
+	return GRAFTS[def.id] ~= nil or HALVES[def.id] ~= nil
 end
 
 local function rotationOf(part: BodyPart): CFrame
@@ -374,16 +527,6 @@ local function transplant(
 	end
 end
 
-local function select(parts: { BodyPart }, test: (part: BodyPart) -> boolean): { BodyPart }
-	local found: { BodyPart } = {}
-	for _, part in parts do
-		if test(part) then
-			table.insert(found, part)
-		end
-	end
-	return found
-end
-
 -- Golden crown and a ring of light around the body.
 local function addRegalia(body: { BodyPart }, graft: Graft, size: Vector3, joint: Vector3)
 	local radius = graft.headSize * 0.32
@@ -397,14 +540,14 @@ local function addRegalia(body: { BodyPart }, graft: Graft, size: Vector3, joint
 		table.insert(body, { "Block", V(0.28, 0.8, 0.2), tip, "gold", turn, "head", joint })
 	end
 
-	local orbit = math.clamp(math.max(size.X, size.Z) / 2 + 0.8, 3, 5)
+	local orbit = math.max(size.X, size.Z) / 2 + 0.8
 	local length = 2 * orbit * math.tan(math.pi / ORBIT_PIECES) * 0.7
 	local tilt = CFrame.Angles(math.rad(12), 0, 0)
 	for index = 1, ORBIT_PIECES do
 		local piece = tilt
 			* CFrame.Angles(0, index * 2 * math.pi / ORBIT_PIECES, 0)
 			* CFrame.new(0, 0, -orbit)
-		local block = V(length, 0.3, 0.3)
+		local block = V(length, orbit * 0.07, orbit * 0.07)
 		table.insert(
 			body,
 			{ "Block", block, piece.Position, "rainbow", piece.Rotation, "orbit", ORIGIN }
@@ -420,8 +563,8 @@ function Hybrids.build(
 	income: number,
 	parts: number
 ): CreatureDef
-	local graft, gift = GRAFTS[base.id], GRAFTS[other.id]
-	assert(graft and gift, `cannot mix {base.id} and {other.id}`)
+	assert(Hybrids.canMix(base) and Hybrids.canMix(other), `cannot mix {base.id} and {other.id}`)
+	local graft, gift = graftOf(base), graftOf(other)
 	local double = base.id == other.id
 	local function takes(part: number): boolean
 		return bit32.band(parts, part) ~= 0

@@ -1,5 +1,6 @@
 --!strict
--- Brings the plaza to life: the trader breathes, looks at you and waves; the guns turn.
+-- Brings the plaza to life: the trader breathes, looks at you and waves; the guns turn and the neon
+-- signs of the shop flicker on.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -7,11 +8,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Contract = require(ReplicatedStorage:WaitForChild("Shared").Contract)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Contract = require(Shared.Contract)
+local LobbyMap = require(Shared.Util.LobbyMap)
 
 local VISIBLE_DISTANCE = 300
 local WAVE_DISTANCE = 45
 local TURN_SPEED = 0.8
+local NEAR = 45 -- closer than this, spinners turn in every frame
+local FAR_FRAMES = 4 -- farther away only in one frame out of these
+local LIGHT_STEP = 1 / 15 -- seconds between two looks at the shop lights
+local SIGN_SECONDS = 9 -- one round of the neon sign
 
 -- Joints relative to the root part, which sits 3 studs above the floor.
 local JOINTS: { [string]: CFrame } = {
@@ -31,8 +38,18 @@ type Trader = {
 local PlazaFx = {}
 
 local traders: { [Instance]: Trader } = {}
-type Spinner = { rest: CFrame, range: number, speed: number }
+type Spinner = {
+	rest: CFrame,
+	range: number,
+	speed: number,
+	parts: { BasePart },
+	offsets: { CFrame }, -- of the parts, relative to `rest`
+}
 local spinners: { [Model]: Spinner } = {}
+type Light = { effect: string, index: number, on: Color3, off: Color3, lit: boolean }
+local lights: { [BasePart]: Light } = {}
+local nextLights = 0
+local frame = 0
 
 local function onTraderAdded(instance: Instance)
 	local root = instance:WaitForChild("Root", 10)
@@ -58,11 +75,69 @@ local function onSpinnerAdded(instance: Instance)
 	local gun = instance:FindFirstChildWhichIsA("Model") or instance.ChildAdded:Wait() :: Instance
 	if gun:IsA("Model") and not spinners[gun] then
 		local range, speed = instance:GetAttribute("Range"), instance:GetAttribute("Speed")
+		local rest = gun:GetPivot()
+		local parts: { BasePart }, offsets: { CFrame } = {}, {}
+		local function add(part: Instance)
+			if part:IsA("BasePart") then
+				table.insert(parts, part)
+				table.insert(offsets, rest:ToObjectSpace(part.CFrame))
+			end
+		end
+		for _, part in gun:GetDescendants() do
+			add(part)
+		end
+		gun.DescendantAdded:Connect(add)
 		spinners[gun] = {
-			rest = gun:GetPivot(),
+			parts = parts,
+			offsets = offsets,
+			rest = rest,
 			range = if typeof(range) == "number" then range else VISIBLE_DISTANCE,
 			speed = if typeof(speed) == "number" then speed else TURN_SPEED,
 		}
+	end
+end
+
+local function onLightAdded(instance: Instance)
+	local effect, index = instance:GetAttribute("Effect"), instance:GetAttribute("Index")
+	if
+		instance:IsA("BasePart")
+		and not lights[instance]
+		and typeof(effect) == "string"
+		and typeof(index) == "number"
+	then
+		lights[instance] = {
+			effect = effect,
+			index = index,
+			on = instance.Color,
+			off = instance.Color:Lerp(Color3.fromRGB(16, 18, 30), 0.82),
+			lit = true,
+		}
+	end
+end
+
+local function isLit(light: Light, time: number): boolean
+	if light.effect == "Letter" then
+		-- One letter after the other, then the whole word flashes three times.
+		local clock = time % SIGN_SECONDS
+		if clock < 3 then
+			return clock > light.index * 0.4
+		end
+		return clock < 7 or clock % 0.6 < 0.35
+	elseif light.effect == "Chase" then
+		return (light.index - math.floor(time * 7)) % 4 ~= 0
+	end
+	return (time + light.index * 0.8) % 1.6 < 0.3
+end
+
+local function animateLights(eye: Vector3, time: number)
+	for part, light in lights do
+		if (part.Position - eye).Magnitude < VISIBLE_DISTANCE then
+			local lit = isLit(light, time)
+			if lit ~= light.lit then
+				light.lit = lit
+				part.Color = if lit then light.on else light.off
+			end
+		end
 	end
 end
 
@@ -97,6 +172,19 @@ local function animateTrader(trader: Trader, dt: number, time: number)
 	end
 end
 
+-- Moving hundreds of parts costs time, so what is behind you stands still and what is far away turns
+-- in fewer steps.
+local function isDue(at: Vector3, range: number, view: CFrame, index: number): boolean
+	local offset = at - view.Position
+	local distance = offset.Magnitude
+	if distance < NEAR then
+		return true
+	end
+	return distance < range
+		and offset:Dot(view.LookVector) > 0
+		and (frame + index) % FAR_FRAMES == 0
+end
+
 local function update(dt: number)
 	local camera = Workspace.CurrentCamera
 	if not camera then
@@ -108,16 +196,27 @@ local function update(dt: number)
 			animateTrader(trader, dt, time)
 		end
 	end
-	for gun, spinner in spinners do
+	if time >= nextLights then
+		nextLights = time + LIGHT_STEP
+		animateLights(eye, time)
+	end
+	local moving: { BasePart }, places: { CFrame } = {}, {}
+	frame += 1
+	local number = 0
+	for _, spinner in spinners do
 		local rest = spinner.rest
-		if (rest.Position - eye).Magnitude < spinner.range then
-			gun:PivotTo(
-				rest
-					* CFrame.new(0, math.sin(time * 1.5 + rest.X) * 0.2, 0)
-					* CFrame.Angles(0, time * spinner.speed % (math.pi * 2), 0)
-			)
+		number += 1
+		if isDue(rest.Position, spinner.range, camera.CFrame, number) then
+			local at = rest
+				* CFrame.new(0, math.sin(time * 1.5 + rest.X) * 0.2, 0)
+				* CFrame.Angles(0, time * spinner.speed % (math.pi * 2), 0)
+			for index, part in spinner.parts do
+				table.insert(moving, part)
+				table.insert(places, at * spinner.offsets[index])
+			end
 		end
 	end
+	Workspace:BulkMoveTo(moving, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 local function observeTag(tag: string, added: (Instance) -> (), removed: (Instance) -> ())
@@ -137,6 +236,11 @@ function PlazaFx.start()
 			if gun.Parent == nil or gun:IsDescendantOf(instance) then
 				spinners[gun] = nil
 			end
+		end
+	end)
+	observeTag(LobbyMap.TAG_SHOP_LIGHT, onLightAdded, function(instance)
+		if instance:IsA("BasePart") then
+			lights[instance] = nil
 		end
 	end)
 	RunService.PreRender:Connect(update)

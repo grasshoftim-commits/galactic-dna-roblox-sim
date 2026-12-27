@@ -1,6 +1,6 @@
 --!strict
 -- The upgrade tree on the lab computer. Three branches grow out of one core in all directions;
--- every upgrade needs the one before it, costs money and lasts until the player leaves.
+-- every upgrade needs the one before it, costs money and survives every rebirth.
 
 local Shared = script.Parent
 local Config = require(Shared.Config)
@@ -58,9 +58,9 @@ local VALUES: { [Branch]: { number } } = {
 	Cargo = { 1, 1, 2, 2, 3, 3, 4 },
 }
 local COSTS: { [Branch]: { number } } = {
-	Luck = { 500, 2000, 6000, 15000, 40000, 100000, 300000 },
-	Speed = { 300, 1200, 4000, 10000, 30000, 80000, 200000 },
-	Cargo = { 400, 1500, 5000, 12000, 35000, 90000, 250000 },
+	Luck = { 1500, 8000, 40000, 200000, 1200000, 30000000, 3000000000 },
+	Speed = { 600, 4000, 20000, 100000, 600000, 15000000, 1500000000 },
+	Cargo = { 1000, 6000, 30000, 150000, 900000, 20000000, 2000000000 },
 }
 
 local nodes: { Node } = {}

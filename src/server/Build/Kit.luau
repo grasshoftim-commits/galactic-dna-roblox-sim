@@ -55,6 +55,37 @@ function Kit.neon(parent: Instance, size: Vector3, cframe: CFrame, color: Color3
 	return p
 end
 
+-- Small decoration: never in the way of players, shots or the camera, and without a shadow.
+function Kit.trim(
+	parent: Instance,
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local p = Kit.part(parent, size, cframe, color, material)
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	return p
+end
+
+-- Cylinder along the X axis of `cframe`.
+function Kit.tube(
+	parent: Instance,
+	length: number,
+	radius: number,
+	cframe: CFrame,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local size = Vector3.new(length, radius * 2, radius * 2)
+	local p = Kit.part(parent, size, cframe, color, material)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
 -- Upright cylinder; `position` is its centre.
 function Kit.disc(
 	parent: Instance,
@@ -126,6 +157,30 @@ function Kit.beam(
 		p.CastShadow = false
 	end
 	return p
+end
+
+-- Cable that hangs down by `sag` in its middle, glowing in every second piece.
+function Kit.cable(
+	parent: Instance,
+	from: Vector3,
+	to: Vector3,
+	sag: number,
+	thickness: number,
+	pieces: number,
+	glow: Color3
+)
+	local last = from
+	for i = 1, pieces do
+		local share = i / pieces
+		local point = from:Lerp(to, share) - Vector3.new(0, sag * 4 * share * (1 - share), 0)
+		local lit = i % 2 == 0
+		local color = if lit then glow else Kit.DARK
+		local material = if lit then Enum.Material.Neon else Enum.Material.Metal
+		local p = Kit.beam(parent, last, point, thickness, color, material)
+		p.CanCollide = false
+		p.CastShadow = false
+		last = point
+	end
 end
 
 -- Railing with posts and a glowing handrail; `from` and `to` lie on the floor.

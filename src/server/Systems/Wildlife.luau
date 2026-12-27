@@ -72,14 +72,22 @@ end
 
 -- Creatures live beside lava and machines; only when chasing a thief do they cross them.
 local function isClear(planet: Planet, position: Vector3, def: Types.CreatureDef): boolean
-	return not planet.isBlocked(position - planet.origin, math.max(def.size.X, def.size.Z) / 2)
+	return not planet.isBlocked(
+		position - planet.origin,
+		math.min(math.max(def.size.X, def.size.Z) * def.scale / 2, 12)
+	)
 end
 
 -- Puts a position on the ground: up hills and over bridges.
 local function onGround(planet: Planet, position: Vector3, def: Types.CreatureDef): Vector3
 	local origin = planet.origin
-	local height = origin.Y + planet.heightAt(position - origin) + def.size.Y / 2
+	local height = origin.Y + planet.heightAt(position - origin) + def.size.Y * def.scale / 2
 	return Vector3.new(position.X, height, position.Z)
+end
+
+-- How near a player must be to take the DNA: large creatures are touched from farther away.
+local function pickupRange(def: Types.CreatureDef): number
+	return Config.PICKUP_RANGE + def.size.Magnitude * def.scale * 0.4
 end
 
 local function setState(wild: Wild, state: State)
@@ -105,12 +113,13 @@ local function onGrabbed(wild: Wild, player: Player)
 		return
 	end
 	local root = rootOf(player)
-	local reach = Config.PICKUP_RANGE + 4 -- tolerance for latency
+	local reach = pickupRange(wild.def) + 4 -- tolerance for latency
 	if not root or (root.Position - wild.root.Position).Magnitude > reach then
 		return
 	end
 	if handlers.onGrab(player, wild.def.id) then
 		wild.thief = player
+		wild.root:SetAttribute(Contract.THIEF, player.UserId)
 		wild.prompt.Enabled = false
 	end
 end
@@ -175,7 +184,7 @@ local function spawnOne(planet: Planet)
 	root.CanQuery = false
 	root.CanTouch = false
 	root.Transparency = 1
-	root.Size = def.size
+	root.Size = def.size * def.scale
 	root.CFrame = CFrame.new(home) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 	root:SetAttribute("CreatureId", def.id)
 
@@ -183,7 +192,7 @@ local function spawnOne(planet: Planet)
 	prompt.ActionText = "DNA stehlen"
 	prompt.ObjectText = def.name
 	prompt.HoldDuration = 0.3
-	prompt.MaxActivationDistance = Config.PICKUP_RANGE
+	prompt.MaxActivationDistance = pickupRange(def)
 	prompt.RequiresLineOfSight = false
 	prompt.Enabled = false
 	prompt.Parent = root
@@ -248,7 +257,7 @@ local function step(wild: Wild, dt: number)
 			return
 		end
 		moveTowards(wild, target.Position, wild.def.chaseSpeed * dt)
-		local radius = math.max(wild.def.size.X, wild.def.size.Z) / 2
+		local radius = math.max(wild.root.Size.X, wild.root.Size.Z) / 2
 		local gap = flat(target.Position - wild.root.Position).Magnitude
 		if gap <= radius + Config.CATCH_RANGE and handlers then
 			remove(wild)
@@ -279,7 +288,7 @@ function Wildlife.hitTest(from: Vector3, direction: Vector3, range: number): (Wi
 		local offset = wild.root.Position - from
 		local along = offset:Dot(direction)
 		if along > 0 and along < bestAlong then
-			local radius = math.max(wild.def.size.X, wild.def.size.Y, wild.def.size.Z) / 2
+			local radius = math.max(wild.root.Size.X, wild.root.Size.Y, wild.root.Size.Z) / 2
 			local miss = (offset - direction * along).Magnitude
 			if miss <= radius + Config.GUN_AIM_ASSIST then
 				best = wild
@@ -314,10 +323,18 @@ local function visitedPlanets(): { [string]: boolean }
 	return visited
 end
 
+-- How many creatures live on a planet: larger ones have more.
+local function crowd(planet: Planet): number
+	return math.round(planet.radius * Config.WILD_CREATURES_PER_STUD)
+end
+
 function Wildlife.start()
 	for _, planet in Planets.LIST do
-		for _ = 1, Config.MAX_WILD_CREATURES do
+		for index = 1, crowd(planet) do
 			spawnOne(planet)
+			if index % 10 == 0 then
+				task.wait()
+			end
 		end
 	end
 
@@ -329,7 +346,7 @@ function Wildlife.start()
 				for _, wild in wilds do
 					count += if wild.planet == planet then 1 else 0
 				end
-				if count < Config.MAX_WILD_CREATURES then
+				if count < crowd(planet) then
 					spawnOne(planet)
 				end
 			end

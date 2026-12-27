@@ -15,6 +15,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Research = require(Shared.Research)
 local Types = require(Shared.Types)
+local Sfx = require(script.Parent.Parent.Sfx)
 local Ui = require(script.Parent.Parent.Ui)
 
 type Look = { name: string, icon: string, color: Color3, effect: string }
@@ -179,10 +180,7 @@ local function refreshDetail(snapshot: Types.Snapshot)
 	detailTitle.Text = `{look.name} {bonusText(node.branch, node.value)}`
 	detailTitle.TextColor3 = look.color
 	detailText.Text = look.effect
-	local stroke = detail:FindFirstChildOfClass("UIStroke")
-	if stroke then
-		stroke.Color = look.color
-	end
+	Ui.setAccent(detail, look.color)
 	savings.Visible = state == "Open"
 	if state == "Owned" then
 		Ui.setButton(buyButton, false, "✅ HAST DU", COLORS.green)
@@ -383,6 +381,7 @@ local function buildNode(node: Research.Node)
 		owned = false,
 	}
 	button.Activated:Connect(function()
+		Sfx.play("click")
 		choose(node.id)
 	end)
 end

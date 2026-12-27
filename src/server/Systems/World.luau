@@ -12,6 +12,7 @@ local Board = require(Build.Board)
 local Hub = require(Build.Hub)
 local Island = require(Build.Island)
 local Lab = require(Build.Lab)
+local NewsScreen = require(Build.NewsScreen)
 local Planet = require(Build.Planet)
 local ElectroPlanet = require(Build.ElectroPlanet)
 local Planets = require(ReplicatedStorage.Shared.Planets)
@@ -43,7 +44,7 @@ local World = {}
 World.LAB_DISTANCE = LAB_DISTANCE
 World.RIM = 25 -- creatures stay this far away from the edge of a planet
 World.shop = (nil :: any) :: Plaza.Shop -- set in init()
-World.board = (nil :: any) :: Board.Board -- set in init()
+World.boards = (nil :: any) :: Board.Boards -- set in init()
 World.labs = {} :: { Lab }
 World.creatureFolder = Instance.new("Folder")
 
@@ -108,7 +109,8 @@ function World.init()
 	Island.build(root)
 	Hub.build(root)
 	World.shop = Plaza.build(root, PLAZA_CENTRE)
-	World.board = Board.build(root, Hub.STAGE, Config.LEADERBOARD_SIZE)
+	World.boards = Board.buildAll(root, Hub.STAGE, Config.LEADERBOARD_SIZE)
+	NewsScreen.build(root, Hub.STAGE)
 	for index = 1, Config.LAB_COUNT do
 		table.insert(World.labs, buildLab(root, index))
 	end

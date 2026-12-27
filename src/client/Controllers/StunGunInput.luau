@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Bolt = require(script.Parent.Parent.Bolt)
 local ClientState = require(script.Parent.Parent.ClientState)
 local Contract = require(Shared.Contract)
 local Guns = require(Shared.Guns)
@@ -164,6 +165,7 @@ local function onShot(from: Vector3, to: Vector3, hit: boolean, gunId: string)
 			{ Transparency = 1, Size = Vector3.new(0.05, 0.05, length) }
 		):Play()
 		Debris:AddItem(tracer, TRACER_SECONDS + 0.1)
+		Bolt.shot(from, to, gunId, color)
 	end
 
 	local impact = effectPart("StunImpact", Vector3.one * 0.2, CFrame.new(to))

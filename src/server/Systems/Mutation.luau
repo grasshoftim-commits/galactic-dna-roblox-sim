@@ -62,7 +62,7 @@ function Mutation.giveUltra(player: Player)
 	end
 	local parents: { string } = {}
 	for _, def in Creatures.LIST do
-		if Hybrids.canMix(def.id) then
+		if Hybrids.canMix(def) then
 			table.insert(parents, def.id)
 		end
 	end
@@ -101,22 +101,29 @@ local SHOW_PARENTS: { Parents } = {
 	{ a = "spark_hedgehog", b = "volcano_turtle" },
 }
 -- Mutants never have the tier Secret, only the creatures of the secret recipes have it.
-local SECRET_TIER, SECRET_ID = 7, "ember_cerberus"
+local SECRET_TIER, SECRET_ID = 10, "ember_cerberus"
 local nextTier = 0
 function Mutation.giveTier(player: Player)
 	local profile = PlayerState.get(player)
-	if not profile or not Plots.hasRoom(profile) then
+	if not profile then
 		return
 	end
 	nextTier = nextTier % #Config.SHOW_ODDS + 1
 	local parents = SHOW_PARENTS[nextTier % #SHOW_PARENTS + 1]
-	deliver(player, profile, {
+	local result = {
 		creatureId = if nextTier == SECRET_TIER
 			then SECRET_ID
 			else Hybrids.id(parents.a, parents.b, nextTier, MutationLogic.rollParts(rng)),
 		quality = 1,
 		trait = "None",
-	}, parents)
+	}
+	if Plots.hasRoom(profile) then
+		deliver(player, profile, result, parents)
+	else
+		-- With a full enclosure there is still the show.
+		Net.event("MutationResult")
+			:FireClient(player, result.creatureId, 1, "None", parents.a, parents.b)
+	end
 end
 
 local function onMutate(player: Player, uidA: unknown, uidB: unknown)

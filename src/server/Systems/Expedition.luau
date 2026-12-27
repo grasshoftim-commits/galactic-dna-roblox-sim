@@ -266,7 +266,8 @@ local function onShoot(player: Player, target: unknown)
 	local hit = false
 	local impact = from + direction * distance
 	if
-		wild and (not wall or wall.Distance > distance - math.max(wild.def.size.X, wild.def.size.Z))
+		wild
+		and (not wall or wall.Distance > distance - math.max(wild.root.Size.X, wild.root.Size.Z))
 	then
 		local seconds = Balance.stunSeconds(wild.def.id, profile.gun)
 		hit = Wildlife.stun(wild, player, seconds)
@@ -279,7 +280,7 @@ end
 
 function Expedition.start()
 	Wildlife.setHandlers({ onGrab = onGrab, onCaught = onCaught })
-	Net.handle("Shoot", 2, 3, onShoot)
+	Net.handle("Shoot", 4, 5, onShoot)
 	Net.handle("Launch", 2, 3, function(player, planetId)
 		local planet = if typeof(planetId) == "string" then Planets.find(planetId) else nil
 		if planet then

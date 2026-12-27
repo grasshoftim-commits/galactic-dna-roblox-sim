@@ -4,6 +4,7 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -13,6 +14,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 export type Profile = {
 	money: number,
 	speed: number,
+	rebirths: number,
 	treadmillLevel: number,
 	labLevel: number,
 	rocketLevel: number,
@@ -37,6 +39,7 @@ local profiles: { [Player]: Profile } = {}
 function PlayerState.create(player: Player): Profile
 	local profile: Profile = {
 		money = 0,
+		rebirths = 0,
 		speed = Config.SPEED_START,
 		treadmillLevel = 1,
 		labLevel = 1,
@@ -52,6 +55,21 @@ function PlayerState.create(player: Player): Profile
 	}
 	profiles[player] = profile
 	return profile
+end
+
+-- Everything back to the start, except for the upgrade tree.
+function PlayerState.rebirth(profile: Profile)
+	profile.rebirths += 1
+	profile.money = 0
+	profile.speed = Config.SPEED_START
+	profile.treadmillLevel = 1
+	profile.labLevel = 1
+	profile.rocketLevel = 1
+	profile.fusionLevel = 1
+	profile.gun = Guns.STARTER
+	profile.guns = { Guns.STARTER }
+	profile.dna = {}
+	profile.creatures = {}
 end
 
 function PlayerState.remove(player: Player)
@@ -70,13 +88,12 @@ function PlayerState.newUid(): string
 	return HttpService:GenerateGUID(false)
 end
 
--- Rebirth, aura and skin multipliers will hook in here later.
 function PlayerState.incomeOf(profile: Profile): number
 	local total = 0
 	for _, creature in profile.creatures do
 		total += creature.income
 	end
-	return total
+	return total * Balance.rebirthMultiplier(profile.rebirths)
 end
 
 function PlayerState.push(player: Player)
@@ -88,6 +105,7 @@ function PlayerState.push(player: Player)
 		money = profile.money,
 		income = PlayerState.incomeOf(profile),
 		speed = profile.speed,
+		rebirths = profile.rebirths,
 		treadmillLevel = profile.treadmillLevel,
 		labLevel = profile.labLevel,
 		rocketLevel = profile.rocketLevel,

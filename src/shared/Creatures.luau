@@ -1,318 +1,692 @@
 --!strict
--- Every creature in the game: gameplay values plus colours; the shapes are in LavaBodies and ElectroBodies.
--- Tiers: 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary, 6 Mythical, 7 Secret, 8 Ultra.
+-- Every creature in the game. The rarity decides how big, fast, valuable and far away it is; the
+-- shapes are in LavaBodies, ElectroBodies and WildBodies, their bricks in Bricks.
+-- Several creatures share a rarity: the later one in the list is the better one.
 
 local Config = require(script.Parent.Config)
 local ElectroBodies = require(script.Parent.ElectroBodies)
 local Hybrids = require(script.Parent.Hybrids)
 local LavaBodies = require(script.Parent.LavaBodies)
+local Planets = require(script.Parent.Planets)
 local Types = require(script.Parent.Types)
+local WildBodies = require(script.Parent.WildBodies)
 
 type CreatureDef = Types.CreatureDef
 
+type Rarity = {
+	name: string,
+	color: Color3,
+	income: number, -- per second, of an average creature
+	weight: number, -- share of all wild creatures
+	length: number, -- longest side in studs
+	stunSeconds: number,
+	chaseSpeed: number,
+	near: number, -- where they live: shares of the way from the rockets to the far end
+	far: number,
+}
+
+type Species = {
+	id: string,
+	name: string,
+	tier: number,
+	motion: string,
+	main: Color3,
+	accent: Color3,
+	aura: Types.Aura?, -- special one, otherwise it comes from the rarity
+	secret: boolean?,
+}
+
 local Creatures = {}
 
-Creatures.RARITY_NAMES = table.freeze({
-	"Common",
-	"Uncommon",
-	"Rare",
-	"Epic",
-	"Legendary",
-	"Mythical",
-	"Secret",
-	"Ultra",
-})
-
-Creatures.RARITY_COLORS = table.freeze({
-	Color3.fromRGB(200, 205, 215),
-	Color3.fromRGB(95, 220, 110),
-	Color3.fromRGB(70, 150, 255),
-	Color3.fromRGB(185, 90, 255),
-	Color3.fromRGB(255, 185, 45),
-	Color3.fromRGB(255, 70, 90),
-	Color3.fromRGB(120, 255, 240),
-	Color3.fromRGB(255, 75, 225),
-})
-
-local Material = Enum.Material
-
--- Auras are only for the looks.
-local LIST: { CreatureDef } = {
+local RARITIES: { Rarity } = {
 	{
-		id = "spark_hedgehog",
-		name = "Funkenigel",
-		planet = "magma",
-		tier = 1,
-		spawnWeight = 50,
+		name = "Common",
+		color = Color3.fromRGB(200, 205, 215),
 		income = 2,
+		weight = 24,
+		length = 6,
 		stunSeconds = 8,
 		chaseSpeed = 20,
-		minDistance = 55,
-		maxDistance = 200,
-		size = Vector3.new(4.5, 4, 5),
-		motion = "Walk",
-		main = Color3.fromRGB(112, 66, 44),
-		accent = Color3.fromRGB(255, 90, 30),
-		material = Material.SmoothPlastic,
-		body = LavaBodies.spark_hedgehog,
-		aura = { light = 0, embers = 2, flames = 0 },
+		near = 0.12,
+		far = 0.55,
 	},
 	{
-		id = "volcano_turtle",
-		name = "Vulkanschildkröte",
-		planet = "magma",
-		tier = 2,
-		spawnWeight = 27,
+		name = "Uncommon",
+		color = Color3.fromRGB(95, 220, 110),
 		income = 6,
+		weight = 21,
+		length = 8,
+		stunSeconds = 6.5,
+		chaseSpeed = 25,
+		near = 0.2,
+		far = 0.66,
+	},
+	{
+		name = "Rare",
+		color = Color3.fromRGB(70, 150, 255),
+		income = 15,
+		weight = 18,
+		length = 10.5,
 		stunSeconds = 6,
-		chaseSpeed = 24,
-		minDistance = 100,
-		maxDistance = 260,
-		size = Vector3.new(7, 6, 8),
-		motion = "Stomp",
-		main = Color3.fromRGB(70, 190, 50),
-		accent = Color3.fromRGB(255, 130, 30),
-		material = Material.SmoothPlastic,
-		body = LavaBodies.volcano_turtle,
-		aura = { light = 0, embers = 4, flames = 0, smoke = { Vector3.new(0, 4.2, 1.1) } },
-	},
-	{
-		id = "ember_scorpion",
-		name = "Glutskorpion",
-		planet = "magma",
-		tier = 3,
-		spawnWeight = 14,
-		income = 20,
-		stunSeconds = 5.5,
-		chaseSpeed = 28,
-		minDistance = 165,
-		maxDistance = 320,
-		size = Vector3.new(7, 4, 8),
-		motion = "Walk",
-		main = Color3.fromRGB(190, 32, 36),
-		accent = Color3.fromRGB(255, 115, 30),
-		material = Material.SmoothPlastic,
-		gloss = 0.05,
-		body = LavaBodies.ember_scorpion,
-		aura = {
-			light = 12,
-			embers = 8,
-			flames = 0,
-			drips = {
-				Vector3.new(0, 2.6, -1),
-				Vector3.new(-2.6, -1, -3.8),
-				Vector3.new(2.6, -1, -3.8),
-			},
-		},
-	},
-	{
-		id = "inferno_shark",
-		name = "Infernohai",
-		planet = "magma",
-		tier = 4,
-		spawnWeight = 7,
-		income = 75,
-		stunSeconds = 4.5,
-		chaseSpeed = 27,
-		minDistance = 230,
-		maxDistance = 335,
-		size = Vector3.new(6, 6, 11),
-		motion = "Float",
-		main = Color3.fromRGB(42, 50, 92),
-		accent = Color3.fromRGB(255, 140, 40),
-		material = Material.SmoothPlastic,
-		body = LavaBodies.inferno_shark,
-		aura = {
-			light = 16,
-			embers = 12,
-			flames = 8,
-			drips = {
-				Vector3.new(-4.4, -1.4, -1.6),
-				Vector3.new(4.4, -1.4, -1.6),
-				Vector3.new(0, 4.6, 0.8),
-			},
-		},
-	},
-	{
-		id = "comet_lion",
-		name = "Kometenlöwe",
-		planet = "magma",
-		tier = 5,
-		spawnWeight = 2,
-		income = 300,
-		stunSeconds = 4.2,
-		chaseSpeed = 30,
-		minDistance = 275,
-		maxDistance = 345,
-		size = Vector3.new(7, 8, 9),
-		motion = "Walk",
-		main = Color3.fromRGB(255, 175, 40),
-		accent = Color3.fromRGB(255, 60, 35),
-		material = Material.SmoothPlastic,
-		body = LavaBodies.comet_lion,
-		aura = { light = 20, embers = 22, flames = 14 },
-	},
-	{
-		id = "volcano_dragon",
-		name = "Vulkandrache",
-		planet = "magma",
-		tier = 6,
-		spawnWeight = 0.7,
-		income = 1000,
-		stunSeconds = 4,
-		chaseSpeed = 31,
-		minDistance = 300,
-		maxDistance = 352,
-		size = Vector3.new(9, 9, 12),
-		motion = "Stomp",
-		main = Color3.fromRGB(48, 46, 56),
-		accent = Color3.fromRGB(255, 130, 30),
-		material = Material.SmoothPlastic,
-		body = LavaBodies.volcano_dragon,
-		aura = {
-			light = 26,
-			embers = 34,
-			flames = 22,
-			smoke = { Vector3.new(0, 2.6, 1) },
-			drips = {
-				Vector3.new(-7, 4, 0.5),
-				Vector3.new(7, 4, 0.5),
-				Vector3.new(0, 0, -4.6),
-			},
-			breath = Vector3.new(0, 2, -7.6),
-			roars = true,
-		},
-	},
-	{
-		-- Only obtainable through a secret recipe; never spawns, never listed in the index.
-		id = "ember_cerberus",
-		name = "Glutzerberus",
-		planet = "magma",
-		tier = 7,
-		spawnWeight = 0,
-		income = 500,
-		stunSeconds = 2,
 		chaseSpeed = 32,
-		minDistance = 290,
-		maxDistance = 350,
-		size = Vector3.new(8, 7, 9),
-		motion = "Stomp",
-		main = Color3.fromRGB(40, 42, 50),
-		accent = Color3.fromRGB(60, 225, 240),
-		material = Material.SmoothPlastic,
-		body = LavaBodies.ember_cerberus,
-		aura = { light = 18, embers = 14, flames = 8 },
-	},
-	-- The electric planet costs a better rocket, so rare creatures are more common there.
-	{
-		id = "spark_mouse",
-		name = "Funkenmaus",
-		planet = "electro",
-		tier = 1,
-		spawnWeight = 30,
-		income = 2,
-		stunSeconds = 8,
-		chaseSpeed = 21,
-		minDistance = 55,
-		maxDistance = 200,
-		size = Vector3.new(4, 3.2, 6),
-		motion = "Walk",
-		main = Color3.fromRGB(35, 165, 215),
-		accent = Color3.fromRGB(255, 140, 40),
-		material = Material.SmoothPlastic,
-		body = ElectroBodies.spark_mouse,
-		aura = { light = 0, embers = 2, flames = 0 },
+		near = 0.3,
+		far = 0.78,
 	},
 	{
-		id = "shock_eel",
-		name = "Zitteraal",
-		planet = "electro",
-		tier = 2,
-		spawnWeight = 28,
-		income = 6,
-		stunSeconds = 6,
-		chaseSpeed = 24,
-		minDistance = 100,
-		maxDistance = 260,
-		size = Vector3.new(4, 3.5, 9),
-		motion = "Float",
-		main = Color3.fromRGB(132, 62, 222),
-		accent = Color3.fromRGB(70, 230, 240),
-		material = Material.SmoothPlastic,
-		gloss = 0.15,
-		body = ElectroBodies.shock_eel,
-		aura = { light = 8, embers = 4, flames = 0 },
-	},
-	{
-		id = "thunder_ram",
-		name = "Donnerwidder",
-		planet = "electro",
-		tier = 3,
-		spawnWeight = 24,
-		income = 20,
+		name = "Epic",
+		color = Color3.fromRGB(185, 90, 255),
+		income = 40,
+		weight = 15,
+		length = 14,
 		stunSeconds = 5.5,
-		chaseSpeed = 28,
-		minDistance = 165,
-		maxDistance = 320,
-		size = Vector3.new(5, 5.5, 8),
-		motion = "Walk",
-		main = Color3.fromRGB(40, 62, 130),
-		accent = Color3.fromRGB(255, 216, 45),
-		material = Material.SmoothPlastic,
-		body = ElectroBodies.thunder_ram,
-		aura = { light = 12, embers = 8, flames = 0 },
+		chaseSpeed = 40,
+		near = 0.42,
+		far = 0.88,
 	},
 	{
-		id = "tesla_colossus",
-		name = "Teslakoloss",
-		planet = "electro",
-		tier = 4,
-		spawnWeight = 13,
-		income = 75,
-		stunSeconds = 4.5,
-		chaseSpeed = 27,
-		minDistance = 230,
-		maxDistance = 340,
-		size = Vector3.new(8, 10, 6),
-		motion = "Stomp",
-		main = Color3.fromRGB(255, 132, 36),
-		accent = Color3.fromRGB(70, 195, 255),
-		material = Material.SmoothPlastic,
-		gloss = 0.1,
-		body = ElectroBodies.tesla_colossus,
-		aura = { light = 16, embers = 12, flames = 0 },
+		name = "Legendary",
+		color = Color3.fromRGB(255, 200, 45),
+		income = 100,
+		weight = 11,
+		length = 19,
+		stunSeconds = 5,
+		chaseSpeed = 49,
+		near = 0.53,
+		far = 0.93,
 	},
 	{
-		id = "storm_dragon",
-		name = "Gewitterdrache",
-		planet = "electro",
-		tier = 5,
-		spawnWeight = 5,
-		income = 300,
-		stunSeconds = 4.2,
-		chaseSpeed = 30,
-		minDistance = 290,
-		maxDistance = 350,
-		size = Vector3.new(10, 6, 10),
-		motion = "Float",
-		main = Color3.fromRGB(90, 45, 200),
-		accent = Color3.fromRGB(100, 225, 255),
-		material = Material.SmoothPlastic,
-		gloss = 0.1,
-		body = ElectroBodies.storm_dragon,
-		aura = { light = 20, embers = 22, flames = 0 },
+		name = "Mythical",
+		color = Color3.fromRGB(255, 60, 80),
+		income = 260,
+		weight = 6,
+		length = 26,
+		stunSeconds = 4.6,
+		chaseSpeed = 58,
+		near = 0.62,
+		far = 0.95,
+	},
+	{
+		name = "Divine",
+		color = Color3.fromRGB(120, 235, 255),
+		income = 700,
+		weight = 2.6,
+		length = 36,
+		stunSeconds = 4.3,
+		chaseSpeed = 68,
+		near = 0.7,
+		far = 0.96,
+	},
+	{
+		name = "Cosmic",
+		color = Color3.fromRGB(150, 85, 255),
+		income = 1900,
+		weight = 1,
+		length = 52,
+		stunSeconds = 4,
+		chaseSpeed = 78,
+		near = 0.76,
+		far = 0.97,
+	},
+	{
+		name = "Eternal",
+		color = Color3.fromRGB(255, 255, 235),
+		income = 5000,
+		weight = 0.3,
+		length = 70,
+		stunSeconds = 3.8,
+		chaseSpeed = 88,
+		near = 0.8,
+		far = 0.98,
+	},
+	{
+		-- Only from secret recipes; never spawns.
+		name = "Secret",
+		color = Color3.fromRGB(90, 255, 190),
+		income = 900,
+		weight = 0,
+		length = 18,
+		stunSeconds = 4,
+		chaseSpeed = 60,
+		near = 0.7,
+		far = 0.9,
+	},
+	{
+		-- Only mutants; the income depends on the better parent, see ULTRA_FACTOR.
+		name = "Ultra",
+		color = Color3.fromRGB(255, 75, 225),
+		income = 0,
+		weight = 0,
+		length = 22,
+		stunSeconds = 4,
+		chaseSpeed = 60,
+		near = 0.7,
+		far = 0.9,
 	},
 }
 
-Creatures.LIST = LIST -- without the mixed ones
+local ULTRA_FACTOR, ULTRA_LEAST = 12, 300 -- times the income of the better parent
+local GRADE_STEP = 0.18 -- between two creatures of the same rarity
+-- Every farther planet is another league: its plainest creature earns more than the best one of the
+-- planet before. They are faster, too.
+local PLANET_SPEED: { [string]: { base: number, factor: number } } = {
+	magma = { base = 0, factor = 1.1 },
+	electro = { base = 29, factor = 0.8 },
+}
+local PLANET_INCOME: { [string]: number } = { magma = 1, electro = 4500 }
+-- Every farther planet has a larger share of the rare ones: factor for every tier.
+local PLANET_RARE: { [string]: number } = { magma = 1, electro = 1.22 }
+-- In the enclosure there is less room.
+local PEN_LENGTH, PEN_LENGTH_STEP = 5.6, 0.7
 
-local byId: { [string]: CreatureDef } = {}
-for _, def in LIST do
-	byId[def.id] = def
+local rgb = Color3.fromRGB
+local V = Vector3.new
+
+local SPECIES: { [string]: { Species } } = {
+	magma = {
+		{
+			id = "spark_hedgehog",
+			name = "Funkenigel",
+			tier = 1,
+			motion = "Walk",
+			main = rgb(112, 66, 44),
+			accent = rgb(255, 90, 30),
+		},
+		{
+			id = "ash_rat",
+			name = "Ascheratte",
+			tier = 1,
+			motion = "Walk",
+			main = rgb(95, 85, 80),
+			accent = rgb(255, 90, 50),
+		},
+		{
+			id = "cinder_bat",
+			name = "Glutfledermaus",
+			tier = 1,
+			motion = "Float",
+			main = rgb(120, 30, 25),
+			accent = rgb(255, 130, 40),
+		},
+		{
+			id = "lava_toad",
+			name = "Lavakröte",
+			tier = 2,
+			motion = "Hop",
+			main = rgb(90, 60, 45),
+			accent = rgb(255, 130, 30),
+		},
+		{
+			id = "volcano_turtle",
+			name = "Vulkanschildkröte",
+			tier = 2,
+			motion = "Stomp",
+			main = rgb(70, 190, 50),
+			accent = rgb(255, 130, 30),
+			aura = { light = 0, embers = 6, flames = 0, smoke = { V(0, 4.2, 1.1) } },
+		},
+		{
+			id = "magma_crab",
+			name = "Magmakrabbe",
+			tier = 2,
+			motion = "Walk",
+			main = rgb(150, 35, 30),
+			accent = rgb(255, 120, 30),
+		},
+		{
+			id = "smoke_vulture",
+			name = "Rauchgeier",
+			tier = 3,
+			motion = "Float",
+			main = rgb(80, 78, 84),
+			accent = rgb(255, 110, 40),
+		},
+		{
+			id = "ember_scorpion",
+			name = "Glutskorpion",
+			tier = 3,
+			motion = "Walk",
+			main = rgb(190, 32, 36),
+			accent = rgb(255, 115, 30),
+		},
+		{
+			id = "coal_wolf",
+			name = "Kohlenwolf",
+			tier = 3,
+			motion = "Walk",
+			main = rgb(45, 44, 50),
+			accent = rgb(255, 85, 30),
+		},
+		{
+			id = "slag_golem",
+			name = "Schlackengolem",
+			tier = 4,
+			motion = "Stomp",
+			main = rgb(70, 66, 70),
+			accent = rgb(255, 130, 40),
+		},
+		{
+			id = "obsidian_spider",
+			name = "Obsidianspinne",
+			tier = 4,
+			motion = "Walk",
+			main = rgb(35, 30, 45),
+			accent = rgb(255, 80, 40),
+		},
+		{
+			id = "ember_cobra",
+			name = "Glutkobra",
+			tier = 4,
+			motion = "Walk",
+			main = rgb(130, 25, 25),
+			accent = rgb(255, 150, 40),
+		},
+		{
+			id = "inferno_shark",
+			name = "Infernohai",
+			tier = 4,
+			motion = "Float",
+			main = rgb(42, 50, 92),
+			accent = rgb(255, 140, 40),
+		},
+		{
+			id = "magma_bull",
+			name = "Magmastier",
+			tier = 4,
+			motion = "Walk",
+			main = rgb(50, 42, 44),
+			accent = rgb(255, 90, 25),
+		},
+		{
+			id = "comet_lion",
+			name = "Kometenlöwe",
+			tier = 5,
+			motion = "Walk",
+			main = rgb(255, 175, 40),
+			accent = rgb(255, 60, 35),
+		},
+		{
+			id = "lava_mantis",
+			name = "Lavamantis",
+			tier = 5,
+			motion = "Walk",
+			main = rgb(60, 20, 26),
+			accent = rgb(255, 110, 30),
+		},
+		{
+			id = "hell_horse",
+			name = "Höllenross",
+			tier = 5,
+			motion = "Walk",
+			main = rgb(34, 32, 40),
+			accent = rgb(255, 140, 30),
+		},
+		{
+			id = "fire_phoenix",
+			name = "Feuerphönix",
+			tier = 5,
+			motion = "Float",
+			main = rgb(225, 60, 25),
+			accent = rgb(255, 200, 50),
+		},
+		{
+			id = "volcano_dragon",
+			name = "Vulkandrache",
+			tier = 6,
+			motion = "Stomp",
+			main = rgb(48, 46, 56),
+			accent = rgb(255, 130, 30),
+			aura = {
+				light = 26,
+				embers = 34,
+				flames = 22,
+				smoke = { V(0, 2.6, 1) },
+				drips = { V(-7, 4, 0.5), V(7, 4, 0.5), V(0, 0, -4.6) },
+				breath = V(0, 2, -7.6),
+				roars = true,
+			},
+		},
+		{
+			id = "magma_titan",
+			name = "Magmatitan",
+			tier = 6,
+			motion = "Stomp",
+			main = rgb(45, 40, 48),
+			accent = rgb(255, 120, 30),
+		},
+		{
+			id = "lava_hydra",
+			name = "Lavahydra",
+			tier = 6,
+			motion = "Stomp",
+			main = rgb(150, 30, 22),
+			accent = rgb(255, 180, 50),
+		},
+		{
+			id = "inferno_demon",
+			name = "Infernodämon",
+			tier = 7,
+			motion = "Stomp",
+			main = rgb(40, 34, 38),
+			accent = rgb(255, 80, 45),
+		},
+		{
+			id = "ember_leviathan",
+			name = "Glutleviathan",
+			tier = 7,
+			motion = "Float",
+			main = rgb(130, 28, 24),
+			accent = rgb(255, 140, 40),
+		},
+		{
+			id = "sun_devourer",
+			name = "Sonnenfresser",
+			tier = 8,
+			motion = "Stomp",
+			main = rgb(225, 160, 50),
+			accent = rgb(255, 235, 140),
+		},
+		{
+			id = "ember_cerberus",
+			name = "Glutzerberus",
+			tier = 10,
+			motion = "Stomp",
+			main = rgb(40, 42, 50),
+			accent = rgb(60, 225, 240),
+			secret = true,
+		},
+	},
+	electro = {
+		{
+			id = "spark_mouse",
+			name = "Funkenmaus",
+			tier = 1,
+			motion = "Walk",
+			main = rgb(35, 165, 215),
+			accent = rgb(255, 140, 40),
+		},
+		{
+			id = "volt_beetle",
+			name = "Voltkäfer",
+			tier = 1,
+			motion = "Walk",
+			main = rgb(30, 50, 120),
+			accent = rgb(255, 220, 60),
+		},
+		{
+			id = "shock_eel",
+			name = "Zitteraal",
+			tier = 2,
+			motion = "Float",
+			main = rgb(132, 62, 222),
+			accent = rgb(70, 230, 240),
+		},
+		{
+			id = "spark_gecko",
+			name = "Funkengecko",
+			tier = 2,
+			motion = "Walk",
+			main = rgb(30, 150, 145),
+			accent = rgb(255, 225, 60),
+		},
+		{
+			id = "plasma_jelly",
+			name = "Plasmaqualle",
+			tier = 2,
+			motion = "Float",
+			main = rgb(140, 70, 220),
+			accent = rgb(90, 235, 255),
+		},
+		{
+			id = "chrome_fox",
+			name = "Chromfuchs",
+			tier = 3,
+			motion = "Walk",
+			main = rgb(170, 178, 190),
+			accent = rgb(255, 140, 40),
+		},
+		{
+			id = "storm_raven",
+			name = "Sturmrabe",
+			tier = 3,
+			motion = "Float",
+			main = rgb(32, 38, 70),
+			accent = rgb(90, 220, 255),
+		},
+		{
+			id = "thunder_ram",
+			name = "Donnerwidder",
+			tier = 3,
+			motion = "Walk",
+			main = rgb(40, 62, 130),
+			accent = rgb(255, 216, 45),
+		},
+		{
+			id = "neon_viper",
+			name = "Neonviper",
+			tier = 4,
+			motion = "Walk",
+			main = rgb(25, 85, 55),
+			accent = rgb(90, 255, 110),
+		},
+		{
+			id = "thunder_panther",
+			name = "Donnerpanther",
+			tier = 4,
+			motion = "Walk",
+			main = rgb(30, 26, 46),
+			accent = rgb(165, 110, 255),
+		},
+		{
+			id = "tesla_spider",
+			name = "Teslaspinne",
+			tier = 4,
+			motion = "Walk",
+			main = rgb(60, 66, 82),
+			accent = rgb(80, 200, 255),
+		},
+		{
+			id = "cyber_rhino",
+			name = "Cyber-Nashorn",
+			tier = 4,
+			motion = "Stomp",
+			main = rgb(110, 118, 130),
+			accent = rgb(255, 220, 60),
+		},
+		{
+			id = "tesla_colossus",
+			name = "Teslakoloss",
+			tier = 4,
+			motion = "Stomp",
+			main = rgb(255, 132, 36),
+			accent = rgb(70, 195, 255),
+		},
+		{
+			id = "robo_rex",
+			name = "Robo-Rex",
+			tier = 5,
+			motion = "Stomp",
+			main = rgb(40, 85, 200),
+			accent = rgb(255, 215, 60),
+		},
+		{
+			id = "storm_mammoth",
+			name = "Blitzmammut",
+			tier = 5,
+			motion = "Stomp",
+			main = rgb(45, 60, 110),
+			accent = rgb(110, 235, 255),
+		},
+		{
+			id = "volt_griffin",
+			name = "Voltgreif",
+			tier = 5,
+			motion = "Float",
+			main = rgb(225, 175, 70),
+			accent = rgb(90, 220, 255),
+		},
+		{
+			id = "storm_dragon",
+			name = "Gewitterdrache",
+			tier = 5,
+			motion = "Float",
+			main = rgb(90, 45, 200),
+			accent = rgb(100, 225, 255),
+		},
+		{
+			id = "storm_kraken",
+			name = "Sturmkraken",
+			tier = 6,
+			motion = "Float",
+			main = rgb(80, 50, 170),
+			accent = rgb(100, 220, 255),
+		},
+		{
+			id = "mecha_gorilla",
+			name = "Mecha-Gorilla",
+			tier = 6,
+			motion = "Stomp",
+			main = rgb(40, 44, 50),
+			accent = rgb(110, 255, 110),
+		},
+		{
+			id = "volt_wyvern",
+			name = "Voltwyvern",
+			tier = 6,
+			motion = "Float",
+			main = rgb(28, 40, 95),
+			accent = rgb(255, 220, 60),
+		},
+		{
+			id = "thunder_reaper",
+			name = "Gewitterschnitter",
+			tier = 7,
+			motion = "Float",
+			main = rgb(55, 35, 90),
+			accent = rgb(90, 235, 255),
+		},
+		{
+			id = "omega_guard",
+			name = "Omega-Wächter",
+			tier = 7,
+			motion = "Stomp",
+			main = rgb(225, 230, 240),
+			accent = rgb(80, 230, 255),
+		},
+		{
+			id = "galaxy_serpent",
+			name = "Galaxieschlange",
+			tier = 8,
+			motion = "Float",
+			main = rgb(70, 35, 130),
+			accent = rgb(255, 120, 220),
+		},
+		{
+			id = "storm_god",
+			name = "Sturmgott",
+			tier = 9,
+			motion = "Stomp",
+			main = rgb(80, 60, 190),
+			accent = rgb(255, 215, 80),
+		},
+	},
+}
+
+Creatures.RARITIES = RARITIES
+Creatures.RARITY_NAMES = {} :: { string }
+Creatures.RARITY_COLORS = {} :: { Color3 }
+for tier, rarity in RARITIES do
+	Creatures.RARITY_NAMES[tier] = rarity.name
+	Creatures.RARITY_COLORS[tier] = rarity.color
 end
 
--- Income of a mutated creature by its tier.
-local TIER_INCOME = { 2, 6, 20, 75, 300, 1000, 500, 2500 }
+-- Hitboxes of the older creatures: as large as the body without wings and tail.
+local SIZES: { [string]: Vector3 } = {
+	spark_hedgehog = V(4.5, 4, 5),
+	volcano_turtle = V(7, 6, 8),
+	ember_scorpion = V(7, 4, 8),
+	inferno_shark = V(6, 6, 11),
+	comet_lion = V(7, 8, 9),
+	volcano_dragon = V(9, 9, 12),
+	ember_cerberus = V(8, 7, 9),
+	spark_mouse = V(4, 3.2, 6),
+	shock_eel = V(4, 3.5, 9),
+	thunder_ram = V(5, 5.5, 8),
+	tesla_colossus = V(8, 10, 6),
+	storm_dragon = V(10, 6, 10),
+}
+
+local function longest(size: Vector3): number
+	return math.max(size.X, size.Y, size.Z)
+end
+
+-- The rarer, the more light, sparks and flames.
+local function auraOf(tier: number, planet: string): Types.Aura
+	return {
+		light = if tier >= 3 then 6 + tier * 3 else 0,
+		embers = tier * 4,
+		flames = if planet == "magma" and tier >= 4 then (tier - 2) * 4 else 0,
+		roars = false,
+	}
+end
+
+local LIST: { CreatureDef } = {}
+local byId: { [string]: CreatureDef } = {}
+for _, planet in Planets.LIST do
+	local pace = PLANET_SPEED[planet.id]
+	local counts: { [number]: number } = {}
+	for _, species in SPECIES[planet.id] do
+		counts[species.tier] = (counts[species.tier] or 0) + 1
+	end
+	local seen: { [number]: number } = {}
+	local depth = planet.landing.Z + planet.radius
+	for _, species in SPECIES[planet.id] do
+		local tier = species.tier
+		local rarity = RARITIES[tier]
+		local index = (seen[tier] or 0) + 1
+		seen[tier] = index
+		local grade = 1 + (index - (counts[tier] + 1) / 2) * GRADE_STEP
+		local body = LavaBodies[species.id] or ElectroBodies[species.id]
+		local size = SIZES[species.id]
+		if not body then
+			local wild = WildBodies[species.id]
+			assert(wild, `{species.id} has no body`)
+			body, size = wild.body, wild.size
+		end
+		local def: CreatureDef = {
+			id = species.id,
+			name = species.name,
+			planet = planet.id,
+			tier = tier,
+			grade = grade,
+			spawnWeight = rarity.weight * PLANET_RARE[planet.id] ^ (tier - 1) / counts[tier],
+			income = rarity.income * grade * PLANET_INCOME[planet.id],
+			stunSeconds = rarity.stunSeconds,
+			chaseSpeed = (pace.base + rarity.chaseSpeed * pace.factor) * (1 + (grade - 1) * 0.2),
+			minDistance = depth * rarity.near,
+			maxDistance = depth * rarity.far,
+			size = size,
+			scale = rarity.length * (1 + (grade - 1) * 0.4) / longest(size),
+			motion = species.motion,
+			main = species.main,
+			accent = species.accent,
+			body = body,
+			aura = species.aura or auraOf(tier, planet.id),
+		}
+		table.insert(LIST, def)
+		byId[def.id] = def
+	end
+end
+
+Creatures.LIST = LIST -- without the mixed ones
+
+-- What a mutant of this rarity earns. Better species of the same rarity are better parents, too.
+local function mixedIncome(a: CreatureDef, b: CreatureDef, tier: number): number
+	if tier == Hybrids.ULTRA_TIER then
+		return math.max(math.max(a.income, b.income) * ULTRA_FACTOR, ULTRA_LEAST)
+	end
+	local far = math.max(PLANET_INCOME[a.planet], PLANET_INCOME[b.planet])
+	return RARITIES[tier].income * (a.grade + b.grade) / 2 * far
+end
 
 -- Mixed creatures are put together when somebody asks for them the first time.
 function Creatures.find(id: string): CreatureDef?
@@ -321,13 +695,15 @@ function Creatures.find(id: string): CreatureDef?
 		return known
 	end
 	local bodyId, otherId, tier, parts = Hybrids.parse(id)
-	if not bodyId or not otherId or not tier or not parts or not TIER_INCOME[tier] then
+	if not bodyId or not otherId or not tier or not parts or not RARITIES[tier] then
 		return nil
 	end
-	if not Hybrids.canMix(bodyId) or not Hybrids.canMix(otherId) then
+	local base, other = byId[bodyId], byId[otherId]
+	if not base or not other or not Hybrids.canMix(base) or not Hybrids.canMix(other) then
 		return nil
 	end
-	local def = Hybrids.build(byId[bodyId], byId[otherId], tier, TIER_INCOME[tier], parts)
+	local def = Hybrids.build(base, other, tier, mixedIncome(base, other, tier), parts)
+	def.scale = RARITIES[tier].length / longest(base.size)
 	if def.strongBody then
 		def.income *= Config.MUTATION_BODY_BONUS
 	end
@@ -341,6 +717,16 @@ function Creatures.get(id: string): CreatureDef
 		error(`Unknown creature id: {id}`)
 	end
 	return def
+end
+
+-- Scale in the enclosure: rarer ones are still bigger, but all of them fit.
+function Creatures.penScale(def: CreatureDef): number
+	local rank = if def.tier > Hybrids.MAX_REGULAR_TIER then Hybrids.MAX_REGULAR_TIER else def.tier
+	return math.min(def.scale, (PEN_LENGTH + PEN_LENGTH_STEP * rank) / longest(def.size))
+end
+
+function Creatures.penSize(def: CreatureDef): Vector3
+	return def.size * Creatures.penScale(def)
 end
 
 return Creatures

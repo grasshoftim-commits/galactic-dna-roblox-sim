@@ -1,277 +1,422 @@
 --!strict
--- Ten looks for the treadmill, one per level. Every level must look mightier than the one before:
--- taller, more parts, more light. The self test checks height and number of parts.
+-- A look of its own for every treadmill level. A look is a row in LIST: colours, what stands
+-- beside the belt, and what floats above the screen (SkinPillars, SkinCrowns). Everything else,
+-- like height, armour, hoops and lightning, grows with the level. The self test checks that no
+-- level looks like the one before.
 -- Local space of the treadmill: the runner looks to -Z, the console stands at z = -5.
 
 local Kit = require(script.Parent.Kit)
+local SkinCrowns = require(script.Parent.SkinCrowns)
+local SkinPillars = require(script.Parent.SkinPillars)
 local Workshop = require(script.Parent.Workshop)
+
+type Brush = Workshop.Brush
+
+export type Look = {
+	name: string,
+	theme: Workshop.Theme,
+	front: string?, -- pillars beside the console
+	rear: string?, -- pillars at the end of the belt
+	crown: string?,
+}
 
 local TreadmillSkins = {}
 
+TreadmillSkins.MAX_PARTS = 135
+
+local W = Workshop
 local NEON = Enum.Material.Neon
-local GLASS = Enum.Material.Glass
-local DARK, METAL = Kit.DARK, Kit.METAL
-
-local GOLD = Color3.fromRGB(255, 185, 50)
-local ICE = Color3.fromRGB(120, 215, 255)
-local BLACK = Color3.fromRGB(18, 18, 28)
-
-type Skin = { name: string, color: Color3, build: (Workshop.Workshop) -> () }
-
-local GREY = Color3.fromRGB(150, 155, 170)
+local WHITE = Color3.new(1, 1, 1)
 local SIDES = { -1, 1 }
+local PILLARS = SkinPillars :: { [string]: SkinPillars.Pillar }
 
-TreadmillSkins.LIST = {
+local rgb = Color3.fromRGB
+
+local function theme(
+	metal: Color3,
+	second: Color3,
+	color: Color3,
+	accent: Color3,
+	material: Enum.Material?
+): Workshop.Theme
+	return { metal = metal, second = second, color = color, accent = accent, material = material }
+end
+
+local DARK, METAL = Kit.DARK, Kit.METAL
+local BLACK = rgb(20, 19, 28)
+local GOLD = rgb(226, 160, 45)
+local WOOD = Enum.Material.WoodPlanks
+local SMOOTH = Enum.Material.SmoothPlastic
+
+local LIST: { Look } = {
 	{
 		name = "STARTER",
-		color = Color3.fromRGB(210, 220, 235),
-		build = function(shop)
-			shop.frame(GREY, 0)
-		end,
+		theme = theme(rgb(150, 155, 170), DARK, rgb(210, 220, 235), rgb(120, 200, 255)),
+	},
+	{
+		name = "KRAFTRAUM",
+		theme = theme(rgb(120, 125, 140), rgb(40, 40, 48), rgb(255, 120, 20), rgb(255, 200, 60)),
+		front = "weights",
+		crown = "dumbbell",
 	},
 	{
 		name = "BATTERIE",
-		color = Color3.fromRGB(50, 140, 255),
-		build = function(shop)
-			shop.frame(GREY, 0.4)
-			for _, side in SIDES do
-				shop.block(Vector3.new(1.8, 1.2, 2), CFrame.new(side * 3.9, 0.6, -4.2), METAL)
-				shop.tube(0.7, 5.2, side * 3.9, 1.4, -4.2, DARK)
-			end
-		end,
+		theme = theme(METAL, DARK, rgb(40, 120, 255), rgb(90, 255, 120)),
+		front = "cell",
+		crown = "gauge",
 	},
 	{
 		name = "WINDTURBO",
-		color = Color3.fromRGB(40, 230, 235),
-		build = function(shop)
-			shop.frame(METAL, 0.5)
-			shop.armour(METAL, 3.4, 1.2, 2)
-			for _, side in SIDES do
-				local x, y = side * 4.4, 6.8
-				shop.block(Vector3.new(0.8, 5.2, 0.8), CFrame.new(x, 2.6, -5), DARK)
-				local face = CFrame.new(x, y, -4.6) * CFrame.Angles(math.rad(90), 0, 0)
-				shop.wheel(1.9, 0.5, CFrame.new(x, y, -5.1), DARK)
-				shop.wheel(1.95, 0.15, CFrame.new(x, y, -5), shop.color, NEON)
-				shop.wheel(1.6, 0.6, CFrame.new(x, y, -5.05), BLACK)
-				shop.spinner(face, side * 9, function(model, place)
-					for i = 0, 2 do
-						local blade = place
-							* CFrame.Angles(0, math.rad(i * 60), 0)
-							* CFrame.Angles(math.rad(12), 0, 0)
-						Kit.neon(model, Vector3.new(2.7, 0.12, 0.5), blade, shop.color)
-					end
-				end)
-			end
-		end,
+		theme = theme(rgb(215, 225, 235), METAL, rgb(30, 225, 235), rgb(255, 255, 255)),
+		front = "fan",
+		crown = "propeller",
+	},
+	{
+		name = "NEON-DISCO",
+		theme = theme(rgb(50, 30, 80), BLACK, rgb(255, 50, 190), rgb(255, 230, 40)),
+		front = "speaker",
+		crown = "disco",
+	},
+	{
+		name = "DSCHUNGEL",
+		theme = theme(rgb(120, 78, 45), rgb(70, 48, 30), rgb(90, 240, 70), rgb(255, 90, 160), WOOD),
+		front = "tree",
+		crown = "leaves",
+	},
+	{
+		name = "EISPALAST",
+		theme = theme(
+			rgb(190, 215, 240),
+			rgb(110, 140, 190),
+			rgb(110, 215, 255),
+			rgb(50, 110, 255)
+		),
+		front = "crystal",
+		crown = "shards",
+	},
+	{
+		name = "DAMPFKRAFT",
+		theme = theme(rgb(170, 100, 50), rgb(80, 52, 38), rgb(255, 150, 40), rgb(235, 190, 90)),
+		front = "chimney",
+		rear = "weights",
+		crown = "gears",
 	},
 	{
 		name = "PLASMA",
-		color = Color3.fromRGB(70, 245, 90),
-		build = function(shop)
-			shop.frame(METAL, 0.7)
-			shop.armour(METAL, 3.7, 1.4, 3)
-			for _, side in SIDES do
-				shop.tube(0.9, 6.6, side * 4.5, 1, -4.4, DARK)
-				shop.tube(0.7, 3.4, side * 4.5, 1, 0, DARK)
-				shop.tube(0.6, 2.2, side * 4.5, 1, 3.8, DARK)
-				-- Feed pipes step down from tube to tube.
-				local top = Vector3.new(side * 4.5, 8, -4.4)
-				local middle, last =
-					Vector3.new(side * 4.5, 4.8, 0), Vector3.new(side * 4.5, 3.5, 3.8)
-				shop.bar(top, middle, 0.35, GREY)
-				shop.bar(middle, last, 0.35, GREY)
-				shop.bar(top, Vector3.new(0, 7.2, -5), 0.45, GREY)
-				shop.particles(side * 4.5, 8, -4.4, Kit.SPARKLE, 8, 0.5, 4)
-			end
-		end,
+		theme = theme(rgb(58, 72, 66), DARK, rgb(90, 255, 50), rgb(230, 255, 60)),
+		front = "vat",
+		rear = "cell",
+		crown = "flask",
 	},
 	{
 		name = "TESLA",
-		color = Color3.fromRGB(165, 60, 255),
-		build = function(shop)
-			shop.frame(METAL, 0.9)
-			shop.armour(DARK, 3.8, 1.6, 4)
-			local tall, short = {}, {}
-			for _, side in SIDES do
-				tall[side] = shop.coil(1, 8.2, side * 4.6, -4.4, DARK)
-				short[side] = shop.coil(0.75, 4.6, side * 4.6, 3.4, DARK)
-				shop.arc(tall[side], short[side])
-			end
-			shop.arc(tall[-1], tall[1])
-			shop.arc(tall[-1], tall[1])
-		end,
+		theme = theme(rgb(70, 60, 110), DARK, rgb(150, 60, 255), rgb(120, 210, 255)),
+		front = "coil",
+		rear = "laser",
+		crown = "bolt",
+	},
+	{
+		name = "HOLOGRAMM",
+		theme = theme(rgb(225, 232, 245), rgb(70, 80, 120), rgb(40, 240, 255), rgb(255, 60, 220)),
+		front = "projector",
+		rear = "speaker",
+		crown = "helix",
+	},
+	{
+		name = "LAVA",
+		theme = theme(
+			rgb(62, 48, 50),
+			rgb(40, 32, 36),
+			rgb(255, 70, 15),
+			rgb(255, 190, 40),
+			Enum.Material.Slate
+		),
+		front = "rock",
+		rear = "column",
+		crown = "volcano",
+	},
+	{
+		name = "HAIMAUL",
+		theme = theme(
+			rgb(70, 120, 160),
+			rgb(210, 225, 235),
+			rgb(20, 235, 210),
+			rgb(255, 60, 80),
+			SMOOTH
+		),
+		front = "fang",
+		rear = "vat",
+		crown = "jaws",
 	},
 	{
 		name = "REAKTOR",
-		color = Color3.fromRGB(255, 60, 200),
-		build = function(shop)
-			shop.frame(METAL, 1.1)
-			shop.armour(DARK, 4, 1.8, 5)
-			local core = Vector3.new(0, 8.6, -5.2)
-			shop.core(2.6, core.Y, core.Z, METAL, Color3.fromRGB(255, 130, 230))
-			for _, side in SIDES do
-				local tall = shop.coil(1.1, 8.8, side * 4.7, -4.4, DARK)
-				local short = shop.coil(0.8, 5.4, side * 4.7, 3.4, DARK)
-				shop.arc(tall, core)
-				shop.arc(tall, core)
-				shop.arc(short, tall)
-			end
-			shop.particles(0, core.Y, core.Z, Kit.SPARKLE, 14, 0.7, 5)
-		end,
+		theme = theme(METAL, rgb(235, 190, 40), rgb(255, 50, 190), rgb(255, 170, 240)),
+		front = "laser",
+		rear = "coil",
+		crown = "reactor",
 	},
 	{
-		name = "FUSION",
-		color = Color3.fromRGB(255, 130, 30),
-		build = function(shop)
-			shop.frame(METAL, 1.2)
-			shop.armour(DARK, 4.2, 2, 5)
-			-- The runner is inside two big hoops.
-			shop.hoop(3, 4.8, 5.3, 0.7, DARK)
-			shop.hoop(-1.5, 5.2, 5.7, 0.8, DARK)
-			local core = Vector3.new(0, 9.4, -5.4)
-			shop.core(3, core.Y, core.Z, METAL, Color3.fromRGB(255, 190, 80))
-			for _, side in SIDES do
-				shop.tube(1, 8, side * 5, 1, -5, DARK)
-				shop.arc(Vector3.new(side * 5, 9.2, -5), core)
-				shop.arc(Vector3.new(side * 5, 9.2, -5), Vector3.new(0, 10.8, -1.5))
-				shop.particles(side * 5, 9.6, -5, Kit.FIRE, 22, 1.8, 7)
-				shop.disc(1, 1.2, side * 4.6, 1.4, 5.2, METAL)
-				shop.particles(side * 4.6, 2.2, 5.2, Kit.FIRE, 16, 1.3, 5)
-			end
-		end,
+		name = "SAMURAI",
+		theme = theme(rgb(190, 30, 38), BLACK, rgb(255, 50, 50), rgb(255, 215, 120), SMOOTH),
+		front = "sword",
+		rear = "lantern",
+		crown = "torii",
+	},
+	{
+		name = "GEISTERBAHN",
+		theme = theme(rgb(52, 46, 70), rgb(34, 30, 46), rgb(90, 255, 190), rgb(170, 90, 255)),
+		front = "lantern",
+		rear = "totem",
+		crown = "skull",
+	},
+	{
+		name = "KRAKE",
+		theme = theme(
+			rgb(120, 40, 160),
+			rgb(60, 24, 90),
+			rgb(255, 150, 40),
+			rgb(60, 240, 230),
+			SMOOTH
+		),
+		front = "tentacle",
+		rear = "fang",
+		crown = "eye",
+	},
+	{
+		name = "RAKETENSCHUB",
+		theme = theme(rgb(235, 238, 245), rgb(60, 64, 80), rgb(255, 45, 50), rgb(255, 180, 50)),
+		front = "engine",
+		rear = "fan",
+		crown = "nose",
 	},
 	{
 		name = "ÜBERLADUNG",
-		color = Color3.fromRGB(255, 35, 45),
-		build = function(shop)
-			shop.frame(BLACK, 1.4)
-			shop.armour(BLACK, 4.4, 2.2, 6)
-			shop.hoop(3, 5, 5.6, 0.8, BLACK)
-			shop.hoop(-1.5, 5.4, 6, 0.9, BLACK)
-			local core = Vector3.new(0, 10, -5.6)
-			shop.core(3.5, core.Y, core.Z, BLACK, Color3.fromRGB(255, 110, 80))
-			for _, side in SIDES do
-				local tips = {}
-				for index, z in { -5, 4.4 } do
-					-- Claws bend outwards and back in over the runner.
-					local height = if index == 1 then 13.4 else 10.4
-					local a = Vector3.new(side * 4.8, 1, z)
-					local b = Vector3.new(side * 6, height * 0.55, z)
-					local c = Vector3.new(side * 4, height, z)
-					shop.bar(a, b, 1.3, BLACK)
-					shop.bar(b, c, 0.9, BLACK)
-					local out = Vector3.new(side * 0.5, 0.2, 0)
-					shop.bar(a + out, b + out, 0.45, shop.color, true)
-					shop.bar(b + out, c + out * 0.6, 0.35, shop.color, true)
-					shop.ball(1.4, c.X, c.Y, c.Z)
-					tips[index] = c
-				end
-				shop.arc(tips[1], core)
-				shop.arc(tips[1], core)
-				shop.arc(tips[1], tips[2])
-				shop.arc(tips[2], Vector3.new(0, 11.2, -1.5))
-				shop.particles(side * 4.8, 2.4, 5.2, Kit.FIRE, 26, 1.8, 8)
-			end
-			for i = -2, 2 do
-				local foot = Vector3.new(i * 1.1, 11.4, -5.8)
-				local tip = Vector3.new(i * 1.7, 13.6 - math.abs(i) * 0.6, -6)
-				shop.bar(foot, tip, 0.5, shop.color, true)
-			end
-		end,
+		theme = theme(BLACK, rgb(70, 16, 22), rgb(255, 30, 40), rgb(255, 230, 90)),
+		front = "claw",
+		rear = "coil",
+		crown = "burst",
+	},
+	{
+		name = "PHARAO",
+		theme = theme(
+			rgb(225, 185, 110),
+			rgb(150, 105, 55),
+			rgb(30, 220, 215),
+			rgb(255, 190, 40),
+			Enum.Material.Sandstone
+		),
+		front = "obelisk",
+		rear = "column",
+		crown = "pyramid",
+	},
+	{
+		name = "QUANTENSPRUNG",
+		theme = theme(rgb(38, 36, 74), BLACK, rgb(70, 110, 255), rgb(60, 255, 220)),
+		front = "cubes",
+		rear = "projector",
+		crown = "cloud",
+	},
+	{
+		name = "DRACHE",
+		theme = theme(
+			rgb(30, 110, 62),
+			rgb(20, 60, 40),
+			rgb(120, 255, 60),
+			rgb(255, 110, 20),
+			SMOOTH
+		),
+		front = "serpent",
+		rear = "rock",
+		crown = "dragon",
+	},
+	{
+		name = "PORTAL",
+		theme = theme(rgb(70, 74, 100), BLACK, rgb(170, 50, 255), rgb(60, 255, 140)),
+		front = "gate",
+		rear = "cubes",
+		crown = "portal",
+	},
+	{
+		name = "KÖNIGSTHRON",
+		theme = theme(GOLD, rgb(110, 24, 60), rgb(255, 60, 110), rgb(255, 225, 110)),
+		front = "column",
+		rear = "sword",
+		crown = "royal",
+	},
+	{
+		name = "DÄMON",
+		theme = theme(
+			rgb(44, 20, 26),
+			BLACK,
+			rgb(255, 40, 10),
+			rgb(255, 210, 40),
+			Enum.Material.Basalt
+		),
+		front = "totem",
+		rear = "claw",
+		crown = "horns",
+	},
+	{
+		name = "ENGELSFLUG",
+		theme = theme(rgb(245, 246, 252), GOLD, rgb(150, 215, 255), rgb(255, 215, 90), SMOOTH),
+		front = "wing",
+		rear = "crystal",
+		crown = "halo",
 	},
 	{
 		name = "GOLDTITAN",
-		color = GOLD,
-		build = function(shop)
-			local gold = Color3.fromRGB(205, 125, 25)
-			shop.frame(gold, 1.6)
-			shop.armour(gold, 4.6, 2.4, 6)
-			shop.hoop(3, 5, 5.8, 0.8, gold)
-			shop.hoop(-1.5, 5.6, 6.3, 1, gold)
-			local core = Vector3.new(0, 11, -5.8)
-			shop.core(4.2, core.Y, core.Z, gold, ICE)
-			for _, side in SIDES do
-				shop.tube(1.2, 11, side * 5.4, 1, -5.4, gold, ICE)
-				shop.tube(0.9, 7, side * 5.4, 1, 4.6, gold, ICE)
-				local top = Vector3.new(side * 5.4, 13, -5.4)
-				shop.ball(1.8, top.X, top.Y, top.Z)
-				shop.arc(top, core, ICE)
-				shop.arc(top, core, ICE)
-				shop.arc(top, Vector3.new(side * 5.4, 8.4, 4.6), ICE)
-				shop.particles(top.X, top.Y, top.Z, Kit.SPARKLE, 14, 0.9, 6)
-				shop.bar(
-					Vector3.new(side * 2, 12, -5.9),
-					Vector3.new(side * 5, 16, -6.4),
-					0.9,
-					gold
-				)
-			end
-			shop.spinningRing(CFrame.new(0, 15.4, -3), 3.6, 0.6, 1.2, gold, 4)
-			shop.spinningRing(CFrame.new(0, 17.2, -3), 2.3, 0.5, -1.8, gold, 0)
-		end,
+		theme = theme(GOLD, rgb(120, 70, 20), rgb(70, 200, 255), rgb(255, 245, 190)),
+		front = "claw",
+		rear = "cell",
+		crown = "gyroscope",
 	},
 	{
-		name = "KOSMOS",
-		color = Color3.fromRGB(110, 190, 255),
-		build = function(shop)
-			local gold = Color3.fromRGB(215, 135, 30)
-			local violet = Color3.fromRGB(180, 80, 255)
-			shop.frame(BLACK, 1.8)
-			shop.armour(BLACK, 4.8, 2.6, 7)
-			shop.hoop(4.4, 5, 6, 0.8, gold)
-			shop.hoop(1, 5.6, 6.5, 0.9, gold)
-			shop.hoop(-2.4, 6.2, 7, 1, gold)
-			local core = Vector3.new(0, 12.4, -6)
-			shop.core(5.2, core.Y, core.Z, gold, ICE)
-			-- Beam of light into the sky.
-			shop.disc(0.9, 14, 0, 21, -6, ICE, NEON)
-			shop.disc(1.7, 14, 0, 21, -6, shop.color, GLASS).Transparency = 0.7
-			for _, side in SIDES do
-				shop.tube(1.4, 13, side * 5.6, 1, -5.6, gold, ICE)
-				shop.tube(1, 9, side * 5.6, 1, 4.8, gold, violet)
-				local top = Vector3.new(side * 5.6, 15.4, -5.6)
-				local back = Vector3.new(side * 5.6, 11, 4.8)
-				shop.ball(2.2, top.X, top.Y, top.Z)
-				shop.ball(1.5, back.X, back.Y, back.Z, violet)
-				for _ = 1, 3 do
-					shop.arc(top, core)
-				end
-				shop.arc(top, back, violet)
-				shop.arc(back, Vector3.new(0, 12.6, 1), violet)
-				shop.particles(top.X, top.Y, top.Z, Kit.SPARKLE, 20, 1.1, 8)
-				shop.particles(side * 5, 3, 5.4, Kit.FIRE, 26, 1.8, 8)
-				-- Three wing blades behind the core.
-				for i = 1, 3 do
-					local foot = Vector3.new(side * 2.4, 10.5 + i, -6.6)
-					local tip = Vector3.new(side * (8.6 - i * 1.3), 13.4 + i * 2.6, -7.4)
-					shop.bar(foot, tip, 0.9, gold)
-					local lift = Vector3.new(0, 0.55, 0)
-					shop.bar(foot + lift, tip + lift, 0.3, shop.color, true)
-				end
-			end
-			local middle = CFrame.new(0, 21, -6)
-			shop.spinningRing(middle * CFrame.new(0, -2, 0), 5, 0.7, 0.9, gold, 6)
-			shop.spinningRing(middle * CFrame.new(0, 1.4, 0), 3.8, 0.6, -1.5, gold, 4)
-			shop.spinningRing(middle * CFrame.new(0, 4.4, 0), 2.7, 0.5, 2.2, gold, 3)
-		end,
+		name = "GALAXIE",
+		theme = theme(rgb(30, 34, 84), GOLD, rgb(80, 120, 255), rgb(255, 80, 200)),
+		front = "planet",
+		rear = "gate",
+		crown = "galaxy",
 	},
-} :: { Skin }
+	{
+		name = "SCHWARZES LOCH",
+		theme = theme(rgb(14, 13, 20), rgb(90, 50, 24), rgb(255, 110, 20), rgb(255, 230, 170)),
+		front = "laser",
+		rear = "claw",
+		crown = "hole",
+	},
+	{
+		name = "UNENDLICHKEIT",
+		theme = theme(rgb(240, 242, 252), GOLD, rgb(90, 220, 255), rgb(255, 90, 230)),
+		front = "wing",
+		rear = "planet",
+		crown = "infinity",
+	},
+}
+
+TreadmillSkins.LIST = LIST
+
+-- Posts, handrails and the screen; `might` from 0 to 1 makes everything heavier.
+local function frame(b: Brush, title: string, might: number)
+	local t = b.theme
+	for _, side in SIDES do
+		local x = side * (2.6 + might * 0.3)
+		local thick = 0.4 + might * 0.7
+		W.box(b, Vector3.new(thick, 4.4, thick), CFrame.new(x, 3.1, -4.8))
+		W.box(b, Vector3.new(thick, 0.4 + might * 0.3, 5), CFrame.new(x, 4.2, -2.5))
+		W.glow(b, Vector3.new(0.16, 0.16, 4.6), CFrame.new(x, 4.5 + might * 0.15, -2.5))
+	end
+	local console = CFrame.new(0, 5.2, -5) * CFrame.Angles(math.rad(-20), 0, 0)
+	local size = Vector3.new(5.4 + might * 1.6, 2, 0.4 + might * 0.6)
+	local screen = W.box(b, size, console, Kit.DARK, Enum.Material.Metal)
+	Kit.text(screen, title, t.color:Lerp(WHITE, 0.35), true)
+	for _, side in SIDES do
+		local edge = console * CFrame.new(0, side * 1.05, 0)
+		local tint = if side > 0 then t.color else t.accent
+		W.glow(b, Vector3.new(size.X + 0.2, 0.16, size.Z + 0.1), edge, tint)
+	end
+end
+
+-- Heavy skirt around the belt with two strips of light.
+local function armour(b: Brush, width: number, height: number, plates: number)
+	local t = b.theme
+	for _, side in SIDES do
+		local x = side * (3 + (width - 3) / 2)
+		W.box(b, Vector3.new(width - 3, height, 11.4), CFrame.new(x, height / 2, 0))
+		local edge = side * (width + 0.03)
+		W.glow(b, Vector3.new(0.12, 0.28, 11), CFrame.new(edge, height * 0.35, 0))
+		for i = 1, plates do
+			local z = -5.4 + (i - 0.5) * 10.8 / plates
+			local plate = CFrame.new(side * width, height * 0.85, z)
+				* CFrame.Angles(0, 0, math.rad(side * -25))
+			W.box(b, Vector3.new(0.4, height * 0.8, 8 / plates), plate, t.second)
+		end
+	end
+end
+
+-- Hoop around the runner, light and metal by turns.
+local function hoop(b: Brush, z: number, y: number, radius: number, thickness: number)
+	local pieces = 12
+	local width = 2 * math.tan(math.pi / pieces) * (radius + thickness / 2)
+	for i = 1, pieces do
+		local place = CFrame.new(0, y, z)
+			* CFrame.Angles(0, 0, i / pieces * math.pi * 2)
+			* CFrame.new(0, radius, 0)
+		if place.Y > 0.3 then
+			W.box(b, Vector3.new(width, thickness, thickness), place)
+			if i % 3 ~= 0 then
+				local strip = Vector3.new(width * 0.9, thickness * 0.4, thickness + 0.15)
+				W.glow(b, strip, place, if i % 3 == 1 then b.theme.accent else nil)
+			end
+		end
+	end
+end
+
+-- Pillars on both sides; returns the two tips.
+local function pair(b: Brush, kind: string, x: number, z: number, height: number): { Vector3 }
+	local tips = {}
+	for index, side in SIDES do
+		local foot = CFrame.lookAlong(Vector3.new(side * x, 0, z), Vector3.new(side, 0, 0))
+		tips[index] = foot * PILLARS[kind](W.move(b, foot), height)
+	end
+	return tips
+end
 
 -- Builds the look of a level. `at` is the floor below the middle of the belt.
 function TreadmillSkins.build(level: number, at: CFrame): Model
-	local style = TreadmillSkins.LIST[math.clamp(level, 1, #TreadmillSkins.LIST)]
-	local skin = Instance.new("Model")
-	skin.Name = "Skin"
-	style.build(Workshop.new(skin, at, style.color, `{style.name}\nStufe {level}`))
-	for _, piece in skin:GetDescendants() do
-		-- Only base and belt are solid, so nobody gets stuck between the handrails.
-		if piece:IsA("BasePart") then
-			piece.CanCollide = false
-			piece.CanQuery = false
-			piece.CanTouch = false
+	level = math.clamp(level, 1, #LIST)
+	local look = LIST[level]
+	local might = (level - 1) / (#LIST - 1)
+	local b = W.new("Skin", at, look.theme)
+	frame(b, `{look.name}\nStufe {level}`, might)
+
+	local width = 3
+	if level >= 3 then
+		width = 3.4 + might * 1.2
+		armour(b, width, 1 + might * 1.6, math.min(1 + level // 8, 3))
+	end
+	local top = 8 + (level - 2) * 0.35
+	local front = look.front and pair(b, look.front, width + 1.4, -4.4, 4.6 + might * 8)
+	local rear = look.rear and pair(b, look.rear, width + 1.4, 4, 3.8 + might * 5)
+	if look.crown then
+		local above = W.move(b, CFrame.new(0, 0, -5.6))
+		local low = SkinCrowns.fit(above, look.crown, 6.5, top, 2.2 + might * 2.6)
+		for _, side in SIDES do
+			local foot = Vector3.new(side * 2.4, 5, 0.3)
+			W.bar(above, foot, Vector3.new(side * 0.6, low + 0.4, 0.3), 0.3 + might * 0.3)
 		end
 	end
-	return skin
+	if level >= 13 then
+		hoop(b, 2.6, 4.6, 5.2, 0.5 + might * 0.4)
+	end
+	if level >= 22 then
+		hoop(b, -1, 5, 6, 0.6 + might * 0.4)
+	end
+
+	-- Lightning between the tips, more and more of it.
+	local sky = Vector3.new(0, top - 1, -5.6)
+	if front and level >= 10 then
+		W.arc(b, front[1], sky)
+		W.arc(b, front[2], sky)
+		if rear and level >= 16 then
+			W.arc(b, front[1], rear[1], look.theme.accent)
+			W.arc(b, front[2], rear[2], look.theme.accent)
+		end
+		if level >= 24 then
+			W.arc(b, front[1], front[2])
+		end
+	end
+	if level >= 20 then
+		for _, side in SIDES do
+			W.particles(b, Vector3.new(side * 3.4, 2, 5.6), Kit.FIRE, 18, 1.7, 7)
+		end
+	end
+	if level == #LIST then
+		-- Beam of light through the glass roof.
+		local ray = CFrame.new(0, top + 6, -5.6)
+		W.drum(b, 0.5, 13, ray, look.theme.color, NEON)
+		W.drum(b, 1, 13, ray, look.theme.accent, Enum.Material.Glass).Transparency = 0.7
+	end
+	return b.skin
 end
 
 return TreadmillSkins

@@ -32,7 +32,7 @@ function Treadmill.showLevel(treadmill: Treadmill, level: number)
 			old:Destroy()
 		end
 		TreadmillSkins.build(level, treadmill.floor).Parent = model
-		local glow = Kit.neonColor(TreadmillSkins.LIST[level].color)
+		local glow = Kit.neonColor(TreadmillSkins.LIST[level].theme.color)
 		for _, piece in model:GetChildren() do
 			if piece:IsA("BasePart") and piece.Material == Enum.Material.Neon then
 				piece.Color = glow
@@ -40,9 +40,13 @@ function Treadmill.showLevel(treadmill: Treadmill, level: number)
 		end
 	end
 	model:SetAttribute("Level", level)
-	local cost = Balance.treadmillCost(level)
-	local title = if cost then `UPGRADEN\nStufe {level + 1}` else `STUFE {level}`
-	UpgradeButton.show(treadmill.upgrade, title, cost)
+	local coming = TreadmillSkins.LIST[level + 1]
+	UpgradeButton.show(
+		treadmill.upgrade,
+		level,
+		Balance.treadmillCost(level),
+		coming and coming.name
+	)
 end
 
 -- Running direction is -Z, out of the open lab front. The belt stripes are moved by clients.
@@ -71,7 +75,7 @@ function Treadmill.build(folder: Folder, at: CFrame, buttonAt: CFrame): Treadmil
 		floor = at,
 		stand = at * CFrame.new(0, 1.2, 0.5),
 		prompt = prompt,
-		upgrade = UpgradeButton.build(folder, buttonAt, "Laufband", Vector2.new(5, 2.2)),
+		upgrade = UpgradeButton.build(folder, buttonAt, "Laufband", Vector2.new(6, 3.4)),
 	}
 	Treadmill.showLevel(treadmill, 1)
 	return treadmill

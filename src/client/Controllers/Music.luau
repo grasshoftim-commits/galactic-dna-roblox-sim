@@ -1,22 +1,27 @@
 --!strict
 -- Background music: one track for the station, one for every planet, and a button to mute them.
 
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientState = require(script.Parent.Parent.ClientState)
+local Contract = require(Shared.Contract)
 local Sounds = require(Shared.Sounds)
 local Ui = require(script.Parent.Parent.Ui)
 
 local FADE = TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-local QUICK_FADE = TweenInfo.new(0.4)
+local QUICK_FADE = TweenInfo.new(0.8)
+local CHASE_FADE = TweenInfo.new(0.15)
 
 local Music = {}
 
 local players: { [string]: AudioPlayer } = {}
 local current: string? = nil -- key of Sounds.MUSIC
+local place: string? = nil -- the same without the chase
 local muted = false
 local button: TextButton
 
@@ -33,8 +38,42 @@ end
 local function toggle()
 	muted = not muted
 	button.Text = if muted then "♪ Musik aus" else "♪ Musik an"
-	button.BackgroundColor3 = if muted then Ui.COLORS.disabled else Ui.COLORS.raised
+	button.BackgroundColor3 = if muted then Ui.COLORS.disabled else Ui.COLORS.blue
 	fade(QUICK_FADE)
+end
+
+-- Is a creature awake and after the player?
+local function isHunted(): boolean
+	local snapshot = ClientState.get()
+	if not snapshot or not snapshot.carrying then
+		return false
+	end
+	for _, creature in CollectionService:GetTagged(Contract.TAG_CREATURE) do
+		if
+			creature:GetAttribute(Contract.THIEF) == Players.LocalPlayer.UserId
+			and creature:GetAttribute("State") == "Chase"
+		then
+			return true
+		end
+	end
+	return false
+end
+
+local function update()
+	local hunted = isHunted()
+	local flying = Players.LocalPlayer:GetAttribute("Flying") == true
+	local wanted = if flying then "Flight" elseif hunted then "Chase" else place
+	if wanted == current then
+		return
+	end
+	local chaseEnds = current == "Chase"
+	current = wanted
+	-- Action starts at once and always from its beginning.
+	local action = wanted == "Chase" or wanted == "Flight"
+	if wanted and action then
+		players[wanted].TimePosition = 0
+	end
+	fade(if action then CHASE_FADE elseif chaseEnds then QUICK_FADE else FADE)
 end
 
 function Music.init()
@@ -57,9 +96,9 @@ function Music.init()
 	end
 
 	local gui = Ui.screen("Music", 5)
-	button = Ui.button("♪ Musik an", Ui.COLORS.raised, {
+	button = Ui.button("♪ Musik an", Ui.COLORS.blue, {
 		Name = "MusicToggle",
-		Size = UDim2.fromOffset(110, 36),
+		Size = UDim2.fromOffset(110, 44),
 		Parent = gui,
 	}, toggle)
 	Ui.pinLeft(button, 164)
@@ -67,12 +106,16 @@ end
 
 function Music.start()
 	ClientState.observe(function(snapshot)
-		local place = if snapshot.location == "Planet" then snapshot.planet else snapshot.location
-		if place and place ~= current and Sounds.MUSIC[place] then
-			current = place
-			fade(FADE)
+		local now = if snapshot.location == "Planet" then snapshot.planet else snapshot.location
+		if now and Sounds.MUSIC[now] then
+			place = now
 		end
+		update()
 	end)
+	while true do
+		task.wait(0.15)
+		update()
+	end
 end
 
 return Music

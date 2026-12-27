@@ -5,12 +5,16 @@ local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sounds = require(Shared.Sounds)
 
-local MAX_SECONDS = 6
+-- The fast guns fire again long before a recording ends; its tail fades out early, so that not
+-- too many of them pile up.
+local SHOT_SECONDS = 2.5
+local FADE_SECONDS = 1
 local PITCH_JITTER = 0.05 -- so that shots in a row do not sound identical
 local FULL_SPEED_REGION = 60 -- longer than any recording
 local ROLLOFF: { [number]: number } = {
@@ -47,10 +51,17 @@ end
 
 -- `source` is an invisible part at the muzzle; it is destroyed when the sound is over.
 function ShotSound.play(source: BasePart, gunId: string)
-	Debris:AddItem(source, MAX_SECONDS)
+	Debris:AddItem(source, SHOT_SECONDS + FADE_SECONDS + 0.1)
 	local layers = Sounds.SHOTS[gunId]
 	if layers then
 		start(source, layers, ROLLOFF)
+		local linear, out = Enum.EasingStyle.Linear, Enum.EasingDirection.Out
+		local fade = TweenInfo.new(FADE_SECONDS, linear, out, 0, false, SHOT_SECONDS)
+		for _, player in source:GetChildren() do
+			if player:IsA("AudioPlayer") then
+				TweenService:Create(player, fade, { Volume = 0 }):Play()
+			end
+		end
 	end
 end
 
@@ -101,9 +112,14 @@ function ShotSound.preload()
 	folder.Name = "ShotRecordings"
 	folder.Parent = SoundService
 	local players: { Instance } = {}
+	local seen: { [string]: boolean } = {}
 	for _, group in { Sounds.SHOTS, Sounds.EFFECTS } do
 		for _, layers in group do
 			for _, layer in layers do
+				if seen[layer.asset] then
+					continue -- several guns share a recording
+				end
+				seen[layer.asset] = true
 				local player = Instance.new("AudioPlayer")
 				player.Asset = layer.asset
 				player.Parent = folder

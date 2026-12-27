@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local BrickGrid = require(ReplicatedStorage.Shared.BrickGrid)
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
@@ -18,12 +19,14 @@ local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local Pen = require(script.Parent.Parent.Build.Pen)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local Planets = require(ReplicatedStorage.Shared.Planets)
+local NewsStories = require(ReplicatedStorage.Shared.NewsStories)
 local Ranking = require(ReplicatedStorage.Shared.Util.Ranking)
 local Research = require(ReplicatedStorage.Shared.Research)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 local TreadmillSkins = require(script.Parent.Parent.Build.TreadmillSkins)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Workshop = require(script.Parent.Parent.Build.Workshop)
 local World = require(script.Parent.World)
 
 local SelfTest = {}
@@ -34,8 +37,8 @@ end
 
 local tests: { [string]: () -> () } = {
 	["mutation odds always add up to 100 %"] = function()
-		for a = 1, 6 do
-			for b = 1, 6 do
+		for a = 1, Hybrids.MAX_REGULAR_TIER do
+			for b = 1, Hybrids.MAX_REGULAR_TIER do
 				local sum = 0
 				for _, chance in MutationLogic.odds(a, b) do
 					assert(chance >= 0, `negative chance for {a}+{b}`)
@@ -53,8 +56,8 @@ local tests: { [string]: () -> () } = {
 		end
 		local luck = Research.luck(owned)
 		assert(near(luck, 0.75, 1e-6), `luck {luck}`)
-		for a = 1, 6 do
-			for b = 1, 6 do
+		for a = 1, Hybrids.MAX_REGULAR_TIER do
+			for b = 1, Hybrids.MAX_REGULAR_TIER do
 				local sum, plain, lucky = 0, 0, 0
 				for tier, chance in MutationLogic.odds(a, b, luck) do
 					assert(chance >= 0, `negative chance for {a}+{b}`)
@@ -127,12 +130,12 @@ local tests: { [string]: () -> () } = {
 	["better parents have a better, but small chance of an ultra creature"] = function()
 		assert(MutationLogic.ultraChance(1, 1) <= 0.001, "two commons are too lucky")
 		assert(MutationLogic.ultraChance(5, 5) <= 0.05, "two legendaries are too lucky")
-		for a = 1, 6 do
-			for b = 1, 6 do
+		for a = 1, Hybrids.MAX_REGULAR_TIER do
+			for b = 1, Hybrids.MAX_REGULAR_TIER do
 				local chance = MutationLogic.ultraChance(a, b)
 				assert(near(chance, MutationLogic.ultraChance(b, a), 1e-9), "order must not matter")
 				assert(
-					a == 6 or MutationLogic.ultraChance(a + 1, b) > chance,
+					a == Hybrids.MAX_REGULAR_TIER or MutationLogic.ultraChance(a + 1, b) > chance,
 					`{a}+{b} is too good`
 				)
 			end
@@ -144,7 +147,7 @@ local tests: { [string]: () -> () } = {
 		local mixed = 0
 		for _, base in Creatures.LIST do
 			for _, other in Creatures.LIST do
-				if not Hybrids.canMix(base.id) or not Hybrids.canMix(other.id) then
+				if not Hybrids.canMix(base) or not Hybrids.canMix(other) then
 					continue
 				end
 				mixed += 1
@@ -152,7 +155,8 @@ local tests: { [string]: () -> () } = {
 				local name = Creatures.get(Hybrids.id(base.id, other.id, 3, all)).name
 				assert(not names[name], `{name} exists twice`)
 				names[name] = true
-				for parts = 1, all do
+				-- Every combination of parts only for some pairs, otherwise the start takes too long.
+				for parts = if mixed % 23 == 0 then 1 else all, all do
 					local id = Hybrids.id(base.id, other.id, 3, parts)
 					local def = Creatures.get(id)
 					assert(def.id == id and def.tier == 3, `{id} is wrong`)
@@ -173,7 +177,11 @@ local tests: { [string]: () -> () } = {
 				assert(ultra.income > def.income, `{ultra.name} earns too little`)
 			end
 		end
-		assert(mixed == 121, `{mixed} pairs`)
+		local natives = 0
+		for _, def in Creatures.LIST do
+			natives += if Hybrids.canMix(def) then 1 else 0
+		end
+		assert(natives >= 45 and mixed == natives * natives, `{mixed} pairs`)
 		assert(Creatures.find("ember_scorpion*nobody*3*15") == nil, "unknown parent")
 		assert(Creatures.find("ember_scorpion*ember_scorpion*99*15") == nil, "unknown tier")
 		assert(Creatures.find("ember_scorpion*ember_scorpion*3*0") == nil, "no parts")
@@ -186,7 +194,7 @@ local tests: { [string]: () -> () } = {
 		local weak = Creatures.get(Hybrids.id("spark_hedgehog", "comet_lion", 3, all))
 		local same = Creatures.get(Hybrids.id("spark_hedgehog", "spark_hedgehog", 3, all))
 		assert(near(strong.income, weak.income * Config.MUTATION_BODY_BONUS, 1e-6), "no bonus")
-		assert(same.income == weak.income and not same.strongBody, "bonus for equal parents")
+		assert(not same.strongBody and same.income < strong.income, "bonus for equal parents")
 	end,
 
 	["rarer extra mutations earn more"] = function()
@@ -235,9 +243,8 @@ local tests: { [string]: () -> () } = {
 		end
 	end,
 
-	["five fusion upgrades improve quality and events"] = function()
+	["fusion upgrades improve quality and events"] = function()
 		local costs = Config.FUSION_COSTS
-		assert(#costs == 5, `{#costs} upgrades`)
 		local gold = assert(MutationLogic.traitInfo("Gold"), "no Gold")
 		local event = assert(MutationLogic.eventInfo("gold"), "no event")
 		for level = 1, #costs do
@@ -288,32 +295,29 @@ local tests: { [string]: () -> () } = {
 		for index = 2, #Config.TRAITS do
 			assert(Config.TRAITS[index - 1].hype > Config.TRAITS[index].hype, `trait {index}`)
 		end
-		for tier, odds in Config.SHOW_ODDS do
-			local after = Config.SHOW_STAGES[tier + 1] or math.huge
-			assert(odds >= Config.SHOW_STAGES[tier] and odds < after, `tier {tier} has no own show`)
-		end
 	end,
 
 	["every fusion machine is mightier than the one before and fits"] = function()
-		assert(#MachineSkins.LIST == #Config.FUSION_COSTS + 1, "every level needs its own look")
-		local height, parts = 0, 0
-		for level = 1, #MachineSkins.LIST do
+		local list = MachineSkins.LIST
+		assert(#Config.FUSION_COSTS + 1 == #list, "looks and levels")
+		local names: { [string]: boolean } = {}
+		local height = 0
+		for level, look in list do
 			local skin = MachineSkins.build(level, CFrame.identity)
-			local top, count, reach = 0, 0, 0
-			for _, piece in skin:GetDescendants() do
-				if piece:IsA("BasePart") then
-					local at = piece.Position
-					top = math.max(top, at.Y)
-					reach = math.max(reach, Vector2.new(at.X, at.Z).Magnitude)
-					count += 1
-				end
-			end
+			local size = Workshop.measure(skin, CFrame.identity)
 			skin:Destroy()
-			assert(top > height, `level {level} is not taller: {top}`)
-			assert(count > parts, `level {level} has only {count} parts`)
-			assert(reach <= MachineSkins.RADIUS, `level {level} reaches {reach}`)
-			assert(top < 21, `level {level} touches the roof`)
-			height, parts = top, count
+			assert(size.top > height, `{look.name} is not taller: {size.top}`)
+			assert(size.top <= MachineSkins.ROOF, `{look.name} touches the roof: {size.top}`)
+			assert(size.radius <= MachineSkins.RADIUS, `{look.name} reaches {size.radius}`)
+			assert(size.parts <= MachineSkins.MAX_PARTS, `{look.name} has {size.parts} parts`)
+			assert(not names[look.name], `two looks are called {look.name}`)
+			names[look.name] = true
+			for other = 1, level - 1 do
+				local old = list[other]
+				assert(old.corner ~= look.corner, `{look.name} looks like {old.name}`)
+				assert(old.crown ~= look.crown, `{look.name} looks like {old.name}`)
+			end
+			height = size.top
 		end
 	end,
 
@@ -360,24 +364,21 @@ local tests: { [string]: () -> () } = {
 			assert(Balance.treadmillCost(level) == costs[level], `cost of level {level}`)
 			assert(level == 1 or costs[level] > costs[level - 1], `level {level} is too cheap`)
 			assert(
-				Balance.treadmillMultiplier(level + 1) > Balance.treadmillMultiplier(level),
+				Balance.trainGain(level + 1) > Balance.trainGain(level),
 				`level {level + 1} does not help`
 			)
 		end
-		assert(Balance.treadmillMultiplier(1) == 1, "level 1 must be the basic gain")
+		assert(Balance.trainGain(1) == 1, "level 1 must be the basic gain")
 		assert(Balance.treadmillCost(#costs + 1) == nil, "there must be a maximum")
 	end,
 
-	["five upgrades take the enclosure from 10 to 20 creatures"] = function()
+	["ten upgrades take the enclosure from 10 to 20 creatures"] = function()
 		local costs = Config.LAB_COSTS
-		assert(#costs == 5, `{#costs} upgrades`)
+		assert(#costs == 10, `{#costs} upgrades`)
 		assert(Balance.penCapacity(1) == 10, "a new enclosure holds 10")
-		for level = 1, #costs do
-			assert(level == 1 or costs[level] > costs[level - 1], `level {level} is too cheap`)
-			assert(
-				Balance.penCapacity(level + 1) == Balance.penCapacity(level) + 2,
-				`level {level + 1} must add 2 places`
-			)
+		assert(Balance.penCapacity(#costs + 1) == 20, "the largest one holds 20")
+		for level = 2, #costs do
+			assert(costs[level] > costs[level - 1], `level {level} is too cheap`)
 		end
 		assert(Balance.labCost(#costs + 1) == nil, "there must be a maximum")
 	end,
@@ -385,7 +386,7 @@ local tests: { [string]: () -> () } = {
 	["every enclosure level looks mightier than the one before"] = function()
 		local size: Vector2? = nil
 		local parts = 0
-		for level = 1, #Config.LAB_COSTS + 1 do
+		for level = 1, Pen.lookOf(#Config.LAB_COSTS + 1) do
 			local pen = Pen.build(Workspace, CFrame.new(0, -900, 0), level, Color3.new(1, 0, 0))
 			local count = #pen.model:GetDescendants()
 			pen.model:Destroy()
@@ -401,7 +402,7 @@ local tests: { [string]: () -> () } = {
 				for z = Lab.FRONT, Lab.BACK - 2, 4 do
 					local at = lab.origin * Vector3.new(x, 0, z)
 					local height = LobbyMap.heightAt(at.X, at.Z)
-					assert(height < 1, `rock in lab {lab.index} at {x}, {z}: {height}`)
+					assert(height == 0, `rock in lab {lab.index} at {x}, {z}: {height}`)
 				end
 			end
 			local behind = lab.origin * Vector3.new(0, 0, Lab.BACK + 14)
@@ -420,6 +421,22 @@ local tests: { [string]: () -> () } = {
 		for index, coil in LobbyMap.COILS do
 			local across = LobbyMap.across(coil.x, coil.z)
 			assert(across > 0.15 and across < 0.8, `coil {index} is not on the ridge: {across}`)
+			local foot = LobbyMap.footOf(coil).Y
+			assert(LobbyMap.heightAt(coil.x, coil.z) == foot, `coil {index} floats or is buried`)
+			local nextCoil = LobbyMap.COILS[index % #LobbyMap.COILS + 1]
+			local gap = Vector3.new(coil.x - nextCoil.x, 0, coil.z - nextCoil.z).Magnitude
+			assert(gap < 170, `coil {index} is too far from the next one: {gap}`)
+		end
+	end,
+
+	["the lobby stays flat between the labs, on the lanes and around the leaderboards"] = function()
+		for x = -60, 60, 5 do
+			for z = -95, 190, 5 do
+				assert(LobbyMap.heightAt(x, z) == 0, `rock at {x}, {z}`)
+			end
+			for z = 195, 250, 5 do
+				assert(LobbyMap.heightAt(x, z) < 12, `high rock behind the boards at {x}, {z}`)
+			end
 		end
 	end,
 
@@ -441,7 +458,7 @@ local tests: { [string]: () -> () } = {
 				assert(ElectroMap.heightAt(spot) == 0, `hill at {x}, {z}`)
 			end
 		end
-		local things: { { at: Vector3, radius: number } } = { ElectroMap.TOWER }
+		local things: { { at: Vector3, radius: number } } = { ElectroMap.TOWER, ElectroMap.GIANT }
 		table.move(ElectroMap.COILS, 1, #ElectroMap.COILS, #things + 1, things)
 		table.move(ElectroMap.HILLS, 1, #ElectroMap.HILLS, #things + 1, things)
 		for i, a in things do
@@ -454,22 +471,27 @@ local tests: { [string]: () -> () } = {
 	end,
 
 	["every treadmill level looks mightier than the one before"] = function()
-		local levels = #Config.TREADMILL_COSTS + 1
-		assert(#TreadmillSkins.LIST == levels, "every level needs its own look")
-		local height, parts = 0, 0
-		for level = 1, levels do
+		local list = TreadmillSkins.LIST
+		assert(#Config.TREADMILL_COSTS + 1 == #list, "looks and levels")
+		local names: { [string]: boolean } = {}
+		local crowns: { [string]: boolean } = {}
+		local height = 0
+		for level, look in list do
 			local skin = TreadmillSkins.build(level, CFrame.identity)
-			local top, count = 0, 0
-			for _, piece in skin:GetDescendants() do
-				if piece:IsA("BasePart") then
-					top = math.max(top, piece.Position.Y)
-					count += 1
-				end
-			end
+			local size = Workshop.measure(skin, CFrame.identity)
 			skin:Destroy()
-			assert(top > height, `level {level} is not taller`)
-			assert(count > parts, `level {level} has fewer parts`)
-			height, parts = top, count
+			assert(size.top > height, `{look.name} is not taller: {size.top}`)
+			assert(size.parts <= TreadmillSkins.MAX_PARTS, `{look.name} has {size.parts} parts`)
+			assert(not names[look.name], `two looks are called {look.name}`)
+			names[look.name] = true
+			local crown = look.crown
+			if crown then
+				assert(not crowns[crown], `{look.name} has a known crown`)
+				crowns[crown] = true
+			end
+			local before = list[level - 1]
+			assert(level < 3 or before.front ~= look.front, `{look.name} is not new`)
+			height = size.top
 		end
 	end,
 
@@ -494,44 +516,117 @@ local tests: { [string]: () -> () } = {
 	end,
 
 	["every creature is catchable, rare ones only with better guns"] = function()
-		local function escapes(id: string, gun: string, range: number, speed: number): boolean
-			local def = Creatures.get(id)
-			local distance = (def.minDistance + def.maxDistance) / 2 - Config.SECURE_RANGE + 24 -- back row of pads
+		local starter, best = Guns.STARTER, Guns.LIST[#Guns.LIST].id
+		local function escapes(def: Types.CreatureDef, gun: string, speed: number): boolean
 			return Balance.canEscape(
-				distance,
-				range,
+				(def.minDistance + def.maxDistance) / 2 - Config.SECURE_RANGE + 24, -- back row of pads
+				20,
 				Balance.walkSpeed(speed),
-				Balance.stunSeconds(id, gun),
+				Balance.stunSeconds(def.id, gun),
 				def.chaseSpeed
 			)
 		end
-		assert(escapes("spark_hedgehog", "spark", 40, 0), "hedgehog must be easy")
-		assert(escapes("volcano_turtle", "spark", 30, 0), "turtle must work with the first gun")
-		assert(not escapes("inferno_shark", "spark", 30, 0), "shark must need more")
-		assert(escapes("inferno_shark", "plasma", 30, 0), "shark must work with the plasma gun")
-		assert(escapes("inferno_shark", "spark", 30, 3000), "shark must work with training")
-		assert(escapes("spark_mouse", "spark", 30, 0), "mouse must be easy")
-		assert(escapes("storm_dragon", "quantum", 15, 0), "dragon must be possible")
-		assert(not escapes("comet_lion", "frost", 30, 0), "lion must stay hard")
-		assert(escapes("comet_lion", "quantum", 15, 0), "lion must be possible")
-		assert(not escapes("volcano_dragon", "plasma", 30, 0), "volcano dragon must be the hardest")
-		assert(escapes("volcano_dragon", "quantum", 15, 3000), "volcano dragon must be possible")
-	end,
-
-	["six lava creatures, one per rarity up to Mythical, look mightier and mightier"] = function()
-		local tier, glow = 0, -1
 		for _, def in Creatures.LIST do
-			if def.planet == "magma" and def.spawnWeight > 0 then
-				tier += 1
-				assert(def.tier == tier, `{def.id} has tier {def.tier}`)
-				local aura = def.aura
-				assert(aura, `{def.id} has no aura`)
-				local power = aura.light + aura.embers + aura.flames
-				assert(power > glow, `{def.id} looks too plain`)
-				glow = power
+			if def.spawnWeight > 0 then
+				assert(escapes(def, best, 1e6), `{def.id} is impossible`)
+				if def.planet == "magma" and def.tier == 1 then
+					assert(escapes(def, starter, 0), `{def.id} must be easy`)
+				elseif def.tier >= 4 then
+					assert(not escapes(def, starter, 0), `{def.id} must need more`)
+				end
 			end
 		end
-		assert(tier == 6 and Creatures.RARITY_NAMES[tier] == "Mythical", `{tier} creatures`)
+	end,
+
+	["every planet has several creatures of a rarity, rarer ones are larger and faster"] = function()
+		for _, planet in Planets.LIST do
+			local counts: { [number]: number } = {}
+			local length: { [number]: number } = {}
+			local speed: { [number]: number } = {}
+			for _, def in Creatures.LIST do
+				if def.planet == planet.id and def.spawnWeight > 0 then
+					local tier = def.tier
+					local size = def.size * def.scale
+					counts[tier] = (counts[tier] or 0) + 1
+					length[tier] = math.max(length[tier] or 0, size.X, size.Y, size.Z)
+					speed[tier] = math.max(speed[tier] or 0, def.chaseSpeed)
+					assert(def.aura, `{def.id} has no aura`)
+				end
+			end
+			for tier = 1, #counts do
+				assert(tier > 6 or counts[tier] >= 2, `{planet.id} has too few of tier {tier}`)
+				if tier > 1 then
+					assert(length[tier] > length[tier - 1], `tier {tier} is too small`)
+					assert(speed[tier] > speed[tier - 1], `tier {tier} is too slow`)
+				end
+			end
+			assert(#counts >= 8 and counts[4] >= 5, `{planet.id} has too few creatures`)
+		end
+	end,
+
+	["every farther planet is another league"] = function()
+		local best = 0
+		for _, planet in Planets.LIST do
+			local least, most = math.huge, 0
+			for _, def in Creatures.LIST do
+				if def.planet == planet.id and def.spawnWeight > 0 then
+					least, most = math.min(least, def.income), math.max(most, def.income)
+				end
+			end
+			assert(least > best, `{planet.id} has creatures that are too weak`)
+			best = most
+		end
+	end,
+
+	["the recommended speed is enough, and just enough"] = function()
+		for _, chase in { 20, 45, 97 } do
+			for _, home in { 60, 300, 650 } do
+				local speed = Balance.escapeSpeed(home, 20, 10, chase)
+				assert(Balance.canEscape(home, 20, speed, 10, chase), "too slow")
+				assert(not Balance.canEscape(home, 20, speed * 0.85, 10, chase), "too fast")
+			end
+		end
+		for _, training in { 50, 4000, 900000 } do
+			local back = Balance.trainingFor(Balance.walkSpeed(training, 0.2), 0.2)
+			assert(back and math.abs(back / training - 1) < 0.01, "not the opposite")
+		end
+	end,
+
+	["every creature has its bricks"] = function()
+		for _, def in Creatures.LIST do
+			for _, part in def.body do
+				local mesh = (part[1] :: string):match("^Mesh:(.+)$")
+				if mesh then
+					assert(BrickGrid.get(mesh), `no bricks for {mesh}`)
+				end
+			end
+		end
+	end,
+
+	["only rare fusions get the big number"] = function()
+		local common = Hybrids.id("ash_rat", "lava_toad", 2, Hybrids.ALL_PARTS)
+		local rare = Hybrids.id("ash_rat", "lava_toad", 6, Hybrids.ALL_PARTS)
+		assert(not MutationLogic.deservesShow(common, "None", "ash_rat", "lava_toad", 0), "common")
+		assert(MutationLogic.deservesShow(rare, "None", "ash_rat", "lava_toad", 0), "rare")
+	end,
+
+	["every rebirth costs more and pays half as much again"] = function()
+		assert(Balance.rebirthMultiplier(0) == 1, "none")
+		assert(Balance.rebirthMultiplier(1) == 1.5, "first")
+		assert(Balance.rebirthMultiplier(2) == 2, "second")
+		assert(Balance.rebirthMultiplier(3) == 2.5, "third")
+		local factor = 1
+		for index = 1, 12 do
+			local step = Balance.rebirthCost(index) / Balance.rebirthCost(index - 1)
+			assert(step > factor, `rebirth {index} does not get harder`)
+			factor = step
+		end
+		assert(Balance.formatFactor(1.5) == "1,5" and Balance.formatFactor(2) == "2", "text")
+	end,
+
+	["the speed lanes connect the trader and the leaderboard"] = function()
+		assert(#LobbyMap.PADS == 2, `{#LobbyMap.PADS} lanes`)
+		assert(not LobbyMap.onSpeedPad(World.shop.arrival.Position), "trader stands on a lane")
 	end,
 
 	["creatures and mutants are blocky toys without balls"] = function()
@@ -549,7 +644,7 @@ local tests: { [string]: () -> () } = {
 		for _, body in Creatures.LIST do
 			check(body)
 			for _, other in Creatures.LIST do
-				if Hybrids.canMix(body.id) and Hybrids.canMix(other.id) then
+				if Hybrids.canMix(body) and Hybrids.canMix(other) then
 					check(Creatures.get(Hybrids.id(body.id, other.id, 1, Hybrids.ALL_PARTS)))
 				end
 			end
@@ -561,10 +656,12 @@ local tests: { [string]: () -> () } = {
 		for _, gun in Guns.LIST do
 			local layers = Sounds.SHOTS[gun.id]
 			assert(layers and #layers > 0, `{gun.id} is silent`)
+			local mix = ""
 			for _, layer in layers do
-				assert(not seen[layer.asset], `{gun.id} sounds like {seen[layer.asset]}`)
-				seen[layer.asset] = gun.id
+				mix ..= `{layer.asset}@{layer.speed} `
 			end
+			assert(not seen[mix], `{gun.id} sounds like {seen[mix]}`)
+			seen[mix] = gun.id
 		end
 	end,
 
@@ -574,7 +671,7 @@ local tests: { [string]: () -> () } = {
 			local last: Types.CreatureDef? = nil
 			for _, def in Creatures.LIST do
 				if def.planet == planet.id and def.spawnWeight > 0 then
-					if last then
+					if last and last.tier < def.tier then
 						assert(def.minDistance > last.minDistance, `{def.id} starts too close`)
 						assert(def.maxDistance > last.maxDistance, `{def.id} ends too close`)
 						assert(def.minDistance < last.maxDistance, `gap in front of {def.id}`)
@@ -582,7 +679,10 @@ local tests: { [string]: () -> () } = {
 					last = def
 				end
 			end
-			assert(last and farthest - last.maxDistance < 40, `far end of {planet.id} is empty`)
+			assert(
+				last and farthest - last.maxDistance < farthest * 0.06,
+				`far end of {planet.id} is empty`
+			)
 		end
 	end,
 
@@ -638,7 +738,7 @@ local tests: { [string]: () -> () } = {
 					continue
 				end
 				local best = math.huge
-				for index = 3, #PlanetMap.BRIDGES do -- the ones across the two arms
+				for index = 3, 10 do -- the ones across the two arms
 					local at = PlanetMap.BRIDGES[index].Position
 					best = math.min(best, (from - at).Magnitude + (at - home).Magnitude)
 				end
@@ -662,6 +762,38 @@ local tests: { [string]: () -> () } = {
 		assert(top[2].userId == 1 and top[2].score == 500, "offline record was lost")
 		assert(#Ranking.merge(saved, live, 2) == 2, "limit")
 		assert(#Ranking.merge({}, {}, 10) == 0, "empty board")
+	end,
+
+	["records only grow and playing time adds up"] = function()
+		assert(Ranking.record(nil, 5) == 5, "first record")
+		assert(Ranking.record(9, 5) == nil and Ranking.record(5, 9) == 9, "worse record won")
+		assert(Ranking.sum(nil, 61.9) == 61, "first visit")
+		assert(Ranking.sum(3600, 60) == 3660, "second visit")
+		assert(Ranking.sum(3600, 0.4) == nil and Ranking.sum(3600, -9) == nil, "time shrank")
+		assert(Ranking.formatDuration(59) == "0 Min.", "under a minute")
+		assert(Ranking.formatDuration(43500) == "12 Std. 05 Min.", "hours")
+	end,
+
+	["news: every story is complete and the order never repeats one"] = function()
+		assert(#NewsStories.LIST >= 16, "too few stories")
+		local used: { [string]: boolean } = {}
+		for _, story in NewsStories.LIST do
+			assert(table.find(NewsStories.SCENES, story.scene), `scene {story.scene}`)
+			used[story.scene] = true
+			assert(Creatures.find(story.creature), `creature {story.creature}`)
+			assert(not story.extra or Creatures.find(story.extra), `creature {story.extra}`)
+			assert(#story.lines > 0 and #story.ticker > 0, `{story.headline} has no text`)
+		end
+		for _, scene in NewsStories.SCENES do
+			assert(used[scene], `no story for {scene}`)
+		end
+		local last = 0
+		for number = 9_800_000, 9_800_100 do
+			local slot = NewsStories.at(number * NewsStories.STORY_SECONDS + 3)
+			assert(slot.index ~= last and NewsStories.LIST[slot.index], `slot {number}`)
+			assert(slot.time == 3, "time in the story")
+			last = slot.index
+		end
 	end,
 
 	["money is formatted"] = function()

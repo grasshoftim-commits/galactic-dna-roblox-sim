@@ -5,6 +5,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BrickGrid = require(Shared.BrickGrid)
+local BrickMesh = require(script.Parent.BrickMesh)
 local Types = require(Shared.Types)
 
 local Meshes = Shared:WaitForChild("CreatureMeshes")
@@ -30,6 +32,16 @@ export type Skin = {
 	rainbow: boolean, -- changes its colour all the time
 }
 
+-- A textured mesh that turns into building bricks when somebody comes near.
+export type Sculpt = {
+	part: MeshPart,
+	mesh: string, -- name in CreatureMeshes and Bricks
+	tint: Color3?,
+	reflectance: number,
+	bricks: { MeshPart }?,
+	coarse: boolean?, -- the bricks are the large ones for far away
+}
+
 type Paint = { color: Color3, material: Enum.Material, gloss: number? }
 
 local SMOOTH, NEON = Enum.Material.SmoothPlastic, Enum.Material.Neon
@@ -49,6 +61,8 @@ local FIXED: { [string]: Paint } = {
 }
 
 local CreatureModel = {}
+
+local addHalo: (core: BasePart, tier: number) -> ()
 
 CreatureModel.JOINT = "Joint" -- name of the invisible parts in the joints
 CreatureModel.ROAR = "Roar" -- name of the emitters that only work while the creature roars
@@ -113,6 +127,78 @@ end
 -- Is it a part with flowing lava? CreatureVisuals keeps it moving.
 function CreatureModel.isLava(slot: string): boolean
 	return slot == "lava" or slot == "lava2"
+end
+
+-- Swaps between the smooth mesh and its bricks, `coarse` means the large ones for far away. Returns
+-- false while the bricks are being built.
+function CreatureModel.setBricks(sculpt: Sculpt, wanted: boolean, coarse: boolean?): boolean
+	local part = sculpt.part
+	local name = if coarse then BrickMesh.far(sculpt.mesh) else sculpt.mesh
+	local bricks = sculpt.bricks
+	if bricks and wanted and (sculpt.coarse or false) ~= (coarse or false) then
+		if not BrickMesh.get(name) then
+			return false
+		end
+		CreatureModel.setBricks(sculpt, false)
+		bricks = nil
+	end
+	if wanted and not bricks then
+		local blocks = BrickMesh.get(name)
+		if not blocks then
+			return BrickMesh.isMissing(name)
+		end
+		local created: { MeshPart } = {}
+		for _, block in blocks do
+			local brick = block.part:Clone()
+			brick.Name = "Bricks"
+			brick.Size = block.size * part.Size
+			brick.Material = if block.color then NEON else SMOOTH
+			brick.Reflectance = if block.color then 0 else sculpt.reflectance
+			brick.Color = CreatureModel.brickColor(sculpt, block.color)
+			brick:SetAttribute("Own", block.color)
+			brick.Massless = true
+			brick.Anchored = false
+			brick.CanCollide = false
+			brick.CanTouch = false
+			brick.CanQuery = false
+			brick.CastShadow = part.CastShadow
+			local relative = CFrame.new(block.offset * part.Size)
+			brick.CFrame = part.CFrame * relative
+			local weld = Instance.new("Weld")
+			weld.Part0 = part
+			weld.Part1 = brick
+			weld.C0 = relative
+			weld.Parent = brick
+			brick.Parent = part
+			table.insert(created, brick)
+		end
+		sculpt.bricks = created
+		sculpt.coarse = coarse
+		bricks = created
+	end
+	if bricks and not wanted then
+		for _, brick in bricks do
+			brick:Destroy() -- BrickMesh may need the room
+		end
+		sculpt.bricks = nil
+	end
+	part.Transparency = if wanted then 1 else 0
+	return true
+end
+
+-- Glowing bricks keep some of their own colour, all others are painted in it already.
+function CreatureModel.brickColor(sculpt: Sculpt, own: Color3?): Color3
+	local tint = sculpt.tint or WHITE
+	return if own then own:Lerp(tint, if sculpt.tint then 0.5 else 0) else tint
+end
+
+-- Paints all bricks, e.g. red while the creature is angry; nil gives the usual colour back.
+function CreatureModel.tintBricks(sculpt: Sculpt, tint: Color3?)
+	for _, brick in sculpt.bricks or {} do
+		local own = brick:GetAttribute("Own") :: Color3?
+		local color = CreatureModel.brickColor(sculpt, own)
+		brick.Color = if tint then color:Lerp(tint, 0.5) else color
+	end
 end
 
 local function addFlame(part: BasePart, color: Color3, size: number)
@@ -347,11 +433,95 @@ local function addAura(
 	end
 end
 
+-- The shimmer that belongs to a rarity: soft light all around the body, slowly turning rays from
+-- the ground and glittering stars. Every rarity has its own colours and adds something.
+type Halo = { colors: { Color3 }, glow: number, rays: number, stars: number }
+local rgb = Color3.fromRGB
+local HALOS: { [number]: Halo } = {
+	[5] = { colors = { rgb(255, 235, 130), rgb(255, 190, 30) }, glow = 6, rays = 0, stars = 14 },
+	[6] = { colors = { rgb(255, 120, 130), rgb(225, 25, 60) }, glow = 7, rays = 4, stars = 18 },
+	[7] = { colors = { rgb(225, 255, 255), rgb(90, 220, 255) }, glow = 7, rays = 7, stars = 24 },
+	[8] = { colors = { rgb(215, 150, 255), rgb(90, 40, 255) }, glow = 8, rays = 9, stars = 34 },
+	[9] = { colors = { rgb(255, 255, 255), rgb(255, 220, 120) }, glow = 9, rays = 12, stars = 44 },
+	[10] = { colors = { rgb(170, 255, 225), rgb(40, 235, 160) }, glow = 8, rays = 8, stars = 26 },
+	[11] = { colors = { rgb(255, 170, 245), rgb(255, 60, 220) }, glow = 8, rays = 8, stars = 24 },
+}
+local FADE_IN_OUT = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.4, 0.86),
+	NumberSequenceKeypoint.new(1, 1),
+})
+
+function addHalo(core: BasePart, tier: number)
+	local halo = HALOS[tier]
+	if not halo then
+		return
+	end
+	local size = math.max(core.Size.X, core.Size.Y, core.Size.Z)
+	local colors = ColorSequence.new(halo.colors[1], halo.colors[2])
+
+	-- Big soft clouds that follow the body and overlap to a glowing shell.
+	local shell = Instance.new("ParticleEmitter")
+	shell.Name = "Halo"
+	shell.Texture = SPARKLE
+	shell.Color = colors
+	shell.LightEmission = 1
+	shell.LockedToPart = true
+	shell.Rate = halo.glow
+	shell.Lifetime = NumberRange.new(1.4, 2)
+	shell.Speed = NumberRange.new(0)
+	shell.RotSpeed = NumberRange.new(-25, 25)
+	shell.Rotation = NumberRange.new(0, 360)
+	shell.Size = NumberSequence.new(size * 0.55, size * 0.85)
+	shell.Transparency = FADE_IN_OUT
+	shell.ZOffset = -size * 0.3 -- behind the body, so that it shines around the outline
+	shell.Parent = core
+
+	local stars = Instance.new("ParticleEmitter")
+	stars.Name = "HaloStars"
+	stars.Texture = SPARKLE
+	stars.Color = colors
+	stars.LightEmission = 1
+	stars.Rate = halo.stars
+	stars.Lifetime = NumberRange.new(0.6, 1.4)
+	stars.Speed = NumberRange.new(0.4, 1.6)
+	stars.SpreadAngle = Vector2.new(180, 180)
+	stars.RotSpeed = NumberRange.new(-120, 120)
+	stars.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.4, 0.3 + size * 0.045),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	stars.Parent = core
+
+	if halo.rays > 0 then
+		-- Streaks of light that rise from the feet.
+		local feet = Instance.new("Attachment")
+		feet.Name = "HaloFeet"
+		feet.Position = Vector3.new(0, -core.Size.Y * 0.4, 0)
+		feet.Parent = core
+		local rays = Instance.new("ParticleEmitter")
+		rays.Name = "HaloRays"
+		rays.Texture = SPARKLE
+		rays.Color = colors
+		rays.LightEmission = 1
+		rays.Rate = halo.rays
+		rays.Lifetime = NumberRange.new(0.9, 1.5)
+		rays.Speed = NumberRange.new(size * 0.5, size * 0.8)
+		rays.SpreadAngle = Vector2.new(28, 28)
+		rays.Orientation = Enum.ParticleOrientation.VelocityParallel
+		rays.Squash = NumberSequence.new(3)
+		rays.Size = NumberSequence.new(size * 0.1, 0)
+		rays.Transparency = NumberSequence.new(0.35, 1)
+		rays.Parent = feet
+	end
+end
+
 function CreatureModel.build(
 	def: Types.CreatureDef,
 	scale: number,
 	trait: Types.Trait?
-): (Model, { Limb }, { Skin })
+): (Model, { Limb }, { Skin }, { Sculpt })
 	local traitColor = trait and trait.color
 	local model = Instance.new("Model")
 	model.Name = def.id
@@ -379,6 +549,7 @@ function CreatureModel.build(
 
 	local limbs: { Limb } = {}
 	local skins: { Skin } = {}
+	local sculpts: { Sculpt } = {}
 	local mouth = core
 	local hubs: { [string]: BasePart } = {}
 	local neck: Vector3? = nil -- the whole head nods around the same point
@@ -412,6 +583,25 @@ function CreatureModel.build(
 		part.CanQuery = true
 		part.CastShadow = base == "main" or base == "skin"
 		local surface = part:FindFirstChildOfClass("SurfaceAppearance")
+		local meshName = shape:match("^Mesh:(.+)$")
+		if meshName and part:IsA("MeshPart") and BrickGrid.has(meshName) then
+			local gold = trait ~= nil and trait.look == "Gold"
+			local toxic = if base ~= slot and second then second.tint else nil
+			table.insert(sculpts, {
+				part = part,
+				mesh = meshName,
+				tint = if gold
+					then GOLD
+					elseif trait and trait.look == "Rainbow" then color
+					elseif toxic then WHITE:Lerp(toxic, 0.6)
+					elseif traitColor then WHITE:Lerp(
+						traitColor,
+						if trait and trait.look then 0.75 else 0.35
+					)
+					else nil,
+				reflectance = if gold then 0.25 else paint.gloss or 0,
+			})
+		end
 		if surface then
 			local look = trait and trait.look
 			if look == "Gold" then
@@ -478,13 +668,14 @@ function CreatureModel.build(
 
 	if def.aura then
 		addAura(core, mouth, def.aura, own.accent.color, scale)
+		addHalo(core, def.tier)
 	end
 	if def.ultra then
 		addGlow(core, core.Size, traitColor or ULTRA, 24)
 	elseif traitColor then
 		addGlow(core, core.Size, traitColor, if trait and trait.look then 14 else 6)
 	end
-	return model, limbs, skins
+	return model, limbs, skins, sculpts
 end
 
 return CreatureModel

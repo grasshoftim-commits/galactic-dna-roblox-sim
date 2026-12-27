@@ -22,6 +22,8 @@ export type RemoteName =
 	| "TrainStop"
 	| "BuyResearch"
 	| "LeaveComputer"
+	| "Rebirth"
+	| "TrainGain"
 	| "Cheat"
 
 local NAMES: { RemoteName } = {
@@ -32,6 +34,7 @@ local NAMES: { RemoteName } = {
 	"Shot",
 	"MutationResult",
 	"Lightning",
+	"TrainGain",
 	-- client -> server
 	"Shoot",
 	"Mutate",
@@ -43,6 +46,7 @@ local NAMES: { RemoteName } = {
 	"TrainStop",
 	"BuyResearch",
 	"LeaveComputer",
+	"Rebirth",
 	"Cheat",
 }
 

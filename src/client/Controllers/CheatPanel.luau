@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 
+local FusionShow = require(script.Parent.Parent.FusionShow)
 local Ui = require(script.Parent.Parent.Ui)
 
 local COMMANDS = {
@@ -19,6 +20,7 @@ local COMMANDS = {
 	{ command = "Tier", text = "Fusions-Show" },
 	{ command = "Event", text = "Event" },
 	{ command = "Fusion", text = "Maschine +1" },
+	{ command = "Treadmill", text = "Laufband +1" },
 }
 
 local CheatPanel = {}
@@ -31,7 +33,7 @@ function CheatPanel.init()
 	local gui = Ui.screen("CheatPanel", 5)
 	local column = Ui.new("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(226, 276),
+		Size = UDim2.fromOffset(226, 320),
 		Parent = gui,
 	}, {
 		Ui.new("UIListLayout", {
@@ -41,7 +43,7 @@ function CheatPanel.init()
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	Ui.pinLeft(column, 206) -- below the music button
+	Ui.pinLeft(column, 214) -- below the music button
 
 	local commandButtons: { TextButton } = {}
 	Ui.button("TEST", Ui.COLORS.raised, {
@@ -65,6 +67,18 @@ function CheatPanel.init()
 		end)
 		table.insert(commandButtons, button)
 	end
+
+	-- Every animation of the fusion show in turn; the button says which one it was.
+	local gallery: TextButton
+	gallery = Ui.button("Show-Galerie", Ui.COLORS.violet, {
+		LayoutOrder = #COMMANDS + 1,
+		Size = UDim2.fromOffset(110, 40),
+		Visible = false,
+		Parent = column,
+	}, function()
+		gallery.Text = FusionShow.preview()
+	end)
+	table.insert(commandButtons, gallery)
 end
 
 return CheatPanel

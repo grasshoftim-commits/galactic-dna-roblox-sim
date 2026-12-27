@@ -134,7 +134,7 @@ local function placeBeam(beam: Beam, bottom: number, top: number, width: number)
 	end
 end
 
-function Worlds.act(stage: Stage, mode: Mode, seconds: number, goal: number): Kit.Act
+function Worlds.act(stage: Stage, mode: Mode, seconds: number): Kit.Act
 	local a, b = stage.themes[1], stage.themes[2]
 	local electric = a.electric or b.electric
 	local volcanic = not (a.electric and b.electric)
@@ -198,7 +198,6 @@ function Worlds.act(stage: Stage, mode: Mode, seconds: number, goal: number): Ki
 
 	return {
 		seconds = seconds,
-		goal = goal,
 		keep = mode ~= "dive",
 		begin = function()
 			table.insert(halves, buildHalf(stage.folder, a, 1, random))

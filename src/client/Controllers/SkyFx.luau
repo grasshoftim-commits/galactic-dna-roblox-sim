@@ -529,14 +529,20 @@ local function onBackdropPart(part: Instance)
 	end
 end
 
+local nextTurn = 0
 local function turnBackdrop(eye: Vector3, time: number)
-	if eye.Magnitude > BACKDROP_RANGE then
+	-- They are far away and slow, so 15 steps a second look smooth.
+	if eye.Magnitude > BACKDROP_RANGE or os.clock() < nextTurn then
 		return
 	end
+	nextTurn = os.clock() + 1 / 15
+	local parts: { BasePart }, places: { CFrame } = {}, {}
 	for _, turner in turners do
 		local turn = CFrame.fromAxisAngle(turner.axis, time * turner.speed % (math.pi * 2))
-		turner.part.CFrame = CFrame.new(turner.centre) * turn * (turner.rest - turner.centre)
+		table.insert(parts, turner.part)
+		table.insert(places, CFrame.new(turner.centre) * turn * (turner.rest - turner.centre))
 	end
+	Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 local function update()

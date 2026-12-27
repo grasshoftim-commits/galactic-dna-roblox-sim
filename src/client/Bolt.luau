@@ -15,12 +15,116 @@ export type Look = {
 	halo: boolean?, -- wider transparent bars around the core
 }
 
+-- What a shot of a gun looks like, on top of the plain tracer.
+type Shot = {
+	arcs: number, -- bolts from the muzzle to the target
+	width: number,
+	jitter: number?, -- of the arcs, else they are straight
+	branches: number?,
+	halo: boolean?,
+	spirals: number?, -- threads winding around the path
+	turns: number?,
+	radius: number?, -- of spirals and rings
+	rings: number?, -- hexagons that the shot passes through
+	accent: Color3?, -- of spirals and rings, else the colour of the gun
+}
+
 type Bar = { part: Part, base: number }
 type Active = { bars: { Bar }, born: number, seconds: number }
 
 local MAX_FREE = 400
 local PARKED = CFrame.new(0, -5000, 0)
 local WHITE = Color3.new(1, 1, 1)
+
+local SHOT_SECONDS = 0.28
+local SPIRAL_PIECES = 18
+local RING_SIDES = 6
+
+-- By gun id.
+local SHOTS: { [string]: Shot } = {
+	spark = { arcs = 1, width = 0.08, jitter = 0.2 },
+	volt = { arcs = 2, width = 0.08, jitter = 0.4 },
+	frost = { arcs = 0, width = 0.07, rings = 2, radius = 0.5 },
+	plasma = { arcs = 0, width = 0.14, spirals = 1, turns = 3, radius = 0.4 },
+	photon = { arcs = 1, width = 0.16, halo = true },
+	quantum = { arcs = 0, width = 0.1, spirals = 2, turns = 3, radius = 0.5 },
+	sonic = { arcs = 0, width = 0.12, rings = 5, radius = 1 },
+	crystal = {
+		arcs = 1,
+		width = 0.12,
+		jitter = 0.12,
+		branches = 3,
+		rings = 2,
+		radius = 0.6,
+		accent = Color3.fromRGB(190, 120, 255),
+	},
+	twin = { arcs = 3, width = 0.13, jitter = 0.45, branches = 2 },
+	phoenix = {
+		arcs = 0,
+		width = 0.2,
+		spirals = 3,
+		turns = 2,
+		radius = 0.7,
+		accent = Color3.fromRGB(255, 190, 50),
+	},
+	gravity = {
+		arcs = 1,
+		width = 0.12,
+		halo = true,
+		rings = 4,
+		radius = 1.3,
+		accent = Color3.fromRGB(255, 190, 120),
+	},
+	dragon = {
+		arcs = 2,
+		width = 0.2,
+		jitter = 0.25,
+		halo = true,
+		spirals = 1,
+		turns = 5,
+		radius = 0.8,
+		accent = Color3.fromRGB(255, 210, 60),
+	},
+	sun = {
+		arcs = 1,
+		width = 0.32,
+		halo = true,
+		rings = 3,
+		radius = 1.1,
+		accent = Color3.fromRGB(255, 120, 30),
+	},
+	hole = {
+		arcs = 1,
+		width = 0.2,
+		jitter = 0.1,
+		halo = true,
+		spirals = 2,
+		turns = 6,
+		radius = 1.2,
+		accent = Color3.fromRGB(60, 20, 90),
+	},
+	galaxy = {
+		arcs = 1,
+		width = 0.2,
+		halo = true,
+		spirals = 3,
+		turns = 4,
+		radius = 1.2,
+		accent = Color3.fromRGB(255, 120, 220),
+	},
+	bang = {
+		arcs = 3,
+		width = 0.26,
+		jitter = 0.3,
+		branches = 3,
+		halo = true,
+		spirals = 2,
+		turns = 4,
+		rings = 4,
+		radius = 1.5,
+		accent = Color3.fromRGB(255, 195, 70),
+	},
+}
 
 local Bolt = {}
 
@@ -109,7 +213,7 @@ local function trace(list: { Bar }, from: Vector3, to: Vector3, look: Look, widt
 	end
 end
 
-function Bolt.draw(from: Vector3, to: Vector3, look: Look)
+local function prepare()
 	if not folder then
 		local created = Instance.new("Folder")
 		created.Name = "Bolts"
@@ -117,6 +221,10 @@ function Bolt.draw(from: Vector3, to: Vector3, look: Look)
 		folder = created
 		RunService.PreRender:Connect(update)
 	end
+end
+
+function Bolt.draw(from: Vector3, to: Vector3, look: Look)
+	prepare()
 	local bars: { Bar } = {}
 	trace(bars, from, to, look, look.width)
 	local way = to - from
@@ -133,6 +241,66 @@ function Bolt.draw(from: Vector3, to: Vector3, look: Look)
 		}, look.width * 0.5)
 	end
 	table.insert(active, { bars = bars, born = os.clock(), seconds = look.seconds })
+end
+
+-- The shot of a gun; `color` is the one of the tracer, paler after a miss.
+function Bolt.shot(from: Vector3, to: Vector3, gunId: string, color: Color3)
+	local shot = SHOTS[gunId]
+	local length = (to - from).Magnitude
+	if not shot or length < 0.5 then
+		return
+	end
+	for index = 1, shot.arcs do
+		Bolt.draw(from, to, {
+			width = shot.width,
+			color = color,
+			seconds = SHOT_SECONDS,
+			jitter = shot.jitter or 0,
+			branches = if index == 1 then shot.branches else 0,
+			halo = shot.halo and index == 1,
+		})
+	end
+
+	prepare()
+	local bars: { Bar } = {}
+	local up = if math.abs((to - from).Unit.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis
+	local path = CFrame.lookAt(from, to, up)
+	local radius = shot.radius or 0.5
+	local accent = shot.accent or color
+	local spirals = shot.spirals or 0
+	for index = 1, spirals do
+		local last = from
+		for i = 1, SPIRAL_PIECES do
+			local share = i / SPIRAL_PIECES
+			local angle = (index / spirals + share * (shot.turns or 3)) * math.pi * 2
+			-- Starts and ends on the path itself.
+			local out = radius * math.sin(share * math.pi)
+			local point = path
+				* Vector3.new(math.cos(angle) * out, math.sin(angle) * out, -share * length)
+			bar(bars, last, point, shot.width, if index % 2 == 1 then accent else color, 0)
+			last = point
+		end
+	end
+	local rings = shot.rings or 0
+	for index = 1, rings do
+		local share = index / (rings + 1)
+		local size = radius * (0.5 + share * 0.5)
+		for i = 1, RING_SIDES do
+			local a = (i - 1) / RING_SIDES * math.pi * 2
+			local c = i / RING_SIDES * math.pi * 2
+			bar(
+				bars,
+				path * Vector3.new(math.cos(a) * size, math.sin(a) * size, -share * length),
+				path * Vector3.new(math.cos(c) * size, math.sin(c) * size, -share * length),
+				shot.width,
+				accent,
+				0
+			)
+		end
+	end
+	if #bars > 0 then
+		table.insert(active, { bars = bars, born = os.clock(), seconds = SHOT_SECONDS })
+	end
 end
 
 return Bolt

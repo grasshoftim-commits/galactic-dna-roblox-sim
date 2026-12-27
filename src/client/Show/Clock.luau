@@ -58,7 +58,7 @@ local function tickTimes(seconds: number): { number }
 	return times
 end
 
-function Clock.act(stage: Stage, seconds: number, goal: number): Kit.Act
+function Clock.act(stage: Stage, seconds: number): Kit.Act
 	local gears: { Gear } = {}
 	local face: Rig
 	local long: Rig
@@ -71,7 +71,6 @@ function Clock.act(stage: Stage, seconds: number, goal: number): Kit.Act
 
 	return {
 		seconds = seconds,
-		goal = goal,
 		begin = function()
 			local a, b = stage.themes[1], stage.themes[2]
 			local dim = GOLD:Lerp(BLACK, 0.62)
@@ -210,7 +209,7 @@ local function newWedge(parent: Instance): WedgePart
 	return wedge
 end
 
-function Clock.shatterAct(stage: Stage, seconds: number, goal: number): Kit.Act
+function Clock.shatterAct(stage: Stage, seconds: number): Kit.Act
 	local panes: { Pane } = {}
 	local cracked = 0
 	local light: Part
@@ -307,7 +306,6 @@ function Clock.shatterAct(stage: Stage, seconds: number, goal: number): Kit.Act
 
 	return {
 		seconds = seconds,
-		goal = goal,
 		begin = function()
 			view = stage.view
 			build()

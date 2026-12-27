@@ -1,5 +1,6 @@
 --!strict
--- The planets a rocket can fly to. Both have their landing zone at +Z and the same size.
+-- The planets a rocket can fly to. All have their landing zone at +Z and a landmark
+-- at the far end; the later ones are larger.
 
 local ElectroMap = require(script.Parent.Util.ElectroMap)
 local PlanetMap = require(script.Parent.Util.PlanetMap)
@@ -36,7 +37,7 @@ local LIST: { Planet } = {
 		origin = PlanetMap.ORIGIN,
 		landing = PlanetMap.LANDING,
 		radius = PlanetMap.RADIUS,
-		isBlocked = PlanetMap.isLava,
+		isBlocked = PlanetMap.isBlocked,
 		heightAt = PlanetMap.heightAt,
 	},
 	{

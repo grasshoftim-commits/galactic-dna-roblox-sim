@@ -16,6 +16,8 @@ local Contract = require(Shared.Contract)
 local ORBITERS = 4
 local RAMP_SECONDS = 4 -- the machine speeds up over the last seconds
 local FLASH_SECONDS = 0.6
+local UPGRADE_SECONDS = 1
+local UPGRADE_SIZE = 30
 local ARC_DISTANCE = 150
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local WHITE = Color3.new(1, 1, 1)
@@ -110,8 +112,10 @@ local function stopEffects(machine: Machine)
 	end
 end
 
-local function flash(machine: Machine)
-	local info = TweenInfo.new(FLASH_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+-- A new look gets a shock wave that swallows the whole machine.
+local function flash(machine: Machine, upgrade: boolean?)
+	local seconds = if upgrade then UPGRADE_SECONDS else FLASH_SECONDS
+	local info = TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local ball = effectPart("MachineFlash", machine.part.Size, WHITE)
 	ball.Anchored = true
 	ball.CFrame = CFrame.new(machine.part.Position)
@@ -129,17 +133,18 @@ local function flash(machine: Machine)
 	burst.Color = ColorSequence.new(WHITE, machine.accent)
 	burst.LightEmission = 1
 	burst.Lifetime = NumberRange.new(0.5, 1)
-	burst.Speed = NumberRange.new(12, 22)
+	burst.Speed = if upgrade then NumberRange.new(20, 44) else NumberRange.new(12, 22)
 	burst.Drag = 3
 	burst.SpreadAngle = Vector2.new(180, 180)
 	burst.Size = NumberSequence.new(1.4, 0)
 	burst.Parent = ball
 
 	ball.Parent = Workspace
-	burst:Emit(40)
-	TweenService:Create(ball, info, { Size = machine.part.Size * 3.5, Transparency = 1 }):Play()
+	burst:Emit(if upgrade then 140 else 40)
+	local goal = if upgrade then Vector3.one * UPGRADE_SIZE else machine.part.Size * 3.5
+	TweenService:Create(ball, info, { Size = goal, Transparency = 1 }):Play()
 	TweenService:Create(light, info, { Brightness = 0 }):Play()
-	Debris:AddItem(ball, 1.2)
+	Debris:AddItem(ball, seconds + 1)
 end
 
 local function updateMachine(machine: Machine, dt: number, now: number)
@@ -186,7 +191,7 @@ local function readLevel(machine: Machine)
 	local before = machine.level
 	machine.level = if typeof(level) == "number" then level else 1
 	if before > 0 and machine.level > before then
-		flash(machine)
+		flash(machine, true)
 	end
 end
 

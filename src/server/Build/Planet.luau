@@ -1,11 +1,13 @@
 --!strict
--- The magma planet: plateau with lava rivers, waterfalls, bridges, hills, and a live volcano.
+-- The magma planet: plateau with lava rivers, waterfalls, bridges and hills.
+-- PlanetVolcano adds the giant volcano.
 -- PlanetMap decides where lava, bridges and hills are; everything else is scattered around them.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local Kit = require(script.Parent.Kit)
+local PlanetVolcano = require(script.Parent.PlanetVolcano)
 
 local Planet = {}
 
@@ -80,13 +82,15 @@ local function buildRiver(root: Instance, path: PlanetMap.River, origin: Vector3
 		local length = (b - a).Magnitude
 		local function layer(width: number, top: number, color: Color3, material: Enum.Material)
 			local at = frame * CFrame.new(0, top / 2, 0)
-			soft(Kit.part(root, Vector3.new(width * 2, top, length + 0.1), at, color, material))
-			soft(Kit.disc(root, width, top, b + Vector3.new(0, top / 2, 0), color, material))
+			soft(Kit.part(root, Vector3.new(width * 2, top, length + 0.6), at, color, material))
+			if width > half * 0.5 then -- fills the gap at the bend
+				soft(Kit.disc(root, width, top, b + Vector3.new(0, top / 2, 0), color, material))
+			end
 		end
 		layer(half + 1.2, LAVA_TOP * 0.55, CRUST, ROCK)
 		layer(half, LAVA_TOP, LAVA, NEON)
 		layer(half * 0.4, LAVA_TOP + 0.04, HOT, NEON)
-		if i % 4 == 0 then
+		if i % 3 == 0 then
 			local glow = source(root, b + Vector3.new(0, 1, 0), half * 1.6)
 			spray(glow, 5, 0.7, 9)
 			Kit.light(glow, LAVA, 30, 1.6)
@@ -97,7 +101,7 @@ end
 -- Arched stone bridge with parapets, piers in the lava and a lamp at each corner.
 local function buildBridge(root: Instance, frame: CFrame)
 	local halfWidth, halfLength = PlanetMap.BRIDGE_HALF_WIDTH, PlanetMap.BRIDGE_HALF_LENGTH
-	local steps = 10
+	local steps = 8
 	local function deck(z: number): Vector3
 		return frame * Vector3.new(0, PlanetMap.deckHeight(z), z)
 	end
@@ -153,6 +157,7 @@ local function buildFall(root: Instance, fall: PlanetMap.Fall, origin: Vector3)
 	smoke(splash, 4, 4, 7, 3)
 	Kit.light(splash, LAVA, 40, 2.4)
 end
+
 function Planet.build(parent: Instance)
 	local origin, radius = PlanetMap.ORIGIN, PlanetMap.RADIUS
 	local root = Instance.new("Folder")
@@ -220,27 +225,37 @@ function Planet.build(parent: Instance)
 	Kit.disc(root, radius, 6, origin - Vector3.new(0, 3, 0), BASALT, ROCK)
 
 	-- Rock rim keeps players on the plateau; a second, higher row gives it depth.
-	local segments = 48
+	local segments = 60
 	for i = 1, segments do
 		for row = 0, 1 do
-			local height = rng:NextNumber(22, 40) + row * 16
+			local frame = CFrame.Angles(0, (i + row * 0.5) / segments * math.pi * 2, 0)
+				* CFrame.new(0, 0, -(radius - 5 + row * 13))
+			-- Open where the volcano reaches onto the plateau, and lower beside it.
+			if frame.Z < 0 and math.abs(frame.X) < 68 then
+				continue
+			end
+			local share = if frame.Z < 0
+				then math.clamp((math.abs(frame.X) - 50) / 120, 0, 1)
+				else 1
+			local height = (rng:NextNumber(24, 44) + row * 18) * (0.45 + 0.55 * share)
 			Kit.part(
 				root,
 				Vector3.new(33, height, 14),
 				CFrame.new(origin)
-					* CFrame.Angles(0, (i + row * 0.5) / segments * math.pi * 2, 0)
-					* CFrame.new(0, height / 2 - 1, -(radius - 5 + row * 13))
+					* frame
+					* CFrame.new(0, height / 2 - 1, 0)
 					* CFrame.Angles(0, rng:NextNumber(-0.15, 0.15), 0),
 				shade(),
 				ROCK
 			)
 		end
 	end
+	PlanetVolcano.build(root)
 
 	for _, path in PlanetMap.RIVERS do
 		buildRiver(root, path, origin)
 		-- Stones along both banks, with gaps to climb out.
-		for distance = 6, path.length - 6, 6 do
+		for distance = 6, path.length - 6, 9 do
 			local at, direction = PlanetMap.along(path, distance)
 			for _, side in { -1, 1 } do
 				local shore = at
@@ -275,7 +290,7 @@ function Planet.build(parent: Instance)
 	end
 
 	-- Lava lakes with a crusty shore.
-	for index, lake in PlanetMap.LAKES do
+	for _, lake in PlanetMap.LAKES do
 		local at, size = origin + lake.at, lake.radius
 		local function layer(width: number, top: number, color: Color3, material: Enum.Material)
 			soft(Kit.disc(root, width, top, at + Vector3.new(0, top / 2, 0), color, material))
@@ -293,7 +308,7 @@ function Planet.build(parent: Instance)
 		end
 		local glow = source(root, at, size)
 		spray(glow, 7, 0.7, 9)
-		if index <= 8 then
+		if size >= 8 then
 			Kit.light(glow, LAVA, 26, 2)
 		end
 	end
@@ -326,12 +341,29 @@ function Planet.build(parent: Instance)
 			end
 		end
 	end
-	-- Channel that joins the volcano's middle stream to the big waterfall.
-	local channel = CFrame.new(origin + Vector3.new(0, 42.2, -215))
-	soft(Kit.part(root, Vector3.new(14, 1.2, 34), channel, LAVA, NEON))
+
+	-- Tall splinters of rock with a vein of lava: landmarks between the hills.
+	for _ = 1, 9 do
+		local at = spot(46)
+		if at then
+			for i = 1, 4 do
+				local height = if i == 1 then rng:NextNumber(20, 30) else rng:NextNumber(7, 15)
+				local size = height * 0.2 + 1
+				local lean = CFrame.new(at)
+					* CFrame.Angles(0, i * 2.1 + height, 0)
+					* CFrame.Angles(if i == 1 then 0.05 else 0.3, 0, 0)
+				local body = lean * CFrame.new(0, height / 2 - 1, 0)
+				Kit.part(root, Vector3.new(size, height, size * 0.8), body, shade(), ROCK)
+				if i <= 2 then
+					local vein = Vector3.new(size * 0.22, height * 0.8, 0.3)
+					Kit.neon(root, vein, body * CFrame.new(size * 0.15, 0, -size * 0.4), LAVA)
+				end
+			end
+		end
+	end
 
 	-- Basalt columns.
-	for _ = 1, 12 do
+	for _ = 1, 18 do
 		local at = spot(18)
 		if at then
 			for i = 1, 7 do
@@ -345,7 +377,7 @@ function Planet.build(parent: Instance)
 		end
 	end
 	-- Glowing cracks: short chains of thin neon strips.
-	for _ = 1, 16 do
+	for _ = 1, 24 do
 		local at = spot(12)
 		if at then
 			local frame = CFrame.new(at + Vector3.new(0, 0.05, 0))
@@ -365,7 +397,7 @@ function Planet.build(parent: Instance)
 	end
 
 	-- Smoking vents.
-	for _ = 1, 9 do
+	for _ = 1, 14 do
 		local at = spot(22)
 		if at then
 			for i = 0, 3 do
@@ -390,7 +422,7 @@ function Planet.build(parent: Instance)
 		end
 	end
 
-	for index = 1, 14 do
+	for index = 1, 22 do
 		local at = spot(16)
 		if at then
 			crystal(at, index)
@@ -398,7 +430,7 @@ function Planet.build(parent: Instance)
 	end
 
 	-- Loose rocks give cover.
-	for _ = 1, 30 do
+	for _ = 1, 44 do
 		local at = spot(9)
 		if at then
 			local size = rng:NextNumber(3.5, 8.5)
@@ -406,49 +438,6 @@ function Planet.build(parent: Instance)
 			boulder(at + Vector3.new(size * 0.6, 0, rng:NextNumber(-2, 2)), size * 0.5)
 		end
 	end
-
-	-- Volcano behind the rim, with lava running down and an erupting crater.
-	local volcano = origin + Vector3.new(0, 0, -radius - 75)
-	for i = 0, 15 do
-		Kit.disc(root, 95 - i * 5, 7, volcano + Vector3.new(0, i * 6.5, 0), shade(), ROCK)
-	end
-	for _, angle in { 145, 180, 220 } do
-		for i = 0, 15 do
-			local slope = CFrame.new(volcano)
-				* CFrame.Angles(0, math.rad(angle + math.sin(i * 1.3) * 5), 0)
-			local edge = 95 - i * 5
-			Kit.neon(
-				root,
-				Vector3.new(4 + (15 - i) * 0.4, 9, 3),
-				slope
-					* CFrame.new(0, i * 6.5 + 3.5, -(edge - 2))
-					* CFrame.Angles(math.atan2(5, 6.5), 0, 0),
-				LAVA
-			)
-		end
-	end
-	local crater = Kit.disc(root, 17, 3, volcano + Vector3.new(0, 101, 0), LAVA, NEON)
-	crater.CastShadow = false
-	local mouth =
-		Kit.part(root, Vector3.new(24, 1, 24), CFrame.new(volcano + Vector3.new(0, 102, 0)), LAVA)
-	mouth.Transparency = 1
-	smoke(mouth, 7, 30, 32, 9)
-	Kit.emitter(mouth, {
-		Name = "Eruption",
-		Texture = Kit.FIRE,
-		Rate = 26,
-		Lifetime = NumberRange.new(1.2, 2.4),
-		Speed = NumberRange.new(30, 65),
-		Acceleration = Vector3.new(0, -26, 0),
-		SpreadAngle = Vector2.new(22, 22),
-		EmissionDirection = Enum.NormalId.Top,
-		Rotation = NumberRange.new(0, 360),
-		LightEmission = 1,
-		LightInfluence = 0,
-		Size = NumberSequence.new(14, 3),
-		Transparency = NumberSequence.new(0, 1),
-		Color = ColorSequence.new(Color3.fromRGB(255, 215, 110), Color3.fromRGB(230, 50, 15)),
-	})
 end
 
 return Planet

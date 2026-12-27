@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local FusionEvents = require(script.Parent.FusionEvents)
 local Machine = require(script.Parent.Parent.Build.Machine)
+local Treadmill = require(script.Parent.Parent.Build.Treadmill)
 local Mutation = require(script.Parent.Mutation)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
@@ -29,11 +30,13 @@ function Cheats.start()
 		if command == "Money" then
 			profile.money += math.max(1000, profile.money) -- doubles, so that every upgrade is near
 		elseif command == "Speed" then
-			profile.speed += 1000
+			profile.speed += math.max(1000, profile.speed)
 			Training.applySpeed(player)
 		elseif command == "Dna" then
-			-- One sample of every spawnable creature, as far as the shelf has room.
-			for _, def in Creatures.LIST do
+			-- Samples of random creatures, as many as the shelf has room for.
+			local natives = table.clone(Creatures.LIST)
+			Random.new():Shuffle(natives)
+			for _, def in natives do
 				if def.spawnWeight > 0 and #profile.dna < Research.capacity(profile.research) then
 					table.insert(profile.dna, { uid = PlayerState.newUid(), creatureId = def.id })
 				end
@@ -54,6 +57,12 @@ function Cheats.start()
 			if lab then
 				profile.fusionLevel = profile.fusionLevel % (#Config.FUSION_COSTS + 1) + 1
 				Machine.setLevel(lab.machine, profile.fusionLevel)
+			end
+		elseif command == "Treadmill" then
+			local lab = Plots.labOf(player)
+			if lab then
+				profile.treadmillLevel = profile.treadmillLevel % (#Config.TREADMILL_COSTS + 1) + 1
+				Treadmill.showLevel(lab.treadmill, profile.treadmillLevel)
 			end
 		else
 			return

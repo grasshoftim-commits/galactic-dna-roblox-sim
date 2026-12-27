@@ -21,6 +21,10 @@
 -- TAG_SPINNER    Model that slowly turns around its pivot (guns, helices). Attribute
 --                Range: number? = distance up to which it turns,
 --                Speed: number? = radians per second.
+-- TAG_UPGRADE    Model, floor button with an LED sign; clients draw the sign. Attributes:
+--                Title: string, Level: number, Cost: number? (nil = highest level),
+--                Next: string? (name of the next look). Its prompt tells the owner. Parts named
+--                "Status" take the colour of the state, "Arrow1" to "Arrow3" light up in turn.
 -- PEN_AREA, PEN_SIZE   attributes on a creature in a pen: middle of the floor (CFrame) and its
 --                size (Vector2). The server only places the hitbox once; every client lets it
 --                roam on its own, see PenLife.
@@ -55,11 +59,13 @@
 
 return table.freeze({
 	TAG_CREATURE = "Creature",
+	THIEF = "Thief", -- attribute of a creature: user id of the player with its DNA
 	TAG_MACHINE = "MutationMachine",
 	TAG_PROMPT = "OwnedPrompt",
 	TAG_TREADMILL = "Treadmill",
 	TAG_TRADER = "GunTrader",
 	TAG_SPINNER = "Spinner",
+	TAG_UPGRADE = "UpgradeSign",
 	IN_LAVA = "InLava",
 	EVENT_ID = "FusionEvent",
 	EVENT_CHANGES_AT = "FusionEventChangesAt",

@@ -1,0 +1,530 @@
+--!strict
+-- The end of every fusion show: the new creature comes out, big, turning and built of bricks,
+-- above an LED board with its name, rarity, mutation and income. While the camera must stay where
+-- it is, e.g. on the treadmill, a card shows the same.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Balance = require(Shared.Util.Balance)
+local Config = require(Shared.Config)
+local Creatures = require(Shared.Creatures)
+local Types = require(Shared.Types)
+
+local CreatureModel = require(script.Parent.Parent.CreatureModel)
+local Kit = require(script.Parent.Kit)
+local Ui = require(script.Parent.Parent.Ui)
+
+type Stage = Kit.Stage
+type Rig = Kit.Rig
+type Act = Kit.Act
+type Sculpt = CreatureModel.Sculpt
+
+export type Reveal = {
+	def: Types.CreatureDef,
+	trait: Types.Trait?,
+	quality: number,
+	odds: number?, -- the N of "1 in N", only for results that are really rare
+	parents: { Types.CreatureDef }, -- two of them
+	quick: boolean, -- without the scenes, e.g. on the treadmill
+	animation: string?, -- id in the Catalog, else a random one
+}
+
+export type Climb = {
+	goTo: (goal: number, seconds: number) -> (),
+	step: () -> (),
+	reached: () -> number,
+}
+
+local BASE, WHITE, BLACK = Kit.BASE, Kit.WHITE, Kit.BLACK
+local COLORS = Ui.COLORS
+local INK = Color3.fromRGB(8, 8, 20)
+local BOARD = Color3.fromRGB(10, 11, 24)
+local CENTER = Enum.TextXAlignment.Center
+local TAU = math.pi * 2
+local COUNT_SECONDS = 0.8
+local LEDS = 22 -- in one row
+local LED_INTERVAL = 0.12
+local RAINBOW_INTERVAL = 0.1
+local START = 0.35 -- until the creature comes out
+local PATIENCE = 1.4 -- longest wait for its bricks
+
+local Result = {}
+
+function Result.colorOf(reveal: Reveal): Color3
+	local trait = reveal.trait
+	return (if trait then trait.color else nil) or Creatures.RARITY_COLORS[reveal.def.tier]
+end
+
+---------------------------------------------------------------------------
+-- The number "1 in N", a treat for really rare results
+
+local function between(from: number, to: number, share: number): number
+	return math.round(from ^ (1 - share) * to ^ share)
+end
+
+local function numberLabel(parent: Instance, color: Color3, maxSize: number): TextLabel
+	local label = Ui.label("1 in 1", maxSize, {
+		Font = Enum.Font.GothamBlack,
+		Size = UDim2.fromScale(1, 1),
+		TextColor3 = WHITE,
+		TextXAlignment = CENTER,
+		Parent = parent,
+	})
+	Ui.new("UIStroke", { Color = INK, Thickness = 4, Parent = label })
+	Ui.new("UIGradient", {
+		Color = ColorSequence.new(color:Lerp(WHITE, 0.75), color),
+		Rotation = 90,
+		Parent = label,
+	})
+	return label
+end
+
+-- The number below the scenes. It climbs during a scene and jumps when it lands.
+function Result.climb(root: Frame): Climb
+	local holder = Ui.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.5, 0.83),
+		Size = UDim2.fromScale(0.9, 0.1),
+		ZIndex = 4,
+		Parent = root,
+	})
+	local scale = Ui.new("UIScale", { Parent = holder })
+	local label = numberLabel(holder, Color3.fromRGB(190, 200, 255), 64)
+	local from, to, startedAt, length = 1, 1, 0, 1
+	return {
+		goTo = function(goal, seconds)
+			from, to = to, goal
+			startedAt, length = os.clock(), seconds
+		end,
+		step = function()
+			local time = os.clock() - startedAt
+			local share = math.clamp(time / (length * 0.8), 0, 1)
+			label.Text = `1 in {Ui.dots(between(from, to, share ^ 1.5))}`
+			local landed = math.max(time - length * 0.8, 0)
+			scale.Scale = 1 + (if share >= 1 then 0.35 * math.exp(-9 * landed) else 0)
+		end,
+		reached = function()
+			holder:Destroy()
+			return to
+		end,
+	}
+end
+
+-- The final number on top of the screen. Returns what moves it.
+local function buildNumber(
+	parent: Instance,
+	odds: number,
+	color: Color3,
+	from: number,
+	colorful: boolean
+): (time: number) -> ()
+	local holder = Ui.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.5, 0.155),
+		Size = UDim2.fromScale(0.94, 0.13),
+		ZIndex = 4,
+		Parent = parent,
+	})
+	local scale = Ui.new("UIScale", { Parent = holder })
+	local label = numberLabel(holder, color, 100)
+	local gradient = label:FindFirstChildOfClass("UIGradient")
+	return function(time)
+		local share = math.clamp(time / COUNT_SECONDS, 0, 1)
+		label.Text = `1 in {Ui.dots(between(from, odds, share))}`
+		local landed = math.max(time - COUNT_SECONDS, 0)
+		scale.Scale = 0.6 + 0.4 * share + 0.28 * math.exp(-7 * landed) * share ^ 6
+		if colorful and gradient then
+			-- The rarest numbers shine in all colours.
+			local hue = time * 0.25
+			gradient.Rotation = 0
+			gradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHSV(hue % 1, 0.55, 1)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromHSV((hue + 0.25) % 1, 0.55, 1)),
+				ColorSequenceKeypoint.new(1, Color3.fromHSV((hue + 0.5) % 1, 0.55, 1)),
+			})
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- The LED board
+
+local function titleOf(reveal: Reveal): string
+	local trait = reveal.trait
+	if reveal.def.ultra then
+		return "ULTRA-PET!!!"
+	elseif trait and trait.look then
+		return `{trait.name:upper()}-MUTATION!`
+	elseif reveal.def.tier >= 5 then
+		return "UNGLAUBLICH!"
+	end
+	return "Neues Mutanten-Pet!"
+end
+
+-- Fills `board` with everything about the creature. Returns what lets the lights run.
+local function fillBoard(board: Frame, reveal: Reveal, color: Color3): (time: number) -> ()
+	local def, trait = reveal.def, reveal.trait
+	local traitColor = if trait then trait.color or COLORS.gold else color
+	local function line(
+		text: string,
+		x: number,
+		y: number,
+		width: number,
+		height: number,
+		maxSize: number,
+		tint: Color3
+	): TextLabel
+		return Ui.label(text, maxSize, {
+			Position = UDim2.fromScale(x, y),
+			Size = UDim2.fromScale(width, height),
+			TextColor3 = tint,
+			TextXAlignment = CENTER,
+			ZIndex = 6,
+			Parent = board,
+		})
+	end
+	line(titleOf(reveal), 0.05, 0.08, 0.9, 0.13, 22, traitColor:Lerp(WHITE, 0.35))
+	local name = line(def.name, 0.04, 0.21, 0.92, 0.26, 50, color:Lerp(WHITE, 0.15))
+	name.Font = Enum.Font.GothamBlack
+	Ui.new("UIStroke", { Color = color:Lerp(BLACK, 0.72), Thickness = 3, Parent = name })
+
+	local chips = {
+		{ text = Creatures.RARITY_NAMES[def.tier], color = Creatures.RARITY_COLORS[def.tier] },
+		{
+			text = if trait
+				then `{trait.name} x{Ui.income(trait.multiplier)}`
+				else "Keine Extra-Mutation",
+			color = if trait then traitColor else COLORS.muted,
+		},
+		{ text = `Qualität {Ui.percent(reveal.quality)}`, color = COLORS.cyan },
+	}
+	if def.strongBody then
+		local bonus = Ui.income(Config.MUTATION_BODY_BONUS)
+		table.insert(chips, { text = `Starker Körper x{bonus}`, color = COLORS.green })
+	end
+	for index, chip in chips do
+		local width = 0.92 / #chips
+		local label = line(
+			chip.text,
+			0.04 + (index - 1) * width + 0.006,
+			0.5,
+			width - 0.012,
+			0.15,
+			17,
+			chip.color:Lerp(WHITE, 0.3)
+		)
+		label.BackgroundColor3 = chip.color:Lerp(BLACK, 0.78)
+		label.BackgroundTransparency = 0
+		Ui.corner(8).Parent = label
+		Ui.stroke(chip.color, 1.5, 0.2).Parent = label
+		Ui.new("UIPadding", {
+			PaddingLeft = UDim.new(0, 6),
+			PaddingRight = UDim.new(0, 6),
+			PaddingTop = UDim.new(0, 3),
+			PaddingBottom = UDim.new(0, 3),
+			Parent = label,
+		})
+	end
+	local income = Balance.income(def.id, reveal.quality, if trait then trait.id else "None")
+	local money = line(`+{Ui.income(income)} pro Sekunde`, 0.05, 0.68, 0.9, 0.15, 30, COLORS.gold)
+	money.Font = Enum.Font.GothamBlack
+	line("Tippen zum Schließen", 0.05, 0.85, 0.9, 0.07, 13, COLORS.muted)
+
+	-- A chain of lights along the upper and the lower edge.
+	local leds: { Frame } = {}
+	for _, y in { 0.035, 0.965 } do
+		for i = 1, LEDS do
+			table.insert(
+				leds,
+				Ui.new("Frame", {
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					BackgroundColor3 = color,
+					Position = UDim2.fromScale((i - 0.5) / LEDS * 0.96 + 0.02, y),
+					Size = UDim2.fromOffset(6, 6),
+					ZIndex = 6,
+					Parent = board,
+				}, { Ui.round() })
+			)
+		end
+	end
+	local nextStep, step = 0, 0
+	return function(time)
+		if time < nextStep then
+			return
+		end
+		nextStep = time + LED_INTERVAL
+		step += 1
+		for index, led in leds do
+			local lit = (index + step) % 4
+			led.BackgroundColor3 = if lit == 0
+				then WHITE
+				elseif lit == 1 then color
+				else traitColor:Lerp(BLACK, 0.65)
+		end
+	end
+end
+
+local function buildBoard(parent: Instance, props: { [string]: any }, color: Color3): Frame
+	local board = Ui.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = BOARD,
+		BackgroundTransparency = 0.06,
+		ZIndex = 5,
+	}, { Ui.corner(16), Ui.stroke(color, 4) })
+	for key, value in props do
+		board[key] = value
+	end
+	board.Parent = parent
+	return board
+end
+
+---------------------------------------------------------------------------
+-- In the world of the show
+
+local function paintRainbow(sculpts: { Sculpt }, time: number)
+	for index, sculpt in sculpts do
+		sculpt.tint = Color3.fromHSV((time * 0.2 + index * 0.06) % 1, 0.7, 1)
+		CreatureModel.tintBricks(sculpt)
+	end
+end
+
+function Result.act(stage: Stage, reveal: Reveal, climb: Climb?, rank: number): Act
+	local color = Result.colorOf(reveal)
+	local rainbow = reveal.trait ~= nil and reveal.trait.look == "Rainbow"
+	local model: Model
+	local sculpts: { Sculpt } = {}
+	local bricked = false
+	local nextRainbow = 0
+	local full = 1
+	local middle = 0 -- height of its centre above its pivot
+	local moveNumber: ((time: number) -> ())? = nil
+	local moveLeds: ((time: number) -> ())? = nil
+	local halo: Rig
+	local rays: Rig?
+	local shot = rank >= 4 -- thrown at the camera instead of floating out
+	local outAt: number? = nil
+
+	local function comeOut(time: number)
+		outAt = time
+		if shot then
+			Kit.speedLines(stage.root, color)
+			Kit.hit(stage, 0.6 + rank * 0.15)
+			Kit.boom("bang", 0.6)
+			Kit.wave(stage, Vector3.zero, color, 70, 0.7)
+		end
+		if rank >= 6 then
+			Kit.boom("roar", 0.9)
+		else
+			Kit.boom("pop", 1)
+		end
+		local board = buildBoard(stage.root, {
+			Position = UDim2.fromScale(0.5, 0.79),
+			Size = UDim2.fromScale(0.9, 0.31),
+		}, color)
+		Ui.sizeLimit(Vector2.zero, Vector2.new(680, 260)).Parent = board
+		moveLeds = fillBoard(board, reveal, color)
+		Ui.popIn(board, 0.2)
+	end
+
+	return {
+		seconds = 6 + rank * 0.5,
+		begin = function()
+			local from = if climb then climb.reached() else 1
+			if reveal.odds then
+				moveNumber = buildNumber(stage.root, reveal.odds, color, from, rank >= 8)
+			end
+			model, sculpts = Kit.creature(stage.folder, reveal.def, reveal.trait, 18)
+			-- Tall creatures must fit on the screen as well.
+			full = model:GetScale() * math.min(1, 13 / model:GetExtentsSize().Y)
+			model:ScaleTo(full)
+			middle = model:GetBoundingBox().Position.Y - model:GetPivot().Position.Y
+			bricked = Kit.brickUp(sculpts)
+			model:ScaleTo(full * 0.02)
+			halo = Kit.rig(stage.folder)
+			if not stage.hole then
+				-- Rings of light in the colours of both parents.
+				local a, b = stage.themes[1], stage.themes[2]
+				Kit.ring(halo, Kit.UPRIGHT, 12, 0.7, { a.glow, b.glow }, 60)
+				Kit.ring(halo, Kit.UPRIGHT, 13.8, 0.3, { b.accent, a.accent }, 60)
+				Kit.fade(halo, 1)
+			end
+			if rank >= 3 then
+				-- Beams of light that turn slowly behind it.
+				local fan = Kit.rig(stage.folder)
+				local count = 8 + rank * 2
+				for i = 1, count do
+					local tint = if rank >= 9 then Color3.fromHSV(i / count, 0.6, 1) else color
+					local turn = CFrame.Angles(0, 0, i / count * TAU)
+					local size = Vector3.new(if i % 2 == 0 then 3.4 else 1.5, 120, 0.1)
+					Kit.attach(fan, size, turn * CFrame.new(0, 66, 0), tint)
+				end
+				Kit.fade(fan, 1)
+				rays = fan
+			end
+			Kit.lamp(stage.folder, Vector3.new(-6, 14, -32), color:Lerp(WHITE, 0.8), 55, 1.8)
+			stage.tremble, stage.orbit, stage.zoom, stage.push = 0, 0, 0, 0
+		end,
+		update = function(_, time)
+			if moveNumber then
+				moveNumber(time)
+			end
+			if moveLeds then
+				moveLeds(time)
+			end
+			if not bricked then
+				local before = model:GetScale()
+				model:ScaleTo(full) -- tiny parts would lose their proportions
+				bricked = Kit.brickUp(sculpts)
+				model:ScaleTo(before)
+			end
+			if not outAt and time >= START and (bricked or time >= PATIENCE) then
+				comeOut(time)
+			end
+			if rainbow and bricked and time >= nextRainbow then
+				nextRainbow = time + RAINBOW_INTERVAL
+				paintRainbow(sculpts, time)
+			end
+			local since = if outAt then time - outAt else 0
+			local grown, z
+			if shot then
+				-- Up to the lens in a flash, slow motion there, then back to its place.
+				local rush = 1 - (1 - math.clamp(since / 0.28, 0, 1)) ^ 3
+				grown = rush
+				z = 6 - rush * 28 + Kit.smooth(0.65, 1.35, since) * 7
+			else
+				grown = math.max(Kit.overshoot(since / 0.6), 0)
+				z = -16
+			end
+			if since <= 0 then
+				grown = 0
+			end
+			if since < 1.6 then
+				model:ScaleTo(full * math.max(grown, 0.02))
+			end
+			-- First it looks at you, then it turns so that you see it from all sides.
+			local turn = (1 - Kit.smooth(0, 0.6, since)) * -4
+				+ 0.35
+				+ math.max(since - 1.4, 0) * 0.9
+			local bob = math.sin(time * 1.8) * 0.3
+			model:PivotTo(
+				BASE
+					* CFrame.new(0, 3.4 - middle * math.min(grown, 1) + bob, z)
+					* CFrame.Angles(0, turn, math.sin(time * 1.3) * 0.02)
+			)
+			local shown = Kit.smooth(0.1, 0.7, since)
+			halo.hub.CFrame = BASE
+				* CFrame.new(0, 3.4, -4)
+				* CFrame.Angles(0, 0, time * 0.6)
+				* CFrame.new(0, 0, (1 - shown) * 20)
+			if halo.parts[1] and halo.parts[1].Transparency > 0 then
+				Kit.fade(halo, 1 - shown)
+			end
+			if rays then
+				rays.hub.CFrame = BASE * CFrame.new(0, 2, 34) * CFrame.Angles(0, 0, time * 0.16)
+				if since < 1 then
+					Kit.fade(rays, 1 - shown * 0.24)
+				end
+			end
+		end,
+	}
+end
+
+---------------------------------------------------------------------------
+-- As a card above the running game
+
+-- Returns what moves the card in every frame.
+function Result.card(root: Frame, reveal: Reveal, close: () -> ()): () -> ()
+	local color = Result.colorOf(reveal)
+	local rainbow = reveal.trait ~= nil and reveal.trait.look == "Rainbow"
+	local board = buildBoard(root, {
+		Position = UDim2.fromScale(0.5, 0.68),
+		Size = UDim2.fromScale(0.9, 0.34),
+	}, color)
+	Ui.sizeLimit(Vector2.zero, Vector2.new(560, 240)).Parent = board
+	local moveLeds = fillBoard(board, reveal, color)
+	Ui.popIn(board, 0.2)
+	local moveNumber = if reveal.odds
+		then buildNumber(root, reveal.odds, color, 1, reveal.def.tier >= 8)
+		else nil
+
+	local viewport = Ui.new("ViewportFrame", {
+		Ambient = Color3.fromRGB(125, 125, 145),
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundTransparency = 1,
+		LightColor = WHITE,
+		LightDirection = Vector3.new(0.5, -1, 1),
+		Position = UDim2.fromScale(0.5, 0.52),
+		Size = UDim2.fromScale(0.9, 0.36),
+		ZIndex = 4,
+		Parent = root,
+	})
+	local model, _, _, sculpts = CreatureModel.build(reveal.def, 1, reveal.trait)
+	model.Parent = viewport
+	local middle, size = model:GetBoundingBox()
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 35
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+
+	local touch = Ui.button("", BLACK, {
+		AutoButtonColor = false,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.5, 0.68),
+		Size = UDim2.fromScale(0.9, 0.34),
+		ZIndex = 8,
+		Parent = root,
+	}, close)
+	touch:ClearAllChildren()
+	Ui.sizeLimit(Vector2.zero, Vector2.new(560, 240)).Parent = touch
+
+	local startedAt = os.clock()
+	local bricked = false
+	local nextRainbow = 0
+	return function()
+		local time = os.clock() - startedAt
+		bricked = bricked or Kit.brickUp(sculpts)
+		if rainbow and bricked and time >= nextRainbow then
+			nextRainbow = time + RAINBOW_INTERVAL
+			paintRainbow(sculpts, time)
+		end
+		moveLeds(time)
+		if moveNumber then
+			moveNumber(time)
+		end
+		-- The camera goes around it; that is cheaper than turning all parts.
+		local angle = -0.5 + time * 0.9
+		local grown = math.max(Kit.overshoot(time / 0.5), 0.05)
+		local away = Vector3.new(math.sin(angle), 0.3, -math.cos(angle)).Unit
+		local from = middle.Position + away * size.Magnitude * 1.05 / grown
+		camera.CFrame = CFrame.lookAt(from, middle.Position)
+		if time > 5 + reveal.def.tier * 0.4 then
+			close()
+		end
+	end
+end
+
+-- Rings of light that spread over the screen when the sparks meet.
+function Result.rings(root: Frame, colors: { Color3 })
+	for index, color in colors do
+		local ring = Ui.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundTransparency = 1,
+			Position = UDim2.fromScale(0.5, 0.4),
+			ZIndex = 3,
+			Parent = root,
+		}, { Ui.round() })
+		local line = Ui.new("UIStroke", { Color = color, Thickness = 9, Parent = ring })
+		local reach = root.AbsoluteSize.Y * (0.5 + index * 0.35)
+		local info =
+			TweenInfo.new(0.45 + index * 0.12, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+		TweenService:Create(ring, info, { Size = UDim2.fromOffset(reach, reach) }):Play()
+		TweenService:Create(line, info, { Thickness = 0, Transparency = 1 }):Play()
+	end
+end
+
+return Result

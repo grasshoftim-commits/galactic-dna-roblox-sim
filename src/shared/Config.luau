@@ -70,48 +70,80 @@ local SECRET_RECIPES: { Types.Recipe } = {
 	{ a = "ember_scorpion", b = "volcano_turtle", result = "ember_cerberus", chance = 0.05 },
 }
 
+-- Prices that grow by the same factor every time, rounded to two digits.
+local function prices(count: number, first: number, growth: number): { number }
+	local list: { number } = {}
+	for index = 1, count do
+		local price = first * growth ^ (index - 1)
+		local unit = 10 ^ (math.floor(math.log10(price)) - 1)
+		list[index] = math.round(price / unit) * unit
+	end
+	return list
+end
+
 return table.freeze({
 	-- World
 	LAB_COUNT = 6,
 	PEN_CAPACITY = 10, -- creatures in the enclosure of a new lab
-	PEN_CAPACITY_STEP = 2, -- more with every level
+	PEN_CAPACITY_STEP = 1, -- more with every level
 	-- Price of lab level 2, 3, ...
-	LAB_COSTS = { 1000, 5000, 20000, 75000, 250000 },
-	-- Price of rocket level 2, 3, ...; Planets says which level reaches which planet.
-	ROCKET_COSTS = { 5000 },
+	LAB_COSTS = prices(10, 400, 4.5),
+	-- Price of rocket level 2, 3, ...; Planets says which level reaches which planet. By far the
+	-- biggest goal of a planet.
+	ROCKET_COSTS = { 75000000 },
+
+	-- A rebirth takes everything but the upgrade tree and gives more income for ever.
+	REBIRTH_COST = 100000, -- of the first one
+	-- The second one costs this many times as much, the third one a step more than that, ...
+	REBIRTH_COST_GROWTH = 4,
+	REBIRTH_COST_STEP = 1,
+	REBIRTH_BONUS = 0.5, -- x1.5 after the first one, x2 after the second one, ...
 
 	-- Fusion machine and events
-	FUSION_COSTS = { 2500, 10000, 40000, 150000, 500000 }, -- of level 2, 3, ...
+	FUSION_COSTS = prices(17, 600, 3.3), -- of level 2, 3, ...
 	FUSION_QUALITY_STEP = 0.1, -- every level adds this to the worst and the best quality
-	FUSION_EVENT_STEP = 0.2, -- every level adds this share of the factor of an event
+	FUSION_EVENT_STEP = 0.06, -- every level adds this share of the factor of an event
 	FUSION_EVENTS = FUSION_EVENTS,
 	FUSION_EVENT_PERIOD = 240, -- seconds from the start of one event to the next
 	FUSION_EVENT_SECONDS = 90,
 	-- "1 in N" of the reveal by tier: just for the show and much rarer than the real chances,
 	-- which the menu lists. Extra mutations multiply it by their `hype`.
 	-- Common tiers stay modest, only the really rare ones are wildly exaggerated.
-	SHOW_ODDS = { 2, 5, 20, 100, 50000, 10000000, 1000000000, 1000000000000 },
-	-- From these numbers on the show gets one more scene, so every tier has its own.
-	SHOW_STAGES = { 1, 4, 15, 75, 10000, 1000000, 100000000, 100000000000 },
+	SHOW_ODDS = {
+		2,
+		5,
+		20,
+		100,
+		5000,
+		500000,
+		10000000,
+		500000000,
+		10000000000,
+		250000000000,
+		1000000000000,
+	},
+	-- Only a fusion that really had at most this chance gets the number.
+	SHOW_CHANCE = 0.03,
+	SHOW_MIN_TIER = 4, -- unless the extra mutation is that rare
 
 	DNA_CAPACITY = 12,
 
 	-- Movement
 	WALK_SPEED = 18, -- without any training
-	WALK_SPEED_MAX = 48, -- never quite reached
-	SPEED_HALFWAY = 4000, -- training value that gives half of the possible bonus
+	WALK_SPEED_MAX = 110, -- never quite reached
+	SPEED_STEP = 6.5, -- every doubling of the training value adds about this much
+	SPEED_UNIT = 900, -- training value of the first step
 	SPEED_START = 10,
 	FLIGHT_SECONDS = 5.5,
 	IGNITION_SECONDS = 1.6, -- part of the flight: engines burn, rocket still on the pad
 
 	-- Treadmill
-	TRAIN_PER_SECOND = 1, -- just by running
-	TRAIN_HIT_BONUS = 6, -- for a press inside the green target
+	TRAIN_TICK_SECONDS = 0.5, -- between two gains
+	TRAIN_HIT_BONUS = 8, -- times a gain, for a press inside the green target
 	TRAIN_SWEEP_SECONDS = 1.3,
 	TRAIN_TARGET_WIDTH = 0.2,
-	TREADMILL_BONUS = 0.5, -- every level adds this share of the basic gain
 	-- Price of level 2, 3, ...; the last one leads to the maximum level.
-	TREADMILL_COSTS = { 100, 250, 600, 1500, 4000, 10000, 25000, 60000, 150000 },
+	TREADMILL_COSTS = prices(29, 40, 2.35),
 
 	-- Stun gun
 	GUN_AIM_ASSIST = 2.5, -- extra studs around a creature that still count as a hit
@@ -139,31 +171,20 @@ return table.freeze({
 	SECURE_RANGE = 14, -- distance to your rocket at which DNA counts as safe
 
 	-- Creatures on the planet
-	MAX_WILD_CREATURES = 30,
-	RESPAWN_SECONDS = 4,
+	WILD_CREATURES_PER_STUD = 0.25, -- on every planet, times its radius
+	RESPAWN_SECONDS = 2.5,
 	WANDER_SPEED = 5,
 	WANDER_RADIUS = 12,
-	SPAWN_SPACING = 45, -- wanted distance between two creatures
+	SPAWN_SPACING = 40, -- wanted distance between two creatures
 
 	-- Mutation
 	MUTATION_SECONDS = 4,
-	MUTATION_UPGRADE_CHANCE = { 0, 0.2, 0.14, 0.08, 0.04, 0.02 }, -- chance to reach tier N
+	MUTATION_UPGRADE_CHANCE = { 0, 0.22, 0.17, 0.13, 0.09, 0.06, 0.04, 0.03, 0.02 }, -- chance to reach tier N
 	MUTATION_MIXED_UPGRADE_FACTOR = 0.5, -- applied when the two tiers differ
 	MUTATION_KEEP_HIGH_CHANCE = 0.35, -- mixed tiers: chance to get the better one
-	-- Chance of an ultra creature by the sum of both tiers: 1 + 1, 1 + 2, ... up to 6 + 6.
-	MUTATION_ULTRA_CHANCE = {
-		0.001,
-		0.002,
-		0.003,
-		0.005,
-		0.008,
-		0.012,
-		0.02,
-		0.03,
-		0.05,
-		0.065,
-		0.08,
-	},
+	-- Chance of an ultra creature of two commons, and its growth with every tier of a parent.
+	MUTATION_ULTRA_CHANCE = 0.001,
+	MUTATION_ULTRA_GROWTH = 1.3,
 	-- Income factor when the body, the biggest part, comes from the rarer parent.
 	MUTATION_BODY_BONUS = 1.5,
 	QUALITY_MIN = 0.8,

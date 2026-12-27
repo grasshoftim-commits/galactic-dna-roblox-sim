@@ -216,10 +216,10 @@ end
 function Lab.setLevel(lab: Lab, level: number)
 	if level ~= lab.penLevel then
 		lab.pen.model:Destroy()
-		lab.pen = buildPen(lab.folder, lab.origin, level, lab.color)
+		lab.pen = buildPen(lab.folder, lab.origin, Pen.lookOf(level), lab.color)
 		lab.penLevel = level
 	end
-	UpgradeButton.show(lab.upgrade, "UPGRADE\nLABOR", Balance.labCost(level), true)
+	UpgradeButton.show(lab.upgrade, level, Balance.labCost(level))
 end
 
 -- Changes the look of the rockets and what the prompt at the launch pad does.
@@ -231,7 +231,12 @@ function Lab.setRocketLevel(lab: Lab, level: number)
 	local choice = level > 1
 	lab.launchPrompt.ActionText = if choice then "Ziel auswählen" else "Zum Magma-Planeten"
 	lab.launchPrompt:SetAttribute("Menu", if choice then "Planets" else nil)
-	UpgradeButton.show(lab.rocketUpgrade, "UPGRADE\nRAKETE", Balance.rocketCost(level), true)
+	UpgradeButton.show(
+		lab.rocketUpgrade,
+		level,
+		Balance.rocketCost(level),
+		Rocket.nameOf(level + 1)
+	)
 end
 
 -- Entrance hall with front wall, sign and beams. Returns the sign.

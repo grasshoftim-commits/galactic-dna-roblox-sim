@@ -19,12 +19,14 @@ local Config = require(Shared.Config)
 local Contract = require(Shared.Contract)
 local Net = require(Shared.Net)
 local TrainingLogic = require(Shared.Util.TrainingLogic)
+local Sfx = require(script.Parent.Parent.Sfx)
 local Ui = require(script.Parent.Parent.Ui)
 
 local COLORS = Ui.COLORS
 local BELT_HALF = 4.85 -- stripes wrap around at this distance from the middle
 local BELT_SPEED = 14
 local VISIBLE_DISTANCE = 150
+local SHOUT_SECONDS = 3
 local STEP_OFF_SECONDS = 0.25 -- walking this long leaves the treadmill
 local GRACE_SECONDS = 0.6 -- ignores the walking input that brought the player here
 
@@ -40,10 +42,11 @@ local since: number? = nil -- server time at which the local training began
 local track: AnimationTrack? = nil
 local lastSweep = -1
 local walkingFor = 0
-local multiplier = 1 -- of the own treadmill
+local gain = 1 -- of the own treadmill in a second
 
 local context: InputContext
 local gui: ScreenGui
+local shouts: ScreenGui
 local speedLabel: TextLabel
 local feedback: TextLabel
 local bar: Frame
@@ -89,9 +92,9 @@ local function celebrate(model: Model, level: number)
 	sparks.Size = NumberSequence.new(1.5, 0)
 	sparks.Parent = ball
 	ball.Parent = Workspace
-	sparks:Emit(20 + level * 12)
+	sparks:Emit(20 + level * 5)
 	local info = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local size = Vector3.one * (14 + level * 1.6)
+	local size = Vector3.one * (14 + level * 0.6)
 	TweenService:Create(ball, info, { Size = size, Transparency = 1 }):Play()
 	TweenService:Create(light, info, { Brightness = 0 }):Play()
 	Debris:AddItem(ball, 1.6)
@@ -155,7 +158,7 @@ local function moveBelts(dt: number)
 		if not model:GetAttribute("Active") or not camera then
 			continue
 		end
-		local speed = BELT_SPEED * (1 + 0.15 * (levelOf(model) - 1))
+		local speed = BELT_SPEED * (1 + 0.05 * (levelOf(model) - 1))
 		local pivot = model:GetPivot()
 		if (pivot.Position - camera.CFrame.Position).Magnitude > VISIBLE_DISTANCE then
 			continue
@@ -190,6 +193,52 @@ local function playRun(walkSpeed: number)
 	end
 end
 
+-- Big text in the middle of the screen. It bounces in, floats upwards and is gone after 3 seconds.
+local function shout(text: string, color: Color3, at: UDim2, size: UDim2, maxSize: number)
+	local label = Ui.label(text, maxSize, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Font = Enum.Font.GothamBlack,
+		Position = at,
+		Size = size,
+		TextColor3 = color,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = shouts,
+	})
+	local rim = Ui.new("UIStroke", { Color = COLORS.dark, Thickness = 4, Parent = label })
+	Ui.popIn(label, 0.3)
+	local up = at - UDim2.fromScale(0, 0.2)
+	local rise = TweenInfo.new(SHOUT_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	TweenService:Create(label, rise, { Position = up }):Play()
+	local linear, out = Enum.EasingStyle.Linear, Enum.EasingDirection.Out
+	local fade = TweenInfo.new(0.6, linear, out, 0, false, SHOUT_SECONDS - 0.6)
+	TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
+	TweenService:Create(rim, fade, { Transparency = 1 }):Play()
+	Debris:AddItem(label, SHOUT_SECONDS + 0.1)
+end
+
+local side = 1
+local function onGain(amount: number)
+	-- A little to the left and right in turn, so that the numbers do not cover each other.
+	side = -side
+	local at = UDim2.fromScale(0.5 + side * (0.02 + math.random() * 0.05), 0.5)
+	shout(`+{Ui.money(amount)}`, COLORS.cyan, at, UDim2.fromScale(0.3, 0.11), 64)
+	Sfx.play("plop", 0.95 + math.random() * 0.15)
+end
+
+local function showVerdict(hit: boolean)
+	for _, old in shouts:GetChildren() do
+		if old.Name == "Verdict" then
+			old:Destroy()
+		end
+	end
+	local text = if hit then `PERFEKT!  +{Ui.money(Config.TRAIN_HIT_BONUS * gain)}` else "DANEBEN!"
+	local color = if hit then COLORS.green else COLORS.red
+	shout(text, color, UDim2.fromScale(0.5, 0.33), UDim2.fromScale(0.8, 0.19), 110)
+	local last = shouts:GetChildren()
+	last[#last].Name = "Verdict"
+	Sfx.play(if hit then "perfect" else "fail")
+end
+
 local function showFeedback(text: string, color: Color3)
 	feedback.Text = text
 	feedback.TextColor3 = color
@@ -209,11 +258,7 @@ local function press()
 	lastSweep = sweep
 	Net.event("TrainPress"):FireServer(seconds)
 	local hit = TrainingLogic.isHit(seconds)
-	if hit then
-		showFeedback(`Perfekt! +{Ui.income(Config.TRAIN_HIT_BONUS * multiplier)}`, COLORS.green)
-	else
-		showFeedback("Daneben!", COLORS.red)
-	end
+	showVerdict(hit)
 	marker.BackgroundColor3 = if hit then COLORS.green else COLORS.red
 	TweenService:Create(marker, TweenInfo.new(0.5), { BackgroundColor3 = COLORS.text }):Play()
 end
@@ -268,18 +313,19 @@ end
 local function buildGui()
 	gui = Ui.screen("Training", 18)
 	gui.Enabled = false
+	shouts = Ui.screen("TrainingShouts", 19)
 	local panel = Ui.panel({
 		AnchorPoint = Vector2.new(0.5, 1),
 		Active = true,
 		Position = UDim2.new(0.5, 0, 1, -14),
 		Parent = gui,
 	}, COLORS.green)
-	Ui.sizeLimit(Vector2.new(250, 150), Vector2.new(460, 170)).Parent = panel
+	Ui.sizeLimit(Vector2.new(280, 190), Vector2.new(760, 290)).Parent = panel
 	Ui.onOrientation(gui, function(portrait)
-		panel.Size = if portrait then UDim2.fromScale(0.94, 0.25) else UDim2.fromScale(0.42, 0.4)
+		panel.Size = if portrait then UDim2.fromScale(0.96, 0.32) else UDim2.fromScale(0.6, 0.4)
 	end)
 
-	speedLabel = Ui.label("", 18, {
+	speedLabel = Ui.label("", 24, {
 		Position = UDim2.fromScale(0.04, 0.05),
 		Size = UDim2.fromScale(0.92, 0.16),
 		TextColor3 = COLORS.cyan,
@@ -287,26 +333,37 @@ local function buildGui()
 		Parent = panel,
 	})
 	bar = Ui.new("Frame", {
-		BackgroundColor3 = COLORS.surface,
+		BackgroundColor3 = COLORS.dark,
 		Position = UDim2.fromScale(0.05, 0.26),
-		Size = UDim2.fromScale(0.9, 0.17),
+		Size = UDim2.fromScale(0.9, 0.2),
 		Parent = panel,
-	}, { Ui.round(), Ui.stroke(COLORS.raised, 2) })
+	}, { Ui.round() })
+	Ui.neon(bar, COLORS.cyan, 2, 8)
 	target = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = COLORS.green,
 		Size = UDim2.fromScale(Config.TRAIN_TARGET_WIDTH, 1),
 		Parent = bar,
-	}, { Ui.corner(6) })
+	}, {
+		Ui.corner(6),
+		Ui.new("UIGradient", {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(120, 160, 120)),
+				ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 160, 120)),
+			}),
+		}),
+	})
 	marker = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = COLORS.text,
-		Size = UDim2.new(0, 7, 1.4, 0),
+		Size = UDim2.new(0, 10, 1.4, 0),
 		ZIndex = 2,
 		Parent = bar,
-	}, { Ui.round(), Ui.stroke(COLORS.dark, 1.5) })
-	feedback = Ui.label("", 16, {
-		Position = UDim2.fromScale(0.04, 0.48),
+	}, { Ui.round() })
+	Ui.neon(marker, COLORS.text, 1.5, 10)
+	feedback = Ui.label("", 20, {
+		Position = UDim2.fromScale(0.04, 0.5),
 		Size = UDim2.fromScale(0.92, 0.14),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = panel,
@@ -317,7 +374,9 @@ local function buildGui()
 		Size = UDim2.fromScale(0.58, 0.28),
 		Parent = panel,
 	})
-	Ui.button("Absteigen", COLORS.raised, {
+	Ui.leds(panel, COLORS.green)
+	Ui.leds(pressButton, COLORS.gold)
+	Ui.button("Absteigen", COLORS.orange, {
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.fromScale(0.95, 0.95),
 		Size = UDim2.fromScale(0.29, 0.28),
@@ -373,11 +432,12 @@ function Treadmill.start()
 
 	ClientState.observe(function(snapshot)
 		local boost = Research.speed(snapshot.research)
-		multiplier = Balance.treadmillMultiplier(snapshot.treadmillLevel) * (1 + boost)
+		gain = Balance.trainGain(snapshot.treadmillLevel, boost)
 		setTraining(snapshot.trainingSince, snapshot.speed, boost)
 		speedLabel.Text =
 			`Tempo: {Ui.money(snapshot.speed)}  |  Laufband Stufe {snapshot.treadmillLevel}`
 	end)
+	Net.event("TrainGain").OnClientEvent:Connect(onGain)
 	RunService.PreRender:Connect(update)
 end
 

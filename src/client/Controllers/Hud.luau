@@ -8,7 +8,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Research = require(Shared.Research)
 local Balance = require(Shared.Util.Balance)
-local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Guns = require(Shared.Guns)
 local MutationLogic = require(Shared.Util.MutationLogic)
@@ -18,6 +17,7 @@ local Types = require(Shared.Types)
 
 local ClientState = require(script.Parent.Parent.ClientState)
 local Ui = require(script.Parent.Parent.Ui)
+local UiIcons = require(script.Parent.Parent.UiIcons)
 
 type Snapshot = Types.Snapshot
 
@@ -25,7 +25,7 @@ local COLORS = Ui.COLORS
 local MAX_TOASTS = 4
 local TOAST_SECONDS = 3.5
 local FADE = TweenInfo.new(0.35)
-local PULSE = TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+local PULSE = TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 
 local LOCATION_NAMES: { [string]: string } = {
 	Lab = "Dein Labor",
@@ -97,6 +97,9 @@ local function nextStep(snapshot: Snapshot): string
 	if upgrade and snapshot.money >= upgrade.cost then
 		return "Setz dich an den Computer in deinem Labor: Du kannst dir ein Upgrade leisten!"
 	end
+	if snapshot.money >= Balance.rebirthCost(snapshot.rebirths) then
+		return "Du kannst wiedergeboren werden und danach für immer mehr verdienen!"
+	end
 	local rocketCost = Balance.rocketCost(snapshot.rocketLevel)
 	if not rocketCost then
 		return "Steig in deine Rakete und such dir einen Planeten aus."
@@ -122,8 +125,11 @@ local function updateTeleport()
 	teleportButton.Visible = visible
 	if visible then
 		teleportButton.Text = if ClientState.nearTrader()
-			then "Zurück ins Labor"
-			else "Zum Waffenhändler"
+			then "🧪  Zurück ins Labor"
+			else "🔫  Zum Waffenhändler"
+		teleportButton.BackgroundColor3 = if ClientState.nearTrader()
+			then COLORS.blue
+			else COLORS.orange
 	end
 end
 
@@ -148,15 +154,20 @@ end
 
 local function render(snapshot: Snapshot, previous: Snapshot?)
 	speedLabel.Text = Ui.money(snapshot.speed)
-	local hitBonus = Config.TRAIN_HIT_BONUS
-		* Balance.treadmillMultiplier(snapshot.treadmillLevel)
-		* (1 + Research.speed(snapshot.research))
-	if previous and snapshot.speed - previous.speed >= hitBonus then
-		Ui.popIn(speedLabel, 1.3)
+	if previous and snapshot.speed > previous.speed then
+		Ui.flash(speedLabel, COLORS.green)
+		Ui.popIn(speedLabel, 1.12)
 	end
 	moneyLabel.Text = Ui.money(snapshot.money)
+	-- The creatures pay all the time; only money from something else flashes.
+	if previous and snapshot.money - previous.money > snapshot.income * 2.5 then
+		Ui.flash(moneyLabel, COLORS.gold)
+		Ui.popIn(moneyLabel, 1.12)
+	end
 	updateTeleport()
-	incomeLabel.Text = `⚡ Energie: +{Ui.income(snapshot.income)} $/s`
+	local factor = Balance.formatFactor(Balance.rebirthMultiplier(snapshot.rebirths))
+	local rebirths = if snapshot.rebirths > 0 then `  (x{factor})` else ""
+	incomeLabel.Text = `⚡ +{Ui.income(snapshot.income)} $/s{rebirths}`
 	local planet = Planets.find(snapshot.planet)
 	locationLabel.Text = if snapshot.location == "Planet" and planet
 		then planet.name
@@ -189,17 +200,16 @@ local function showToast(text: string, kind: string)
 	local color = TOAST_COLORS[kind] or COLORS.cyan
 	toastOrder += 1
 
-	local stroke = Ui.stroke(color, 2)
 	local toast = Ui.label(text, 17, {
-		BackgroundColor3 = COLORS.background,
+		BackgroundColor3 = color:Lerp(COLORS.background, 0.8),
 		BackgroundTransparency = 0.05,
 		LayoutOrder = toastOrder,
-		Size = UDim2.new(1, 0, 0, 38),
+		Size = UDim2.new(1, 0, 0, 40),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 	Ui.corner(10).Parent = toast
 	Ui.padding(5).Parent = toast
-	stroke.Parent = toast
+	local line = Ui.neon(toast, color, 2, 12)
 	toast.Parent = toastHolder
 	table.insert(toasts, toast)
 	Ui.popIn(toast, 0.8)
@@ -214,85 +224,79 @@ local function showToast(text: string, kind: string)
 		end
 		TweenService:Create(toast, FADE, { BackgroundTransparency = 1, TextTransparency = 1 })
 			:Play()
-		TweenService:Create(stroke, FADE, { Transparency = 1 }):Play()
+		TweenService:Create(line, FADE, { Transparency = 1 }):Play()
+		for _, name in { "Gap", "Glow" } do
+			local part = toast:FindFirstChild(name)
+			if part then
+				TweenService:Create(part, FADE, { Transparency = 1 }):Play()
+			end
+		end
 		task.wait(FADE.Time)
 		removeToast(toast)
 	end)
 end
 
+-- LED display at the left edge with an icon in front.
+local function buildDisplay(gui: ScreenGui, name: string, icon: UiIcons.Kind, color: Color3): Frame
+	local panel = Ui.panel({ Name = name, Parent = gui }, color)
+	-- The dark glass behind the digits.
+	Ui.new("Frame", {
+		BackgroundColor3 = Color3.fromRGB(4, 5, 14),
+		BackgroundTransparency = 0.25,
+		Position = UDim2.fromOffset(44, 5),
+		Size = UDim2.new(1, -50, 1, -10),
+		Parent = panel,
+	}, { Ui.corner(9) })
+	local holder = Ui.new("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 7, 0.5, 0),
+		Size = UDim2.fromOffset(32, 32),
+		Parent = panel,
+	})
+	UiIcons.build(icon, holder)
+	Ui.leds(panel, color)
+	return panel
+end
+
 local function buildMoney(gui: ScreenGui)
-	local panel = Ui.panel({
-		Name = "Money",
-		Size = UDim2.fromScale(0.22, 0.12),
-		Parent = gui,
-	}, COLORS.cyan)
-	Ui.pinLeft(panel, 58)
-	Ui.sizeLimit(Vector2.new(150, 50), Vector2.new(250, 72)).Parent = panel
-
 	-- Speed sits right above the money.
-	local speedPanel = Ui.panel({
-		Name = "Speed",
-		Size = UDim2.new(0.22, 0, 0, 42),
-		Parent = gui,
-	}, COLORS.green)
+	local speedPanel = buildDisplay(gui, "Speed", "Speed", COLORS.green)
+	speedPanel.Size = UDim2.new(0.22, 0, 0, 50)
 	Ui.pinLeft(speedPanel, 8)
-	Ui.sizeLimit(Vector2.new(150, 42), Vector2.new(250, 42)).Parent = speedPanel
-	local icon = Ui.label(">>", 18, {
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = COLORS.green,
-		BackgroundTransparency = 0,
-		Position = UDim2.new(0, 8, 0.5, 0),
-		Size = UDim2.fromOffset(30, 30),
-		TextColor3 = COLORS.dark,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = speedPanel,
-	})
-	Ui.round().Parent = icon
-	speedLabel = Ui.label("0", 24, {
-		Position = UDim2.new(0, 56, 0.12, 0),
-		Size = UDim2.new(0.55, -56, 0.76, 0),
-		TextColor3 = COLORS.green,
-		Parent = speedPanel,
-	})
-	Ui.label("Tempo", 15, {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0.2, 0),
-		Size = UDim2.fromScale(0.4, 0.6),
+	Ui.sizeLimit(Vector2.new(166, 50), Vector2.new(250, 50)).Parent = speedPanel
+	Ui.label("TEMPO", 10, {
+		Position = UDim2.fromOffset(51, 7),
+		Size = UDim2.new(1, -62, 0, 10),
 		TextColor3 = COLORS.muted,
-		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = speedPanel,
+	})
+	speedLabel = Ui.digits(30, COLORS.green, {
+		Position = UDim2.fromOffset(51, 17),
+		Size = UDim2.new(1, -62, 0, 28),
 		Parent = speedPanel,
 	})
 
-	local coin = Ui.label("$", 26, {
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = COLORS.gold,
-		BackgroundTransparency = 0,
-		Position = UDim2.new(0, 8, 0.5, 0),
-		Size = UDim2.fromScale(0.62, 0.62),
-		SizeConstraint = Enum.SizeConstraint.RelativeYY,
-		TextColor3 = COLORS.dark,
-		TextXAlignment = Enum.TextXAlignment.Center,
+	local panel = buildDisplay(gui, "Money", "Coin", COLORS.gold)
+	panel.Size = UDim2.fromScale(0.22, 0.12)
+	Ui.pinLeft(panel, 68)
+	Ui.sizeLimit(Vector2.new(166, 56), Vector2.new(250, 68)).Parent = panel
+	moneyLabel = Ui.digits(36, COLORS.gold, {
+		Position = UDim2.new(0, 51, 0.1, 0),
+		Size = UDim2.new(1, -62, 0.52, 0),
 		Parent = panel,
 	})
-	Ui.round().Parent = coin
-
-	moneyLabel = Ui.label("0", 28, {
-		Position = UDim2.new(0, 56, 0.08, 0),
-		Size = UDim2.new(1, -64, 0.5, 0),
-		TextColor3 = COLORS.gold,
-		Parent = panel,
-	})
-	incomeLabel = Ui.label("", 15, {
-		Position = UDim2.new(0, 56, 0.6, 0),
-		Size = UDim2.new(1, -64, 0.3, 0),
+	incomeLabel = Ui.label("", 14, {
+		Position = UDim2.new(0, 51, 0.63, 0),
+		Size = UDim2.new(1, -62, 0.26, 0),
 		TextColor3 = COLORS.green,
 		Parent = panel,
 	})
 
 	-- Hangs below the money panel, whatever height the constraint gives it.
 	locationLabel = Ui.label("", 15, {
-		Position = UDim2.new(0, 4, 1, 6),
-		Size = UDim2.new(1, -4, 0, 18),
+		Position = UDim2.new(0, 4, 1, 8),
+		Size = UDim2.new(1, -4, 0, 16),
 		TextColor3 = COLORS.cyan,
 		TextStrokeTransparency = 0.4,
 		Parent = panel,
@@ -308,21 +312,23 @@ local function buildCenter(gui: ScreenGui)
 	}, {
 		Ui.new("UIListLayout", {
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			Padding = UDim.new(0, 6),
+			Padding = UDim.new(0, 14),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		Ui.sizeLimit(Vector2.zero, Vector2.new(640, math.huge)),
 	})
 
-	teleportButton = Ui.button("Zum Waffenhändler", COLORS.violet, {
+	teleportButton = Ui.button("Zum Waffenhändler", COLORS.orange, {
 		Name = "Teleport",
 		LayoutOrder = 0,
-		Size = UDim2.fromOffset(220, 42),
+		Size = UDim2.new(1, 0, 0, 48),
 		Visible = false,
 		Parent = column,
 	}, function()
 		teleport(if ClientState.nearTrader() then "Lab" else "Shop")
 	end)
+	Ui.sizeLimit(Vector2.zero, Vector2.new(250, 48)).Parent = teleportButton
+	Ui.leds(teleportButton, COLORS.gold)
 
 	banner = Ui.new("Frame", {
 		Name = "DnaWarning",
@@ -333,10 +339,10 @@ local function buildCenter(gui: ScreenGui)
 		Parent = column,
 	}, {
 		Ui.corner(12),
-		Ui.sizeLimit(Vector2.new(0, 50), Vector2.new(math.huge, 80)),
+		Ui.sizeLimit(Vector2.new(0, 56), Vector2.new(math.huge, 84)),
 	})
-	local bannerStroke = Ui.stroke(COLORS.gold, 3)
-	bannerStroke.Parent = banner
+	local bannerStroke = Ui.neon(banner, COLORS.gold, 3.5, 26)
+	Ui.leds(banner, COLORS.gold)
 	bannerLabel = Ui.label("", 28, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -344,13 +350,13 @@ local function buildCenter(gui: ScreenGui)
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = banner,
 	})
-	TweenService:Create(banner, PULSE, { BackgroundColor3 = Color3.fromRGB(150, 25, 55) }):Play()
-	TweenService:Create(bannerStroke, PULSE, { Color = COLORS.text }):Play()
+	TweenService:Create(banner, PULSE, { BackgroundColor3 = Color3.fromRGB(165, 20, 60) }):Play()
+	TweenService:Create(bannerStroke, PULSE, { Color = COLORS.red }):Play()
 
 	hintLabel = Ui.label("", 17, {
 		Name = "Hint",
 		BackgroundColor3 = COLORS.background,
-		BackgroundTransparency = 0.3,
+		BackgroundTransparency = 0.15,
 		LayoutOrder = 2,
 		Size = UDim2.new(1, 0, 0, 40),
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -358,7 +364,7 @@ local function buildCenter(gui: ScreenGui)
 	})
 	Ui.corner(12).Parent = hintLabel
 	Ui.padding(6).Parent = hintLabel
-	Ui.stroke(COLORS.violet, 1.5, 0.3).Parent = hintLabel
+	Ui.neon(hintLabel, COLORS.violet, 1.5, 8)
 
 	eventLabel = Ui.label("", 16, {
 		Name = "Event",
@@ -372,12 +378,16 @@ local function buildCenter(gui: ScreenGui)
 	})
 	Ui.corner(12).Parent = eventLabel
 	Ui.padding(6).Parent = eventLabel
-	Ui.stroke(COLORS.gold, 2, 0.1).Parent = eventLabel
+	Ui.neon(eventLabel, COLORS.gold, 2, 12)
+	Ui.leds(eventLabel, COLORS.gold)
 
-	-- Money sits beside the column in landscape, but above it in portrait.
+	-- The displays always sit on the left. In portrait the column takes what is left of the width.
 	Ui.onOrientation(gui, function(portrait)
-		column.Position = if portrait then UDim2.new(0.5, 0, 0, 160) else UDim2.new(0.5, 0, 0, 8)
-		column.Size = if portrait then UDim2.fromScale(0.92, 0.5) else UDim2.fromScale(0.44, 1)
+		column.AnchorPoint = Vector2.new(if portrait then 1 else 0.5, 0)
+		column.Position = if portrait then UDim2.new(1, -12, 0, 8) else UDim2.new(0.5, 0, 0, 8)
+		column.Size = if portrait then UDim2.new(1, -206, 0.5, 0) else UDim2.fromScale(0.44, 1)
+		hintLabel.Size = UDim2.new(1, 0, 0, if portrait then 62 else 40)
+		eventLabel.Size = UDim2.new(1, 0, 0, if portrait then 52 else 34)
 	end)
 end
 
@@ -391,7 +401,7 @@ local function buildToasts()
 	}, {
 		Ui.new("UIListLayout", {
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			Padding = UDim.new(0, 6),
+			Padding = UDim.new(0, 12),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		Ui.sizeLimit(Vector2.zero, Vector2.new(520, math.huge)),
@@ -399,7 +409,7 @@ local function buildToasts()
 	Ui.onOrientation(gui, function(portrait)
 		toastHolder.Position = if portrait
 			then UDim2.new(0.5, 0, 0, 260)
-			else UDim2.new(0.5, 0, 0, 106)
+			else UDim2.new(0.5, 0, 0, 122)
 		toastHolder.Size = if portrait
 			then UDim2.fromScale(0.9, 0.4)
 			else UDim2.fromScale(0.42, 0.6)
