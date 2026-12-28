@@ -55,6 +55,7 @@
 --   ReleaseCreature(uid: string)   SelectGun(id: string)   buys it, or equips an owned one
 --   Teleport(target: "Shop" | "Lab")
 --   Launch(planetId: string)   from the own launch pad, needs the right rocket level
+--   SkipFlight()             on the way to a planet: only the last LANDING_SECONDS are left
 --   TrainPress(seconds: number)   seconds since trainingSince at the moment of the press
 --   TrainStop()
 --   SetPace(share: number)   regulator of the own speed, PACE_MIN to 1

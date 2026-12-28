@@ -144,7 +144,7 @@ local function updateEvent()
 	end
 	local time = string.format("%d:%02d", left // 60, left % 60)
 	eventLabel.Text = if started
-		then `🛸 UFO-EVENT! Neue Tiere sind zu {Ui.percent(Config.UFO_SPAWN_CHANCE)} UFO-Tiere: x{Config.UFO_MULTIPLIER} Geld! Noch {time}`
+		then `🛸 UFO-EVENT! Jedes {math.round(1 / Config.UFO_SPAWN_CHANCE)}. neue Tier hat UFO: x{Config.UFO_MULTIPLIER} Geld! Noch {time}`
 		else `🛸 Am Himmel tut sich etwas ... UFO-Event in {time}`
 	eventLabel.TextColor3 = Config.UFO_COLOR:Lerp(COLORS.text, 0.35)
 	if not eventLabel.Visible then

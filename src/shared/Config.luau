@@ -105,6 +105,7 @@ return table.freeze({
 	PACE_MIN = 0.1, -- lowest share of the own speed the player can choose
 	WALK_SPEED_MIN = 10, -- slower than this nobody walks, whatever the regulator says
 	FLIGHT_SECONDS = 5.5,
+	LANDING_SECONDS = 3, -- what is left of the flight to a planet after skipping it
 	IGNITION_SECONDS = 1.6, -- part of the flight: engines burn, rocket still on the pad
 
 	-- Treadmill
@@ -146,12 +147,12 @@ return table.freeze({
 	-- Creatures on the planet
 	WILD_CREATURES_PER_STUD = 0.17, -- on every planet, times its radius
 	RESPAWN_SECONDS = 2.5,
-	CREATURE_LIFETIME = 180, -- then somebody else comes; stunned and angry ones stay
+	CREATURE_LIFETIME = 60, -- then somebody else comes; stunned and angry ones stay
 
 	-- UFO event: at the same time on every server
 	UFO_PERIOD = 1800, -- seconds from the start of one to the next
 	UFO_SECONDS = 300,
-	UFO_SPAWN_CHANCE = 0.7, -- of a creature that comes while it runs
+	UFO_SPAWN_CHANCE = 0.2, -- of a creature that comes while it runs
 	UFO_MULTIPLIER = 7,
 	UFO_CHANCES = { 0.3, 0.9 }, -- for the mutant when one or both parents have it
 	UFO_COLOR = Color3.fromRGB(110, 255, 120),

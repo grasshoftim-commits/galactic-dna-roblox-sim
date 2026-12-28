@@ -33,6 +33,8 @@ local Expedition = {}
 local lastShot: { [Player]: number } = {}
 -- Remembered separately: Plots may already have freed the lab when a player leaves.
 local awayLab: { [Player]: World.Lab } = {}
+-- Flights to a planet, which the traveller may shorten.
+local trips: { [Player]: { arrival: number } } = {}
 
 local function aliveCharacter(player: Player): (Model?, BasePart?)
 	local character = player.Character
@@ -211,7 +213,18 @@ local function fly(player: Player, target: Planets.Planet?)
 		end)
 	end)
 
-	task.wait(seconds)
+	local trip = { arrival = os.clock() + seconds }
+	trips[player] = if target then trip else nil
+	while
+		os.clock() < trip.arrival
+		and profile.location == "Flying"
+		and player.Character == character
+	do
+		task.wait()
+	end
+	if trips[player] == trip then
+		trips[player] = nil
+	end
 
 	-- Died or left mid-flight: sendHome already cleaned up.
 	if profile.location ~= "Flying" or player.Character ~= character or not character.Parent then
@@ -326,6 +339,13 @@ function Expedition.start()
 		end
 	end)
 
+	Net.handle("SkipFlight", 2, 3, function(player)
+		local trip = trips[player]
+		if trip then
+			trip.arrival = math.min(trip.arrival, os.clock() + Config.LANDING_SECONDS)
+		end
+	end)
+
 	for _, lab in World.labs do
 		lab.launchPrompt.Triggered:Connect(function(player)
 			local profile = PlayerState.get(player)
@@ -360,6 +380,7 @@ function Expedition.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastShot[player] = nil
+		trips[player] = nil
 		Wildlife.endTheft(player)
 		local lab = awayLab[player]
 		awayLab[player] = nil

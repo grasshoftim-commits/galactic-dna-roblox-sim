@@ -11,10 +11,10 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sounds = require(Shared.Sounds)
 
--- The fast guns fire again long before a recording ends; its tail fades out early, so that not
--- too many of them pile up.
-local SHOT_SECONDS = 2.5
-local FADE_SECONDS = 1
+-- Only the bang at the beginning of a recording is heard, its long tail fades out at once.
+local SHOT_SECONDS = 0.3
+local FADE_SECONDS = 0.3
+local SHOT_VOLUME = 0.6
 local PITCH_JITTER = 0.05 -- so that shots in a row do not sound identical
 local FULL_SPEED_REGION = 60 -- longer than any recording
 local ROLLOFF: { [number]: number } = {
@@ -54,7 +54,7 @@ function ShotSound.play(source: BasePart, gunId: string)
 	Debris:AddItem(source, SHOT_SECONDS + FADE_SECONDS + 0.1)
 	local layers = Sounds.SHOTS[gunId]
 	if layers then
-		start(source, layers, ROLLOFF)
+		start(source, layers, ROLLOFF, SHOT_VOLUME)
 		local linear, out = Enum.EasingStyle.Linear, Enum.EasingDirection.Out
 		local fade = TweenInfo.new(FADE_SECONDS, linear, out, 0, false, SHOT_SECONDS)
 		for _, player in source:GetChildren() do

@@ -16,6 +16,7 @@ local Config = require(Shared.Config)
 local Glow = require(script.Parent.Parent.Ufo.Glow)
 local LaunchFx = require(script.Parent.Parent.LaunchFx)
 local Net = require(Shared.Net)
+local SkipHint = require(script.Parent.Parent.SkipHint)
 local SpaceTrip = require(script.Parent.Parent.SpaceTrip)
 
 local LIFT_HEIGHT = 300
@@ -32,6 +33,8 @@ local ARRIVAL_ZOOM = 16
 local NEAREST_ZOOM = 0.5
 local MAX_PROGRESS = 2.6
 local CUT_SECONDS = 0.1
+local SKIP_FROM = 0.8 -- so that the key that started the rocket does not skip the flight
+local SKIP_WORTH = 0.5 -- nothing to skip any more when less than this would be saved
 -- Colour of the arrival after a trip through space.
 local FLASHES: { [string]: Color3 } = {
 	magma = Color3.fromRGB(255, 170, 90),
@@ -378,6 +381,28 @@ local function moveCamera(flight: Flight, origin: Vector3, lift: number, elapsed
 	camera.Focus = CFrame.new(origin + Vector3.new(0, lift, 0))
 end
 
+-- Only the traveller to a planet can skip; the way home has no landing to jump to.
+local function canSkip(flight: Flight?): boolean
+	if not flight or not flight.trip then
+		return false
+	end
+	local elapsed = os.clock() - flight.started
+	return elapsed >= SKIP_FROM and elapsed < flight.seconds - Config.LANDING_SECONDS - SKIP_WORTH
+end
+
+local function skip()
+	local flight = flights[localPlayer.UserId]
+	if not flight or not canSkip(flight) then
+		return
+	end
+	Net.event("SkipFlight"):FireServer()
+	-- As if it had started earlier: the next picture is the approach.
+	flight.started = os.clock() - (flight.seconds - Config.LANDING_SECONDS)
+	fade = 1 -- hides the cut
+	fadeFrame.BackgroundTransparency = 0
+	fadeGui.Enabled = true
+end
+
 local function update(dt: number)
 	if currentMood then
 		applyMood(currentMood) -- follows the UFO event
@@ -418,8 +443,9 @@ local function update(dt: number)
 		end
 	end
 
-	-- Darkness only exists as long as a local flight does, so it can never get stuck.
 	local own = flights[localPlayer.UserId]
+	SkipHint.show(canSkip(own))
+	-- Darkness only exists as long as a local flight does, so it can never get stuck.
 	local dark = false
 	if own then
 		local elapsed = now - own.started
@@ -459,6 +485,8 @@ function Flight.init()
 	fadeFrame.BorderSizePixel = 0
 	fadeFrame.Parent = fadeGui
 	fadeGui.Parent = localPlayer:WaitForChild("PlayerGui")
+
+	SkipHint.init(skip)
 
 	colorCorrection = Instance.new("ColorCorrectionEffect")
 	colorCorrection.Name = "PlanetMood"

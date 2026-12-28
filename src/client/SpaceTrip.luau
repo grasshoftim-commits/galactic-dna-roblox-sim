@@ -661,12 +661,14 @@ function SpaceTrip.update(trip: Trip, elapsed: number, seconds: number, camera: 
 	if camera then
 		if time >= course.eruption and not trip.erupted then
 			trip.erupted = true
-			for _, effect in trip.eruption do
-				effect.Enabled = true
-				effect:Emit(40)
+			if time < course.eruption + 1 then -- otherwise that part was skipped
+				for _, effect in trip.eruption do
+					effect.Enabled = true
+					effect:Emit(40)
+				end
+				throwBombs(trip, clock)
+				ShotSound.boom(camera.CFrame.Position, "eruption", 1)
 			end
-			throwBombs(trip, clock)
-			ShotSound.boom(camera.CFrame.Position, "eruption", 1)
 		end
 		for _, bomb in trip.bombs do
 			bomb.part.Position = bomb.from + bomb.velocity * (clock - bomb.born)

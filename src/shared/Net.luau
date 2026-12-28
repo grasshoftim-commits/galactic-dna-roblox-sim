@@ -17,6 +17,7 @@ export type RemoteName =
 	| "SelectGun"
 	| "Teleport"
 	| "Launch"
+	| "SkipFlight"
 	| "Lightning"
 	| "TrainPress"
 	| "TrainStop"
@@ -45,6 +46,7 @@ local NAMES: { RemoteName } = {
 	"SelectGun",
 	"Teleport",
 	"Launch",
+	"SkipFlight",
 	"TrainPress",
 	"TrainStop",
 	"BuyResearch",

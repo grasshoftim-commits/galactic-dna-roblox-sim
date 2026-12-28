@@ -582,6 +582,12 @@ local tests: { [string]: () -> () } = {
 		end
 	end,
 
+	["a skipped flight still has its landing"] = function()
+		for _, planet in Planets.LIST do
+			assert(planet.tripSeconds >= Config.LANDING_SECONDS, `{planet.id}: no landing`)
+		end
+	end,
+
 	["every creature is catchable, rare ones only with better guns"] = function()
 		local starter, best = Guns.STARTER, Guns.LIST[#Guns.LIST].id
 		local function escapes(def: Types.CreatureDef, gun: string, speed: number): boolean
