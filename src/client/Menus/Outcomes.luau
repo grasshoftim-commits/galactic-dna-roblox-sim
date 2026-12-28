@@ -39,7 +39,7 @@ local WHITE = Color3.new(1, 1, 1)
 local CENTER = Enum.TextXAlignment.Center
 local RIGHT = Enum.TextXAlignment.Right
 local ULTRA_TIER = Hybrids.ULTRA_TIER
-local ROW_HEIGHT = 58
+local ROW_HEIGHT = 78
 local RAINBOW = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 95, 110)),
 	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 205, 70)),
@@ -62,11 +62,11 @@ local function buildBadge(
 ): Badge
 	local card = Ui.card({
 		Position = UDim2.new((index - 1) / 4, 4, 0, 4),
-		Size = UDim2.new(1 / 4, -8, 1, -26),
+		Size = UDim2.new(1 / 4, -8, 1, -32),
 		Parent = parent,
 	}, color)
 	local factor = Ui.label(`x{multiplier}`, 28, {
-		Font = Enum.Font.GothamBlack,
+		Font = Enum.Font.FredokaOne,
 		Position = UDim2.fromScale(0.04, 0.04),
 		Size = UDim2.fromScale(0.92, 0.42),
 		TextColor3 = color,
@@ -77,7 +77,7 @@ local function buildBadge(
 		factor.TextColor3 = WHITE
 		Ui.new("UIGradient", { Color = RAINBOW, Parent = factor })
 	end
-	local title = Ui.label(name, 14, {
+	local title = Ui.label(name, 18, {
 		Position = UDim2.fromScale(0.04, 0.45),
 		Size = UDim2.fromScale(0.92, 0.22),
 		TextXAlignment = CENTER,
@@ -112,10 +112,10 @@ function Outcomes.badges(props: Props): Badges
 			buildBadge(root, count + 1 - index, trait.name, trait.multiplier, trait.color)
 	end
 	local ufo = buildBadge(root, count + 1, "UFO", Config.UFO_MULTIPLIER, Config.UFO_COLOR)
-	local note = Ui.label("", 13, {
+	local note = Ui.label("", 17, {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, 16),
+		Size = UDim2.new(1, 0, 0, 22),
 		TextXAlignment = CENTER,
 		Parent = root,
 	})
@@ -176,31 +176,31 @@ local function buildRow(
 		}),
 	})
 	local picture = Picture.create({ Size = UDim2.fromScale(1, 1), Parent = stage }, placeholder)
-	local name = Ui.label("", 17, {
-		Font = Enum.Font.GothamBlack,
+	local name = Ui.label("", 21, {
+		Font = Enum.Font.FredokaOne,
 		Position = UDim2.fromOffset(ROW_HEIGHT + 2, 5),
-		Size = UDim2.new(1, -ROW_HEIGHT - 70, 0, 20),
+		Size = UDim2.new(1, -ROW_HEIGHT - 76, 0, 27),
 		Parent = card,
 	})
-	Ui.label(rarity, 13, {
-		Position = UDim2.fromOffset(ROW_HEIGHT + 2, 25),
-		Size = UDim2.new(1, -ROW_HEIGHT - 70, 0, 14),
+	Ui.label(rarity, 17, {
+		Position = UDim2.fromOffset(ROW_HEIGHT + 2, 33),
+		Size = UDim2.new(1, -ROW_HEIGHT - 76, 0, 20),
 		TextColor3 = color,
 		Parent = card,
 	})
-	local percent = Ui.label("", 21, {
+	local percent = Ui.label("", 26, {
 		AnchorPoint = Vector2.new(1, 0),
-		Font = Enum.Font.GothamBlack,
+		Font = Enum.Font.FredokaOne,
 		Position = UDim2.new(1, -8, 0, 8),
-		Size = UDim2.fromOffset(58, 26),
+		Size = UDim2.fromOffset(66, 34),
 		TextColor3 = color:Lerp(WHITE, 0.45),
 		TextXAlignment = RIGHT,
 		Parent = card,
 	})
 	local track = Ui.new("Frame", {
 		BackgroundColor3 = COLORS.dark,
-		Position = UDim2.fromOffset(ROW_HEIGHT + 2, 43),
-		Size = UDim2.new(1, -ROW_HEIGHT - 11, 0, 8),
+		Position = UDim2.fromOffset(ROW_HEIGHT + 2, 58),
+		Size = UDim2.new(1, -ROW_HEIGHT - 11, 0, 11),
 		Parent = card,
 	}, { Ui.round() })
 	local bar = Ui.new("Frame", {
@@ -244,11 +244,11 @@ function Outcomes.build(props: Props): Outcomes
 	secret.setBar(0)
 	secret.card.Visible = true
 
-	local hint = Ui.label("", 14, {
+	local hint = Ui.label("", 18, {
 		BackgroundColor3 = COLORS.gold:Lerp(COLORS.dark, 0.82),
 		BackgroundTransparency = 0,
 		LayoutOrder = ULTRA_TIER + 2,
-		Size = UDim2.new(1, 0, 0, 62),
+		Size = UDim2.new(1, 0, 0, 84),
 		TextColor3 = COLORS.gold,
 		TextXAlignment = CENTER,
 		Parent = list,
@@ -271,7 +271,7 @@ function Outcomes.build(props: Props): Outcomes
 			if b.tier > a.tier then
 				body, other = b, a
 			end
-			local odds = MutationLogic.odds(a.tier, b.tier, luck)
+			local odds = MutationLogic.odds(a.tier, b.tier, luck, MutationLogic.bestTier(a, b))
 			for tier, row in rows do
 				local chance = odds[tier] or 0
 				local possible = chance > 0

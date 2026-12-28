@@ -78,17 +78,17 @@ local function nextStep(snapshot: Snapshot): string
 		if #snapshot.creatures >= Balance.penCapacity(snapshot.labLevel) then
 			return if Balance.labCost(snapshot.labLevel)
 				then "Dein Gehege ist voll. Verbessere dein Labor am Schild vor dem Eingang."
-				else "Dein Gehege ist voll. Lass unter Kreaturen eine frei."
+				else "Dein Gehege ist voll. Lass unter Tiere eins frei."
 		end
-		return "Öffne das Mutationsmenü und kombiniere zwei DNA-Proben."
+		return "Tippe auf Fusion und mixe zwei DNA zusammen!"
 	end
-	for _, gun in Guns.LIST do
-		if not table.find(snapshot.guns, gun.id) then
-			if snapshot.money >= gun.cost then
-				return `Du kannst dir beim Waffenhändler etwas Neues leisten: {gun.name}!`
-			end
-			break
-		end
+	local bestGun = 0
+	for _, id in snapshot.guns do
+		bestGun = math.max(bestGun, Guns.indexOf(id))
+	end
+	local gun = Guns.LIST[bestGun + 1]
+	if gun and snapshot.money >= gun.cost then
+		return `Du kannst dir beim Waffenhändler etwas Neues leisten: {gun.name}!`
 	end
 	local fusionCost = Balance.fusionCost(snapshot.fusionLevel)
 	if fusionCost and snapshot.money >= fusionCost then
@@ -106,7 +106,7 @@ local function nextStep(snapshot: Snapshot): string
 	if not rocketCost then
 		return "Steig in deine Rakete und such dir einen Planeten aus."
 	elseif snapshot.money >= rocketCost then
-		return "Rüste deine Rakete auf! Der grüne Knopf vor ihr öffnet den Weg zum Elektro-Planeten."
+		return "Rüste deine Rakete auf! Das Kontrollpult am Startplatz öffnet den Weg zum Elektro-Planeten."
 	end
 	return "Steig in deine Rakete und flieg zum Magma-Planeten."
 end
@@ -227,7 +227,7 @@ local function showToast(text: string, kind: string)
 		TweenService:Create(toast, FADE, { BackgroundTransparency = 1, TextTransparency = 1 })
 			:Play()
 		TweenService:Create(line, FADE, { Transparency = 1 }):Play()
-		for _, name in { "Gap", "Glow" } do
+		for _, name in { "Gap", "Glow", "TextRim" } do
 			local part = toast:FindFirstChild(name)
 			if part then
 				TweenService:Create(part, FADE, { Transparency = 1 }):Play()
@@ -267,15 +267,15 @@ local function buildMoney(gui: ScreenGui)
 	speedPanel.Size = UDim2.new(0.22, 0, 0, 50)
 	Ui.pinLeft(speedPanel, 8)
 	Ui.sizeLimit(Vector2.new(166, 50), Vector2.new(250, 50)).Parent = speedPanel
-	Ui.label("TEMPO", 10, {
-		Position = UDim2.fromOffset(51, 7),
-		Size = UDim2.new(1, -62, 0, 10),
+	Ui.label("TEMPO", 14, {
+		Position = UDim2.fromOffset(51, 5),
+		Size = UDim2.new(1, -62, 0, 16),
 		TextColor3 = COLORS.muted,
 		Parent = speedPanel,
 	})
 	speedLabel = Ui.digits(30, COLORS.green, {
-		Position = UDim2.fromOffset(51, 17),
-		Size = UDim2.new(1, -62, 0, 28),
+		Position = UDim2.fromOffset(51, 20),
+		Size = UDim2.new(1, -62, 0, 26),
 		Parent = speedPanel,
 	})
 
@@ -288,7 +288,7 @@ local function buildMoney(gui: ScreenGui)
 		Size = UDim2.new(1, -62, 0.52, 0),
 		Parent = panel,
 	})
-	incomeLabel = Ui.label("", 14, {
+	incomeLabel = Ui.label("", 17, {
 		Position = UDim2.new(0, 51, 0.63, 0),
 		Size = UDim2.new(1, -62, 0.26, 0),
 		TextColor3 = COLORS.green,
@@ -296,9 +296,9 @@ local function buildMoney(gui: ScreenGui)
 	})
 
 	-- Hangs below the money panel, whatever height the constraint gives it.
-	locationLabel = Ui.label("", 15, {
-		Position = UDim2.new(0, 4, 1, 8),
-		Size = UDim2.new(1, -4, 0, 16),
+	locationLabel = Ui.label("", 18, {
+		Position = UDim2.new(0, 4, 1, 5),
+		Size = UDim2.new(1, -4, 0, 17),
 		TextColor3 = COLORS.cyan,
 		TextStrokeTransparency = 0.4,
 		Parent = panel,
@@ -355,12 +355,12 @@ local function buildCenter(gui: ScreenGui)
 	TweenService:Create(banner, PULSE, { BackgroundColor3 = Color3.fromRGB(165, 20, 60) }):Play()
 	TweenService:Create(bannerStroke, PULSE, { Color = COLORS.red }):Play()
 
-	hintLabel = Ui.label("", 17, {
+	hintLabel = Ui.label("", 21, {
 		Name = "Hint",
 		BackgroundColor3 = COLORS.background,
 		BackgroundTransparency = 0.15,
 		LayoutOrder = 2,
-		Size = UDim2.new(1, 0, 0, 40),
+		Size = UDim2.new(1, 0, 0, 46),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = column,
 	})
@@ -388,7 +388,7 @@ local function buildCenter(gui: ScreenGui)
 		column.AnchorPoint = Vector2.new(if portrait then 1 else 0.5, 0)
 		column.Position = if portrait then UDim2.new(1, -12, 0, 8) else UDim2.new(0.5, 0, 0, 8)
 		column.Size = if portrait then UDim2.new(1, -206, 0.5, 0) else UDim2.fromScale(0.44, 1)
-		hintLabel.Size = UDim2.new(1, 0, 0, if portrait then 62 else 40)
+		hintLabel.Size = UDim2.new(1, 0, 0, if portrait then 70 else 46)
 		eventLabel.Size = UDim2.new(1, 0, 0, if portrait then 52 else 34)
 	end)
 end

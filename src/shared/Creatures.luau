@@ -16,7 +16,6 @@ type CreatureDef = Types.CreatureDef
 type Rarity = {
 	name: string,
 	color: Color3,
-	income: number, -- per second, of an average creature
 	weight: number, -- share of all wild creatures
 	length: number, -- longest side in studs
 	stunSeconds: number,
@@ -42,8 +41,7 @@ local RARITIES: { Rarity } = {
 	{
 		name = "Common",
 		color = Color3.fromRGB(200, 205, 215),
-		income = 2,
-		weight = 24,
+		weight = 30,
 		length = 6,
 		stunSeconds = 8,
 		chaseSpeed = 20,
@@ -53,8 +51,7 @@ local RARITIES: { Rarity } = {
 	{
 		name = "Uncommon",
 		color = Color3.fromRGB(95, 220, 110),
-		income = 6,
-		weight = 21,
+		weight = 24,
 		length = 8,
 		stunSeconds = 6.5,
 		chaseSpeed = 25,
@@ -64,8 +61,7 @@ local RARITIES: { Rarity } = {
 	{
 		name = "Rare",
 		color = Color3.fromRGB(70, 150, 255),
-		income = 15,
-		weight = 18,
+		weight = 16,
 		length = 10.5,
 		stunSeconds = 6,
 		chaseSpeed = 32,
@@ -75,8 +71,7 @@ local RARITIES: { Rarity } = {
 	{
 		name = "Epic",
 		color = Color3.fromRGB(185, 90, 255),
-		income = 40,
-		weight = 15,
+		weight = 9,
 		length = 14,
 		stunSeconds = 5.5,
 		chaseSpeed = 40,
@@ -86,8 +81,7 @@ local RARITIES: { Rarity } = {
 	{
 		name = "Legendary",
 		color = Color3.fromRGB(255, 200, 45),
-		income = 100,
-		weight = 11,
+		weight = 3,
 		length = 19,
 		stunSeconds = 5,
 		chaseSpeed = 49,
@@ -97,8 +91,7 @@ local RARITIES: { Rarity } = {
 	{
 		name = "Mythical",
 		color = Color3.fromRGB(255, 60, 80),
-		income = 260,
-		weight = 6,
+		weight = 0.4,
 		length = 26,
 		stunSeconds = 4.6,
 		chaseSpeed = 58,
@@ -108,8 +101,7 @@ local RARITIES: { Rarity } = {
 	{
 		name = "Divine",
 		color = Color3.fromRGB(120, 235, 255),
-		income = 700,
-		weight = 1.7,
+		weight = 0.08,
 		length = 36,
 		stunSeconds = 4.3,
 		chaseSpeed = 68,
@@ -119,8 +111,7 @@ local RARITIES: { Rarity } = {
 	{
 		name = "Cosmic",
 		color = Color3.fromRGB(150, 85, 255),
-		income = 1900,
-		weight = 0.45,
+		weight = 0.02,
 		length = 52,
 		stunSeconds = 4,
 		chaseSpeed = 78,
@@ -130,8 +121,7 @@ local RARITIES: { Rarity } = {
 	{
 		name = "Eternal",
 		color = Color3.fromRGB(255, 255, 235),
-		income = 5000,
-		weight = 0.1,
+		weight = 0.005,
 		length = 70,
 		stunSeconds = 3.8,
 		chaseSpeed = 88,
@@ -142,7 +132,6 @@ local RARITIES: { Rarity } = {
 		-- Only from secret recipes; never spawns.
 		name = "Secret",
 		color = Color3.fromRGB(90, 255, 190),
-		income = 900,
 		weight = 0,
 		length = 18,
 		stunSeconds = 4,
@@ -154,7 +143,6 @@ local RARITIES: { Rarity } = {
 		-- Only mutants; the income depends on the better parent, see ULTRA_FACTOR.
 		name = "Ultra",
 		color = Color3.fromRGB(255, 75, 225),
-		income = 0,
 		weight = 0,
 		length = 22,
 		stunSeconds = 4,
@@ -166,15 +154,19 @@ local RARITIES: { Rarity } = {
 
 local ULTRA_FACTOR, ULTRA_LEAST = 12, 300 -- times the income of the better parent
 local GRADE_STEP = 0.18 -- between two creatures of the same rarity
--- Every farther planet is another league: its plainest creature earns more than the best one of the
--- planet before. They are faster, too.
+-- Creatures of farther planets are faster.
 local PLANET_SPEED: { [string]: { base: number, factor: number } } = {
 	magma = { base = 0, factor = 1.1 },
 	electro = { base = 32, factor = 0.82 },
 }
 -- And they wake up sooner.
 local PLANET_STUN: { [string]: number } = { magma = 1, electro = 0.75 }
-local PLANET_INCOME: { [string]: number } = { magma = 1, electro = 4500 }
+-- Money per second of an average creature, for every rarity. The best rarity of a planet earns about
+-- as much as an Epic of the next one, so that a lucky find stays worth something there.
+local PLANET_INCOME: { [string]: { number } } = {
+	magma = { 2, 6, 16, 50, 250, 1500, 9000, 50000, 280000, 5000, 0 },
+	electro = { 60, 150, 400, 1500, 10000, 90000, 900000, 6e6, 4e7, 300000, 0 },
+}
 -- Every farther planet has a larger share of the rare ones: factor for every tier.
 local PLANET_RARE: { [string]: number } = { magma = 1, electro = 1.22 }
 -- In the enclosure there is less room.
@@ -660,8 +652,11 @@ for _, planet in Planets.LIST do
 			planet = planet.id,
 			tier = tier,
 			grade = grade,
-			spawnWeight = rarity.weight * PLANET_RARE[planet.id] ^ (tier - 1) / counts[tier],
-			income = rarity.income * grade * PLANET_INCOME[planet.id],
+			-- Those above the best rarity of their planet wait for farther planets.
+			spawnWeight = if tier > planet.bestTier
+				then 0
+				else rarity.weight * PLANET_RARE[planet.id] ^ (tier - 1) / counts[tier],
+			income = PLANET_INCOME[planet.id][tier] * grade,
 			stunSeconds = rarity.stunSeconds * PLANET_STUN[planet.id],
 			chaseSpeed = (pace.base + rarity.chaseSpeed * pace.factor) * (1 + (grade - 1) * 0.2),
 			minDistance = depth * rarity.near,
@@ -686,8 +681,9 @@ local function mixedIncome(a: CreatureDef, b: CreatureDef, tier: number): number
 	if tier == Hybrids.ULTRA_TIER then
 		return math.max(math.max(a.income, b.income) * ULTRA_FACTOR, ULTRA_LEAST)
 	end
-	local far = math.max(PLANET_INCOME[a.planet], PLANET_INCOME[b.planet])
-	return RARITIES[tier].income * (a.grade + b.grade) / 2 * far
+	-- Parents of two planets: between the incomes of both.
+	local planets = math.sqrt(PLANET_INCOME[a.planet][tier] * PLANET_INCOME[b.planet][tier])
+	return planets * (a.grade + b.grade) / 2
 end
 
 -- Mixed creatures are put together when somebody asks for them the first time.

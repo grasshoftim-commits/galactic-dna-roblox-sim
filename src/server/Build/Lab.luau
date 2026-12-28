@@ -8,7 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Decor = require(script.Parent.Decor)
+local ControlPanel = require(script.Parent.ControlPanel)
 local Kit = require(script.Parent.Kit)
+local LaunchPad = require(script.Parent.LaunchPad)
 local Machine = require(script.Parent.Machine)
 local Paving = require(script.Parent.Paving)
 local Pen = require(script.Parent.Pen)
@@ -216,7 +218,7 @@ end
 function Lab.setLevel(lab: Lab, level: number)
 	if level ~= lab.penLevel then
 		lab.pen.model:Destroy()
-		lab.pen = buildPen(lab.folder, lab.origin, Pen.lookOf(level), lab.color)
+		lab.pen = buildPen(lab.folder, lab.origin, level, lab.color)
 		lab.penLevel = level
 	end
 	UpgradeButton.show(lab.upgrade, level, Balance.labCost(level))
@@ -335,20 +337,17 @@ function Lab.build(
 	spawn.CFrame = origin * CFrame.new(-8.6, 0.5, -22)
 	spawn.Parent = folder
 
-	-- The players stand here, their consoles lead towards the machine and the treadmill.
-	local machine = Machine.build(
-		folder,
-		origin * MACHINE,
-		origin * CFrame.new(-13.4, 0.4, -13.3) * CFrame.Angles(0, math.rad(20), 0),
-		color
-	)
+	-- The players stand here in front of the consoles: one is built onto the machine, the other one
+	-- stands before the treadmill, left of the entrance, and looks at whoever comes in.
+	local machine =
+		Machine.build(folder, origin * MACHINE, origin * CFrame.new(-10.7, 0.4, -12), color)
 	local mutatePrompt =
 		Kit.ownedPrompt(machine.core, "DNA verschmelzen", "Verschmelzungsmaschine", "Mutation")
 	mutatePrompt.MaxActivationDistance = 16
 	local treadmill = Treadmill.build(
 		folder,
 		origin * CFrame.new(17.2, 0.4, -18.5),
-		origin * CFrame.new(6.55, 0.4, -20.1) * CFrame.Angles(0, math.rad(30), 0),
+		origin * CFrame.new(14.6, 0.4, -29.2) * CFrame.Angles(0, math.rad(50), 0),
 		color
 	)
 
@@ -417,12 +416,14 @@ function Lab.build(
 		planetRockets[id] = rocket
 		table.insert(returnPrompts, prompt)
 	end
+	LaunchPad.build(folder, labPad, side, color)
 	-- In front of the launch pad, beside the way to the hatch.
-	local rocketUpgrade = UpgradeButton.build(
+	local rocketUpgrade = ControlPanel.build(
 		folder,
-		origin * CFrame.new(side * 46, 0.05, -36),
+		origin * CFrame.new(side * 45.2, 0.1, -30.6) * CFrame.Angles(0, math.rad(side * 45), 0),
 		"Rakete",
-		Vector2.new(8, 4)
+		color,
+		origin * Vector3.new(side * 43, 0.4, -23.4)
 	)
 
 	local props = Instance.new("Folder")

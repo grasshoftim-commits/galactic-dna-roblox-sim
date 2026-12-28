@@ -174,8 +174,20 @@ Guns.LIST = LIST
 Guns.STARTER = LIST[1].id
 
 local byId: { [string]: GunDef } = {}
-for _, def in LIST do
+local places: { [string]: number } = {}
+for index, def in LIST do
 	byId[def.id] = def
+	places[def.id] = index
+end
+
+function Guns.indexOf(id: string): number
+	return places[id] or 0
+end
+
+-- Guns have to be bought one after the other: the trader shows all up to the best one the player
+-- ever had, even before a rebirth, and the next one. `known` is the index of that best one.
+function Guns.isOpen(id: string, known: number): boolean
+	return Guns.indexOf(id) <= known + 1
 end
 
 function Guns.find(id: string): GunDef?

@@ -38,11 +38,11 @@ local STEPS = #Config.REBIRTH_COSTS
 local SPARKS = 14
 local NAME_WIDTH = 84 -- pixels a step needs to show its name
 
-local KEPT = { "🧬 Computer-Baum", "👑 Titel", "💰 Geld-Bonus" }
+local KEPT = { "🧬 Computer-Baum", "👑 Titel", "💰 Geld-Bonus", "🔫 Waffen-Auswahl" }
 local LOST = {
 	"💵 Geld",
 	"⚡ Tempo",
-	"🐾 Kreaturen",
+	"🐾 Tiere",
 	"🧪 DNA",
 	"🔫 Waffen",
 	"🚀 Rakete",
@@ -150,7 +150,7 @@ end
 
 local function buildTitle(parent: Frame): TitleCard
 	local card = Ui.card({ ZIndex = 2, Parent = parent }, COLORS.orange)
-	local caption = Ui.label("", 14, {
+	local caption = Ui.label("", 20, {
 		Position = UDim2.fromScale(0.05, 0.04),
 		Size = UDim2.fromScale(0.9, 0.13),
 		TextColor3 = COLORS.muted,
@@ -165,7 +165,7 @@ local function buildTitle(parent: Frame): TitleCard
 	})
 	local fill: UIGradient = Ui.new("UIGradient", {})
 	local name = Ui.label("", 28, {
-		Font = Enum.Font.GothamBlack,
+		Font = Enum.Font.FredokaOne,
 		Position = UDim2.fromScale(0.04, 0.49),
 		Size = UDim2.fromScale(0.92, 0.25),
 		TextColor3 = WHITE,
@@ -175,7 +175,7 @@ local function buildTitle(parent: Frame): TitleCard
 	fill.Parent = name
 	Ui.new("UIStroke", { Color = COLORS.dark, Thickness = 1.5, Parent = name })
 	local factor = Ui.label("", 26, {
-		Font = Enum.Font.GothamBlack,
+		Font = Enum.Font.FredokaOne,
 		Position = UDim2.fromScale(0.05, 0.75),
 		Size = UDim2.fromScale(0.9, 0.2),
 		TextColor3 = COLORS.gold,
@@ -219,13 +219,13 @@ local function buildLadder(parent: Frame): (rebirths: number) -> ()
 		}, { Ui.round(), fill, line })
 		local icon = Ui.label("", 34, {
 			AnchorPoint = MIDDLE,
-			Font = Enum.Font.GothamBlack,
+			Font = Enum.Font.FredokaOne,
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromScale(0.68, 0.68),
 			TextXAlignment = CENTER,
 			Parent = node,
 		})
-		local name = Ui.label("", 13, {
+		local name = Ui.label("", 18, {
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.fromScale((index - 0.5) / STEPS, 1),
 			Size = UDim2.new(1 / STEPS, -6, 0.36, 0),
@@ -290,8 +290,8 @@ local function buildChips(
 	texts: { string }
 ): (Frame, (columns: number) -> ())
 	local box = Ui.card({ Parent = parent }, color)
-	Ui.label(title, 15, {
-		Font = Enum.Font.GothamBlack,
+	Ui.label(title, 20, {
+		Font = Enum.Font.FredokaOne,
 		Position = UDim2.fromOffset(6, 3),
 		Size = UDim2.new(1, -12, 0.24, 0),
 		TextColor3 = color:Lerp(WHITE, 0.25),
@@ -300,7 +300,7 @@ local function buildChips(
 	})
 	local chips: { TextLabel } = {}
 	for index, text in texts do
-		local chip = Ui.label(text, 15, {
+		local chip = Ui.label(text, 20, {
 			BackgroundColor3 = color:Lerp(COLORS.dark, 0.72),
 			BackgroundTransparency = 0,
 			TextXAlignment = CENTER,
@@ -310,8 +310,8 @@ local function buildChips(
 		Ui.new("UIPadding", {
 			PaddingLeft = UDim.new(0, 4),
 			PaddingRight = UDim.new(0, 4),
-			PaddingTop = UDim.new(0.12, 0),
-			PaddingBottom = UDim.new(0.12, 0),
+			PaddingTop = UDim.new(0.05, 0),
+			PaddingBottom = UDim.new(0.05, 0),
 			Parent = chip,
 		})
 		chips[index] = chip
@@ -337,7 +337,7 @@ function Rebirth.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 	local now, after = buildTitle(hero), buildTitle(hero)
 	local arrow = Ui.label("»", 90, {
 		AnchorPoint = MIDDLE,
-		Font = Enum.Font.GothamBlack,
+		Font = Enum.Font.FredokaOne,
 		Position = UDim2.fromScale(0.5, 0.47),
 		Size = UDim2.fromScale(0.14, 0.6),
 		TextXAlignment = CENTER,
@@ -355,15 +355,15 @@ function Rebirth.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 	local track = Ui.new("Frame", {
 		BackgroundColor3 = COLORS.dark,
 		Position = UDim2.new(0.04, 0, 0, 2),
-		Size = UDim2.new(0.92, 0, 0, 20),
+		Size = UDim2.new(0.92, 0, 0, 27),
 		Parent = bottom,
 	}, { Ui.round(), Ui.stroke(COLORS.gold, 1.5, 0.45) })
 	local bar = Ui.new("Frame", { BackgroundColor3 = WHITE, Parent = track }, {
 		Ui.round(),
 		Ui.new("UIGradient", { Color = ColorSequence.new(COLORS.orange, COLORS.gold) }),
 	})
-	local barText = Ui.label("", 15, {
-		Font = Enum.Font.GothamBlack,
+	local barText = Ui.label("", 20, {
+		Font = Enum.Font.FredokaOne,
 		Position = UDim2.fromScale(0.03, 0.05),
 		Size = UDim2.fromScale(0.94, 0.9),
 		TextXAlignment = CENTER,
@@ -373,7 +373,7 @@ function Rebirth.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 	Ui.new("UIStroke", { Color = COLORS.dark, Thickness = 1.5, Parent = barText })
 
 	Ui.onOrientation(host.gui, function(portrait)
-		local foot = 76 -- height of the bar and the button
+		local foot = 96 -- height of the bar and the button
 		-- Everything above them shares the rest; y and height are shares of it.
 		local function part(target: GuiObject, x: number, width: number, y: number, height: number)
 			target.Position = UDim2.new(x, 4, y, -foot * y + 3)
@@ -424,7 +424,7 @@ function Rebirth.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 	button = Ui.button("", COLORS.orange, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -2),
-		Size = UDim2.new(0.8, 0, 0, 44),
+		Size = UDim2.new(0.8, 0, 0, 55),
 		Parent = bottom,
 	}, function()
 		if os.clock() < sure then

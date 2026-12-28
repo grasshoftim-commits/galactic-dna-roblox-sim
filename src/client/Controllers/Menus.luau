@@ -24,6 +24,7 @@ local ClientState = require(script.Parent.Parent.ClientState)
 local Fusion = require(script.Parent.Parent.Menus.Fusion)
 local FusionShow = require(script.Parent.Parent.FusionShow)
 local Panel = require(script.Parent.Parent.Menus.Panel)
+local Picture = require(script.Parent.Parent.Menus.Picture)
 local Rebirth = require(script.Parent.Parent.Menus.Rebirth)
 local Sfx = require(script.Parent.Parent.Sfx)
 local Ui = require(script.Parent.Parent.Ui)
@@ -33,9 +34,19 @@ type Snapshot = Types.Snapshot
 type MenuName = "Mutation" | "Creatures" | "Shop" | "Planets" | "Rebirth"
 type Tab = Panel.Tab
 type Menu = Panel.Menu
-type GunCard = { frame: Frame, button: TextButton, color: Color3 }
+type GunCard = {
+	frame: Frame,
+	button: TextButton,
+	color: Color3,
+	parts: { GuiObject }, -- everything that gives the gun away
+	secret: Frame, -- the text instead
+	picture: ViewportFrame,
+	stage: Frame,
+}
 type CreatureRow = {
 	frame: Frame,
+	def: Types.CreatureDef,
+	picture: Picture.Picture,
 	details: TextLabel,
 	traits: TextLabel, -- extra mutations, hidden without any
 	income: TextLabel,
@@ -131,22 +142,22 @@ local function traitText(creature: Types.OwnedCreature): string
 end
 
 local function buildCreatures(tab: Tab): Menu
-	local frame, content = Panel.build(hostOf("Creatures"), "Kreaturen", COLORS.green)
+	local frame, content = Panel.build(hostOf("Creatures"), "🐾 Meine Tiere", COLORS.green)
 	local rows: { [string]: CreatureRow } = {}
 
-	local countLabel = Ui.label("", 15, {
-		Size = UDim2.new(1, 0, 0, 20),
+	local countLabel = Ui.label("", 21, {
+		Size = UDim2.new(1, 0, 0, 28),
 		TextColor3 = COLORS.muted,
 		Parent = content,
 	})
 	local list = Ui.list({
-		Position = UDim2.fromOffset(0, 24),
-		Size = UDim2.new(1, 0, 1, -24),
+		Position = UDim2.fromOffset(0, 32),
+		Size = UDim2.new(1, 0, 1, -32),
 		Parent = content,
 	})
-	local emptyLabel = Ui.label("Dein Gehege ist leer. Mutiere zwei DNA-Proben!", 18, {
+	local emptyLabel = Ui.label("Dein Gehege ist leer. Mixe zwei DNA zusammen!", 28, {
 		Position = UDim2.fromOffset(0, 40),
-		Size = UDim2.new(1, 0, 0, 50),
+		Size = UDim2.new(1, 0, 0, 80),
 		TextColor3 = COLORS.muted,
 		TextXAlignment = CENTER,
 		Parent = content,
@@ -176,38 +187,39 @@ local function buildCreatures(tab: Tab): Menu
 		local color = Creatures.RARITY_COLORS[def.tier]
 		local special = creature.ufo == true or MutationLogic.traitInfo(creature.trait) ~= nil
 		local rowFrame = Ui.card({
-			Size = UDim2.new(1, 0, 0, if special then 83 else 62),
+			Size = UDim2.new(1, 0, 0, if special then 100 else 80),
 			Parent = list,
 		}, color)
-		Ui.new("Frame", {
+		local stage = Ui.new("Frame", {
 			AnchorPoint = Vector2.new(0, 0.5),
-			BackgroundColor3 = color,
+			BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.25),
 			Position = UDim2.new(0, 8, 0.5, 0),
-			Size = UDim2.new(0, 8, 1, -18),
+			Size = UDim2.fromOffset(66, 66),
 			Parent = rowFrame,
-		}, { Ui.round() })
-		Ui.label(def.name, 18, {
-			Position = UDim2.fromOffset(26, 5),
-			Size = UDim2.new(0.62, -30, 0, 22),
+		}, { Ui.corner(14) })
+		local picture = Picture.create({ Size = UDim2.fromScale(1, 1), Parent = stage })
+		Ui.label(def.name, 22, {
+			Position = UDim2.fromOffset(86, 6),
+			Size = UDim2.new(0.66, -90, 0, 25),
 			Parent = rowFrame,
 		})
-		local details = Ui.label("", 14, {
-			Position = UDim2.fromOffset(26, 27),
-			Size = UDim2.new(0.62, -30, 0, 15),
+		local details = Ui.label("", 16, {
+			Position = UDim2.fromOffset(86, 31),
+			Size = UDim2.new(0.66, -90, 0, 18),
 			TextColor3 = color,
 			Parent = rowFrame,
 		})
 		local traits = Ui.label("", 16, {
-			Font = Enum.Font.GothamBlack,
-			Position = UDim2.fromOffset(26, 43),
+			Font = Enum.Font.FredokaOne,
+			Position = UDim2.fromOffset(86, 50),
 			RichText = true,
-			Size = UDim2.new(0.62, -30, 0, 18),
+			Size = UDim2.new(0.66, -90, 0, 20),
 			Visible = special,
 			Parent = rowFrame,
 		})
-		local income = Ui.label("", 14, {
-			Position = UDim2.fromOffset(26, if special then 62 else 42),
-			Size = UDim2.new(0.62, -30, 0, 15),
+		local income = Ui.label("", 18, {
+			Position = UDim2.fromOffset(86, if special then 71 else 50),
+			Size = UDim2.new(0.66, -90, 0, 23),
 			TextColor3 = COLORS.gold,
 			Parent = rowFrame,
 		})
@@ -216,7 +228,7 @@ local function buildCreatures(tab: Tab): Menu
 		local button = Ui.button("", COLORS.raised, {
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -8, 0.5, 0),
-			Size = UDim2.new(0.38, -12, 0, 46),
+			Size = UDim2.new(0.34, -12, 0, 52),
 			Parent = rowFrame,
 		}, function()
 			if row.stage == "Idle" then
@@ -226,9 +238,11 @@ local function buildCreatures(tab: Tab): Menu
 				Net.event("ReleaseCreature"):FireServer(creature.uid)
 			end
 		end)
-		Ui.sizeLimit(Vector2.zero, Vector2.new(190, 46)).Parent = button
+		Ui.sizeLimit(Vector2.zero, Vector2.new(190, 52)).Parent = button
 		row = {
 			frame = rowFrame,
+			def = def,
+			picture = picture,
 			details = details,
 			traits = traits,
 			income = income,
@@ -251,24 +265,27 @@ local function buildCreatures(tab: Tab): Menu
 			end
 			local def = Creatures.get(creature.creatureId)
 			row.frame.LayoutOrder = order
+			Picture.show(row.picture, row.def)
 			row.details.Text =
-				`{Creatures.RARITY_NAMES[def.tier]} | Qualität {Ui.percent(creature.quality)}`
+				`{Creatures.RARITY_NAMES[def.tier]} ⭐ Qualität {Ui.percent(creature.quality)}`
 			row.traits.Text = traitText(creature)
-			row.income.Text = `+{Ui.income(creature.income)} pro Sekunde`
+			row.income.Text = `💰 +{Ui.income(creature.income)} $ pro Sekunde`
 		end
 		for uid, row in rows do
 			if not present[uid] then
+				Picture.show(row.picture, nil)
 				row.frame:Destroy()
 				rows[uid] = nil
 			end
 		end
 		countLabel.Text =
-			`Im Gehege: {#snapshot.creatures}/{Balance.penCapacity(snapshot.labLevel)}`
+			`🏠 Im Gehege: {#snapshot.creatures}/{Balance.penCapacity(snapshot.labLevel)}`
 		emptyLabel.Visible = #snapshot.creatures == 0
 	end
 
 	local function onClose()
 		for _, row in rows do
+			Picture.show(row.picture, nil)
 			if row.stage == "Confirm" then
 				setStage(row, "Idle")
 			end
@@ -281,41 +298,47 @@ end
 ---------------------------------------------------------------------------
 -- Gun shop
 
-local function gunPicture(gun: Types.GunDef, parent: Instance)
-	local viewport = Ui.new("ViewportFrame", {
-		Ambient = Color3.fromRGB(170, 175, 200),
+-- Returns the frame and the gun in it. The frame has the background, so that only the gun turns
+-- black when it is tinted.
+local function gunPicture(gun: Types.GunDef, parent: Instance): (Frame, ViewportFrame)
+	local stage = Ui.new("Frame", {
 		BackgroundColor3 = COLORS.background,
-		LightColor = Color3.new(1, 1, 1),
-		LightDirection = Vector3.new(-1, -1, 0.4),
 		Position = UDim2.fromOffset(8, 8),
-		Size = UDim2.new(0.26, 0, 1, -16),
 		Parent = parent,
 	}, { Ui.corner(8), Ui.stroke(gun.glow, 1.5, 0.3) })
-	viewport.Name = "Picture"
+	local viewport = Ui.new("ViewportFrame", {
+		Ambient = Color3.fromRGB(170, 175, 200),
+		BackgroundTransparency = 1,
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(-1, -1, 0.4),
+		Size = UDim2.fromScale(1, 1),
+		Parent = stage,
+	})
 	local model = GunModel.build(gun)
 	GunModel.anchor(model)
 	model.Parent = viewport
 
 	-- Seen from the side, slightly from the front and above.
 	local middle = Vector3.new(0, 0.55, (0.05 - gun.length) / 2)
-	local distance = (gun.length + 2.4) / 1.2
+	local distance = (gun.length + 2.4) / 0.95
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 40
 	camera.CFrame = CFrame.lookAt(middle + Vector3.new(0.9, 0.3, -0.35).Unit * distance, middle)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
+	return stage, viewport
 end
 
 local function buildShop(): Menu
-	local frame, content = Panel.build(hostOf("Shop"), "Waffenhändler", COLORS.gold)
-	local moneyLabel = Ui.label("", 16, {
-		Size = UDim2.new(1, 0, 0, 20),
+	local frame, content = Panel.build(hostOf("Shop"), "🔫 Waffen", COLORS.gold)
+	local moneyLabel = Ui.label("", 22, {
+		Size = UDim2.new(1, 0, 0, 28),
 		TextColor3 = COLORS.gold,
 		Parent = content,
 	})
 	local list = Ui.list({
-		Position = UDim2.fromOffset(0, 26),
-		Size = UDim2.new(1, 0, 1, -26),
+		Position = UDim2.fromOffset(0, 32),
+		Size = UDim2.new(1, 0, 1, -32),
 		Parent = content,
 	})
 
@@ -332,33 +355,33 @@ local function buildShop(): Menu
 	for order, gun in Guns.LIST do
 		local card = Ui.card({
 			LayoutOrder = order,
-			Size = UDim2.new(1, 0, 0, 104),
+			Size = UDim2.new(1, 0, 0, 128),
 			Parent = list,
 		}, gun.glow)
-		gunPicture(gun, card)
+		local stage, picture = gunPicture(gun, card)
 		local info = Ui.new("Frame", { BackgroundTransparency = 1, Parent = card })
-		Ui.label(gun.name, 20, {
-			Font = Enum.Font.GothamBlack,
-			Size = UDim2.new(1, 0, 0, 24),
+		Ui.label(gun.name, 25, {
+			Font = Enum.Font.FredokaOne,
+			Size = UDim2.new(1, 0, 0, 32),
 			TextColor3 = gun.glow:Lerp(COLORS.text, 0.25),
 			Parent = info,
 		})
 		local function stat(row: number, name: string, value: string, share: number)
-			local y = 34 + (row - 1) * 29
-			Ui.label(name, 15, {
+			local y = 42 + (row - 1) * 35
+			Ui.label(name, 19, {
 				Position = UDim2.fromOffset(0, y),
-				Size = UDim2.new(0.36, -4, 0, 21),
+				Size = UDim2.new(0.36, -4, 0, 28),
 				TextColor3 = COLORS.muted,
 				Parent = info,
 			})
 			Ui.ledBar(8, gun.glow, {
 				Position = UDim2.new(0.36, 0, 0, y + 2),
-				Size = UDim2.new(0.38, 0, 0, 17),
+				Size = UDim2.new(0.38, 0, 0, 23),
 				Parent = info,
 			})(share)
-			Ui.label(value, 15, {
+			Ui.label(value, 19, {
 				Position = UDim2.new(0.74, 5, 0, y),
-				Size = UDim2.new(0.26, -5, 0, 21),
+				Size = UDim2.new(0.26, -5, 0, 28),
 				Parent = info,
 			})
 		end
@@ -375,21 +398,44 @@ local function buildShop(): Menu
 				Net.event("SelectGun"):FireServer(gun.id)
 			end
 		end)
-		cards[gun.id] = { frame = card, button = button, color = gun.glow }
+		-- Of guns that come later everybody sees only the black shape.
+		local secret = Ui.new("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Visible = false,
+			Parent = card,
+		})
+		Ui.label("🔒 Geheim", 32, {
+			Position = UDim2.new(0.26, 20, 0.12, 0),
+			Size = UDim2.new(0.74, -30, 0.36, 0),
+			Parent = secret,
+		})
+		Ui.label("Kauf zuerst die Waffe davor!", 22, {
+			Position = UDim2.new(0.26, 20, 0.52, 0),
+			Size = UDim2.new(0.74, -30, 0.3, 0),
+			TextColor3 = COLORS.muted,
+			Parent = secret,
+		})
+		cards[gun.id] = {
+			frame = card,
+			button = button,
+			color = gun.glow,
+			parts = { info, button },
+			secret = secret,
+			picture = picture,
+			stage = stage,
+		}
 
 		-- In portrait the button moves below, so that name and values keep their room.
-		local picture = card:FindFirstChild("Picture") :: ViewportFrame
 		Ui.onOrientation(menuGui, function(portrait)
-			card.Size = UDim2.new(1, 0, 0, if portrait then 158 else 104)
-			picture.Size = if portrait
-				then UDim2.new(0.32, 0, 0, 88)
-				else UDim2.new(0.26, 0, 1, -16)
+			card.Size = UDim2.new(1, 0, 0, if portrait then 186 else 128)
+			stage.Size = if portrait then UDim2.new(0.32, 0, 0, 112) else UDim2.new(0.26, 0, 1, -16)
 			info.Position = UDim2.new(if portrait then 0.32 else 0.26, 20, 0, 7)
-			info.Size = UDim2.new(if portrait then 0.68 else 0.46, -28, 0, 92)
+			info.Size = UDim2.new(if portrait then 0.68 else 0.46, -28, 0, 114)
 			button.Position = if portrait
 				then UDim2.new(1, -10, 1, -9)
-				else UDim2.new(1, -10, 1, -24)
-			button.Size = if portrait then UDim2.new(1, -20, 0, 44) else UDim2.new(0.28, -16, 0, 56)
+				else UDim2.new(1, -10, 1, -30)
+			button.Size = if portrait then UDim2.new(1, -20, 0, 44) else UDim2.new(0.28, -16, 0, 68)
 		end)
 	end
 
@@ -401,25 +447,36 @@ local function buildShop(): Menu
 		moneyLabel.Text = `Dein Geld: {Ui.money(snapshot.money)} $`
 		for _, gun in Guns.LIST do
 			local card = cards[gun.id]
+			local open = Guns.isOpen(gun.id, snapshot.knownGun)
+			card.secret.Visible = not open
+			card.picture.ImageColor3 = if open then Color3.new(1, 1, 1) else Color3.new(0, 0, 0)
+			card.stage.BackgroundColor3 = if open then COLORS.background else COLORS.raised
+			for _, part in card.parts do
+				part.Visible = open
+			end
+			if not open then
+				Ui.setAccent(card.frame, COLORS.disabled)
+				continue
+			end
 			local button = card.button
 			local equipped = gun.id == snapshot.gun
 			Ui.setAccent(card.frame, if equipped then COLORS.gold else card.color)
 			if equipped then
 				Ui.leds(card.frame, COLORS.gold)
-				Ui.setButton(button, false, "Ausgerüstet", COLORS.gold)
+				Ui.setButton(button, false, "✔ Dabei", COLORS.gold)
 				button.TextColor3 = COLORS.gold
 				continue
 			end
 			Ui.clearLeds(card.frame)
 			if table.find(snapshot.guns, gun.id) then
-				Ui.setButton(button, true, "Ausrüsten", COLORS.blue)
+				Ui.setButton(button, true, "NEHMEN", COLORS.blue)
 			else
 				local enough = snapshot.money >= gun.cost
 				local price = `{Ui.money(gun.cost)} $`
 				Ui.setButton(
 					button,
 					enough,
-					if enough then `KAUFEN\n{price}` else price,
+					if enough then `KAUFEN!\n{price}` else price,
 					COLORS.green
 				)
 			end
@@ -470,7 +527,7 @@ local function planetPicture(planet: Planets.Planet, parent: Instance)
 end
 
 local function buildPlanets(): Menu
-	local frame, content = Panel.build(hostOf("Planets"), "Wohin fliegst du?", COLORS.cyan)
+	local frame, content = Panel.build(hostOf("Planets"), "🚀 Wohin fliegst du?", COLORS.cyan)
 	local list = Ui.list({
 		Size = UDim2.fromScale(1, 1),
 		Parent = content,
@@ -480,7 +537,7 @@ local function buildPlanets(): Menu
 	for order, planet in Planets.LIST do
 		local row = Ui.card({
 			LayoutOrder = order,
-			Size = UDim2.new(1, 0, 0, 136),
+			Size = UDim2.new(1, 0, 0, 160),
 			Parent = list,
 		}, planet.accent)
 		planetPicture(planet, row)
@@ -492,13 +549,13 @@ local function buildPlanets(): Menu
 				Parent = row,
 			})
 		end
-		line(planet.name, 10, 26, 22, planet.accent)
-		line(planet.description, 38, 18, 15, COLORS.text)
-		line(planet.danger, 57, 18, 15, COLORS.muted)
+		line(planet.name, 8, 32, 27, planet.accent)
+		line(planet.description, 42, 24, 19, COLORS.text)
+		line(planet.danger, 67, 24, 19, COLORS.muted)
 		buttons[planet.id] = Ui.button("Start!", COLORS.green, {
 			Name = planet.id,
-			Position = UDim2.new(0.28, 22, 0, 82),
-			Size = UDim2.new(0.72, -34, 0, 44),
+			Position = UDim2.new(0.28, 22, 0, 98),
+			Size = UDim2.new(0.72, -34, 0, 54),
 			Parent = row,
 		}, function()
 			if os.clock() >= pendingUntil then
@@ -558,16 +615,15 @@ local function buildMenuButton(
 		Size = UDim2.fromScale(0.96, 0.96),
 		SizeConstraint = Enum.SizeConstraint.RelativeYY,
 		Parent = button,
-	}, { Ui.corner(9), Ui.padding(4), Ui.sizeLimit(Vector2.zero, Vector2.new(44, 44)) })
+	}, { Ui.corner(9), Ui.padding(4), Ui.sizeLimit(Vector2.zero, Vector2.new(62, 62)) })
 	UiIcons.build(icon, socket)
-	local label = Ui.label(text, 20, {
+	Ui.label(text, 24, {
 		AnchorPoint = Vector2.new(0, 0.5),
-		Font = Enum.Font.GothamBlack,
+		Font = Enum.Font.FredokaOne,
 		Position = UDim2.fromScale(0.36, 0.5),
 		Size = UDim2.fromScale(0.63, 0.62),
 		Parent = button,
 	})
-	Ui.new("UIStroke", { Color = COLORS.dark, Thickness = 1.8, Parent = label })
 	local function setActive(active: boolean)
 		Ui.setAccent(button, if active then COLORS.text else color)
 		Ui.leds(button, if active then COLORS.gold else color)
@@ -586,15 +642,15 @@ local function buildMenuButtons(gui: ScreenGui): { [MenuName]: Tab }
 		Parent = gui,
 	}, {
 		-- Every button stays at least 44 pixels high.
-		Ui.sizeLimit(Vector2.new(134, 166), Vector2.new(205, 214)),
+		Ui.sizeLimit(Vector2.new(134, 166), Vector2.new(230, 270)),
 		Ui.new("UIListLayout", {
 			Padding = UDim.new(0, 14),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
 	return {
-		Mutation = buildMenuButton(column, 1, "Mutation", "Mutation", COLORS.violet, "Dna"),
-		Creatures = buildMenuButton(column, 2, "Kreaturen", "Creatures", COLORS.green, "Monster"),
+		Mutation = buildMenuButton(column, 1, "Fusion", "Mutation", COLORS.violet, "Dna"),
+		Creatures = buildMenuButton(column, 2, "Tiere", "Creatures", COLORS.green, "Monster"),
 		Rebirth = buildMenuButton(column, 3, "Rebirth", "Rebirth", COLORS.orange, "Rebirth"),
 	}
 end

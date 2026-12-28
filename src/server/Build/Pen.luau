@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Kit = require(script.Parent.Kit)
+local PenDecor = require(script.Parent.PenDecor)
 
 export type Pen = {
 	model: Model,
@@ -331,26 +332,24 @@ local function buildTank(
 end
 
 -- `front` is the middle of the front glass on the ground; the cage reaches from there to +Z.
--- The six looks are spread over all levels.
-function Pen.lookOf(level: number): number
-	return 1 + level // 2
-end
-
+-- The six looks of the cage are spread over all levels; PenDecor adds something with every level.
 function Pen.build(parent: Instance, front: CFrame, level: number, color: Color3): Pen
 	local model = Instance.new("Model")
 	model.Name = "Pen"
-	buildCage(model, front, level, color)
+	local look = 1 + level // 2
+	buildCage(model, front, look, color)
+	local measures = { width = WIDTH, length = Pen.LENGTH, floor = BASE, top = BASE + HEIGHT }
+	PenDecor.build(model, front, level, measures, color)
 
 	local flow: { Beam | ParticleEmitter } = {}
 	local charges: { BasePart } = {}
-	local tanks = if level >= 5 then 4 elseif level >= 2 then 2 else 1
+	local tanks = if look >= 5 then 4 elseif look >= 2 then 2 else 1
 	for i = 1, tanks do
 		table.insert(charges, buildTank(model, front, TANK_X[i], color, flow))
 	end
 
 	-- Above the door, in front of the arch of the higher levels.
-	local plate = front
-		* CFrame.new(0, BASE + DOOR_HEIGHT + 1.5, if level >= 4 then -1.3 else -0.35)
+	local plate = front * CFrame.new(0, BASE + DOOR_HEIGHT + 1.5, if look >= 4 then -1.3 else -0.35)
 	local sign = Kit.part(model, Vector3.new(11.6, 1.5, 0.4), plate, DARK, STEEL)
 	Kit.neon(model, Vector3.new(11.8, 0.12, 0.45), plate * CFrame.new(0, -0.8, 0), color)
 

@@ -156,7 +156,7 @@ function ControlPanel.build(
 	Kit.cable(model, ground, machine, 0, 0.34, 6, color)
 
 	local prompt = Kit.ownedPrompt(cabinet, "Upgraden", object)
-	prompt.HoldDuration = 0 -- a tap is enough
+	prompt.HoldDuration = 1 -- nobody buys by accident
 	prompt.MaxActivationDistance = 8
 	return { model = model, prompt = prompt, spot = at.Position }
 end

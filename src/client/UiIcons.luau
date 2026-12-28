@@ -92,7 +92,7 @@ local function coin(icon: Frame)
 	block(icon, 0.5, 0.48, 0.72, 0.72, Color3.fromRGB(255, 180, 25), 1)
 	local sign = Instance.new("TextLabel")
 	sign.BackgroundTransparency = 1
-	sign.Font = Enum.Font.GothamBlack
+	sign.Font = Enum.Font.FredokaOne
 	sign.Position = UDim2.fromScale(0.15, 0.13)
 	sign.Size = UDim2.fromScale(0.7, 0.7)
 	sign.Text = "$"

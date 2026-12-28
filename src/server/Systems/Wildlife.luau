@@ -180,6 +180,12 @@ local function pickHome(planet: Planet, def: Types.CreatureDef): Vector3
 	return onGround(planet, best, def)
 end
 
+-- The best of a planet are so rare that everybody hears about them.
+local function isSensation(def: Types.CreatureDef): boolean
+	local planet = Planets.find(def.planet)
+	return planet ~= nil and def.spawnWeight > 0 and def.tier >= planet.bestTier
+end
+
 -- `quiet`: without the news for everybody, `wanted`: a certain creature for tests.
 local function spawnOne(planet: Planet, quiet: boolean?, wanted: Types.CreatureDef?): Wild
 	local def = wanted or pickDef(planet)
@@ -228,7 +234,7 @@ local function spawnOne(planet: Planet, quiet: boolean?, wanted: Types.CreatureD
 	CollectionService:AddTag(root, Contract.TAG_CREATURE)
 	root.Parent = World.creatureFolder
 	table.insert(wilds, wild)
-	if not quiet and def.tier >= Config.ANNOUNCE_TIER then
+	if not quiet and isSensation(def) then
 		Net.event("RareSpawn"):FireAllClients(def.id, ufo)
 	end
 	return wild
@@ -340,7 +346,7 @@ end
 function Wildlife.spawnRare()
 	local rare: { Types.CreatureDef } = {}
 	for _, def in Creatures.LIST do
-		if def.spawnWeight > 0 and def.tier >= Config.ANNOUNCE_TIER then
+		if isSensation(def) then
 			table.insert(rare, def)
 		end
 	end

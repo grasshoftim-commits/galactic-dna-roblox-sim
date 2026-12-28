@@ -62,7 +62,7 @@ function HealthBar.init()
 	})
 	label = Ui.label("", 16, {
 		Size = UDim2.fromScale(1, 1),
-		Font = Enum.Font.GothamBlack,
+		Font = Enum.Font.FredokaOne,
 		TextStrokeTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 2,

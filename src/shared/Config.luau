@@ -145,10 +145,9 @@ return table.freeze({
 	SECURE_RANGE = 14, -- distance to your rocket at which DNA counts as safe
 
 	-- Creatures on the planet
-	WILD_CREATURES_PER_STUD = 0.25, -- on every planet, times its radius
+	WILD_CREATURES_PER_STUD = 0.17, -- on every planet, times its radius
 	RESPAWN_SECONDS = 2.5,
 	CREATURE_LIFETIME = 180, -- then somebody else comes; stunned and angry ones stay
-	ANNOUNCE_TIER = 8, -- Cosmic and rarer ones are announced to everybody
 
 	-- UFO event: at the same time on every server
 	UFO_PERIOD = 1800, -- seconds from the start of one to the next
@@ -163,7 +162,7 @@ return table.freeze({
 
 	-- Mutation
 	MUTATION_SECONDS = 4,
-	MUTATION_UPGRADE_CHANCE = { 0, 0.22, 0.17, 0.13, 0.09, 0.06, 0.04, 0.03, 0.02 }, -- chance to reach tier N
+	MUTATION_UPGRADE_CHANCE = { 0, 0.22, 0.17, 0.13, 0.07, 0.03, 0.015, 0.01, 0.01 }, -- chance to reach tier N
 	MUTATION_MIXED_UPGRADE_FACTOR = 0.5, -- applied when the two tiers differ
 	MUTATION_KEEP_HIGH_CHANCE = 0.35, -- mixed tiers: chance to get the better one
 	-- Chance of an ultra creature of two commons, and its growth with every tier of a parent.

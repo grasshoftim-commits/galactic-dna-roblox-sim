@@ -115,7 +115,7 @@ local function show(player: Player)
 		}, { line })
 	end
 	local text = Ui.label(`{title.icon} {title.name} {title.icon}`, 100, {
-		Font = if rank >= 4 then Enum.Font.GothamBlack else Enum.Font.GothamBold,
+		Font = if rank >= 4 then Enum.Font.FredokaOne else Enum.Font.FredokaOne,
 		Position = UDim2.fromScale(0.04, 0.12),
 		Size = UDim2.fromScale(0.92, 0.76),
 		TextColor3 = WHITE,

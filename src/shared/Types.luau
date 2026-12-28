@@ -108,6 +108,7 @@ export type Snapshot = {
 	research: { [string]: boolean }, -- bought upgrades, ids in Research
 	gun: string,
 	guns: { string }, -- owned
+	knownGun: number, -- index of the best gun ever owned, see Guns.isOpen
 	location: Location,
 	planet: string?, -- id in Planets, while there or on the way there or back
 	carrying: string?, -- creature id of the unsecured sample

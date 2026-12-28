@@ -5,6 +5,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Kit = require(script.Parent.Kit)
 local LobbyMap = require(ReplicatedStorage.Shared.Util.LobbyMap)
@@ -26,8 +27,14 @@ function ShopProps.animate(part: BasePart, effect: "Letter" | "Chase" | "Blink",
 	CollectionService:AddTag(part, LobbyMap.TAG_SHOP_LIGHT)
 end
 
+-- Guns that cannot be bought yet are black shapes, see GunShow.
+function ShopProps.exhibit(thing: Instance, def: Types.GunDef)
+	thing:SetAttribute("Gun", def.id)
+	CollectionService:AddTag(thing, Contract.TAG_GUN)
+end
+
 -- Gun as large as `limit` (length, height) allows. Its middle is at `at`, the barrel points to -Z.
-function ShopProps.gun(parent: Instance, def: Types.GunDef, at: CFrame, limit: Vector2)
+function ShopProps.gun(parent: Instance, def: Types.GunDef, at: CFrame, limit: Vector2): Model
 	local model = GunModel.build(def)
 	GunModel.anchor(model)
 	local bounds, extent = model:GetBoundingBox()
@@ -36,6 +43,7 @@ function ShopProps.gun(parent: Instance, def: Types.GunDef, at: CFrame, limit: V
 	model:ScaleTo(math.min(limit.X / extent.Z, limit.Y / extent.Y))
 	model:PivotTo(at)
 	model.Parent = parent
+	return model
 end
 
 function ShopProps.crate(parent: Instance, at: CFrame, size: number, glow: Color3)

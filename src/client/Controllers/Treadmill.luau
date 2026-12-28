@@ -197,7 +197,7 @@ end
 local function shout(text: string, color: Color3, at: UDim2, size: UDim2, maxSize: number)
 	local label = Ui.label(text, maxSize, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Font = Enum.Font.GothamBlack,
+		Font = Enum.Font.FredokaOne,
 		Position = at,
 		Size = size,
 		TextColor3 = color,
@@ -211,7 +211,7 @@ local function shout(text: string, color: Color3, at: UDim2, size: UDim2, maxSiz
 	TweenService:Create(label, rise, { Position = up }):Play()
 	local linear, out = Enum.EasingStyle.Linear, Enum.EasingDirection.Out
 	local fade = TweenInfo.new(0.6, linear, out, 0, false, SHOUT_SECONDS - 0.6)
-	TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
+	Ui.fadeText(label, fade)
 	TweenService:Create(rim, fade, { Transparency = 1 }):Play()
 	Debris:AddItem(label, SHOUT_SECONDS + 0.1)
 end

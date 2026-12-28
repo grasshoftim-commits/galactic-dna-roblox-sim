@@ -34,7 +34,7 @@ local function ghost(p: BasePart): BasePart
 end
 
 -- Model that clients turn around `pivot`; parts away from the pivot fly in a circle.
-local function spinning(
+function Decor.spinning(
 	parent: Instance,
 	name: string,
 	pivot: CFrame,
@@ -78,7 +78,7 @@ local function holoTable(folder: Instance, at: CFrame, color: Color3)
 	light.Transparency = 0.93
 
 	local centre = at * CFrame.new(0, 5.4, 0)
-	spinning(folder, "HoloPlanet", centre, 0.6, function(model)
+	Decor.spinning(folder, "HoloPlanet", centre, 0.6, function(model)
 		Kit.ellipsoid(model, Vector3.one * 2.4, centre, tones.deep, NEON)
 		-- Continents that show how it turns.
 		for i = 0, 5 do
@@ -110,7 +110,7 @@ local function specimen(folder: Instance, at: CFrame, liquid: Color3, skin: Colo
 	Kit.beam(folder, up(9), up(PIPE_Y - GROUND), 0.5, METAL, STEEL)
 
 	local body = at * CFrame.new(0, 4.3, 0)
-	spinning(folder, "Specimen", body, 0.4, function(model)
+	Decor.spinning(folder, "Specimen", body, 0.4, function(model)
 		Kit.ellipsoid(model, Vector3.new(1, 1.5, 0.9), body, skin)
 		Kit.ellipsoid(model, Vector3.new(1.5, 1.3, 1.3), body * CFrame.new(0, 1.2, 0), skin)
 		for _, side in { -1, 1 } do
@@ -173,7 +173,7 @@ local function chartScreen(
 end
 
 -- Alien plant with glowing blossoms in a lit pot.
-local function plant(folder: Instance, at: CFrame, color: Color3, size: number)
+function Decor.plant(folder: Instance, at: CFrame, color: Color3, size: number)
 	local foot = at.Position
 	disc(folder, 1.1 * size, 1.4 * size, foot + Vector3.new(0, 0.7 * size, 0), DARK, STEEL)
 	disc(folder, 1.15 * size, 0.18, foot + Vector3.new(0, 1.1 * size, 0), color, NEON)
@@ -198,7 +198,7 @@ end
 -- Little helper robot that circles around `centre`.
 local function drone(folder: Instance, centre: CFrame, radius: number, color: Color3)
 	local tones = Kit.tones(color)
-	spinning(folder, "Drone", centre, 0.55, function(model)
+	Decor.spinning(folder, "Drone", centre, 0.55, function(model)
 		local at = centre * CFrame.new(radius, 0, 0) -- flies towards -Z
 		Kit.ellipsoid(model, Vector3.new(1.7, 1.4, 1.7), at, PANEL)
 		Kit.ellipsoid(model, Vector3.new(1.3, 0.8, 0.6), at * CFrame.new(0, 0.1, -0.65), DARK)
@@ -271,11 +271,11 @@ function Decor.hall(parent: Instance, origin: CFrame, machineAt: CFrame, color: 
 	specimen(folder, ground * CFrame.new(-23, 0, -2.2), color, Color3.fromRGB(190, 130, 200))
 	specimen(folder, ground * CFrame.new(-23, 0, 4.1), tones.warm, Color3.fromRGB(130, 170, 215))
 
-	plant(folder, ground * CFrame.new(-24, 0, -14.6), tones.light, 0.8)
+	Decor.plant(folder, ground * CFrame.new(-24, 0, -14.6), tones.light, 0.8)
 
 	-- Chandelier: a lying DNA ring, the drone flies around it.
 	local lamp = origin * CFrame.new(0, 15.2, -23.5)
-	spinning(folder, "Chandelier", lamp, 0.35, function(model)
+	Decor.spinning(folder, "Chandelier", lamp, 0.35, function(model)
 		local count = 18
 		for i = 0, count - 1 do
 			local angle = i / count * math.pi * 2
@@ -300,11 +300,11 @@ function Decor.back(parent: Instance, at: CFrame, length: number, color: Color3)
 	halo(parent, ground * CFrame.new(0, 0.03, 3.4), 2.6, 0.12, color)
 	halo(parent, ground * CFrame.new(0, 0.03, 3.4), 1.7, 0.12, tones.light)
 	for _, side in { -1, 1 } do
-		plant(parent, ground * CFrame.new(side * 23, 0, 5), tones.cool, 1.1)
+		Decor.plant(parent, ground * CFrame.new(side * 23, 0, 5), tones.cool, 1.1)
 		Reactor.barrel(parent, ground * Vector3.new(side * 18.6, 0, 5.6), color)
 		Reactor.barrel(parent, ground * Vector3.new(side * 20.2, 0, 3.6), color)
 		Reactor.sparks(parent, ground * Vector3.new(side * 6, 5, length - 1.4))
-		plant(parent, ground * CFrame.new(side * 8, 0, 5.6), tones.warm, 0.9)
+		Decor.plant(parent, ground * CFrame.new(side * 8, 0, 5.6), tones.warm, 0.9)
 		-- Bench between the plants.
 		local bench = ground * CFrame.new(side * 13.4, 0, 5.6)
 		part(parent, Vector3.new(6, 0.5, 2), bench * CFrame.new(0, 1.7, 0), PANEL)

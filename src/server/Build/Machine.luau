@@ -1,5 +1,5 @@
 --!strict
--- DNA fusion machine with its control panel beside it. The looks are in
+-- DNA fusion machine with its control panel built onto its side. The looks are in
 -- MachineSkins, the core and the collision parts stay the same on every level.
 
 local CollectionService = game:GetService("CollectionService")
@@ -70,9 +70,17 @@ function Machine.build(folder: Folder, at: CFrame, panelAt: CFrame, color: Color
 	core.Shape = Enum.PartType.Ball
 	core:SetAttribute("OwnerUserId", 0)
 
-	-- The cable of the panel ends at the edge of the platform.
-	local towards = ((panelAt.Position - at.Position) * Vector3.new(1, 0, 1)).Unit
-	local socket = at.Position + towards * 6.9 + Vector3.new(0, 0.4, 0)
+	-- The control panel is a part of the machine: a housing and two pipes join them.
+	local socket = at * Vector3.new(-6, 0.6, 0)
+	local back = panelAt * CFrame.new(0, 0, 3.6)
+	local inside = at * Vector3.new(-3.6, 0, 0)
+	local function join(height: number, thickness: number, tint: Color3, material: Enum.Material)
+		local up = Vector3.new(0, height, 0)
+		Kit.beam(model, back.Position + up, inside + up, thickness, tint, material)
+	end
+	join(1.1, 2.2, Kit.DARK, Enum.Material.Metal)
+	join(2.3, 0.35, color, Enum.Material.Neon)
+	join(3.6, 0.9, Kit.METAL, Enum.Material.Metal)
 
 	local machine: Machine = {
 		model = model,

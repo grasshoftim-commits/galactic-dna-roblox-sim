@@ -95,7 +95,10 @@ local function buildGunWall(folder: Folder, at: CFrame, guns: { Types.GunDef })
 	for index, gun in guns do
 		local column, row = (index - 1) % 2, (index - 1) // 2
 		local spot = CFrame.new(-5.3 + column * 10.6, 2.3 - row * 4.6, -1.1)
-		ShopProps.gun(folder, gun, wall * spot * SIDEWAYS, Vector2.new(9.4, 3.4))
+		ShopProps.exhibit(
+			ShopProps.gun(folder, gun, wall * spot * SIDEWAYS, Vector2.new(9.4, 3.4)),
+			gun
+		)
 	end
 end
 
@@ -131,7 +134,7 @@ local function buildFlank(folder: Folder, face: CFrame, guns: { Types.GunDef })
 	Kit.light(Kit.trim(folder, Vector3.new(7.8, 0.15, 0.4), strip, AMBER, NEON), AMBER, 13, 1.2)
 	for index, gun in guns do
 		local spot = window * CFrame.new(0, if index == 1 then 1.4 else -1.6, -0.9)
-		ShopProps.gun(folder, gun, spot * SIDEWAYS, Vector2.new(7.2, 2.5))
+		ShopProps.exhibit(ShopProps.gun(folder, gun, spot * SIDEWAYS, Vector2.new(7.2, 2.5)), gun)
 	end
 
 	local roof = face * CFrame.new(0, 11.5, -1.2) * CFrame.Angles(math.rad(-16), 0, 0)

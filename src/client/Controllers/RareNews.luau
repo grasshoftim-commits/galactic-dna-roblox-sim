@@ -1,5 +1,5 @@
 --!strict
--- A small card at the top of the screen when a Cosmic or better creature appears, wherever the
+-- A small card at the top of the screen when one of the best creatures of a planet appears, wherever the
 -- player is right now: who it is, on which planet, and that it is worth the trip.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -83,7 +83,7 @@ local function show(news: News)
 		16,
 		color
 	)
-	line(def.name, 27, 28, 26, COLORS.text).Font = Enum.Font.GothamBlack
+	line(def.name, 27, 28, 26, COLORS.text).Font = Enum.Font.FredokaOne
 	local place = if planet then planet.name else "einem Planeten"
 	line(`ist auf dem {place} erschienen – hol es dir!`, 56, 18, 15, COLORS.muted)
 

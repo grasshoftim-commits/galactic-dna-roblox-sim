@@ -1,5 +1,5 @@
 --!strict
--- Treadmill with its control panel beside it.
+-- Treadmill with its control panel in front of it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -70,8 +70,7 @@ function Treadmill.build(folder: Folder, at: CFrame, panelAt: CFrame, color: Col
 	local prompt = Kit.ownedPrompt(base, "Laufband starten", "Tempo-Training")
 	prompt.HoldDuration = 0.4
 
-	local side = if at:PointToObjectSpace(panelAt.Position).X > 0 then 1 else -1
-	local socket = at * Vector3.new(side * 3, 0.5, 0)
+	local socket = at * Vector3.new(0, 0.5, -5.4)
 
 	local treadmill: Treadmill = {
 		model = model,

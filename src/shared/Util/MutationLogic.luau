@@ -5,6 +5,7 @@ local Shared = script.Parent.Parent
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Hybrids = require(Shared.Hybrids)
+local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
 
 type Rng = () -> number
@@ -23,8 +24,23 @@ function MutationLogic.ultraChance(tierA: number, tierB: number, luck: number?):
 	return grown * (1 + (luck or 0))
 end
 
--- Probability of each resulting tier, without secret recipes.
-function MutationLogic.odds(tierA: number, tierB: number, luck: number?): { [number]: number }
+-- The rarest regular mutant of two creatures: that of the better planet.
+function MutationLogic.bestTier(a: Types.CreatureDef, b: Types.CreatureDef): number
+	local best = 1
+	for _, def in { a, b } do
+		local planet = Planets.find(def.planet)
+		best = math.max(best, if planet then planet.bestTier else MAX_REGULAR_TIER)
+	end
+	return best
+end
+
+-- Probability of each resulting tier, without secret recipes. No fusion gets above `best`.
+function MutationLogic.odds(
+	tierA: number,
+	tierB: number,
+	luck: number?,
+	best: number?
+): { [number]: number }
 	local factor = 1 + (luck or 0)
 	local low, high = math.min(tierA, tierB), math.max(tierA, tierB)
 	local odds: { [number]: number } = {}
@@ -34,7 +50,7 @@ function MutationLogic.odds(tierA: number, tierB: number, luck: number?): { [num
 	odds[ULTRA_TIER] = ultra
 
 	local upgrade = 0
-	if high < MAX_REGULAR_TIER then
+	if high < (best or MAX_REGULAR_TIER) then
 		upgrade = Config.MUTATION_UPGRADE_CHANCE[high + 1] * factor
 		if low ~= high then
 			upgrade *= Config.MUTATION_MIXED_UPGRADE_FACTOR
@@ -56,8 +72,14 @@ function MutationLogic.odds(tierA: number, tierB: number, luck: number?): { [num
 	return odds
 end
 
-function MutationLogic.rollTier(tierA: number, tierB: number, rng: Rng, luck: number?): number
-	local odds = MutationLogic.odds(tierA, tierB, luck)
+function MutationLogic.rollTier(
+	tierA: number,
+	tierB: number,
+	rng: Rng,
+	luck: number?,
+	best: number?
+): number
+	local odds = MutationLogic.odds(tierA, tierB, luck, best)
 	local roll = rng()
 	local fallback = math.min(tierA, tierB)
 	for tier = ULTRA_TIER, 1, -1 do
@@ -116,8 +138,9 @@ function MutationLogic.resultChance(
 	local trait = MutationLogic.traitInfo(traitId)
 	local chance = if trait then trait.chance else 1
 	local tier = Creatures.get(resultId).tier
-	local tierA, tierB = Creatures.get(idA).tier, Creatures.get(idB).tier
-	return chance * (MutationLogic.odds(tierA, tierB, luck)[tier] or 0)
+	local a, b = Creatures.get(idA), Creatures.get(idB)
+	local odds = MutationLogic.odds(a.tier, b.tier, luck, MutationLogic.bestTier(a, b))
+	return chance * (odds[tier] or 0)
 end
 
 -- Every fusion has a show, but only the really rare ones get the number "1 in N" in it.
@@ -182,7 +205,7 @@ function MutationLogic.mutate(
 		return { creatureId = recipe.result, quality = quality, trait = trait, ufo = ufo }
 	end
 
-	local tier = MutationLogic.rollTier(a.tier, b.tier, rng, luck)
+	local tier = MutationLogic.rollTier(a.tier, b.tier, rng, luck, MutationLogic.bestTier(a, b))
 	local bodyId, otherId = idA, idB
 	if rng() < 0.5 then
 		bodyId, otherId = idB, idA

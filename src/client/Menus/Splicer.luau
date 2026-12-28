@@ -75,21 +75,21 @@ local function buildCapsule(parent: Frame, index: number, onTap: () -> ()): Caps
 		Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.45, 1) }),
 	})
 	local plus = Ui.label("+", 60, {
-		Font = Enum.Font.GothamBlack,
+		Font = Enum.Font.FredokaOne,
 		Position = UDim2.fromScale(0.2, 0.08),
 		Size = UDim2.fromScale(0.6, 0.5),
 		TextColor3 = COLORS.cyan,
 		TextXAlignment = CENTER,
 		Parent = button,
 	})
-	local name = Ui.label("", 18, {
-		Font = Enum.Font.GothamBlack,
+	local name = Ui.label("", 24, {
+		Font = Enum.Font.FredokaOne,
 		Position = UDim2.fromScale(0.05, 0.62),
 		Size = UDim2.fromScale(0.9, 0.19),
 		TextXAlignment = CENTER,
 		Parent = button,
 	})
-	local rarity = Ui.label("", 14, {
+	local rarity = Ui.label("", 19, {
 		Position = UDim2.fromScale(0.05, 0.81),
 		Size = UDim2.fromScale(0.9, 0.14),
 		TextXAlignment = CENTER,

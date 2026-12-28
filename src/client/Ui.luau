@@ -1,5 +1,6 @@
 --!strict
--- Small UI toolkit: colours, element factory and the few building blocks every screen shares.
+-- Small UI toolkit in the style of a toy: bright colours, thick white and coloured rims, round corners
+-- and large round letters with a dark outline, so that children can read everything. Colours, element factory and the few building blocks every screen shares.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,10 +17,10 @@ type Props = { [string]: any }
 local Ui = {}
 
 Ui.COLORS = table.freeze({
-	background = Color3.fromRGB(11, 12, 32),
-	surface = Color3.fromRGB(28, 30, 74),
-	raised = Color3.fromRGB(52, 58, 128),
-	disabled = Color3.fromRGB(58, 62, 84),
+	background = Color3.fromRGB(46, 52, 158),
+	surface = Color3.fromRGB(66, 78, 200),
+	raised = Color3.fromRGB(92, 112, 245),
+	disabled = Color3.fromRGB(118, 124, 170),
 	cyan = Color3.fromRGB(45, 232, 255),
 	blue = Color3.fromRGB(35, 115, 255),
 	orange = Color3.fromRGB(255, 122, 15),
@@ -28,8 +29,8 @@ Ui.COLORS = table.freeze({
 	red = Color3.fromRGB(255, 50, 85),
 	gold = Color3.fromRGB(255, 212, 50),
 	text = Color3.fromRGB(245, 248, 255),
-	muted = Color3.fromRGB(185, 195, 230),
-	dark = Color3.fromRGB(10, 12, 28),
+	muted = Color3.fromRGB(218, 228, 255),
+	dark = Color3.fromRGB(26, 24, 78),
 })
 
 Ui.FAST = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -132,13 +133,19 @@ end
 function Ui.label(text: string, maxSize: number, props: Props): TextLabel
 	local label = Ui.new("TextLabel", {
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold,
+		Font = Enum.Font.FredokaOne,
 		Text = text,
 		TextColor3 = COLORS.text,
 		TextScaled = true,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, { Ui.new("UITextSizeConstraint", { MaxTextSize = maxSize, MinTextSize = 7 }) })
+	}, {
+		Ui.new(
+			"UITextSizeConstraint",
+			{ MaxTextSize = math.round(maxSize * 1.2), MinTextSize = 7 }
+		),
+		Ui.new("UIStroke", { Name = "TextRim", Color = COLORS.dark, Thickness = 1.6 }),
+	})
 	for key, value in props do
 		if key ~= "Parent" then
 			label[key] = value
@@ -148,14 +155,14 @@ function Ui.label(text: string, maxSize: number, props: Props): TextLabel
 	return label
 end
 
--- Bright neon line around an element with a dark gap inside and a soft glow outside.
+-- Thick coloured rim around an element with a white one inside and a soft glow outside.
 -- The line is the first UIStroke of the element, the glow follows its colour.
 function Ui.neon(target: GuiObject, color: Color3, thickness: number?, glow: number?): UIStroke
-	local width = thickness or 2.5
+	local width = thickness or 4
 	local line: UIStroke = Ui.new("UIStroke", {
 		Name = "Neon",
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		BorderOffset = UDim.new(0, 2),
+		BorderOffset = UDim.new(0, 3),
 		Color = color:Lerp(WHITE, 0.15),
 		Thickness = width,
 		Parent = target,
@@ -163,8 +170,8 @@ function Ui.neon(target: GuiObject, color: Color3, thickness: number?, glow: num
 	Ui.new("UIStroke", {
 		Name = "Gap",
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Color = COLORS.dark,
-		Thickness = 2,
+		Color = WHITE,
+		Thickness = 3,
 		ZIndex = 2,
 		Parent = target,
 	})
@@ -196,9 +203,9 @@ end
 
 local function panelFill(accent: Color3): ColorSequence
 	return ColorSequence.new({
-		ColorSequenceKeypoint.new(0, accent:Lerp(COLORS.background, 0.68)),
-		ColorSequenceKeypoint.new(0.35, accent:Lerp(COLORS.background, 0.88)),
-		ColorSequenceKeypoint.new(1, COLORS.background),
+		ColorSequenceKeypoint.new(0, accent:Lerp(COLORS.background, 0.45)),
+		ColorSequenceKeypoint.new(0.35, accent:Lerp(COLORS.background, 0.75)),
+		ColorSequenceKeypoint.new(1, accent:Lerp(COLORS.background, 0.88)),
 	})
 end
 
@@ -219,13 +226,13 @@ function Ui.setAccent(target: GuiObject, color: Color3)
 	paint(target, color)
 end
 
--- Dark surface with a tint of the accent on top.
+-- Surface with a tint of the accent on top.
 function Ui.panel(props: Props, accent: Color3): Frame
 	local panel = Ui.new("Frame", {
 		BackgroundColor3 = WHITE,
-		BackgroundTransparency = 0.05,
+		BackgroundTransparency = 0,
 	}, {
-		Ui.corner(14),
+		Ui.corner(20),
 		Ui.new("UIGradient", { Name = "PanelFill", Color = panelFill(accent), Rotation = 90 }),
 	})
 	Ui.neon(panel, accent)
@@ -254,7 +261,7 @@ end
 -- Number like on a large LED display: pixel digits that glow in their colour.
 function Ui.digits(maxSize: number, color: Color3, props: Props): TextLabel
 	local label = Ui.label("0", maxSize, props)
-	label.Font = Enum.Font.Arcade
+	label.Font = Enum.Font.FredokaOne
 	label.TextColor3 = color:Lerp(WHITE, 0.25)
 	Ui.new("UIStroke", {
 		Name = "DigitGlow",
@@ -276,6 +283,15 @@ function Ui.flash(label: TextLabel, color: Color3)
 	if glow and glow:IsA("UIStroke") then
 		glow.Thickness, glow.Transparency = 5, 0.3
 		TweenService:Create(glow, FLASH, { Thickness = 2.5, Transparency = 0.72 }):Play()
+	end
+end
+
+-- Lets a label vanish together with its outline.
+function Ui.fadeText(label: TextLabel, info: TweenInfo)
+	TweenService:Create(label, info, { TextTransparency = 1 }):Play()
+	local rim = label:FindFirstChild("TextRim")
+	if rim then
+		TweenService:Create(rim, info, { Transparency = 1 }):Play()
 	end
 end
 
@@ -326,20 +342,20 @@ function Ui.button(text: string, color: Color3, props: Props, onActivated: (() -
 	local button: TextButton = Ui.new("TextButton", {
 		BackgroundColor3 = color,
 		AutoButtonColor = false,
-		Font = Enum.Font.GothamBlack,
+		Font = Enum.Font.FredokaOne,
 		Text = text,
 		TextColor3 = COLORS.text,
 		TextScaled = true,
 		TextWrapped = true,
 	}, {
-		Ui.corner(12),
-		Ui.new("UITextSizeConstraint", { MaxTextSize = 19, MinTextSize = 7 }),
+		Ui.corner(16),
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 34, MinTextSize = 7 }),
 	})
 	local line: UIStroke? = nil
 	if plain then
 		Ui.stroke(color:Lerp(BLACK, 0.55), 3).Parent = button
 	else
-		line = Ui.neon(button, color, 2, 12)
+		line = Ui.neon(button, color, 3, 8)
 		Ui.new("UIPadding", {
 			PaddingLeft = UDim.new(0, 5),
 			PaddingRight = UDim.new(0, 5),
@@ -351,16 +367,17 @@ function Ui.button(text: string, color: Color3, props: Props, onActivated: (() -
 			Rotation = 90,
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, WHITE),
-				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(238, 238, 244)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 160, 190)),
+				ColorSequenceKeypoint.new(0.84, Color3.fromRGB(238, 238, 244)),
+				-- The lower edge is darker, like on a thick toy button.
+				ColorSequenceKeypoint.new(0.86, Color3.fromRGB(160, 155, 190)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 145, 180)),
 			}),
 			Parent = button,
 		})
 		Ui.new("UIStroke", {
 			Name = "TextRim",
 			Color = COLORS.dark,
-			Thickness = 1.8,
-			Transparency = 0.1,
+			Thickness = 2.4,
 			Parent = button,
 		})
 		Ui.new("Frame", {
@@ -400,10 +417,10 @@ function Ui.button(text: string, color: Color3, props: Props, onActivated: (() -
 				end
 			end
 		end
-		button.MouseEnter:Connect(react(1.05, 3.5))
-		button.MouseLeave:Connect(react(1, 2))
-		button.MouseButton1Down:Connect(react(0.92, 4.5))
-		button.MouseButton1Up:Connect(react(1, 2))
+		button.MouseEnter:Connect(react(1.06, 5))
+		button.MouseLeave:Connect(react(1, 3))
+		button.MouseButton1Down:Connect(react(0.9, 6))
+		button.MouseButton1Up:Connect(react(1, 3))
 	end
 	button.Activated:Connect(function()
 		Sfx.play("click")
@@ -429,7 +446,7 @@ function Ui.list(props: Props): ScrollingFrame
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ScrollBarThickness = 6,
+		ScrollBarThickness = 10,
 		ScrollBarImageColor3 = COLORS.cyan,
 	}, {
 		Ui.new("UIListLayout", {
@@ -453,7 +470,20 @@ function Ui.list(props: Props): ScrollingFrame
 	return list
 end
 
--- Scales an element up from slightly smaller; it must not contain another UIScale.
+-- Makes an element larger on large screens, where its size limit would leave it tiny.
+function Ui.fitScreen(gui: ScreenGui, target: GuiObject, wanted: Vector2, most: number)
+	local scale: UIScale = Ui.new("UIScale", { Parent = target })
+	local function update()
+		local room = gui.AbsoluteSize / wanted
+		scale.Scale = math.clamp(math.min(room.X, room.Y), 1, most)
+		target:SetAttribute("Scale", scale.Scale)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+	update()
+end
+
+-- Scales an element up from slightly smaller; it must not contain another UIScale than that of
+-- fitScreen.
 function Ui.popIn(target: GuiObject, from: number)
 	local scale = target:FindFirstChildOfClass("UIScale")
 	if not scale then
@@ -462,8 +492,10 @@ function Ui.popIn(target: GuiObject, from: number)
 		scale = created
 	end
 	local uiScale = scale :: UIScale
-	uiScale.Scale = from
-	TweenService:Create(uiScale, Ui.BOUNCY, { Scale = 1 }):Play()
+	local goal = target:GetAttribute("Scale")
+	local full = if typeof(goal) == "number" then goal else 1
+	uiScale.Scale = from * full
+	TweenService:Create(uiScale, Ui.BOUNCY, { Scale = full }):Play()
 end
 
 -- German decimal comma.

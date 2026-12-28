@@ -26,6 +26,8 @@
 --                Title: string, Level: number, Cost: number? (nil = highest level),
 --                Next: string? (name of the next look). Its prompt tells the owner. Parts named
 --                "Status" take the colour of the state, "Arrow1" to "Arrow3" light up in turn.
+-- TAG_GUN        Gun on show at the trader (Model) or its price plate (BasePart). Attribute
+--                Gun: string = its id; clients blacken what cannot be bought yet, see GunShow.
 -- PEN_AREA, PEN_SIZE   attributes on a creature in a pen: middle of the floor (CFrame) and its
 --                size (Vector2). The server only places the hitbox once; every client lets it
 --                roam on its own, see PenLife.
@@ -45,7 +47,7 @@
 --   Shot(from: Vector3, to: Vector3, hit: boolean, gunId: string)   to everyone
 --   MutationResult(creatureId: string, quality: number, trait: string,
 --                                             parentA: string, parentB: string, ufo: boolean)
---   RareSpawn(creatureId: string, ufo: boolean)   to everyone, a Cosmic or better creature
+--   RareSpawn(creatureId: string, ufo: boolean)   to everyone, one of the best of a planet
 --   Lightning(position: Vector3, strikeAt: number)   to everyone on the electric planet;
 --                                             the server checks at strikeAt who gets hurt
 -- Remotes, client -> server:
@@ -70,6 +72,7 @@ return table.freeze({
 	TAG_TRADER = "GunTrader",
 	TAG_SPINNER = "Spinner",
 	TAG_UPGRADE = "UpgradeSign",
+	TAG_GUN = "GunExhibit",
 	IN_LAVA = "InLava",
 	UFO_STARTED = "UfoStarted",
 	UFO_CHANGES_AT = "UfoChangesAt",

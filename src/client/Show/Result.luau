@@ -69,7 +69,7 @@ end
 
 local function numberLabel(parent: Instance, color: Color3, maxSize: number): TextLabel
 	local label = Ui.label("1 in 1", maxSize, {
-		Font = Enum.Font.GothamBlack,
+		Font = Enum.Font.FredokaOne,
 		Size = UDim2.fromScale(1, 1),
 		TextColor3 = WHITE,
 		TextXAlignment = CENTER,
@@ -194,7 +194,7 @@ local function fillBoard(board: Frame, reveal: Reveal, color: Color3): (time: nu
 	end
 	line(titleOf(reveal), 0.05, 0.08, 0.9, 0.13, 22, traitColor:Lerp(WHITE, 0.35))
 	local name = line(def.name, 0.04, 0.21, 0.92, 0.26, 50, color:Lerp(WHITE, 0.15))
-	name.Font = Enum.Font.GothamBlack
+	name.Font = Enum.Font.FredokaOne
 	Ui.new("UIStroke", { Color = color:Lerp(BLACK, 0.72), Thickness = 3, Parent = name })
 
 	local chips = {
@@ -241,7 +241,7 @@ local function fillBoard(board: Frame, reveal: Reveal, color: Color3): (time: nu
 	local income =
 		Balance.income(def.id, reveal.quality, if trait then trait.id else "None", reveal.ufo)
 	local money = line(`+{Ui.income(income)} pro Sekunde`, 0.05, 0.68, 0.9, 0.15, 30, COLORS.gold)
-	money.Font = Enum.Font.GothamBlack
+	money.Font = Enum.Font.FredokaOne
 	line("Tippen zum Schließen", 0.05, 0.85, 0.9, 0.07, 13, COLORS.muted)
 
 	-- A chain of lights along the upper and the lower edge.

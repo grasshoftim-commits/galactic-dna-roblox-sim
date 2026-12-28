@@ -24,6 +24,7 @@ export type Profile = {
 	research: Research.Owned,
 	gun: string,
 	guns: { string },
+	knownGun: number, -- index of the best one ever owned; a rebirth does not change it
 	location: Types.Location,
 	planet: string?,
 	carrying: string?,
@@ -52,6 +53,7 @@ function PlayerState.create(player: Player): Profile
 		research = {},
 		gun = Guns.STARTER,
 		guns = { Guns.STARTER },
+		knownGun = 1,
 		location = "Lab",
 		dna = {},
 		creatures = {},
@@ -60,7 +62,8 @@ function PlayerState.create(player: Player): Profile
 	return profile
 end
 
--- Everything back to the start, except for the upgrade tree.
+-- Everything back to the start, except for the upgrade tree. The trader still shows all guns that the
+-- player had, so that some can be skipped this time.
 function PlayerState.rebirth(profile: Profile)
 	profile.rebirths += 1
 	profile.money = 0
@@ -127,6 +130,7 @@ function PlayerState.push(player: Player)
 		research = profile.research,
 		gun = profile.gun,
 		guns = profile.guns,
+		knownGun = profile.knownGun,
 		location = profile.location,
 		planet = profile.planet,
 		carrying = profile.carrying,

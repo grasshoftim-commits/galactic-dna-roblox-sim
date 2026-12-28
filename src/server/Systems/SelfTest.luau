@@ -434,7 +434,7 @@ local tests: { [string]: () -> () } = {
 	["every enclosure level looks mightier than the one before"] = function()
 		local size: Vector2? = nil
 		local parts = 0
-		for level = 1, Pen.lookOf(#Config.LAB_COSTS + 1) do
+		for level = 1, #Config.LAB_COSTS + 1 do
 			local pen = Pen.build(Workspace, CFrame.new(0, -900, 0), level, Color3.new(1, 0, 0))
 			local count = #pen.model:GetDescendants()
 			pen.model:Destroy()
@@ -611,22 +611,65 @@ local tests: { [string]: () -> () } = {
 					assert(speed[tier] > speed[tier - 1], `tier {tier} is too slow`)
 				end
 			end
-			assert(#counts >= 8 and counts[4] >= 5, `{planet.id} has too few creatures`)
+			assert(
+				#counts == planet.bestTier and counts[4] >= 5,
+				`{planet.id} has too few creatures`
+			)
 		end
 	end,
 
-	["every farther planet is another league"] = function()
-		local best = 0
-		for _, planet in Planets.LIST do
-			local least, most = math.huge, 0
+	["the best of a planet earns about as much as an Epic of the next one"] = function()
+		local function average(planet: string, tier: number): number
+			local sum, count = 0, 0
 			for _, def in Creatures.LIST do
-				if def.planet == planet.id and def.spawnWeight > 0 then
-					least, most = math.min(least, def.income), math.max(most, def.income)
+				if def.planet == planet and def.tier == tier then
+					sum += def.income
+					count += 1
 				end
 			end
-			assert(least > best, `{planet.id} has creatures that are too weak`)
-			best = most
+			return sum / count
 		end
+		for index = 2, #Planets.LIST do
+			local before, planet = Planets.LIST[index - 1], Planets.LIST[index]
+			local share = average(before.id, before.bestTier) / average(planet.id, 4)
+			assert(share > 0.8 and share < 1.25, `{before.id} to {planet.id}: {share}`)
+			assert(planet.bestTier > before.bestTier, `{planet.id} has nothing new`)
+		end
+	end,
+
+	["the best creatures of a planet are rare and no fusion gets above them"] = function()
+		local random = Random.new(5)
+		for _, planet in Planets.LIST do
+			local total, best = 0, 0
+			local star: Types.CreatureDef? = nil
+			for _, def in Creatures.LIST do
+				if def.planet == planet.id then
+					assert(def.spawnWeight == 0 or def.tier <= planet.bestTier, `{def.id} spawns`)
+					total += def.spawnWeight
+					if def.tier == planet.bestTier then
+						best += def.spawnWeight
+						star = def
+					end
+				end
+			end
+			assert(best > 0 and best / total < 0.01, `{planet.id}: {best / total}`)
+			assert(star, "no best creature")
+			for _ = 1, 500 do
+				local result = MutationLogic.mutate(star.id, star.id, function()
+					return random:NextNumber()
+				end, 1)
+				local tier = Creatures.get(result.creatureId).tier
+				assert(tier <= planet.bestTier or tier == Hybrids.ULTRA_TIER, `tier {tier}`)
+			end
+		end
+	end,
+
+	["guns unlock one after the other"] = function()
+		assert(
+			Guns.isOpen(Guns.LIST[2].id, 1) and not Guns.isOpen(Guns.LIST[3].id, 1),
+			"new player"
+		)
+		assert(Guns.isOpen(Guns.LIST[6].id, 5) and not Guns.isOpen(Guns.LIST[7].id, 5), "later")
 	end,
 
 	["the recommended speed is enough, and just enough"] = function()

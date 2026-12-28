@@ -35,8 +35,8 @@ type SampleCard = {
 local COLORS = Ui.COLORS
 local CENTER = Enum.TextXAlignment.Center
 local REQUEST_TIMEOUT = 2 -- seconds until an unanswered request may be repeated
-local BOTTOM = 72 -- height of the button and the line above it
-local BADGES = 88
+local BOTTOM = 92 -- height of the button and the line above it
+local BADGES = 106
 local GAP = 6
 
 local Fusion = {}
@@ -59,40 +59,40 @@ local function buildSample(
 		BackgroundTransparency = 0.35,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromOffset(46, 46),
+		Size = UDim2.fromOffset(62, 62),
 		Parent = button,
 	}, { Ui.corner(9) })
 	local picture = Picture.create({ Size = UDim2.fromScale(1, 1), Parent = stage })
-	local room = if sample.ufo then -80 else -56
-	Ui.label(def.name, 16, {
-		Position = UDim2.new(0, 53, 0.5, -21),
-		Size = UDim2.new(1, room, 0, 24),
+	local room = if sample.ufo then -104 else -72
+	Ui.label(def.name, 22, {
+		Position = UDim2.new(0, 70, 0.5, -29),
+		Size = UDim2.new(1, room, 0, 32),
 		Parent = button,
 	})
-	Ui.label(Creatures.RARITY_NAMES[def.tier], 13, {
-		Position = UDim2.new(0, 53, 0.5, 4),
-		Size = UDim2.new(1, room, 0, 16),
-		TextColor3 = color:Lerp(COLORS.text, 0.2),
+	Ui.label(Creatures.RARITY_NAMES[def.tier], 18, {
+		Position = UDim2.new(0, 70, 0.5, 4),
+		Size = UDim2.new(1, room, 0, 22),
+		TextColor3 = color:Lerp(COLORS.text, 0.35),
 		Parent = button,
 	})
 	if sample.ufo then
-		local badge = Ui.label("🛸", 20, {
+		local badge = Ui.label("🛸", 26, {
 			AnchorPoint = Vector2.new(1, 0.5),
 			BackgroundColor3 = COLORS.dark,
 			BackgroundTransparency = 0.2,
 			Position = UDim2.fromScale(1, 0.5),
-			Size = UDim2.fromOffset(24, 24),
+			Size = UDim2.fromOffset(32, 32),
 			TextXAlignment = CENTER,
 			Parent = button,
 		})
 		Ui.round().Parent = badge
 		Ui.stroke(Config.UFO_COLOR, 1.5).Parent = badge
 	end
-	local mark = Ui.label("", 15, {
+	local mark = Ui.label("", 20, {
 		BackgroundColor3 = COLORS.cyan,
 		BackgroundTransparency = 0,
 		Position = UDim2.fromOffset(-3, -3),
-		Size = UDim2.fromOffset(22, 22),
+		Size = UDim2.fromOffset(28, 28),
 		TextColor3 = COLORS.dark,
 		TextXAlignment = CENTER,
 		Visible = false,
@@ -104,7 +104,7 @@ local function buildSample(
 end
 
 function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
-	local frame, content = Panel.build(host, "Mutation", COLORS.cyan, true)
+	local frame, content = Panel.build(host, "🧬 Tiere mixen", COLORS.cyan, true)
 
 	local cards: { [string]: SampleCard } = {}
 	local selected: { string } = {}
@@ -115,20 +115,20 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 
 	-- Samples
 	local samples = area(content)
-	local countLabel = Ui.label("", 15, {
+	local countLabel = Ui.label("", 20, {
 		Position = UDim2.fromOffset(6, 0),
-		Size = UDim2.new(1, -12, 0, 20),
+		Size = UDim2.new(1, -12, 0, 26),
 		TextColor3 = COLORS.muted,
 		Parent = samples,
 	})
 	local list = Ui.list({
-		Position = UDim2.fromOffset(0, 22),
-		Size = UDim2.new(1, 0, 1, -22),
+		Position = UDim2.fromOffset(0, 28),
+		Size = UDim2.new(1, 0, 1, -28),
 		Parent = samples,
 	})
 	local listLayout = list:FindFirstChildOfClass("UIListLayout") :: UIListLayout
 	listLayout.Padding = UDim.new(0, 12)
-	local emptyLabel = Ui.label("Noch keine DNA. Flieg mit der Rakete los und sammle Proben!", 17, {
+	local emptyLabel = Ui.label("Noch keine DNA. Flieg mit der Rakete los und sammle DNA!", 22, {
 		Position = UDim2.fromOffset(8, 32),
 		Size = UDim2.new(1, -16, 0, 84),
 		TextColor3 = COLORS.muted,
@@ -164,7 +164,7 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 		Parent = facts,
 	})
 	local function fact(order: number, color: Color3): TextLabel
-		local label = Ui.label("", 14, {
+		local label = Ui.label("", 18, {
 			BackgroundColor3 = color:Lerp(COLORS.dark, 0.8),
 			BackgroundTransparency = 0,
 			LayoutOrder = order,
@@ -190,7 +190,7 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 	local badges = Outcomes.badges({ Parent = content })
 	local outcomes = Outcomes.build({ Visible = false, Parent = content })
 	local hint =
-		Ui.label("Steck zwei DNA in die Kapseln. Dann siehst du, was entstehen kann!", 19, {
+		Ui.label("Steck zwei DNA in die Kapseln. Dann siehst du, was entstehen kann!", 24, {
 			TextColor3 = COLORS.muted,
 			TextXAlignment = CENTER,
 			Parent = content,
@@ -202,7 +202,7 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 		BackgroundColor3 = COLORS.dark,
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(4, 0),
-		Size = UDim2.new(1, -8, 0, 20),
+		Size = UDim2.new(1, -8, 0, 27),
 		Parent = bottom,
 	}, { Ui.corner(8) })
 	local progress = Ui.new("Frame", {
@@ -214,7 +214,7 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 		Ui.corner(8),
 		Ui.new("UIGradient", { Color = ColorSequence.new(COLORS.violet, COLORS.blue) }),
 	})
-	local reasonLabel = Ui.label("", 15, {
+	local reasonLabel = Ui.label("", 20, {
 		Size = UDim2.fromScale(1, 1),
 		TextXAlignment = CENTER,
 		ZIndex = 2,
@@ -225,7 +225,7 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 	local function blocker(snapshot: Snapshot): (string?, boolean)
 		local mutatingUntil = snapshot.mutatingUntil
 		if mutatingUntil and mutatingUntil > Workspace:GetServerTimeNow() then
-			return "Mutation läuft ...", true
+			return "Es blubbert ...", true
 		elseif os.clock() < pendingUntil then
 			return "Maschine startet ...", true
 		elseif snapshot.location ~= "Lab" then
@@ -233,14 +233,14 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 		elseif #snapshot.creatures >= Balance.penCapacity(snapshot.labLevel) then
 			return "Dein Gehege ist voll", false
 		elseif #selected < 2 then
-			return "Wähle zwei Proben aus", false
+			return "Tippe zwei DNA an!", false
 		end
 		return nil, false
 	end
 
-	local mutateButton = Ui.button("MUTIEREN", COLORS.violet, {
-		Position = UDim2.fromOffset(5, 23),
-		Size = UDim2.new(1, -10, 0, 45),
+	local mutateButton = Ui.button("🧬 MIXEN!", COLORS.violet, {
+		Position = UDim2.fromOffset(5, 32),
+		Size = UDim2.new(1, -10, 0, 55),
 		Parent = bottom,
 	}, function()
 		local snapshot = ClientState.get()
@@ -299,7 +299,7 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 		target.Position, target.Size = position, size
 	end
 	local function sizeCard(card: SampleCard)
-		card.button.Size = if portrait then UDim2.new(0.5, -7, 0, 54) else UDim2.new(1, 0, 0, 54)
+		card.button.Size = if portrait then UDim2.new(0.5, -7, 0, 72) else UDim2.new(1, 0, 0, 72)
 	end
 	Ui.onOrientation(host.gui, function(upright)
 		portrait = upright
@@ -327,8 +327,8 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 		else
 			local rest = UDim2.new(0.36, -GAP, 1, -BADGES)
 			place(samples, UDim2.new(), UDim2.new(0.3, -GAP, 1, 0))
-			place(machine, UDim2.fromScale(0.3, 0), UDim2.new(0.34, 0, 1, -BOTTOM - 72))
-			place(facts, UDim2.new(0.3, 0, 1, -BOTTOM - 68), UDim2.new(0.34, 0, 0, 64))
+			place(machine, UDim2.fromScale(0.3, 0), UDim2.new(0.34, 0, 1, -BOTTOM - 94))
+			place(facts, UDim2.new(0.3, 0, 1, -BOTTOM - 90), UDim2.new(0.34, 0, 0, 86))
 			place(bottom, UDim2.new(0.3, 0, 1, -BOTTOM), UDim2.new(0.34, 0, 0, BOTTOM))
 			place(badges.root, UDim2.new(0.64, GAP, 0, 0), UDim2.new(0.36, -GAP, 0, BADGES))
 			place(outcomes.list, UDim2.new(0.64, GAP, 0, BADGES), rest)
@@ -375,7 +375,7 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 				if slot then COLORS.cyan else card.color:Lerp(COLORS.dark, 0.45)
 			)
 		end
-		countLabel.Text = `DNA-Proben: {#snapshot.dna}/{Research.capacity(snapshot.research)}`
+		countLabel.Text = `🧪 DNA: {#snapshot.dna}/{Research.capacity(snapshot.research)}`
 		emptyLabel.Visible = #snapshot.dna == 0
 
 		local ufoParents = 0
@@ -413,7 +413,7 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 			then COLORS.text
 			elseif reason then COLORS.gold
 			else COLORS.green
-		Ui.setButton(mutateButton, reason == nil, "MUTIEREN", COLORS.violet)
+		Ui.setButton(mutateButton, reason == nil, "🧬 MIXEN!", COLORS.violet)
 		if reason == nil then
 			Ui.leds(mutateButton, COLORS.violet)
 		else

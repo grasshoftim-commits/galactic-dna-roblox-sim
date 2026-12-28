@@ -36,8 +36,9 @@ function Panel.build(host: Host, title: string, accent: Color3, large: boolean?)
 		Visible = false,
 		Parent = host.gui,
 	}, accent)
-	Ui.sizeLimit(Vector2.zero, if large then Vector2.new(920, 610) else Vector2.new(740, 560)).Parent =
-		frame
+	local largest = if large then Vector2.new(920, 610) else Vector2.new(740, 560)
+	Ui.sizeLimit(Vector2.zero, largest).Parent = frame
+	Ui.fitScreen(host.gui, frame, largest * Vector2.new(1.3, 1.12), 1.7)
 	Ui.onOrientation(host.gui, function(portrait)
 		if large then
 			frame.Position =
@@ -55,23 +56,25 @@ function Panel.build(host: Host, title: string, accent: Color3, large: boolean?)
 	end)
 
 	Ui.leds(frame, accent)
-	-- Glowing strip behind the title that fades out to the right.
+	-- Bright bar behind the title.
 	Ui.new("Frame", {
 		BackgroundColor3 = accent,
 		Position = UDim2.fromOffset(6, 6),
 		Size = UDim2.new(1, -66, 0, 42),
 		Parent = frame,
 	}, {
-		Ui.corner(9),
-		Ui.new("UIGradient", { Transparency = NumberSequence.new(0.35, 1) }),
+		Ui.corner(15),
+		Ui.new("UIGradient", {
+			Color = ColorSequence.new(accent:Lerp(Color3.new(1, 1, 1), 0.3), accent),
+			Rotation = 90,
+		}),
 	})
-	local heading = Ui.label(title, 26, {
-		Font = Enum.Font.GothamBlack,
-		Position = UDim2.fromOffset(18, 11),
-		Size = UDim2.new(1, -90, 0, 32),
+	Ui.label(title, 28, {
+		Font = Enum.Font.FredokaOne,
+		Position = UDim2.fromOffset(18, 8),
+		Size = UDim2.new(1, -90, 0, 38),
 		Parent = frame,
 	})
-	Ui.new("UIStroke", { Color = COLORS.dark, Thickness = 2, Parent = heading })
 	Ui.button("X", COLORS.red, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -9, 0, 8),

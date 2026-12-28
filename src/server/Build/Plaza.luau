@@ -9,6 +9,7 @@ local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Kit = require(script.Parent.Kit)
 local ShopHouse = require(script.Parent.ShopHouse)
+local ShopProps = require(script.Parent.ShopProps)
 local ShopRoof = require(script.Parent.ShopRoof)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -121,6 +122,7 @@ local function buildStand(parent: Instance, at: CFrame, index: number, gun: Type
 	spinner.WorldPivot = CFrame.new(bounds.Position)
 	spinner:ScaleTo(math.min(1.25, 4.4 / extent.Z))
 	spinner:PivotTo(CFrame.new(position + Vector3.new(0, 4.7, 0)))
+	ShopProps.exhibit(spinner, gun)
 	spinner.Parent = Kit.taggedModel(parent, `Display{index}`, Contract.TAG_SPINNER)
 
 	local plate =
@@ -129,6 +131,7 @@ local function buildStand(parent: Instance, at: CFrame, index: number, gun: Type
 		then "Startwaffe"
 		else `{(string.gsub(Balance.formatMoney(gun.cost), "%.0", ""))} $`
 	Kit.text(plate, `{gun.name}\n{price}`, gun.glow)
+	ShopProps.exhibit(plate, gun)
 end
 
 -- `count` guns, evenly spread from the cheapest to the most expensive one.
