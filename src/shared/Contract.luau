@@ -44,7 +44,7 @@
 --                                             disabled ParticleEmitters named "Flame";
 --                                             attributes PadOffset: pivot height above the pad,
 --                                             Facing: Vector3 towards the free side
---   Shot(from: Vector3, to: Vector3, hit: boolean, gunId: string)   to everyone
+--   Shot(from: Vector3, to: Vector3, hit: boolean, gunId: string, userId: number)   to everyone
 --   MutationResult(creatureId: string, quality: number, trait: string,
 --                                             parentA: string, parentB: string, ufo: boolean)
 --   RareSpawn(creatureId: string, ufo: boolean)   to everyone, one of the best of a planet

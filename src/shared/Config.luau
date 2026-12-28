@@ -142,7 +142,6 @@ return table.freeze({
 	SAFE_ZONE_RADIUS = 48,
 	SAFE_ZONE_OFFSET = 12, -- its middle, from the landing point to the edge of the planet
 	CATCH_RANGE = 3, -- added to the creature's own radius
-	SECURE_RANGE = 14, -- distance to your rocket at which DNA counts as safe
 
 	-- Creatures on the planet
 	WILD_CREATURES_PER_STUD = 0.17, -- on every planet, times its radius

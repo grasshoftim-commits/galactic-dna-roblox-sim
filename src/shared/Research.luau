@@ -14,7 +14,8 @@ export type Node = {
 	needs: string?, -- id of the upgrade before it, nil at the core
 	value: number, -- samples for Cargo, a share for all others
 	cost: number,
-	-- Cell on the screen, seen from the core: x to the right, y upwards.
+	ring: number, -- 1 is the closest one around the core
+	-- Place on the screen, seen from the core: x to the right, y upwards. About 1 apart.
 	x: number,
 	y: number,
 	last: boolean, -- the strongest one of its branch
@@ -26,56 +27,45 @@ local Research = {}
 Research.BRANCHES =
 	table.freeze({ "Speed", "Luck", "Cargo", "Gold", "Diamond", "Rainbow" }) :: { Branch }
 
-type Spot = { key: string, needs: string?, x: number, y: number }
+-- `turn` is in degrees from the middle of the branch, clockwise.
+type Spot = { key: string, needs: string?, ring: number, turn: number }
 
--- Neighbours in the tree are neighbours on the grid, also diagonal ones, so that no line crosses
--- another upgrade.
-local LUCK: { Spot } = { -- up
-	{ key = "1", needs = nil, x = 0, y = 1 },
-	{ key = "2", needs = "1", x = 0, y = 2 },
-	{ key = "3a", needs = "2", x = 0, y = 3 },
-	{ key = "3b", needs = "3a", x = 1, y = 3 },
-	{ key = "4", needs = "3a", x = -1, y = 3 },
-	{ key = "5", needs = "3b", x = 2, y = 3 },
-	{ key = "6", needs = "4", x = -2, y = 3 },
+-- Every branch owns a sixth of the circle and opens like a fan on its way out.
+local LONG: { Spot } = {
+	{ key = "1", needs = nil, ring = 1, turn = 0 },
+	{ key = "2", needs = "1", ring = 2, turn = 0 },
+	{ key = "3a", needs = "2", ring = 3, turn = -13 },
+	{ key = "3b", needs = "2", ring = 3, turn = 13 },
+	{ key = "4", needs = "3a", ring = 4, turn = -20 },
+	{ key = "5", needs = "3b", ring = 4, turn = 20 },
+	{ key = "6", needs = "4", ring = 4, turn = 0 },
 }
-local CARGO: { Spot } = { -- right
-	{ key = "1", needs = nil, x = 1, y = 0 },
-	{ key = "2", needs = "1", x = 2, y = 0 },
-	{ key = "3a", needs = "2", x = 3, y = 0 },
-	{ key = "3b", needs = "2", x = 2, y = -1 },
-	{ key = "4", needs = "3a", x = 4, y = 0 },
-	{ key = "5", needs = "3b", x = 2, y = -2 },
-	{ key = "6", needs = "4", x = 4, y = -1 },
+local SHORT: { Spot } = {
+	{ key = "1", needs = nil, ring = 1, turn = 0 },
+	{ key = "2", needs = "1", ring = 2, turn = 0 },
+	{ key = "3", needs = "2", ring = 3, turn = 0 },
+	{ key = "4", needs = "3", ring = 4, turn = -10 },
+	{ key = "5", needs = "4", ring = 4, turn = 10 },
 }
-local RAINBOW: { Spot } = { -- up right
-	{ key = "1", needs = nil, x = 1, y = 1 },
-	{ key = "2", needs = "1", x = 2, y = 2 },
-	{ key = "3", needs = "2", x = 3, y = 2 },
-	{ key = "4", needs = "3", x = 4, y = 2 },
-	{ key = "5", needs = "4", x = 4, y = 3 },
-}
-local GOLD: { Spot } = { -- down
-	{ key = "1", needs = nil, x = 0, y = -1 },
-	{ key = "2", needs = "1", x = 0, y = -2 },
-	{ key = "3", needs = "2", x = 0, y = -3 },
-	{ key = "4", needs = "3", x = -1, y = -3 },
-	{ key = "5", needs = "3", x = 1, y = -3 },
-}
-local function mirrored(spots: { Spot }): { Spot }
-	local list: { Spot } = {}
-	for index, spot in spots do
-		list[index] = { key = spot.key, needs = spot.needs, x = -spot.x, y = spot.y }
-	end
-	return list
-end
+-- Distance of the rings from the core.
+local RINGS = table.freeze({ 1.2, 2.06, 2.92, 3.78 })
+local SWIRL = 11 -- degrees from ring to ring, so that the tree winds like a galaxy
 local SPOTS: { [Branch]: { Spot } } = {
-	Luck = LUCK,
-	Speed = mirrored(CARGO),
-	Cargo = CARGO,
-	Gold = GOLD,
-	Diamond = mirrored(RAINBOW),
-	Rainbow = RAINBOW,
+	Luck = LONG,
+	Speed = LONG,
+	Cargo = LONG,
+	Gold = SHORT,
+	Diamond = SHORT,
+	Rainbow = SHORT,
+}
+-- Direction of a branch in degrees, clockwise from the top. Long and short ones take turns.
+local DIRECTIONS: { [Branch]: number } = {
+	Luck = 0,
+	Rainbow = 60,
+	Cargo = 120,
+	Gold = 180,
+	Speed = 240,
+	Diamond = 300,
 }
 
 local VALUES: { [Branch]: { number } } = {
@@ -98,14 +88,16 @@ local nodes: { Node } = {}
 local byId: { [string]: Node } = {}
 for _, branch in Research.BRANCHES do
 	for index, spot in SPOTS[branch] do
+		local angle = math.rad(DIRECTIONS[branch] + spot.turn + (spot.ring - 1) * SWIRL)
 		local node: Node = {
 			id = branch .. spot.key,
 			branch = branch,
 			needs = if spot.needs then branch .. spot.needs else nil,
 			value = VALUES[branch][index],
 			cost = COSTS[branch][index],
-			x = spot.x,
-			y = spot.y,
+			ring = spot.ring,
+			x = math.sin(angle) * RINGS[spot.ring],
+			y = math.cos(angle) * RINGS[spot.ring],
 			last = index == #SPOTS[branch],
 		}
 		table.insert(nodes, node)
@@ -114,8 +106,7 @@ for _, branch in Research.BRANCHES do
 end
 
 Research.NODES = nodes
--- Farthest cells from the core.
-Research.REACH = Vector2.new(4, 3)
+Research.RINGS = RINGS
 
 function Research.find(id: string): Node?
 	return byId[id]
@@ -135,6 +126,15 @@ function Research.total(branch: Branch, owned: Owned): number
 		if node.branch == branch and owned[node.id] then
 			sum += node.value
 		end
+	end
+	return sum
+end
+
+-- Everything a branch can bring at most.
+function Research.most(branch: Branch): number
+	local sum = 0
+	for _, node in nodes do
+		sum += if node.branch == branch then node.value else 0
 	end
 	return sum
 end

@@ -14,14 +14,16 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Bolt = require(script.Parent.Parent.Bolt)
 local Config = require(Shared.Config)
 local Contract = require(Shared.Contract)
+local GunModel = require(Shared.GunModel)
 local Guns = require(Shared.Guns)
+local MuzzleFx = require(script.Parent.Parent.MuzzleFx)
 local Net = require(Shared.Net)
 local ShotSound = require(script.Parent.Parent.ShotSound)
+local Types = require(Shared.Types)
 
 local SHOT_VISIBLE_DISTANCE = 300
 local TRACER_SECONDS = 0.18
 local READY_COLOR = Color3.fromRGB(110, 240, 255)
-local MISS_COLOR = Color3.fromRGB(150, 165, 190)
 local BAR_OFFSET = Vector2.new(0, 26) -- below the cursor
 
 local localPlayer = Players.LocalPlayer
@@ -124,7 +126,20 @@ local function effectPart(name: string, size: Vector3, cframe: CFrame): Part
 	return part
 end
 
-local function onShot(from: Vector3, to: Vector3, hit: boolean, gunId: string)
+-- The real tip of the gun; the server only knows the place of the player.
+local function muzzleOf(userId: number, gun: Types.GunDef?): (BasePart?, Vector3?)
+	local player = Players:GetPlayerByUserId(userId)
+	local tool = player and player.Character and player.Character:FindFirstChild(Contract.TOOL_NAME)
+	local handle = tool and tool:FindFirstChild("Handle")
+	if gun and handle and handle:IsA("BasePart") then
+		return handle, handle.CFrame * GunModel.muzzle(gun)
+	end
+	return nil, nil
+end
+
+local drawShot: (Vector3, Vector3, boolean, string, Color3, number) -> ()
+
+local function onShot(from: Vector3, to: Vector3, hit: boolean, gunId: string, userId: number)
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return
@@ -134,15 +149,39 @@ local function onShot(from: Vector3, to: Vector3, hit: boolean, gunId: string)
 		return
 	end
 
-	local muzzle = effectPart("ShotSound", Vector3.one * 0.2, CFrame.new(from))
-	muzzle.Transparency = 1
-	muzzle.Parent = Workspace
-	ShotSound.play(muzzle, gunId)
-
 	local gun = Guns.find(gunId)
-	local glow = if gun then gun.glow else READY_COLOR
-	local color = if hit then glow else MISS_COLOR:Lerp(glow, 0.4)
+	local handle, tip = muzzleOf(userId, gun)
+	local start = tip or from
+	local source = effectPart("ShotSound", Vector3.one * 0.2, CFrame.new(start))
+	source.Transparency = 1
+	source.Parent = Workspace
+	ShotSound.play(source, gunId)
+
+	local color = MuzzleFx.color(gunId, if gun then gun.glow else READY_COLOR)
+	if (to - start).Magnitude > 0.1 then
+		MuzzleFx.flash(handle, CFrame.lookAt(start, to), gunId, color)
+	end
 	local width = if gun then 0.2 + gun.power * 0.12 else 0.3
+	local wait = MuzzleFx.wait(gunId)
+	if wait == 0 then
+		drawShot(start, to, hit, gunId, color, width)
+		return
+	end
+	task.delay(wait, function()
+		-- The player may have run on in the meantime.
+		local _, now = muzzleOf(userId, gun)
+		drawShot(now or start, to, hit, gunId, color, width)
+	end)
+end
+
+function drawShot(
+	from: Vector3,
+	to: Vector3,
+	hit: boolean,
+	gunId: string,
+	color: Color3,
+	width: number
+)
 	local length = (to - from).Magnitude
 	if length > 0.1 then
 		local tracer = effectPart(
@@ -160,6 +199,7 @@ local function onShot(from: Vector3, to: Vector3, hit: boolean, gunId: string)
 		):Play()
 		Debris:AddItem(tracer, TRACER_SECONDS + 0.1)
 		Bolt.shot(from, to, gunId, color)
+		MuzzleFx.fly(from, to, gunId, color)
 	end
 
 	local impact = effectPart("StunImpact", Vector3.one * 0.2, CFrame.new(to))

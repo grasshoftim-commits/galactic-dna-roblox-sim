@@ -337,10 +337,14 @@ function Lab.build(
 	spawn.CFrame = origin * CFrame.new(-8.6, 0.5, -22)
 	spawn.Parent = folder
 
-	-- The players stand here in front of the consoles: one is built onto the machine, the other one
+	-- The players stand here in front of the consoles: one has its back on the machine, the other one
 	-- stands before the treadmill, left of the entrance, and looks at whoever comes in.
-	local machine =
-		Machine.build(folder, origin * MACHINE, origin * CFrame.new(-10.7, 0.4, -12), color)
+	local machine = Machine.build(
+		folder,
+		origin * MACHINE,
+		origin * CFrame.new(-9.7, 0.4, -4) * CFrame.Angles(0, math.rad(90), 0),
+		color
+	)
 	local mutatePrompt =
 		Kit.ownedPrompt(machine.core, "DNA verschmelzen", "Verschmelzungsmaschine", "Mutation")
 	mutatePrompt.MaxActivationDistance = 16

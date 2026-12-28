@@ -11,6 +11,7 @@ local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local DnaModel = require(ReplicatedStorage.Shared.DnaModel)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -25,6 +26,7 @@ local PAD_EXIT = CFrame.new(0, 4, -9) -- where the player stands next to the roc
 
 local BOARD_RANGE = 18 -- prompt distance plus some tolerance for latency
 local FALL_HEIGHT = -40
+local DNA_NAME = "CarriedDna"
 
 local Expedition = {}
 
@@ -72,6 +74,25 @@ local function giveGun(player: Player, character: Model, gunId: string)
 	end
 end
 
+-- The gun is in the right hand, the stolen DNA in the left one, upright beside the body.
+local function showDna(character: Model, creatureId: string, ufo: boolean)
+	local hand = character:FindFirstChild("LeftHand") or character:FindFirstChild("Left Arm")
+	if not hand or not hand:IsA("BasePart") then
+		return
+	end
+	local model = DnaModel.build(Creatures.get(creatureId), ufo)
+	local grip = model.PrimaryPart :: BasePart
+	local below = if hand.Name == "Left Arm" then -hand.Size.Y / 2 else 0
+	local hold = CFrame.new(-0.35, below, -0.55)
+	model:PivotTo(hand.CFrame * hold)
+	local weld = Instance.new("Weld")
+	weld.Part0 = hand
+	weld.Part1 = grip
+	weld.C0 = hold
+	weld.Parent = grip
+	model.Parent = character
+end
+
 -- `planetId` is where the player is now, nil at home.
 local function showRockets(lab: World.Lab, planetId: string?)
 	-- Reparenting also discards whatever clients did to the rocket during the flight.
@@ -86,6 +107,10 @@ end
 local function dropDna(player: Player, profile: PlayerState.Profile)
 	profile.carrying = nil
 	profile.carryingUfo = nil
+	local shown = player.Character and player.Character:FindFirstChild(DNA_NAME)
+	if shown then
+		shown:Destroy()
+	end
 	Wildlife.endTheft(player)
 end
 
@@ -123,7 +148,11 @@ local function secure(player: Player, profile: PlayerState.Profile, creatureId: 
 	table.insert(profile.dna, { uid = PlayerState.newUid(), creatureId = creatureId, ufo = ufo })
 	Plots.refresh(player)
 	PlayerState.push(player)
-	PlayerState.notify(player, `{Creatures.get(creatureId).name}-DNA ist gesichert!`, "Good")
+	PlayerState.notify(
+		player,
+		`{Creatures.get(creatureId).name}-DNA ist sicher in deiner Rakete!`,
+		"Good"
+	)
 end
 
 -- `target` is the planet to fly to, nil means home.
@@ -155,7 +184,7 @@ local function fly(player: Player, target: Planets.Planet?)
 
 	Training.stop(player)
 
-	-- Reaching the rocket secures the DNA, even if the zone check has not run yet.
+	-- At the rocket the DNA is safe, even if the zone check has not run yet.
 	if profile.carrying then
 		secure(player, profile, profile.carrying)
 	end
@@ -206,7 +235,7 @@ local function onGrab(player: Player, creatureId: string, ufo: boolean): boolean
 		return false
 	end
 	if profile.carrying then
-		PlayerState.notify(player, "Du trägst schon DNA. Bring sie erst zur Rakete!", "Bad")
+		PlayerState.notify(player, "Du trägst schon DNA. Lauf erst in die sichere Zone!", "Bad")
 		return false
 	end
 	if #profile.dna >= Research.capacity(profile.research) then
@@ -215,6 +244,10 @@ local function onGrab(player: Player, creatureId: string, ufo: boolean): boolean
 	end
 	profile.carrying = creatureId
 	profile.carryingUfo = ufo or nil
+	local character = player.Character
+	if character then
+		showDna(character, creatureId, ufo)
+	end
 	PlayerState.push(player)
 	return true
 end
@@ -280,7 +313,7 @@ local function onShoot(player: Player, target: unknown)
 	elseif wall then
 		impact = wall.Position
 	end
-	Net.event("Shot"):FireAllClients(from, impact, hit, profile.gun)
+	Net.event("Shot"):FireAllClients(from, impact, hit, profile.gun, player.UserId)
 end
 
 function Expedition.start()
@@ -339,21 +372,19 @@ function Expedition.start()
 		task.wait(0.1)
 		for player, profile in PlayerState.all() do
 			local carrying = profile.carrying
-			local lab = Plots.labOf(player)
+			local planet = Planets.find(profile.planet)
 			local _, root = aliveCharacter(player)
 			if root and root.Position.Y < FALL_HEIGHT then
 				sendHome(player)
 			elseif
 				carrying
-				and lab
 				and root
+				and planet
 				and profile.location == "Planet"
-				and profile.planet
+				and Planets.outsideSafeZone(planet, root.Position) <= 0
 			then
-				local offset = root.Position - lab.planetPads[profile.planet].Position
-				if Vector3.new(offset.X, 0, offset.Z).Magnitude <= Config.SECURE_RANGE then
-					secure(player, profile, carrying)
-				end
+				-- The rocket takes the DNA by itself, and the creature gives up.
+				secure(player, profile, carrying)
 			end
 		end
 	end

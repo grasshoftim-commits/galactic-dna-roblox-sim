@@ -13,6 +13,7 @@ export type Look = {
 	pieces: number?,
 	branches: number?,
 	halo: boolean?, -- wider transparent bars around the core
+	pale: number?, -- how white the core is, else like lightning
 }
 
 -- What a shot of a gun looks like, on top of the plain tracer.
@@ -205,7 +206,7 @@ local function trace(list: { Bar }, from: Vector3, to: Vector3, look: Look, widt
 		if i < pieces then
 			point += Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2 * sway
 		end
-		bar(list, last, point, width, look.color:Lerp(WHITE, 0.55), 0)
+		bar(list, last, point, width, look.color:Lerp(WHITE, look.pale or 0.55), 0)
 		if look.halo then
 			bar(list, last, point, width * 3, look.color, 0.65)
 		end
@@ -238,12 +239,21 @@ function Bolt.draw(from: Vector3, to: Vector3, look: Look)
 			seconds = look.seconds,
 			jitter = look.jitter,
 			pieces = 4,
+			pale = look.pale,
 		}, look.width * 0.5)
 	end
 	table.insert(active, { bars = bars, born = os.clock(), seconds = look.seconds })
 end
 
--- The shot of a gun; `color` is the one of the tracer, paler after a miss.
+-- Neon is drawn brighter than its colour; darker, purer colours do not turn white.
+function Bolt.deep(color: Color3): Color3
+	local function channel(value: number): number
+		return value ^ 1.6 * 0.82
+	end
+	return Color3.new(channel(color.R), channel(color.G), channel(color.B))
+end
+
+-- The shot of a gun; `color` is the one of the tracer.
 function Bolt.shot(from: Vector3, to: Vector3, gunId: string, color: Color3)
 	local shot = SHOTS[gunId]
 	local length = (to - from).Magnitude
@@ -258,6 +268,7 @@ function Bolt.shot(from: Vector3, to: Vector3, gunId: string, color: Color3)
 			jitter = shot.jitter or 0,
 			branches = if index == 1 then shot.branches else 0,
 			halo = shot.halo and index == 1,
+			pale = 0.06, -- the colour of the gun matters
 		})
 	end
 
@@ -266,7 +277,7 @@ function Bolt.shot(from: Vector3, to: Vector3, gunId: string, color: Color3)
 	local up = if math.abs((to - from).Unit.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis
 	local path = CFrame.lookAt(from, to, up)
 	local radius = shot.radius or 0.5
-	local accent = shot.accent or color
+	local accent = if shot.accent then Bolt.deep(shot.accent) else color
 	local spirals = shot.spirals or 0
 	for index = 1, spirals do
 		local last = from

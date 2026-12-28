@@ -248,7 +248,7 @@ function BrickActor.build(stage: Stage.Stage, id: string, length: number, along:
 			rest = pivot:Inverse() * rest
 		end
 		local mesh = shape:match("^Mesh:(.+)$")
-		local grid = if mesh then BrickGrid.get(mesh) else nil
+		local grid = if mesh then BrickGrid.get(mesh, nil, pause) else nil
 		if grid then
 			local step = math.max(
 				1,

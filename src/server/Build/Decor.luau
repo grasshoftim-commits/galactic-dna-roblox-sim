@@ -251,7 +251,7 @@ function Decor.hall(parent: Instance, origin: CFrame, machineAt: CFrame, color: 
 		}
 		Reactor.pipeline(folder, route, { false, true, true, false, false }, 1, color)
 		disc(folder, 1.6, 0.9, route[1] + Vector3.new(0, 0.5, 0), METAL, STEEL)
-		Reactor.steam(folder, point(10.5, 0.3, 4)) -- not in front of the control panel
+		Reactor.steam(folder, point(10, 0.3, 9)) -- not in front of the control panel
 		Reactor.steam(folder, point(20.5, 12, 6))
 		Reactor.sparks(folder, point(12.5, 0.4, 9.5))
 	end

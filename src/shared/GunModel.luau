@@ -90,6 +90,11 @@ function GunModel.build(def: Types.GunDef): Model
 	return model
 end
 
+-- Tip of the barrel, seen from the handle.
+function GunModel.muzzle(def: Types.GunDef): Vector3
+	return Vector3.new(0, AXIS, -FRONT - def.length)
+end
+
 -- For stands and viewports, where nothing may fall down.
 function GunModel.anchor(model: Model)
 	for _, part in model:GetDescendants() do

@@ -30,6 +30,13 @@ export type Grid = {
 }
 
 local FLATNESS = 0.85 -- height of a brick, in widths
+local FINE = 1.7 -- cells of the workshop in the unit that eyes, teeth and horns are measured in
+
+-- Called again and again during the work, so that whoever wants a grid can spread it over frames.
+type Rest = () -> ()
+local REST_EVERY = 1500 -- cells
+
+local function keepGoing() end
 
 local BrickGrid = {}
 
@@ -80,6 +87,7 @@ end
 
 local TOOTH, GUM, HORN =
 	Color3.fromRGB(245, 240, 215), Color3.fromRGB(14, 8, 14), Color3.fromRGB(38, 32, 46)
+local RIDGE = Color3.fromRGB(92, 80, 104)
 local EYES = { -- by rarity
 	Color3.fromRGB(255, 210, 60),
 	Color3.fromRGB(255, 170, 40),
@@ -94,13 +102,16 @@ local EYES = { -- by rarity
 
 -- Every brick takes the colour most of its neighbours have: clear areas like on a real model
 -- instead of the speckles of the texture. Fewer changes of colour need less memory, too.
-local function calm(grid: Grid, passes: number)
+local function calm(grid: Grid, passes: number, rest: Rest)
 	local rows, layer = grid.x, grid.x * grid.y
 	local offsets = { 1, -1, rows, -rows, layer, -layer }
 	local votes: { [number]: number } = {}
 	for _ = 1, passes do
 		local old = table.clone(grid.cells)
 		for slot, own in old do
+			if slot % REST_EVERY == 0 then
+				rest()
+			end
 			if own > 0 then
 				table.clear(votes)
 				votes[own] = 1
@@ -120,9 +131,10 @@ local function calm(grid: Grid, passes: number)
 	end
 end
 
--- Makes a creature look dangerous: darker colours, slanted glowing eyes and a jagged mouth on the
--- head, horns and spikes on the back. The front is -Z. Rarer creatures get more and longer ones.
-local function menace(grid: Grid, name: string, tier: number): Grid
+-- Makes a creature look dangerous: darker colours, slanted glowing eyes with a pupil and a brow, a
+-- jagged mouth on the head, curved horns and spikes on the back. The front is -Z. Rarer creatures
+-- get more and longer ones. All lengths are in cells, times FINE.
+local function menace(grid: Grid, name: string, tier: number, rest: Rest): Grid
 	for slot, own in grid.palette do
 		if not grid.glow[slot] then
 			local h, s, v = own:ToHSV()
@@ -136,13 +148,15 @@ local function menace(grid: Grid, name: string, tier: number): Grid
 	end
 
 	-- Room for whatever sticks out.
-	local side, front, top = if isHead then 5 else 0, 1, 12
-	local nx, ny, nz = grid.x + side * 2, grid.y + top, grid.z + front
+	local side = if isHead then math.ceil(5.5 * FINE) else 0
+	local front, top = math.ceil(FINE) + 1, math.ceil(12 * FINE)
+	local nx, ny, nz = grid.x + side * 2, grid.y + top, grid.z + front * 2
 	local cells = table.create(nx * ny * nz, 0)
 	local function at(x: number, y: number, z: number): number
 		return (z * ny + y) * nx + x + 1
 	end
 	for z = 0, grid.z - 1 do
+		rest()
 		for y = 0, grid.y - 1 do
 			for x = 0, grid.x - 1 do
 				cells[at(x + side, y, z + front)] = grid.cells[(z * grid.y + y) * grid.x + x + 1]
@@ -160,9 +174,24 @@ local function menace(grid: Grid, name: string, tier: number): Grid
 			cells[at(x, y, z)] = value
 		end
 	end
+	-- A small ball of cells; only where nothing is yet.
+	local function blob(middle: Vector3, radius: number, value: number)
+		local reach = math.ceil(radius)
+		local cx, cy, cz = math.round(middle.X), math.round(middle.Y), math.round(middle.Z)
+		for x = cx - reach, cx + reach do
+			for y = cy - reach, cy + reach do
+				for z = cz - reach, cz + reach do
+					local inside = (Vector3.new(x, y, z) - middle).Magnitude <= radius
+					if inside or (x == cx and y == cy and z == cz) then
+						set(x, y, z, value)
+					end
+				end
+			end
+		end
+	end
 	local function highest(x: number, z: number): number?
 		for y = grid.y - 1, 0, -1 do
-			if x >= 0 and x < nx and cells[at(x, y, z)] > 0 then
+			if x >= 0 and x < nx and z >= 0 and z < nz and cells[at(x, y, z)] > 0 then
 				return y
 			end
 		end
@@ -179,29 +208,30 @@ local function menace(grid: Grid, name: string, tier: number): Grid
 	local light = EYES[math.min(tier, #EYES)]
 	local horn = color(HORN, false)
 	local eye = color(light, true)
-	local tip = eye
+	local ridge = color(RIDGE, false)
 	local middle = side + (grid.x - 1) / 2
 
 	if isBody then
-		-- A comb of spikes along the back.
-		local tall = math.clamp(tier // 2 + 1, 1, 5)
-		for z = front + 1, nz - 2, 3 do
-			for _, x in if grid.x % 2 == 1 then { middle } else { middle - 0.5, middle + 0.5 } do
-				local y = highest(x, z)
-				if y and y >= grid.y * 0.55 then
-					for i = 1, tall do
-						local value = if i == tall and tier >= 5 then tip else horn
-						set(x, y + i, z + i // 2, value)
-						if i == 1 then
-							set(x, y + 1, z + 1, horn)
-						end
-					end
-				end
+		-- A comb of spikes along the back, bent backwards.
+		local tall = math.clamp(tier // 2 + 1, 1, 5) * FINE
+		local spots: { Vector3 } = {}
+		for z = front + math.round(FINE), nz - front - math.round(FINE) - 1, math.round(3 * FINE) do
+			local y = highest(math.round(middle), z)
+			if y and y >= grid.y * 0.55 then
+				table.insert(spots, Vector3.new(middle, y, z))
+			end
+		end
+		for _, spot in spots do
+			rest()
+			for i = 0, math.round(tall) do
+				local share = i / tall
+				local value = if share > 0.7 and tier >= 5 then eye else horn
+				blob(spot + Vector3.new(0, i, i * 0.5), FINE * 0.75 * (1 - share), value)
 			end
 		end
 	else
 		local width = grid.x / 2
-		-- Slanted eyes with a dark brow. They sit where the face reaches farthest to the front.
+		-- The eyes sit where the face reaches farthest to the front.
 		local black, tooth = color(GUM, false), color(TOOTH, false)
 		local best, eyeY = math.huge, math.floor(grid.y * 0.6)
 		for y = math.floor(grid.y * 0.45), math.floor(grid.y * 0.7) do
@@ -210,45 +240,67 @@ local function menace(grid: Grid, name: string, tier: number): Grid
 				best, eyeY = z, y
 			end
 		end
-		local long = math.clamp(math.round(width * 0.28), 2, 4)
+		local long = math.round(math.clamp(width * 0.3, 2 * FINE, 4 * FINE))
+		local high = math.max(math.round(long * 0.6), 2)
 		for _, sign in { -1, 1 } do
-			for i = 1, long do
-				local x = math.round(middle + sign * (i + 1.5))
-				local y = eyeY + (i - 1) // 2
-				local z = foremost(x, y)
-				if z then
-					set(x, y, z, eye)
-					set(x, y + 1, math.min(foremost(x, y + 1) or z, z), black)
+			for i = 0, long - 1 do
+				-- Flat below, slanted above: the look of somebody angry.
+				local x = math.round(middle + sign * (i + 1.4 * FINE))
+				local rows = math.max(math.round(high * (0.45 + 0.55 * i / (long - 1))), 1)
+				if i == long - 1 then
+					rows = math.max(rows - 1, 1)
+				end
+				local pupil = i == math.floor(long * 0.4)
+				for row = 0, rows do
+					local z = foremost(x, eyeY + row)
+					if z and row == rows then
+						set(x, eyeY + row, math.max(z - 1, 0), black)
+					elseif z then
+						set(x, eyeY + row, z, if pupil and row < rows then black else eye)
+					end
 				end
 			end
 		end
-		-- Two rows of teeth that bite into each other.
-		local mouthY = math.max(eyeY - math.max(3, math.round(grid.y * 0.24)), 1)
-		local reach = math.clamp(math.round(width * 0.45), 2, 6)
-		for x = math.round(middle) - reach, math.round(middle) + reach do
-			local upper, lower = foremost(x, mouthY), foremost(x, mouthY - 1)
-			local odd = (x - math.round(middle)) % 2 == 0
-			if upper and upper < nz / 2 then
-				set(x, mouthY, upper, if odd then tooth else black)
-			end
-			if lower and lower < nz / 2 then
-				set(x, mouthY - 1, lower, if odd then black else tooth)
+		-- Pointed teeth from above and below that bite into each other.
+		local gap = math.max(math.round(1.7 * FINE), 3)
+		local mouthY =
+			math.max(eyeY - math.max(math.round(2 * FINE), math.round(grid.y * 0.2)), gap)
+		local reach = math.round(math.clamp(width * 0.45, 2 * FINE, 6 * FINE))
+		local period = math.max(math.round(2 * FINE), 3)
+		for i = -reach, reach do
+			local x = math.round(middle) + i
+			local phase = i % period
+			-- The corners of the mouth point upwards.
+			local lift = if math.abs(i) > reach * 0.75 then 1 else 0
+			for row = 0, gap - 1 do
+				local y = mouthY - row + lift
+				local z = foremost(x, y)
+				if z and z < nz / 2 then
+					local fromAbove = phase == 0 or (phase == 1 and row == 0)
+					local upper = fromAbove and row < gap - 1
+					local lower = phase == period - 1 and row == gap - 1
+					set(x, y, z, if upper or lower then tooth else black)
+				end
 			end
 		end
-		-- Horns that bend outwards and up.
+		-- Horns that bend outwards and up, with ridges, thinner to the tip.
 		if tier >= 2 then
 			local tall = math.min(tier + 1, 10)
 			local z = front + math.floor(grid.z * 0.5)
+			local steps = math.round(tall * FINE)
 			for _, sign in { -1, 1 } do
 				local x = math.round(middle + sign * width * 0.42)
 				local y = highest(x, z)
-				for i = 1, if y then tall else 0 do
-					local out = math.min(i, 4) - math.max(i - 6, 0)
-					local value = if i > tall - tier // 3 and tier >= 4 then tip else horn
-					for deep = 0, if i <= tall / 2 then 1 else 0 do
-						set(x + sign * out, (y :: number) + i, z + deep, value)
-						set(x + sign * (out - 1), (y :: number) + i, z + deep, value)
-					end
+				for i = 0, if y then steps else -1 do
+					local old = i / FINE
+					local out = (math.min(old, 4) - math.max(old - 6, 0)) * FINE
+					local share = i / steps
+					local value = if share > 0.68 and tier >= 4
+						then eye
+						elseif i % math.round(2 * FINE) == 0 then ridge
+						else horn
+					local spot = Vector3.new(x + sign * out, (y :: number) + i, z)
+					blob(spot, FINE * (1.05 - 0.8 * share), value)
 				end
 			end
 		end
@@ -262,7 +314,7 @@ end
 -- The same shape out of other cells: `cell` is their width in the units of the smooth mesh. Between
 -- the old cells it is interpolated, so that a huge creature gets rounder instead of blockier.
 -- `eye`: a colour that must not get lost.
-local function resample(grid: Grid, cell: number, eye: number?): Grid
+local function resample(grid: Grid, cell: number, eye: number?, rest: Rest): Grid
 	local ratio = cell / grid.width -- old cells per new one
 	local low = grid.corner - Vector3.one * 0.5
 	local high = low + Vector3.new(grid.x, grid.y, grid.z)
@@ -285,6 +337,7 @@ local function resample(grid: Grid, cell: number, eye: number?): Grid
 	local votes: { [number]: number } = {}
 	for z = 0, nz - 1 do
 		for y = 0, ny - 1 do
+			rest()
 			for x = 0, nx - 1 do
 				table.clear(votes)
 				local solid, best = 0, 0
@@ -342,7 +395,8 @@ function BrickGrid.measures(name: string): (number, Vector3)
 end
 
 -- `cell`: width of the cells that are wanted, without it they stay as they were made.
-function BrickGrid.get(name: string, cell: number?): Grid?
+function BrickGrid.get(name: string, cell: number?, pause: Rest?): Grid?
+	local rest = pause or keepGoing
 	local creature = index()[name]
 	if not creature then
 		return nil
@@ -381,13 +435,14 @@ function BrickGrid.get(name: string, cell: number?): Grid?
 		cells = cells,
 	}
 	local tier = tiers[name]
-	calm(grid, 2)
+	rest()
+	calm(grid, 2, rest)
 	local plain = #palette
 	if tier then
-		grid = menace(grid, name, tier)
+		grid = menace(grid, name, tier, rest)
 	end
 	-- The eyes are the second colour that `menace` adds.
-	return if cell then resample(grid, cell, plain + 2) else grid
+	return if cell then resample(grid, cell, plain + 2, rest) else grid
 end
 
 return BrickGrid

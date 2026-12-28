@@ -67,7 +67,7 @@ local function nextStep(snapshot: Snapshot): string
 		elseif samples >= 2 then
 			return "Jage weiter oder flieg zurück und mutiere deine Proben."
 		end
-		return "Betäube eine Kreatur, nimm ihre DNA und lauf zurück zur Rakete."
+		return "Betäube eine Kreatur, nimm ihre DNA und lauf in die sichere Zone."
 	end
 
 	local mutatingUntil = snapshot.mutatingUntil

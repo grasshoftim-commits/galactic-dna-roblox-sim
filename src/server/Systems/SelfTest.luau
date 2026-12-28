@@ -9,6 +9,7 @@ local BrickGrid = require(ReplicatedStorage.Shared.BrickGrid)
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local DnaModel = require(ReplicatedStorage.Shared.DnaModel)
 local ElectroMap = require(ReplicatedStorage.Shared.Util.ElectroMap)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
@@ -75,10 +76,11 @@ local tests: { [string]: () -> () } = {
 		end
 	end,
 
-	["the upgrade tree grows in all directions"] = function()
+	["the upgrade tree grows in rings around the core"] = function()
 		local owned: Research.Owned = {}
-		local cells: { [string]: string } = { ["0,0"] = "core" }
-		local left, right, up, down = 0, 0, 0, 0
+		local function at(node: Research.Node): Vector2
+			return Vector2.new(node.x, node.y)
+		end
 		for _, branch in Research.BRANCHES do
 			local value, cost = 0, 0
 			for _, node in Research.NODES do
@@ -87,23 +89,21 @@ local tests: { [string]: () -> () } = {
 					value, cost = node.value, node.cost
 					local before = if node.needs then Research.find(node.needs) else nil
 					assert(node.needs == nil or before, `{node.id} needs something unknown`)
-					local fromX = if before then before.x else 0
-					local fromY = if before then before.y else 0
-					local steps = math.max(math.abs(node.x - fromX), math.abs(node.y - fromY))
-					assert(steps == 1, `{node.id} is not next to the one before it`)
-					local cell = `{node.x},{node.y}`
-					assert(not cells[cell], `{node.id} covers {cells[cell]}`)
-					cells[cell] = node.id
-					left, right = math.min(left, node.x), math.max(right, node.x)
-					down, up = math.min(down, node.y), math.max(up, node.y)
+					local from = if before then before.ring else 0
+					assert(node.ring - from <= 1 and node.ring >= from, `{node.id} skips a ring`)
+					local way = at(node) - (if before then at(before) else Vector2.zero)
+					assert(way.Magnitude < 1.5, `{node.id} is far from the one before it`)
+					assert(near(at(node).Magnitude, Research.RINGS[node.ring], 1e-3), node.id)
+					for _, other in Research.NODES do
+						local gap = (at(other) - at(node)).Magnitude
+						assert(other == node or gap > 0.84, `{node.id} covers {other.id}`)
+					end
 					assert(Research.state(node, owned) == "Open", `{node.id} cannot be reached`)
 					owned[node.id] = true
 				end
 			end
+			assert(near(Research.total(branch, owned), Research.most(branch), 1e-6), branch)
 		end
-		local reach = Research.REACH
-		assert(left == -reach.X and right == reach.X, "width of the tree")
-		assert(down == -reach.Y and up == reach.Y, "height of the tree")
 		assert(Research.cheapest({}) ~= nil and Research.cheapest(owned) == nil, "cheapest")
 		local boost = Research.speed(owned)
 		assert(Balance.walkSpeed(0, boost) > Balance.walkSpeed(0), "speed does not help")
@@ -560,6 +560,25 @@ local tests: { [string]: () -> () } = {
 				inside = hit
 			end
 			assert(entered == 1, `sweep {sweep} has {entered} targets`)
+		end
+	end,
+
+	["every stolen DNA shows what fits its creature"] = function()
+		for _, def in Creatures.LIST do
+			assert(DnaModel.topper(def.id), `nothing on the DNA of {def.id}`)
+			local model = DnaModel.build(def, false)
+			local parts = #model:GetChildren()
+			assert(parts > 50 and parts < 170, `the DNA of {def.id} has {parts} parts`)
+			model:Destroy()
+		end
+	end,
+
+	["the DNA is safe at the rocket and in danger outside"] = function()
+		for _, planet in Planets.LIST do
+			local landing = planet.origin + planet.landing
+			assert(Planets.outsideSafeZone(planet, landing) <= 0, `{planet.id}: no safety`)
+			local far = landing - Vector3.new(0, 0, Config.SAFE_ZONE_RADIUS * 2)
+			assert(Planets.outsideSafeZone(planet, far) > 0, `{planet.id}: safe everywhere`)
 		end
 	end,
 

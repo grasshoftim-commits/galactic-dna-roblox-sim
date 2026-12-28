@@ -70,7 +70,7 @@ function Machine.build(folder: Folder, at: CFrame, panelAt: CFrame, color: Color
 	core.Shape = Enum.PartType.Ball
 	core:SetAttribute("OwnerUserId", 0)
 
-	-- The control panel is a part of the machine: a housing and two pipes join them.
+	-- The control panel stands with its back against the machine: a housing and two pipes join them.
 	local socket = at * Vector3.new(-6, 0.6, 0)
 	local back = panelAt * CFrame.new(0, 0, 3.6)
 	local inside = at * Vector3.new(-3.6, 0, 0)
@@ -78,7 +78,7 @@ function Machine.build(folder: Folder, at: CFrame, panelAt: CFrame, color: Color
 		local up = Vector3.new(0, height, 0)
 		Kit.beam(model, back.Position + up, inside + up, thickness, tint, material)
 	end
-	join(1.1, 2.2, Kit.DARK, Enum.Material.Metal)
+	join(1.1, 2.6, Kit.DARK, Enum.Material.Metal)
 	join(2.3, 0.35, color, Enum.Material.Neon)
 	join(3.6, 0.9, Kit.METAL, Enum.Material.Metal)
 

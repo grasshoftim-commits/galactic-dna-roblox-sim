@@ -1,0 +1,540 @@
+--!strict
+-- The stolen DNA that a player carries in the hand: a double helix in the colours of the creature.
+-- On top of each strand sits what the creature is known for, e.g. two horns for the bull.
+-- Local space: the hand holds the lower end at the origin, the strands go up along +Y.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Types = require(ReplicatedStorage.Shared.Types)
+
+-- Everything a topper is made of. All positions are seen from the end of its strand; +Y is up, +X
+-- points away from the other strand, so that both toppers mirror each other.
+type Pen = {
+	main: Color3,
+	accent: Color3,
+	-- Bent, pointed thing through these points: horn, tooth, tentacle.
+	curve: (points: { Vector3 }, from: number, to: number, color: Color3, glows: boolean?) -> (),
+	-- Ellipsoid, turned around Z by `tilt` degrees.
+	ball: (size: Vector3, at: Vector3, color: Color3, glows: boolean?, tilt: number?) -> (),
+	box: (size: Vector3, at: Vector3, color: Color3, glows: boolean?, tilt: number?) -> (),
+}
+type Topper = (pen: Pen) -> ()
+
+local V = Vector3.new
+local BONE = Color3.fromRGB(245, 232, 205)
+local DARK = Color3.fromRGB(38, 34, 48)
+local STEEL = Color3.fromRGB(165, 175, 195)
+local PINK = Color3.fromRGB(255, 150, 175)
+local WHITE = Color3.new(1, 1, 1)
+local UFO = Color3.fromRGB(110, 255, 90)
+
+local HEIGHT = 2.5 -- of the helix
+local RADIUS = 0.38
+local STEPS = 9 -- pieces of a strand
+local TURNS = 0.75 -- ends with the strands left and right of each other
+local BELOW = 0.45 -- so much of it hangs below the hand
+
+-- Neon is drawn brighter than its colour; darker, purer colours do not turn white.
+local function neonColor(color: Color3): Color3
+	local function channel(value: number): number
+		return value ^ 1.6 * 0.8
+	end
+	return Color3.new(channel(color.R), channel(color.G), channel(color.B))
+end
+
+local TOPPERS: { [string]: Topper } = {
+	spikes = function(pen)
+		for i = -1, 1 do
+			local lean = V(0.22 * i + 0.12, 0, 0)
+			local color = if i == 0 then pen.accent else pen.main
+			pen.curve(
+				{ lean * 0.3, lean + V(0, 0.6 - 0.12 * math.abs(i), 0) },
+				0.2,
+				0.03,
+				color,
+				i == 0
+			)
+		end
+	end,
+	roundEar = function(pen)
+		pen.ball(V(0.62, 0.7, 0.18), V(0.1, 0.35, 0), pen.main)
+		pen.ball(V(0.4, 0.46, 0.14), V(0.1, 0.33, -0.06), PINK)
+	end,
+	pointedEar = function(pen)
+		pen.curve({ V(0, 0, 0), V(0.08, 0.35, 0), V(0.2, 0.8, 0) }, 0.46, 0.06, pen.main)
+		pen.curve({ V(0, 0.1, -0.14), V(0.1, 0.4, -0.12) }, 0.24, 0.08, pen.accent, true)
+	end,
+	batWing = function(pen)
+		pen.curve({ V(0, 0, 0), V(0.25, 0.6, 0), V(0.9, 0.75, 0) }, 0.16, 0.06, pen.main)
+		for i = 0, 2 do
+			pen.ball(
+				V(0.26, 0.62 - i * 0.1, 0.06),
+				V(0.24 + i * 0.24, 0.36 + i * 0.05, 0),
+				pen.accent,
+				false,
+				-12
+			)
+		end
+	end,
+	feather = function(pen)
+		for i = 0, 2 do
+			local color = if i == 1 then pen.accent else pen.main
+			pen.ball(
+				V(0.24, 0.95 - i * 0.16, 0.08),
+				V(0.06 + i * 0.2, 0.42 - i * 0.05, 0.02 * i),
+				color,
+				i == 1,
+				-16 - i * 20
+			)
+		end
+	end,
+	eye = function(pen)
+		pen.ball(V(0.6, 0.6, 0.6), V(0.05, 0.28, 0), pen.main)
+		pen.ball(V(0.46, 0.46, 0.46), V(0.05, 0.32, -0.14), pen.accent, true)
+		pen.ball(V(0.12, 0.34, 0.14), V(0.05, 0.32, -0.34), DARK)
+	end,
+	shell = function(pen)
+		pen.ball(V(0.85, 0.62, 0.75), V(0.12, 0.22, 0), pen.main)
+		pen.ball(V(0.95, 0.16, 0.85), V(0.12, 0.08, 0), DARK)
+		for i = -1, 1 do
+			pen.ball(
+				V(0.2, 0.2, 0.3),
+				V(0.12 + i * 0.24, 0.42 - 0.1 * math.abs(i), -0.12),
+				pen.accent,
+				true
+			)
+		end
+	end,
+	pincer = function(pen)
+		pen.ball(V(0.5, 0.42, 0.34), V(0.05, 0.14, 0), pen.main)
+		pen.curve({ V(0.2, 0.2, 0), V(0.42, 0.5, 0), V(0.16, 0.86, 0) }, 0.26, 0.05, pen.main)
+		pen.curve(
+			{ V(-0.1, 0.22, 0), V(-0.16, 0.48, 0), V(0.08, 0.74, 0) },
+			0.18,
+			0.04,
+			pen.accent,
+			true
+		)
+	end,
+	stinger = function(pen)
+		pen.curve({ V(0, 0, 0), V(0.3, 0.35, 0), V(0.22, 0.75, 0) }, 0.24, 0.24, pen.main)
+		pen.ball(V(0.36, 0.36, 0.36), V(0.12, 0.86, 0), pen.main)
+		pen.curve(
+			{ V(0.02, 0.92, 0), V(-0.24, 0.86, 0), V(-0.34, 0.62, 0) },
+			0.16,
+			0.03,
+			pen.accent,
+			true
+		)
+	end,
+	rock = function(pen)
+		pen.box(V(0.55, 0.55, 0.5), V(0.05, 0.25, 0), pen.main, false, 20)
+		pen.box(V(0.34, 0.34, 0.36), V(0.3, 0.5, 0.04), pen.main, false, 50)
+		pen.box(V(0.1, 0.5, 0.54), V(0.02, 0.26, 0), pen.accent, true, 28)
+	end,
+	spiderLegs = function(pen)
+		pen.ball(V(0.36, 0.36, 0.36), V(0, 0.12, 0), pen.main)
+		pen.ball(V(0.14, 0.14, 0.14), V(0, 0.16, -0.14), pen.accent, true)
+		for i = 0, 2 do
+			local reach = 0.45 + i * 0.12
+			pen.curve(
+				{ V(0.05, 0.15, 0), V(reach, 0.75 - i * 0.2, 0), V(reach + 0.2, 0.2 - i * 0.2, 0) },
+				0.1,
+				0.03,
+				pen.main
+			)
+		end
+	end,
+	fang = function(pen)
+		pen.ball(V(0.42, 0.24, 0.36), V(0, 0.06, 0), pen.main)
+		pen.curve({ V(0, 0.1, 0), V(0.18, 0.45, 0), V(0.08, 0.92, 0) }, 0.28, 0.03, BONE)
+		pen.ball(V(0.13, 0.18, 0.13), V(0.06, 1, 0), pen.accent, true)
+	end,
+	fin = function(pen)
+		pen.curve({ V(-0.05, 0, 0), V(0.05, 0.4, 0), V(0.4, 0.85, 0) }, 0.42, 0.05, pen.main)
+		pen.curve({ V(0.2, 0, 0), V(0.34, 0.3, 0), V(0.42, 0.62, 0) }, 0.3, 0.05, pen.main)
+		pen.curve(
+			{ V(-0.18, 0.1, 0), V(-0.1, 0.45, 0), V(0.3, 0.88, 0) },
+			0.1,
+			0.03,
+			pen.accent,
+			true
+		)
+	end,
+	bullHorn = function(pen)
+		pen.ball(V(0.36, 0.2, 0.36), V(0, 0.04, 0), DARK)
+		pen.curve({ V(0, 0, 0), V(0.42, 0.2, 0), V(0.5, 0.85, 0) }, 0.3, 0.04, BONE)
+		pen.ball(V(0.12, 0.3, 0.12), V(0.5, 0.88, 0), pen.accent, true)
+	end,
+	demonHorn = function(pen)
+		pen.curve({ V(0, 0, 0), V(0.34, 0.45, 0), V(0.02, 1.05, 0) }, 0.3, 0.03, pen.main)
+		pen.curve({ V(0.25, 0.68, 0), V(0.02, 1.08, 0) }, 0.2, 0.04, pen.accent, true)
+	end,
+	ramHorn = function(pen)
+		local points: { Vector3 } = {}
+		for i = 0, 7 do
+			local angle = math.rad(180 - i * 55)
+			local reach = 0.42 - i * 0.03
+			table.insert(
+				points,
+				V(0.4 + math.cos(angle) * reach, 0.3 + math.sin(angle) * reach, -i * 0.03)
+			)
+		end
+		pen.curve(points, 0.3, 0.06, BONE)
+		pen.ball(V(0.16, 0.16, 0.2), V(0.4, 0.3, -0.12), pen.accent, true)
+	end,
+	noseHorn = function(pen)
+		pen.ball(V(0.5, 0.26, 0.46), V(0, 0.06, 0), pen.main)
+		pen.curve({ V(0, 0.1, 0), V(0.06, 0.5, 0), V(0.2, 1.05, 0) }, 0.36, 0.03, STEEL)
+		pen.ball(V(0.42, 0.08, 0.42), V(0.02, 0.28, 0), pen.accent, true)
+	end,
+	beetleHorn = function(pen)
+		pen.curve({ V(0, 0, 0), V(0.1, 0.4, 0), V(0.05, 0.62, 0) }, 0.24, 0.16, pen.main)
+		pen.curve(
+			{ V(0.05, 0.6, 0), V(0.35, 0.75, 0), V(0.3, 1.02, 0) },
+			0.16,
+			0.03,
+			pen.accent,
+			true
+		)
+		pen.curve(
+			{ V(0.05, 0.6, 0), V(-0.18, 0.76, 0), V(-0.1, 1, 0) },
+			0.16,
+			0.03,
+			pen.accent,
+			true
+		)
+	end,
+	tusk = function(pen)
+		pen.ball(V(0.36, 0.26, 0.36), V(0, 0.04, 0), pen.main)
+		pen.curve(
+			{ V(0, 0, 0), V(0.5, 0.15, 0), V(0.72, 0.6, 0), V(0.5, 1.05, 0) },
+			0.26,
+			0.05,
+			BONE
+		)
+	end,
+	paw = function(pen)
+		pen.ball(V(0.56, 0.5, 0.4), V(0.05, 0.22, 0), pen.main)
+		for i = -1, 1 do
+			pen.ball(V(0.2, 0.24, 0.24), V(0.05 + i * 0.2, 0.5 - 0.05 * math.abs(i), 0), pen.main)
+			pen.curve(
+				{ V(0.05 + i * 0.2, 0.55, 0), V(0.07 + i * 0.28, 0.86, -0.08) },
+				0.12,
+				0.02,
+				pen.accent,
+				true
+			)
+		end
+	end,
+	sickle = function(pen)
+		pen.curve({ V(0, 0, 0), V(0.24, 0.6, 0) }, 0.16, 0.16, pen.main)
+		pen.curve({ V(0.24, 0.6, 0), V(0, 1, 0), V(-0.36, 0.86, 0) }, 0.24, 0.03, pen.accent, true)
+	end,
+	flame = function(pen)
+		pen.curve({ V(0, 0, 0), V(0.16, 0.45, 0), V(-0.04, 1.1, 0) }, 0.5, 0.05, pen.accent, true)
+		pen.curve(
+			{ V(0.18, 0.1, 0), V(0.36, 0.42, 0), V(0.32, 0.76, 0) },
+			0.26,
+			0.04,
+			pen.main,
+			true
+		)
+		pen.ball(V(0.2, 0.4, 0.56), V(0.02, 0.2, 0), Color3.fromRGB(255, 235, 130), true)
+	end,
+	fist = function(pen)
+		pen.box(V(0.56, 0.6, 0.56), V(0.12, 0.3, 0), pen.main)
+		for i = -1, 1 do
+			pen.box(V(0.15, 0.2, 0.62), V(0.12 + i * 0.18, 0.54, 0), STEEL)
+		end
+		pen.box(V(0.6, 0.1, 0.6), V(0.12, 0.12, 0), pen.accent, true)
+	end,
+	sun = function(pen)
+		pen.ball(V(0.52, 0.52, 0.52), V(0.05, 0.45, 0), pen.accent, true)
+		for i = 0, 7 do
+			local angle = i * math.pi / 4
+			local way = V(math.cos(angle), math.sin(angle), 0)
+			local middle = V(0.05, 0.45, 0)
+			pen.curve({ middle + way * 0.28, middle + way * 0.52 }, 0.13, 0.03, pen.main, true)
+		end
+	end,
+	bolt = function(pen)
+		pen.box(V(0.2, 0.55, 0.16), V(0.12, 0.28, 0), pen.accent, true, -28)
+		pen.box(V(0.42, 0.14, 0.16), V(0.08, 0.5, 0), pen.accent, true, 12)
+		pen.box(V(0.16, 0.55, 0.16), V(0.16, 0.76, 0), pen.accent, true, -28)
+	end,
+	curlTail = function(pen)
+		local points: { Vector3 } = {}
+		for i = 0, 8 do
+			local angle = math.rad(-90 + i * 50)
+			local reach = 0.4 - i * 0.035
+			table.insert(
+				points,
+				V(0.1 + math.cos(angle) * reach, 0.45 + math.sin(angle) * reach, 0)
+			)
+		end
+		pen.curve(points, 0.24, 0.08, pen.main)
+		pen.ball(V(0.18, 0.18, 0.2), V(0.1, 0.45, 0), pen.accent, true)
+	end,
+	jelly = function(pen)
+		pen.ball(V(0.75, 0.55, 0.75), V(0.05, 0.62, 0), pen.main, true)
+		for i = -1, 1 do
+			local x = 0.05 + i * 0.2
+			pen.curve(
+				{ V(x, 0.45, 0), V(x + 0.08, 0.2, 0), V(x - 0.03, -0.1, 0) },
+				0.1,
+				0.05,
+				pen.accent,
+				true
+			)
+		end
+	end,
+	tentacle = function(pen)
+		pen.curve(
+			{ V(0, 0, 0), V(0.4, 0.3, 0), V(0.15, 0.75, 0), V(0.4, 1.1, 0), V(0.62, 0.95, 0) },
+			0.3,
+			0.06,
+			pen.main
+		)
+		for i, at in { V(0.2, 0.2, -0.13), V(0.32, 0.45, -0.12), V(0.2, 0.7, -0.1) } do
+			local size = 0.16 - i * 0.02
+			pen.ball(V(size, size, 0.1), at, pen.accent, true)
+		end
+	end,
+	coil = function(pen)
+		pen.curve({ V(0, 0, 0), V(0, 0.7, 0) }, 0.18, 0.18, STEEL)
+		for i = 0, 2 do
+			pen.ball(V(0.52 - i * 0.08, 0.1, 0.52 - i * 0.08), V(0, 0.18 + i * 0.2, 0), pen.main)
+		end
+		pen.ball(V(0.36, 0.36, 0.36), V(0, 0.86, 0), pen.accent, true)
+	end,
+	scythe = function(pen)
+		pen.curve({ V(0, 0, 0), V(0, 0.95, 0) }, 0.1, 0.1, DARK)
+		pen.curve({ V(-0.06, 0.92, 0), V(0.42, 0.98, 0), V(0.76, 0.6, 0) }, 0.24, 0.03, STEEL)
+		pen.curve(
+			{ V(0, 0.82, -0.03), V(0.4, 0.86, -0.03), V(0.72, 0.56, -0.02) },
+			0.1,
+			0.02,
+			pen.accent,
+			true
+		)
+	end,
+	shield = function(pen)
+		pen.ball(V(0.75, 0.95, 0.2), V(0.05, 0.48, 0), STEEL)
+		pen.ball(V(0.55, 0.74, 0.22), V(0.05, 0.48, -0.03), pen.main)
+		pen.ball(V(0.24, 0.24, 0.28), V(0.05, 0.5, -0.06), pen.accent, true)
+	end,
+	star = function(pen)
+		local middle = V(0.05, 0.5, 0)
+		for i = 0, 4 do
+			local angle = math.rad(90 + i * 72)
+			local way = V(math.cos(angle), math.sin(angle), 0)
+			pen.curve({ middle, middle + way * 0.55 }, 0.3, 0.03, pen.accent, true)
+		end
+		pen.ball(V(0.28, 0.28, 0.34), middle, WHITE, true)
+	end,
+	gem = function(pen)
+		pen.box(V(0.5, 0.5, 0.5), V(0, 0.4, 0), pen.accent, true, 45)
+	end,
+}
+
+-- By creature id.
+local OF: { [string]: string } = {
+	spark_hedgehog = "spikes",
+	ash_rat = "roundEar",
+	cinder_bat = "batWing",
+	lava_toad = "eye",
+	volcano_turtle = "shell",
+	magma_crab = "pincer",
+	smoke_vulture = "feather",
+	ember_scorpion = "stinger",
+	coal_wolf = "pointedEar",
+	slag_golem = "rock",
+	obsidian_spider = "spiderLegs",
+	ember_cobra = "fang",
+	inferno_shark = "fin",
+	magma_bull = "bullHorn",
+	comet_lion = "paw",
+	lava_mantis = "sickle",
+	hell_horse = "flame",
+	fire_phoenix = "feather",
+	volcano_dragon = "demonHorn",
+	magma_titan = "fist",
+	lava_hydra = "fang",
+	inferno_demon = "demonHorn",
+	ember_leviathan = "fin",
+	sun_devourer = "sun",
+	ember_cerberus = "pointedEar",
+	spark_mouse = "roundEar",
+	volt_beetle = "beetleHorn",
+	shock_eel = "fin",
+	spark_gecko = "curlTail",
+	plasma_jelly = "jelly",
+	chrome_fox = "pointedEar",
+	storm_raven = "feather",
+	thunder_ram = "ramHorn",
+	neon_viper = "fang",
+	thunder_panther = "paw",
+	tesla_spider = "spiderLegs",
+	cyber_rhino = "noseHorn",
+	tesla_colossus = "coil",
+	robo_rex = "fang",
+	storm_mammoth = "tusk",
+	volt_griffin = "feather",
+	storm_dragon = "demonHorn",
+	storm_kraken = "tentacle",
+	mecha_gorilla = "fist",
+	volt_wyvern = "batWing",
+	thunder_reaper = "scythe",
+	omega_guard = "shield",
+	galaxy_serpent = "star",
+	storm_god = "bolt",
+}
+
+local DnaModel = {}
+
+-- Name of what sits on the strands, nil if nobody chose anything for this creature.
+function DnaModel.topper(creatureId: string): string?
+	local name = OF[creatureId]
+	return if name and TOPPERS[name] then name else nil
+end
+
+-- Loose model, everything is welded to its PrimaryPart "Grip".
+function DnaModel.build(def: Types.CreatureDef, ufo: boolean): Model
+	local model = Instance.new("Model")
+	model.Name = "CarriedDna"
+	local grip = Instance.new("Part")
+	grip.Name = "Grip"
+	grip.Size = Vector3.one * 0.2
+	grip.Transparency = 1
+	grip.CanCollide = false
+	grip.CanTouch = false
+	grip.CanQuery = false
+	grip.Massless = true
+	grip.Parent = model
+	model.PrimaryPart = grip
+
+	local function add(
+		shape: Enum.PartType,
+		size: Vector3,
+		at: CFrame,
+		color: Color3,
+		glows: boolean?
+	)
+		local part = Instance.new("Part")
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.Massless = true
+		part.CastShadow = false
+		part.Color = if glows then neonColor(color) else color
+		part.Material = if glows then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		if shape == Enum.PartType.Ball then
+			-- Balls cannot be stretched, a mesh in a block can.
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = part
+		else
+			part.Shape = shape
+		end
+		part.Size = size
+		part.CFrame = at
+		part.Parent = model
+		local weld = Instance.new("Weld")
+		weld.Part0 = grip
+		weld.Part1 = part
+		weld.C0 = at
+		weld.Parent = part
+	end
+	local function rod(a: Vector3, b: Vector3, width: number, color: Color3, glows: boolean?)
+		local up = if math.abs((b - a).Unit.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis
+		local at = CFrame.lookAt((a + b) / 2, b, up) * CFrame.Angles(0, math.rad(90), 0)
+		add(Enum.PartType.Cylinder, V((b - a).Magnitude, width, width), at, color, glows)
+	end
+
+	local colors = { def.main, if ufo then UFO else def.accent }
+	local function spot(strand: number, share: number): Vector3
+		local angle = (share * TURNS + strand / 2) * math.pi * 2 - TURNS * math.pi * 2
+		return V(math.cos(angle) * RADIUS, share * HEIGHT - BELOW, math.sin(angle) * RADIUS)
+	end
+	for strand, color in colors do
+		local tint = color:Lerp(WHITE, 0.15)
+		for i = 0, STEPS do
+			local at = spot(strand, i / STEPS)
+			add(Enum.PartType.Ball, Vector3.one * 0.3, CFrame.new(at), tint, strand == 2)
+			if i > 0 then
+				rod(spot(strand, (i - 1) / STEPS), at, 0.17, tint, strand == 2)
+			end
+		end
+	end
+	for i = 0, STEPS do
+		rod(spot(1, i / STEPS), spot(2, i / STEPS), 0.09, colors[2]:Lerp(WHITE, 0.6), true)
+	end
+
+	local topper = TOPPERS[DnaModel.topper(def.id) or "gem"]
+	for strand = 1, 2 do
+		local foot = spot(strand, 1)
+		local side = if foot.X > 0 then 1 else -1
+		local function turned(at: Vector3): Vector3
+			return foot + V(at.X * side, at.Y + 0.08, at.Z)
+		end
+		topper({
+			main = colors[1],
+			accent = colors[2],
+			curve = function(points, from, to, color, glows)
+				local pieces = (#points - 1) * 3
+				local last = points[1]
+				for i = 1, pieces do
+					-- Smooth way through the points.
+					local along = i / 3
+					local index = math.min(math.floor(along), #points - 2)
+					local t = along - index
+					local a, b = points[index + 1], points[index + 2]
+					local before = points[index] or a
+					local after = points[index + 3] or b
+					local point = 0.5
+						* (
+							2 * a
+							+ (b - before) * t
+							+ (2 * before - 5 * a + 4 * b - after) * t * t
+							+ (3 * a - before - 3 * b + after) * t * t * t
+						)
+					local width = from + (to - from) * (i - 0.5) / pieces
+					rod(turned(last), turned(point), width, color, glows)
+					if i < pieces then
+						local joint = Vector3.one * width
+						add(Enum.PartType.Ball, joint, CFrame.new(turned(point)), color, glows)
+					end
+					last = point
+				end
+			end,
+			ball = function(size, at, color, glows, tilt)
+				local turn = CFrame.Angles(0, 0, math.rad((tilt or 0) * side))
+				add(Enum.PartType.Ball, size, CFrame.new(turned(at)) * turn, color, glows)
+			end,
+			box = function(size, at, color, glows, tilt)
+				local turn = CFrame.Angles(0, 0, math.rad((tilt or 0) * side))
+				add(Enum.PartType.Block, size, CFrame.new(turned(at)) * turn, color, glows)
+			end,
+		})
+	end
+
+	local light = Instance.new("PointLight")
+	light.Color = colors[2]
+	light.Range = 9
+	light.Brightness = 1.4
+	light.Parent = grip
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkle.Color = ColorSequence.new(colors[2])
+	sparkle.LightEmission = 1
+	sparkle.Rate = 9
+	sparkle.Lifetime = NumberRange.new(0.5, 0.9)
+	sparkle.Speed = NumberRange.new(1, 2.5)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.Size = NumberSequence.new(0.35, 0)
+	sparkle.Parent = grip
+	return model
+end
+
+return DnaModel

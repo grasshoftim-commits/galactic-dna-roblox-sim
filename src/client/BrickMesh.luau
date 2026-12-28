@@ -1,14 +1,13 @@
 --!strict
--- Builds creature pieces out of many small bricks with studs, like a set of building bricks. The
--- bricks have the same size on every creature: a huge one simply consists of more of them.
+-- Builds creature pieces out of many small bricks, like a set of building bricks: about the same
+-- size on every creature, a huge one simply consists of more of them.
 -- The grids are in Shared.Bricks, see BrickGrid there. Every piece is built once and then cloned.
--- The joints are painted, see BrickPaint; a cell of the grid can be several bricks wide. Only where
--- it is a single brick the studs really stick out.
+-- The joints and the studs are painted, see BrickPaint; a cell of the grid can be several bricks wide.
 -- Needs the setting "Allow Mesh / Image APIs" of the experience; without it the smooth meshes stay.
 -- The engine has little memory for built meshes, enough for a handful of creatures. So whoever uses
 -- them says with BrickMesh.want which pieces matter now; the others make room when it gets tight.
--- A piece is called "mesh@step", see BrickMesh.sized. With FAR in front it means the same piece out
--- of cells that are twice as large, for creatures far away.
+-- A piece is called "mesh@bricks", see BrickMesh.sized. With FAR in front it means the same piece
+-- out of cells that are twice as large, for creatures far away.
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,11 +25,8 @@ export type Block = {
 }
 
 local MAX_TRIANGLES = 19000 -- of one mesh, the engine allows 20000
-local STUD_SIDES, STUD_RADIUS, STUD_HEIGHT = 5, 0.32, 0.22
-local BRICK = 0.36 -- studs, everywhere in the world
-local STEP = 1.03 -- pieces that differ less in size share their mesh
-local MOST = 3 -- bricks along a cell; larger creatures get more cells instead
-local MOST_STUDS = 900 -- cells on the sides of a piece; a larger one has painted studs only
+local BRICK = 0.22 -- studs, about, everywhere in the world
+local MOST = 6 -- bricks along a cell
 local BUDGET = 0.007 -- seconds of work per frame
 
 local FAR = "~"
@@ -40,7 +36,7 @@ local BrickMesh = {}
 -- Triangles that fit; shrinks when a device has less room. In Studio 138000 fit, and the unfinished
 -- mesh takes the room of 20000.
 local limit = 108000
-local GUESS, GUESS_STUDS = 1.8, 6 -- triangles for every cell on the sides of the box around a piece
+local GUESS = 1.8 -- triangles for every cell on the sides of the box around a piece
 
 type Entry = { blocks: { Block }, meshes: { EditableMesh }, triangles: number }
 
@@ -71,23 +67,24 @@ local function parse(name: string): Piece
 		return known
 	end
 	local far = name:sub(1, 1) == FAR
-	local mesh, step = (if far then name:sub(2) else name):match("^(.-)@(-?%d+)$")
-	assert(mesh and step, `no brick size in {name}`)
-	local brick = STEP ^ (tonumber(step) :: number)
-	local bricks = math.clamp(math.round(BrickGrid.measures(mesh) / brick), 1, MOST)
+	local mesh, count = (if far then name:sub(2) else name):match("^(.-)@(%d+)$")
+	assert(mesh and count, `no brick size in {name}`)
+	local bricks = tonumber(count) :: number
+	local cell = BrickGrid.measures(mesh)
 	if far then
+		cell *= 2
 		bricks *= 2
 	end
-	local piece = { mesh = mesh, cell = brick * bricks, bricks = bricks, far = far }
+	local piece = { mesh = mesh, cell = cell, bricks = bricks, far = far }
 	pieces[name] = piece
 	return piece
 end
 
 -- Name of a piece of this size in studs.
 function BrickMesh.sized(mesh: string, size: Vector3): string
-	local _, own = BrickGrid.measures(mesh)
-	local units = (own.X * own.Y * own.Z / (size.X * size.Y * size.Z)) ^ (1 / 3)
-	return `{mesh}@{math.round(math.log(BRICK * units, STEP))}`
+	local width, own = BrickGrid.measures(mesh)
+	local scale = (size.X * size.Y * size.Z / (own.X * own.Y * own.Z)) ^ (1 / 3)
+	return `{mesh}@{math.clamp(math.round(width * scale / BRICK), 1, MOST)}`
 end
 
 local function isNeeded(name: string): boolean
@@ -151,30 +148,6 @@ local function face(
 	sink.triangles += #at - 2
 end
 
-local function ringOf(sides: number): { Vector3 }
-	local ring: { Vector3 } = {}
-	for index = 1, sides do
-		local angle = (index + 0.5) / sides * math.pi * 2
-		ring[index] = Vector3.new(math.cos(angle), 0, math.sin(angle))
-	end
-	return ring
-end
-local RING = ringOf(STUD_SIDES)
-local PLAIN: { Vector2 } = table.create(STUD_SIDES, BrickPaint.PLAIN)
-
-local function stud(sink: Sink, foot: Vector3, width: number, height: number, color: number)
-	local up = Vector3.new(0, STUD_HEIGHT * height, 0)
-	local lid: { Vector3 } = {}
-	for i, direction in RING do
-		local nextOne = RING[i % #RING + 1]
-		local a = foot + direction * STUD_RADIUS * width
-		local b = foot + nextOne * STUD_RADIUS * width
-		face(sink, { a, a + up, b + up, b }, PLAIN, (direction + nextOne).Unit, color, 0.72)
-		lid[#RING + 1 - i] = a + up
-	end
-	face(sink, lid, PLAIN, Vector3.yAxis, color, 1)
-end
-
 -- Writes the faces into a mesh around the origin: a part does not move its mesh to the middle.
 local function write(sink: Sink, palette: { Color3 }, middle: Vector3): EditableMesh
 	local mesh = AssetService:CreateEditableMesh()
@@ -229,22 +202,21 @@ local function write(sink: Sink, palette: { Color3 }, middle: Vector3): Editable
 	return mesh
 end
 
--- `bricks`: along the width of a cell. `studs`: they stick out instead of being only painted.
-local function build(grid: BrickGrid.Grid, bricks: number, studs: boolean): Entry
+-- `bricks`: along the width of a cell.
+local function build(grid: BrickGrid.Grid, bricks: number): Entry
 	-- One free layer all around, so that everything outside is connected.
 	local nx, ny, nz = grid.x + 2, grid.y + 2, grid.z + 2
 	local stepY, stepZ = nx, nx * ny
 	local total = nx * ny * nz
 	local cells = table.create(total, 0)
-	local solid: { number } = {}
 	for z = 1, grid.z do
+		pause()
 		for y = 1, grid.y do
 			for x = 1, grid.x do
 				local color = grid.cells[(z - 1) * grid.y * grid.x + (y - 1) * grid.x + x]
 				if color > 0 then
 					local at = 1 + x + y * stepY + z * stepZ
 					cells[at] = color
-					table.insert(solid, at)
 				end
 			end
 		end
@@ -253,8 +225,13 @@ local function build(grid: BrickGrid.Grid, bricks: number, studs: boolean): Entr
 
 	local outside = table.create(total, false)
 	local stack = { 1 }
+	local visited = 0
 	outside[1] = true
 	while #stack > 0 do
+		visited += 1
+		if visited % 1000 == 0 then
+			pause()
+		end
 		local at = table.remove(stack) :: number
 		local index = at - 1
 		local x, y, z = index % nx, index // stepY % ny, index // stepZ
@@ -419,19 +396,6 @@ local function build(grid: BrickGrid.Grid, bricks: number, studs: boolean): Entr
 		sideOf(axis, 1)
 		sideOf(axis, -1)
 	end
-	if studs then
-		for number, at in solid do
-			if number % 50 == 0 then
-				pause()
-			end
-			if outside[at + stepY] then
-				local index = at - 1
-				local x, y, z = index % nx, index // stepY % ny, index // stepZ
-				stud(sinkFor(cells[at]), place(x, y + 0.5, z), width, height, cells[at])
-			end
-		end
-	end
-
 	for _, sink in open do
 		finish(sink)
 	end
@@ -480,10 +444,6 @@ local function sidesOf(piece: Piece): number
 	return BrickGrid.sides(piece.mesh) * (BrickGrid.measures(piece.mesh) / piece.cell) ^ 2
 end
 
-local function hasStuds(piece: Piece): boolean
-	return piece.bricks == 1 and sidesOf(piece) < MOST_STUDS
-end
-
 local function work()
 	working = true
 	frameStart = os.clock()
@@ -491,11 +451,13 @@ local function work()
 		local name = table.remove(queue, 1) :: string
 		local piece = parse(name)
 		local needed = isNeeded(name) and not broken
-		local grid = if needed then BrickGrid.get(piece.mesh, piece.cell) else nil
+		local grid = if needed
+			then BrickGrid.get(piece.mesh, if piece.far then piece.cell else nil, pause)
+			else nil
 		if grid and makeRoom(BrickMesh.triangles(name)) then
 			local before = used
 			table.clear(made)
-			local ok, result = pcall(build, grid, piece.bricks, hasStuds(piece))
+			local ok, result = pcall(build, grid, piece.bricks)
 			if not ok then
 				for _, unfinished in made do
 					unfinished:Destroy()
@@ -525,8 +487,7 @@ function BrickMesh.triangles(name: string): number
 	if entry then
 		guesses[name] = entry.triangles
 	elseif not guesses[name] then
-		local piece = parse(name)
-		guesses[name] = sidesOf(piece) * (if hasStuds(piece) then GUESS_STUDS else GUESS)
+		guesses[name] = sidesOf(parse(name)) * GUESS
 	end
 	return guesses[name]
 end
