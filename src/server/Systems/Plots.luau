@@ -9,6 +9,7 @@ local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local Lab = require(script.Parent.Parent.Build.Lab)
+local LabSkins = require(script.Parent.Parent.Build.LabSkins)
 local Machine = require(script.Parent.Parent.Build.Machine)
 local PlayerState = require(script.Parent.PlayerState)
 local Pen = require(script.Parent.Parent.Build.Pen)
@@ -38,6 +39,7 @@ local function setOwner(lab: World.Lab, player: Player?)
 	local userId = if player then player.UserId else 0
 	lab.sign.Text = `Labor {lab.index}\n{if player then player.DisplayName else "frei"}`
 	Plots.showFirstLevels(lab) -- a new owner starts from scratch
+	LabSkins.show(lab, nil)
 	lab.machine.core:SetAttribute("OwnerUserId", userId)
 	lab.machine.core:SetAttribute("ActiveUntil", nil)
 	for _, prompt in lab.prompts do

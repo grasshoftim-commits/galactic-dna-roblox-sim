@@ -1,11 +1,14 @@
 --!strict
 -- Every creature in the game. The rarity decides how big, fast, valuable and far away it is; the
--- shapes are in LavaBodies, ElectroBodies and WildBodies, their bricks in Bricks.
+-- shapes are in LavaBodies, ElectroBodies, WildBodies, IceBodies and DesertBodies, their bricks in
+-- Bricks. The creatures of ice and desert have no smooth meshes, only bricks.
 -- Several creatures share a rarity: the later one in the list is the better one.
 
 local Config = require(script.Parent.Config)
+local DesertBodies = require(script.Parent.DesertBodies)
 local ElectroBodies = require(script.Parent.ElectroBodies)
 local Hybrids = require(script.Parent.Hybrids)
+local IceBodies = require(script.Parent.IceBodies)
 local LavaBodies = require(script.Parent.LavaBodies)
 local Planets = require(script.Parent.Planets)
 local Types = require(script.Parent.Types)
@@ -158,17 +161,31 @@ local GRADE_STEP = 0.18 -- between two creatures of the same rarity
 local PLANET_SPEED: { [string]: { base: number, factor: number } } = {
 	magma = { base = 0, factor = 1.1 },
 	electro = { base = 32, factor = 0.82 },
+	ice = { base = 44, factor = 0.66 },
+	desert = { base = 52, factor = 0.58 },
 }
 -- And they wake up sooner.
-local PLANET_STUN: { [string]: number } = { magma = 1, electro = 0.75 }
+local PLANET_STUN: { [string]: number } = {
+	magma = 1,
+	electro = 0.75,
+	ice = 0.64,
+	desert = 0.56,
+}
 -- Money per second of an average creature, for every rarity. The best rarity of a planet earns about
 -- as much as an Epic of the next one, so that a lucky find stays worth something there.
 local PLANET_INCOME: { [string]: { number } } = {
 	magma = { 2, 6, 16, 50, 250, 1500, 9000, 50000, 280000, 5000, 0 },
 	electro = { 60, 150, 400, 1500, 10000, 90000, 900000, 6e6, 4e7, 300000, 0 },
+	ice = { 3.5e4, 9e4, 2.5e5, 9e5, 6e6, 5e7, 5e8, 6e9, 5e10, 3e8, 0 },
+	desert = { 2.5e8, 6e8, 1.7e9, 6e9, 4e10, 3.5e11, 3.5e12, 4e13, 5e14, 3e12, 0 },
 }
 -- Every farther planet has a larger share of the rare ones: factor for every tier.
-local PLANET_RARE: { [string]: number } = { magma = 1, electro = 1.22 }
+local PLANET_RARE: { [string]: number } = {
+	magma = 1,
+	electro = 1.22,
+	ice = 1.35,
+	desert = 1.5,
+}
 -- In the enclosure there is less room.
 local PEN_LENGTH, PEN_LENGTH_STEP = 5.6, 0.7
 
@@ -583,6 +600,274 @@ local SPECIES: { [string]: { Species } } = {
 			accent = rgb(255, 215, 80),
 		},
 	},
+	ice = {
+		{
+			id = "snow_hare",
+			name = "Schneehase",
+			tier = 1,
+			motion = "Hop",
+			main = rgb(225, 235, 245),
+			accent = rgb(110, 215, 255),
+		},
+		{
+			id = "ice_penguin",
+			name = "Eispinguin",
+			tier = 1,
+			motion = "Walk",
+			main = rgb(28, 40, 78),
+			accent = rgb(255, 170, 40),
+		},
+		{
+			id = "polar_fox",
+			name = "Polarfuchs",
+			tier = 2,
+			motion = "Walk",
+			main = rgb(205, 222, 238),
+			accent = rgb(110, 215, 255),
+		},
+		{
+			id = "ice_seal",
+			name = "Eisrobbe",
+			tier = 2,
+			motion = "Walk",
+			main = rgb(125, 155, 190),
+			accent = rgb(110, 215, 255),
+		},
+		{
+			id = "snow_owl",
+			name = "Schneeeule",
+			tier = 3,
+			motion = "Float",
+			main = rgb(215, 225, 238),
+			accent = rgb(255, 140, 40),
+		},
+		{
+			id = "frost_wolf",
+			name = "Frostwolf",
+			tier = 3,
+			motion = "Walk",
+			main = rgb(48, 82, 135),
+			accent = rgb(120, 220, 255),
+		},
+		{
+			id = "saber_tiger",
+			name = "Säbelzahntiger",
+			tier = 4,
+			motion = "Walk",
+			main = rgb(200, 135, 65),
+			accent = rgb(120, 220, 255),
+		},
+		{
+			id = "polar_bear",
+			name = "Eisbär",
+			tier = 4,
+			motion = "Stomp",
+			main = rgb(215, 225, 238),
+			accent = rgb(90, 200, 255),
+		},
+		{
+			id = "woolly_rhino",
+			name = "Wollnashorn",
+			tier = 4,
+			motion = "Stomp",
+			main = rgb(110, 65, 38),
+			accent = rgb(110, 215, 255),
+		},
+		{
+			id = "yeti",
+			name = "Yeti",
+			tier = 4,
+			motion = "Stomp",
+			main = rgb(205, 218, 235),
+			accent = rgb(80, 125, 205),
+		},
+		{
+			id = "giant_mammoth",
+			name = "Riesenmammut",
+			tier = 5,
+			motion = "Stomp",
+			main = rgb(90, 48, 30),
+			accent = rgb(120, 220, 255),
+		},
+		{
+			id = "crystal_stag",
+			name = "Kristallhirsch",
+			tier = 5,
+			motion = "Walk",
+			main = rgb(95, 125, 205),
+			accent = rgb(120, 225, 255),
+		},
+		{
+			id = "ice_dragon",
+			name = "Eisdrache",
+			tier = 6,
+			motion = "Float",
+			main = rgb(40, 95, 175),
+			accent = rgb(130, 225, 255),
+		},
+		{
+			id = "glacier_kraken",
+			name = "Gletscherkrake",
+			tier = 6,
+			motion = "Float",
+			main = rgb(52, 58, 150),
+			accent = rgb(130, 225, 255),
+		},
+		{
+			id = "ice_king",
+			name = "Eiskönig",
+			tier = 7,
+			motion = "Stomp",
+			main = rgb(42, 68, 160),
+			accent = rgb(130, 225, 255),
+		},
+		{
+			id = "aurora_leviathan",
+			name = "Polarlicht-Leviathan",
+			tier = 8,
+			motion = "Float",
+			main = rgb(24, 32, 82),
+			accent = rgb(70, 255, 160),
+		},
+	},
+	desert = {
+		{
+			id = "scarab",
+			name = "Skarabäus",
+			tier = 1,
+			motion = "Walk",
+			main = rgb(32, 72, 165),
+			accent = rgb(70, 235, 215),
+		},
+		{
+			id = "jerboa",
+			name = "Wüstenspringmaus",
+			tier = 1,
+			motion = "Hop",
+			main = rgb(195, 150, 95),
+			accent = rgb(245, 180, 50),
+		},
+		{
+			id = "sand_cobra",
+			name = "Sandkobra",
+			tier = 2,
+			motion = "Walk",
+			main = rgb(195, 150, 95),
+			accent = rgb(70, 235, 215),
+		},
+		{
+			id = "desert_camel",
+			name = "Wüstenkamel",
+			tier = 2,
+			motion = "Walk",
+			main = rgb(190, 145, 90),
+			accent = rgb(215, 60, 45),
+		},
+		{
+			id = "tomb_scorpion",
+			name = "Grabskorpion",
+			tier = 3,
+			motion = "Walk",
+			main = rgb(62, 50, 72),
+			accent = rgb(70, 235, 215),
+		},
+		{
+			id = "desert_jackal",
+			name = "Wüstenschakal",
+			tier = 3,
+			motion = "Walk",
+			main = rgb(38, 36, 48),
+			accent = rgb(245, 180, 50),
+		},
+		{
+			id = "mummy_warrior",
+			name = "Mumienkrieger",
+			tier = 4,
+			motion = "Stomp",
+			main = rgb(205, 195, 165),
+			accent = rgb(70, 235, 215),
+		},
+		{
+			id = "sand_worm",
+			name = "Sandwurm",
+			tier = 4,
+			motion = "Walk",
+			main = rgb(135, 90, 55),
+			accent = rgb(225, 60, 60),
+		},
+		{
+			id = "nile_crocodile",
+			name = "Nilkrokodil",
+			tier = 4,
+			motion = "Walk",
+			main = rgb(58, 110, 50),
+			accent = rgb(70, 235, 215),
+		},
+		{
+			id = "temple_lion",
+			name = "Tempellöwe",
+			tier = 4,
+			motion = "Walk",
+			main = rgb(225, 160, 50),
+			accent = rgb(70, 235, 215),
+		},
+		{
+			id = "sandstone_golem",
+			name = "Sandsteingolem",
+			tier = 5,
+			motion = "Stomp",
+			main = rgb(185, 135, 80),
+			accent = rgb(70, 235, 215),
+		},
+		{
+			id = "sphinx",
+			name = "Sphinx",
+			tier = 5,
+			motion = "Walk",
+			main = rgb(205, 155, 90),
+			accent = rgb(40, 90, 200),
+		},
+		{
+			id = "anubis_guard",
+			name = "Anubiswächter",
+			tier = 6,
+			motion = "Stomp",
+			main = rgb(32, 30, 42),
+			accent = rgb(245, 180, 50),
+		},
+		{
+			id = "horus_falcon",
+			name = "Horusfalke",
+			tier = 6,
+			motion = "Float",
+			main = rgb(225, 165, 45),
+			accent = rgb(40, 90, 200),
+		},
+		{
+			id = "storm_djinn",
+			name = "Sturmdschinn",
+			tier = 7,
+			motion = "Float",
+			main = rgb(45, 100, 205),
+			accent = rgb(70, 235, 215),
+		},
+		{
+			id = "pharaoh_titan",
+			name = "Pharaotitan",
+			tier = 8,
+			motion = "Stomp",
+			main = rgb(225, 160, 45),
+			accent = rgb(35, 80, 185),
+		},
+		{
+			id = "sun_god_ra",
+			name = "Sonnengott Ra",
+			tier = 9,
+			motion = "Stomp",
+			main = rgb(240, 215, 160),
+			accent = rgb(255, 160, 35),
+		},
+	},
 }
 
 Creatures.RARITIES = RARITIES
@@ -642,7 +927,7 @@ for _, planet in Planets.LIST do
 		local body = LavaBodies[species.id] or ElectroBodies[species.id]
 		local size = SIZES[species.id]
 		if not body then
-			local wild = WildBodies[species.id]
+			local wild = WildBodies[species.id] or IceBodies[species.id] or DesertBodies[species.id]
 			assert(wild, `{species.id} has no body`)
 			body, size = wild.body, wild.size
 		end

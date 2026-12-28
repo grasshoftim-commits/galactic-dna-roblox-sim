@@ -5,6 +5,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
+local Collection = require(ReplicatedStorage.Shared.Collection)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -33,6 +34,8 @@ export type Profile = {
 	mutatingUntil: number?,
 	dna: { Types.DnaSample },
 	creatures: { Types.OwnedCreature },
+	discovered: Collection.Discovered, -- for the index; a rebirth does not change it
+	skin: string?, -- of the lab, a planet id; a rebirth does not change it either
 }
 
 local PlayerState = {}
@@ -57,12 +60,13 @@ function PlayerState.create(player: Player): Profile
 		location = "Lab",
 		dna = {},
 		creatures = {},
+		discovered = {},
 	}
 	profiles[player] = profile
 	return profile
 end
 
--- Everything back to the start, except for the upgrade tree. The trader still shows all guns that the
+-- Everything back to the start, except for the upgrade tree and the index. The trader still shows all guns that the
 -- player had, so that some can be skipped this time.
 function PlayerState.rebirth(profile: Profile)
 	profile.rebirths += 1
@@ -99,7 +103,9 @@ function PlayerState.incomeOf(profile: Profile): number
 	for _, creature in profile.creatures do
 		total += creature.income
 	end
-	return total * Balance.rebirthMultiplier(profile.rebirths)
+	return total
+		* Balance.rebirthMultiplier(profile.rebirths)
+		* Collection.multiplier(profile.discovered)
 end
 
 -- Studs per second on foot, without the speed lanes.
@@ -139,6 +145,8 @@ function PlayerState.push(player: Player)
 		mutatingUntil = profile.mutatingUntil,
 		dna = profile.dna,
 		creatures = profile.creatures,
+		discovered = profile.discovered,
+		skin = profile.skin,
 	}
 	Net.event("State"):FireClient(player, snapshot)
 end

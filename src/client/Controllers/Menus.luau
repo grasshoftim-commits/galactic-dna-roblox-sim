@@ -1,6 +1,6 @@
 --!strict
--- Opens and closes all menus; has the creature list, the gun shop and the destinations. The fusion
--- and the rebirth menu are in the folder Menus. FusionShow presents the results of a fusion.
+-- Opens and closes all menus; has the creature list and the gun shop. The others are in the folder
+-- Menus. FusionShow presents the results of a fusion.
 -- Everything here is a request or a preview; the server decides.
 
 local Players = game:GetService("Players")
@@ -17,12 +17,13 @@ local GunModel = require(Shared.GunModel)
 local Guns = require(Shared.Guns)
 local MutationLogic = require(Shared.Util.MutationLogic)
 local Net = require(Shared.Net)
-local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
 
 local ClientState = require(script.Parent.Parent.ClientState)
+local Destinations = require(script.Parent.Parent.Menus.Destinations)
 local Fusion = require(script.Parent.Parent.Menus.Fusion)
 local FusionShow = require(script.Parent.Parent.FusionShow)
+local Index = require(script.Parent.Parent.Menus.Index)
 local Panel = require(script.Parent.Parent.Menus.Panel)
 local Picture = require(script.Parent.Parent.Menus.Picture)
 local Rebirth = require(script.Parent.Parent.Menus.Rebirth)
@@ -31,7 +32,7 @@ local Ui = require(script.Parent.Parent.Ui)
 local UiIcons = require(script.Parent.Parent.UiIcons)
 
 type Snapshot = Types.Snapshot
-type MenuName = "Mutation" | "Creatures" | "Shop" | "Planets" | "Rebirth"
+type MenuName = "Mutation" | "Creatures" | "Shop" | "Planets" | "Rebirth" | "Index"
 type Tab = Panel.Tab
 type Menu = Panel.Menu
 type GunCard = {
@@ -142,7 +143,8 @@ local function traitText(creature: Types.OwnedCreature): string
 end
 
 local function buildCreatures(tab: Tab): Menu
-	local frame, content = Panel.build(hostOf("Creatures"), "🐾 Meine Tiere", COLORS.green)
+	local frame, content =
+		Panel.build(hostOf("Creatures"), "Meine Kreaturen", COLORS.sky, false, "Monster")
 	local rows: { [string]: CreatureRow } = {}
 
 	local countLabel = Ui.label("", 21, {
@@ -330,7 +332,7 @@ local function gunPicture(gun: Types.GunDef, parent: Instance): (Frame, Viewport
 end
 
 local function buildShop(): Menu
-	local frame, content = Panel.build(hostOf("Shop"), "🔫 Waffen", COLORS.gold)
+	local frame, content = Panel.build(hostOf("Shop"), "Waffen", COLORS.gold, false, "Gun")
 	local moneyLabel = Ui.label("", 22, {
 		Size = UDim2.new(1, 0, 0, 28),
 		TextColor3 = COLORS.gold,
@@ -487,102 +489,6 @@ local function buildShop(): Menu
 end
 
 ---------------------------------------------------------------------------
--- Destination of the rocket
-
-local function planetPicture(planet: Planets.Planet, parent: Instance)
-	local viewport = Ui.new("ViewportFrame", {
-		Ambient = Color3.fromRGB(120, 120, 150),
-		BackgroundColor3 = COLORS.background,
-		LightColor = Color3.new(1, 1, 1),
-		LightDirection = Vector3.new(-1, -1, -0.6),
-		Position = UDim2.fromOffset(8, 8),
-		Size = UDim2.new(0.28, 0, 1, -16),
-		Parent = parent,
-	}, { Ui.corner(8), Ui.stroke(planet.accent, 1.5, 0.3) })
-	local random = Random.new(#planet.id)
-	local function ball(size: number, at: Vector3, color: Color3, material: Enum.Material)
-		local part = Instance.new("Part")
-		part.Shape = Enum.PartType.Ball
-		part.Anchored = true
-		part.Size = Vector3.one * size
-		part.Position = at
-		part.Color = color
-		part.Material = material
-		part.Parent = viewport
-	end
-	ball(10, Vector3.zero, planet.color, Enum.Material.SmoothPlastic)
-	for i = 1, 26 do
-		-- Patches that stick out of the surface a little, some of them glow.
-		local size = random:NextNumber(1.6, 4.4)
-		local glowing = i % 2 == 0
-		local tint = if glowing then planet.accent else planet.color:Lerp(Color3.new(), 0.45)
-		local at = random:NextUnitVector() * (5.08 - size / 2)
-		ball(size, at, tint, if glowing then Enum.Material.Neon else Enum.Material.SmoothPlastic)
-	end
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 40
-	camera.CFrame = CFrame.lookAt(Vector3.new(4, 5, 17), Vector3.zero)
-	camera.Parent = viewport
-	viewport.CurrentCamera = camera
-end
-
-local function buildPlanets(): Menu
-	local frame, content = Panel.build(hostOf("Planets"), "🚀 Wohin fliegst du?", COLORS.cyan)
-	local list = Ui.list({
-		Size = UDim2.fromScale(1, 1),
-		Parent = content,
-	})
-	local buttons: { [string]: TextButton } = {}
-	local pendingUntil = 0
-	for order, planet in Planets.LIST do
-		local row = Ui.card({
-			LayoutOrder = order,
-			Size = UDim2.new(1, 0, 0, 160),
-			Parent = list,
-		}, planet.accent)
-		planetPicture(planet, row)
-		local function line(text: string, y: number, height: number, size: number, color: Color3)
-			Ui.label(text, size, {
-				Position = UDim2.new(0.28, 22, 0, y),
-				Size = UDim2.new(0.72, -30, 0, height),
-				TextColor3 = color,
-				Parent = row,
-			})
-		end
-		line(planet.name, 8, 32, 27, planet.accent)
-		line(planet.description, 42, 24, 19, COLORS.text)
-		line(planet.danger, 67, 24, 19, COLORS.muted)
-		buttons[planet.id] = Ui.button("Start!", COLORS.green, {
-			Name = planet.id,
-			Position = UDim2.new(0.28, 22, 0, 98),
-			Size = UDim2.new(0.72, -34, 0, 54),
-			Parent = row,
-		}, function()
-			if os.clock() >= pendingUntil then
-				pendingUntil = os.clock() + REQUEST_TIMEOUT
-				Net.event("Launch"):FireServer(planet.id)
-			end
-		end)
-	end
-
-	local function refresh(snapshot: Snapshot)
-		for _, planet in Planets.LIST do
-			local open = snapshot.rocketLevel >= planet.rocketLevel
-			local text = if open then "Start!" else "Rakete zu schwach"
-			local button = buttons[planet.id]
-			Ui.setButton(button, open, text, COLORS.green)
-			if open then
-				Ui.leds(button, planet.accent)
-			else
-				Ui.clearLeds(button)
-			end
-		end
-	end
-
-	return { frame = frame, refresh = refresh }
-end
-
----------------------------------------------------------------------------
 -- Menu buttons
 
 -- Returns the switch for the highlight.
@@ -597,7 +503,7 @@ local function buildMenuButton(
 	local button = Ui.button("", color, {
 		Name = text,
 		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 1 / 3, -10),
+		Size = UDim2.new(1, 0, 1 / 4, -11),
 		Parent = column,
 	}, function()
 		if openName == name then
@@ -609,13 +515,13 @@ local function buildMenuButton(
 	-- Dark socket with the icon, like a coin slot.
 	local socket = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = COLORS.dark,
-		BackgroundTransparency = 0.35,
+		BackgroundColor3 = COLORS.text,
+		BackgroundTransparency = 0.72,
 		Position = UDim2.fromScale(0, 0.5),
 		Size = UDim2.fromScale(0.96, 0.96),
 		SizeConstraint = Enum.SizeConstraint.RelativeYY,
 		Parent = button,
-	}, { Ui.corner(9), Ui.padding(4), Ui.sizeLimit(Vector2.zero, Vector2.new(62, 62)) })
+	}, { Ui.corner(12), Ui.padding(1), Ui.sizeLimit(Vector2.zero, Vector2.new(62, 62)) })
 	UiIcons.build(icon, socket)
 	Ui.label(text, 24, {
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -638,20 +544,21 @@ local function buildMenuButtons(gui: ScreenGui): { [MenuName]: Tab }
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 1,
 		Position = UDim2.new(1, -10, 0.4, 0),
-		Size = UDim2.fromScale(0.17, 0.42),
+		Size = UDim2.fromScale(0.17, 0.5),
 		Parent = gui,
 	}, {
 		-- Every button stays at least 44 pixels high.
-		Ui.sizeLimit(Vector2.new(134, 166), Vector2.new(230, 270)),
+		Ui.sizeLimit(Vector2.new(142, 222), Vector2.new(236, 350)),
 		Ui.new("UIListLayout", {
 			Padding = UDim.new(0, 14),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
 	return {
-		Mutation = buildMenuButton(column, 1, "Fusion", "Mutation", COLORS.violet, "Dna"),
-		Creatures = buildMenuButton(column, 2, "Tiere", "Creatures", COLORS.green, "Monster"),
-		Rebirth = buildMenuButton(column, 3, "Rebirth", "Rebirth", COLORS.orange, "Rebirth"),
+		Mutation = buildMenuButton(column, 1, "Fusion", "Mutation", COLORS.pink, "Dna"),
+		Creatures = buildMenuButton(column, 2, "Kreaturen", "Creatures", COLORS.sky, "Monster"),
+		Index = buildMenuButton(column, 3, "Index", "Index", COLORS.pink, "Index"),
+		Rebirth = buildMenuButton(column, 4, "Rebirth", "Rebirth", COLORS.sky, "Rebirth"),
 	}
 end
 
@@ -731,7 +638,8 @@ function Menus.init()
 	menus.Creatures = buildCreatures(tabs.Creatures)
 	menus.Shop = buildShop()
 	menus.Rebirth = Rebirth.build(hostOf("Rebirth"), tabs.Rebirth)
-	menus.Planets = buildPlanets()
+	menus.Index = Index.build(hostOf("Index"), tabs.Index)
+	menus.Planets = Destinations.build(hostOf("Planets"))
 end
 
 function Menus.start()

@@ -1,6 +1,6 @@
 --!strict
 -- Music and shot sounds. All of them come from the libraries that Roblox licensed for every
--- experience: APM Music and Pro Sound Effects.
+-- experience: APM Music, Pro Sound Effects and DistroKid (desert).
 
 export type Layer = {
 	asset: string,
@@ -18,6 +18,9 @@ local MUSIC: { [string]: Track } = {
 	Lab = { asset = "rbxassetid://9038191756", volume = 0.45 }, -- Laboratory Research
 	magma = { asset = "rbxassetid://9042558268", volume = 0.6 }, -- Toxic Space
 	electro = { asset = "rbxassetid://1843748008", volume = 0.6 }, -- Moving Drone 78
+	-- Christmas Journey: awe-inspiring orchestra with glockenspiel
+	ice = { asset = "rbxassetid://9038460626", volume = 0.6 },
+	desert = { asset = "rbxassetid://91467503192880", volume = 0.55 }, -- Desert Throne
 	-- In the rocket: hard, driving machine rock.
 	Flight = { asset = "rbxassetid://1846093377", volume = 0.7 }, -- Robot Attack (B)
 	-- While a creature runs after the player: fast action.

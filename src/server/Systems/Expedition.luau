@@ -14,6 +14,7 @@ local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local DnaModel = require(ReplicatedStorage.Shared.DnaModel)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
+local Index = require(script.Parent.Index)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Planets = require(ReplicatedStorage.Shared.Planets)
 local PlayerState = require(script.Parent.PlayerState)
@@ -25,7 +26,7 @@ local World = require(script.Parent.World)
 local PAD_EXIT = CFrame.new(0, 4, -9) -- where the player stands next to the rocket
 
 local BOARD_RANGE = 18 -- prompt distance plus some tolerance for latency
-local FALL_HEIGHT = -40
+local FALL_HEIGHT = -60
 local DNA_NAME = "CarriedDna"
 
 local Expedition = {}
@@ -116,8 +117,8 @@ local function dropDna(player: Player, profile: PlayerState.Profile)
 	Wildlife.endTheft(player)
 end
 
--- Puts the player back home without a flight: caught, or respawned after a death.
-local function sendHome(player: Player)
+-- Puts the player back home without a flight: caught, fallen, or respawned after a death.
+local function sendHome(player: Player, place: CFrame?)
 	local profile = PlayerState.get(player)
 	local lab = Plots.labOf(player)
 	if not profile or not lab then
@@ -134,7 +135,8 @@ local function sendHome(player: Player)
 	local character, root = aliveCharacter(player)
 	if character and root then
 		root.Anchored = false
-		character:PivotTo(lab.spawn.CFrame + Vector3.new(0, 4, 0))
+		root.AssemblyLinearVelocity = Vector3.zero
+		character:PivotTo(place or lab.spawn.CFrame + Vector3.new(0, 4, 0))
 		task.spawn(function()
 			pcall(function()
 				player:RequestStreamAroundAsync(lab.spawn.Position)
@@ -148,6 +150,7 @@ local function secure(player: Player, profile: PlayerState.Profile, creatureId: 
 	local ufo = profile.carryingUfo
 	dropDna(player, profile)
 	table.insert(profile.dna, { uid = PlayerState.newUid(), creatureId = creatureId, ufo = ufo })
+	Index.discover(player, creatureId)
 	Plots.refresh(player)
 	PlayerState.push(player)
 	PlayerState.notify(
@@ -396,7 +399,13 @@ function Expedition.start()
 			local planet = Planets.find(profile.planet)
 			local _, root = aliveCharacter(player)
 			if root and root.Position.Y < FALL_HEIGHT then
-				sendHome(player)
+				local lab = Plots.labOf(player)
+				sendHome(player, lab and lab.doorstep)
+				PlayerState.notify(
+					player,
+					"Runtergefallen! Du stehst wieder vor deinem Labor.",
+					"Info"
+				)
 			elseif
 				carrying
 				and root

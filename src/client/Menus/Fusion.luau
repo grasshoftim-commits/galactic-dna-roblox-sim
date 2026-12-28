@@ -104,7 +104,7 @@ local function buildSample(
 end
 
 function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
-	local frame, content = Panel.build(host, "🧬 Tiere mixen", COLORS.cyan, true)
+	local frame, content = Panel.build(host, "Kreaturen mixen", COLORS.pink, true, "Dna")
 
 	local cards: { [string]: SampleCard } = {}
 	local selected: { string } = {}

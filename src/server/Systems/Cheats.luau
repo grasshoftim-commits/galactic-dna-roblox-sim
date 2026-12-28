@@ -8,6 +8,7 @@ local Research = require(ReplicatedStorage.Shared.Research)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local Index = require(script.Parent.Index)
 local Machine = require(script.Parent.Parent.Build.Machine)
 local Treadmill = require(script.Parent.Parent.Build.Treadmill)
 local Mutation = require(script.Parent.Mutation)
@@ -59,6 +60,8 @@ function Cheats.start()
 			UfoEvent.force()
 		elseif command == "Rare" then
 			Wildlife.spawnRare()
+		elseif command == "Index" then
+			Index.completeNext(player)
 		elseif command == "Title" then
 			-- The next title for free, after the last one none again.
 			profile.rebirths = (profile.rebirths + 1) % (#Config.REBIRTH_COSTS + 1)

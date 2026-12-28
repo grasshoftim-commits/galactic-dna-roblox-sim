@@ -117,6 +117,8 @@ export type Snapshot = {
 	mutatingUntil: number?, -- workspace:GetServerTimeNow() based
 	dna: { DnaSample },
 	creatures: { OwnedCreature },
+	discovered: { [string]: boolean }, -- ids of all creatures ever had, see Collection
+	skin: string?, -- of the lab: id of a complete planet
 }
 
 return {}

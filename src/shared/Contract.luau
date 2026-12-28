@@ -61,8 +61,10 @@
 --   SetPace(share: number)   regulator of the own speed, PACE_MIN to 1
 --   BuyResearch(id: string)   id in Research, only while sitting at the computer
 --   LeaveComputer()
+--   SelectSkin(planetId: string)   skin of the lab, only of a planet that is complete in the
+--                                             index; an empty text takes it off
 --   Cheat(command: "Money" | "Dna" | "Speed" | "ClearCreatures" | "Ultra" | "Look" | "Tier" |
---         "Ufo" | "Rare" | "Title" | "Fusion")   Studio only
+--         "Ufo" | "Rare" | "Title" | "Fusion" | "Index")   Studio only
 
 return table.freeze({
 	TAG_CREATURE = "Creature",

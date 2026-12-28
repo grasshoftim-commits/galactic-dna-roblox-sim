@@ -62,8 +62,8 @@ local LOOKS: { [Research.Branch]: Look } = {
 		name = "GLÜCK",
 		icon = "🍀",
 		color = Color3.fromRGB(255, 95, 200),
-		effect = "Du bekommst öfter seltene Tiere!",
-		short = "Mehr seltene Tiere",
+		effect = "Du bekommst öfter seltene Kreaturen!",
+		short = "Mehr seltene Kreaturen",
 	},
 	Speed = {
 		name = "TEMPO",

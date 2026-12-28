@@ -4,6 +4,7 @@
 
 local Types = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Types)
 
+local CreatureModel = require(script.Parent.Parent.CreatureModel)
 local Kit = require(script.Parent.Kit)
 
 type Stage = Kit.Stage
@@ -566,7 +567,9 @@ function Dark.giant(stage: Stage, seconds: number, def: Types.CreatureDef): Act
 			end
 			local ground = Kit.part(stage.folder, Vector3.new(300, 1, 200), BLACK)
 			ground.CFrame = BASE * CFrame.new(0, FLOOR - 0.5, 60)
-			model = Kit.creature(stage.folder, def, nil, 40)
+			local sculpts
+			model, sculpts = Kit.creature(stage.folder, def, nil, 40)
+			CreatureModel.chunky(sculpts)
 			-- Tall creatures must fit on the screen as well.
 			model:ScaleTo(model:GetScale() * math.min(1, 34 / model:GetExtentsSize().Y))
 			blacken(model)

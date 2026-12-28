@@ -1,6 +1,6 @@
 --!strict
 -- Reads the brick grids of the creatures. Shared.Bricks has one module per creature; it was made
--- from the textured meshes and maps the name of every mesh to a line of text:
+-- from the textured meshes or, for the newer planets, sculpted without any mesh. It maps the name of every mesh to a line of text:
 --   "cx cy cz nx ny nz sx sy sz|cells"
 -- c: first cell, n: number of cells, s: size of the smooth mesh. The cells run along x, then y,
 -- then z: a letter is a colour of the palette, "." is empty, a number in front repeats it.
@@ -14,6 +14,12 @@ export type Creature = {
 	palette: { string }, -- hex colours
 	glow: { number }, -- colours that shine
 	pieces: { [string]: string },
+	-- Sculpted creatures only:
+	exact: boolean?, -- the palette is final, no darker colours
+	horn: string?, -- hex colours of what `menace` adds
+	ridge: string?,
+	eye: string?,
+	hornless: boolean?, -- neither horns nor spikes, it has its own
 }
 
 export type Grid = {
@@ -26,6 +32,7 @@ export type Grid = {
 	height: number,
 	palette: { Color3 },
 	glow: { [number]: boolean },
+	eye: number?, -- colour of the eyes, must not get lost in a smaller copy
 	cells: { number }, -- 0 is empty
 }
 
@@ -134,9 +141,9 @@ end
 -- Makes a creature look dangerous: darker colours, slanted glowing eyes with a pupil and a brow, a
 -- jagged mouth on the head, curved horns and spikes on the back. The front is -Z. Rarer creatures
 -- get more and longer ones. All lengths are in cells, times FINE.
-local function menace(grid: Grid, name: string, tier: number, rest: Rest): Grid
+local function menace(grid: Grid, name: string, tier: number, look: Creature, rest: Rest): Grid
 	for slot, own in grid.palette do
-		if not grid.glow[slot] then
+		if not grid.glow[slot] and not look.exact then
 			local h, s, v = own:ToHSV()
 			grid.palette[slot] = Color3.fromHSV(h, math.min(s * 1.2, 1), v * 0.82)
 		end
@@ -205,13 +212,15 @@ local function menace(grid: Grid, name: string, tier: number, rest: Rest): Grid
 		end
 		return nil
 	end
-	local light = EYES[math.min(tier, #EYES)]
-	local horn = color(HORN, false)
+	local light = if look.eye then Color3.fromHex(look.eye) else EYES[math.min(tier, #EYES)]
+	local horn = color(if look.horn then Color3.fromHex(look.horn) else HORN, false)
 	local eye = color(light, true)
-	local ridge = color(RIDGE, false)
+	local ridge = color(if look.ridge then Color3.fromHex(look.ridge) else RIDGE, false)
 	local middle = side + (grid.x - 1) / 2
 
-	if isBody then
+	if isBody and look.hornless then
+		return grid
+	elseif isBody then
 		-- A comb of spikes along the back, bent backwards.
 		local tall = math.clamp(tier // 2 + 1, 1, 5) * FINE
 		local spots: { Vector3 } = {}
@@ -284,7 +293,7 @@ local function menace(grid: Grid, name: string, tier: number, rest: Rest): Grid
 			end
 		end
 		-- Horns that bend outwards and up, with ridges, thinner to the tip.
-		if tier >= 2 then
+		if tier >= 2 and not look.hornless then
 			local tall = math.min(tier + 1, 10)
 			local z = front + math.floor(grid.z * 0.5)
 			local steps = math.round(tall * FINE)
@@ -394,6 +403,20 @@ function BrickGrid.measures(name: string): (number, Vector3)
 	return creature.width, Vector3.new(numbers[7], numbers[8], numbers[9])
 end
 
+-- The colour that most of the piece has, without building the grid.
+function BrickGrid.mainColor(name: string): Color3
+	local creature = index()[name]
+	local counts: { [string]: number } = {}
+	local best, most = "a", 0
+	for count, letter in (creature.pieces[name]:match("|(.*)$") or ""):gmatch("(%d*)(%a)") do
+		counts[letter] = (counts[letter] or 0) + (tonumber(count) or 1)
+		if counts[letter] > most then
+			best, most = letter, counts[letter]
+		end
+	end
+	return Color3.fromHex(creature.palette[best:byte() - 96])
+end
+
 -- `cell`: width of the cells that are wanted, without it they stay as they were made.
 function BrickGrid.get(name: string, cell: number?, pause: Rest?): Grid?
 	local rest = pause or keepGoing
@@ -437,12 +460,11 @@ function BrickGrid.get(name: string, cell: number?, pause: Rest?): Grid?
 	local tier = tiers[name]
 	rest()
 	calm(grid, 2, rest)
-	local plain = #palette
 	if tier then
-		grid = menace(grid, name, tier, rest)
+		grid.eye = #palette + 2 -- the second colour that `menace` adds
+		grid = menace(grid, name, tier, creature, rest)
 	end
-	-- The eyes are the second colour that `menace` adds.
-	return if cell then resample(grid, cell, plain + 2, rest) else grid
+	return if cell then resample(grid, cell, grid.eye, rest) else grid
 end
 
 return BrickGrid

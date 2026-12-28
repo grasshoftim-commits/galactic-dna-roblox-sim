@@ -26,6 +26,8 @@ local DARK = Color3.fromRGB(38, 34, 48)
 local STEEL = Color3.fromRGB(165, 175, 195)
 local PINK = Color3.fromRGB(255, 150, 175)
 local WHITE = Color3.new(1, 1, 1)
+local GOLD = Color3.fromRGB(244, 181, 46)
+local TURQUOISE = Color3.fromRGB(53, 242, 220)
 local UFO = Color3.fromRGB(110, 255, 90)
 
 local HEIGHT = 2.5 -- of the helix
@@ -333,6 +335,166 @@ local TOPPERS: { [string]: Topper } = {
 		end
 		pen.ball(V(0.28, 0.28, 0.34), middle, WHITE, true)
 	end,
+	hareEar = function(pen)
+		pen.ball(V(0.3, 1, 0.2), V(0.12, 0.55, 0), pen.main, false, -10)
+		pen.ball(V(0.16, 0.72, 0.12), V(0.12, 0.52, -0.08), PINK, false, -10)
+		pen.ball(V(0.2, 0.22, 0.2), V(0.2, 1.04, 0), pen.accent, true)
+	end,
+	iceCrystal = function(pen)
+		for i = -1, 1 do
+			local lean, high = 0.26 * i, 1.05 - 0.35 * math.abs(i)
+			local root = V(0.06 + lean * 0.4, 0, 0)
+			local tip = V(0.06 + lean * 1.6, high, 0)
+			pen.curve({ root, root:Lerp(tip, 0.65) }, 0.2, 0.26, pen.accent, true)
+			pen.curve({ root:Lerp(tip, 0.65), tip }, 0.24, 0.02, WHITE, true)
+		end
+		pen.ball(V(0.6, 0.2, 0.5), V(0.06, 0.04, 0), pen.main)
+	end,
+	snowball = function(pen)
+		pen.ball(V(0.75, 0.75, 0.75), V(0.08, 0.42, 0), WHITE)
+		for i = 0, 5 do
+			local angle = i * math.pi / 3
+			local at = V(0.08 + math.cos(angle) * 0.34, 0.42 + math.sin(angle) * 0.34, -0.1)
+			pen.ball(V(0.2, 0.2, 0.2), at, if i % 2 == 0 then pen.main else pen.accent)
+		end
+	end,
+	antler = function(pen)
+		pen.curve({ V(0, 0, 0), V(0.4, 0.45, 0), V(0.34, 1.1, 0) }, 0.18, 0.04, pen.accent, true)
+		pen.curve({ V(0.24, 0.3, 0), V(0.68, 0.52, 0) }, 0.12, 0.03, pen.accent, true)
+		pen.curve({ V(0.4, 0.62, 0), V(0.74, 0.92, 0) }, 0.11, 0.03, pen.accent, true)
+		pen.curve({ V(0.3, 0.4, 0), V(0.06, 0.74, 0) }, 0.1, 0.03, pen.accent, true)
+	end,
+	crown = function(pen)
+		pen.ball(V(0.8, 0.24, 0.8), V(0.05, 0.16, 0), GOLD)
+		for i = 0, 5 do
+			local angle = i * math.pi / 3
+			local way = V(math.cos(angle) * 0.34, 0, math.sin(angle) * 0.34)
+			local foot = V(0.05, 0.16, 0) + way
+			pen.curve({ foot, foot + way * 0.25 + V(0, 0.6, 0) }, 0.2, 0.03, pen.accent, true)
+		end
+	end,
+	aurora = function(pen)
+		for i, color in { pen.accent, Color3.fromRGB(70, 210, 255), Color3.fromRGB(255, 90, 220) } do
+			local x = i * 0.2 - 0.3
+			pen.curve(
+				{ V(x, 0, 0), V(x + 0.2, 0.35, 0), V(x, 0.7, 0), V(x + 0.25, 1.15 - i * 0.1, 0) },
+				0.18,
+				0.04,
+				color,
+				true
+			)
+		end
+	end,
+	scarab = function(pen)
+		pen.ball(V(0.5, 0.66, 0.36), V(0.05, 0.36, 0), pen.main)
+		pen.ball(V(0.34, 0.26, 0.3), V(0.05, 0.72, 0), GOLD)
+		pen.box(V(0.05, 0.56, 0.4), V(0.05, 0.34, 0), GOLD)
+		pen.ball(V(0.26, 0.26, 0.26), V(0.05, 1.02, 0), pen.accent, true)
+		for _, side in { -1, 1 } do
+			pen.curve({
+				V(0.05 + side * 0.2, 0.4, 0),
+				V(0.05 + side * 0.46, 0.62, 0),
+				V(0.05 + side * 0.2, 1, 0),
+			}, 0.13, 0.05, GOLD)
+		end
+	end,
+	cobraHood = function(pen)
+		pen.curve({ V(0, 0, 0), V(0.14, 0.3, 0), V(0.05, 0.65, 0) }, 0.26, 0.26, pen.main)
+		pen.ball(V(0.72, 0.62, 0.16), V(0.05, 0.62, 0.06), pen.main)
+		pen.ball(V(0.46, 0.42, 0.14), V(0.05, 0.6, 0), pen.accent, true)
+		pen.ball(V(0.32, 0.28, 0.42), V(0.05, 0.92, -0.08), pen.main)
+		for _, side in { -1, 1 } do
+			pen.ball(V(0.08, 0.08, 0.08), V(0.05 + side * 0.1, 0.96, -0.26), GOLD, true)
+		end
+	end,
+	hump = function(pen)
+		pen.ball(V(0.5, 0.75, 0.5), V(-0.12, 0.26, 0), pen.main)
+		pen.ball(V(0.5, 0.75, 0.5), V(0.32, 0.26, 0), pen.main)
+		pen.box(V(0.34, 0.14, 0.56), V(0.1, 0.3, 0), pen.accent)
+		pen.box(V(0.34, 0.06, 0.58), V(0.1, 0.4, 0), GOLD)
+		for _, x in { -0.12, 0.32 } do
+			pen.ball(V(0.24, 0.18, 0.24), V(x, 0.62, 0), DARK)
+		end
+	end,
+	bandage = function(pen)
+		pen.curve({ V(0, 0, 0), V(0.05, 0.75, 0) }, 0.4, 0.4, pen.main)
+		for i = 0, 2 do
+			local tilt = if i % 2 == 0 then 14 else -14
+			pen.box(V(0.48, 0.09, 0.48), V(0.02, 0.16 + i * 0.22, 0), BONE, false, tilt)
+		end
+		pen.ball(V(0.16, 0.12, 0.1), V(0.06, 0.6, -0.2), pen.accent, true)
+		pen.curve({ V(0.2, 0.5, 0), V(0.5, 0.42, 0), V(0.62, 0.1, 0) }, 0.1, 0.04, BONE)
+	end,
+	wormMaw = function(pen)
+		pen.curve({ V(0, 0, 0), V(0.2, 0.3, 0), V(0.05, 0.62, 0) }, 0.36, 0.5, pen.main)
+		pen.ball(V(0.6, 0.18, 0.6), V(0.05, 0.68, 0), pen.accent)
+		for i = 0, 5 do
+			local angle = i * math.pi / 3
+			local way = V(math.cos(angle), 0, math.sin(angle))
+			local foot = V(0.05, 0.7, 0) + way * 0.26
+			pen.curve({ foot, foot + V(0, 0.34, 0) - way * 0.14 }, 0.12, 0.02, BONE)
+		end
+	end,
+	pyramid = function(pen)
+		for i = 0, 3 do
+			local width = 0.84 - i * 0.2
+			pen.box(V(width, 0.18, width), V(0.08, 0.1 + i * 0.18, 0), pen.main)
+		end
+		pen.box(V(0.88, 0.05, 0.88), V(0.08, 0.2, 0), GOLD)
+		pen.box(V(0.2, 0.2, 0.2), V(0.08, 0.9, 0), pen.accent, true, 45)
+	end,
+	ankh = function(pen)
+		pen.box(V(0.16, 0.6, 0.14), V(0.05, 0.28, 0), pen.accent)
+		pen.box(V(0.6, 0.15, 0.14), V(0.05, 0.52, 0), pen.accent)
+		pen.curve({
+			V(0.05, 0.56, 0),
+			V(0.3, 0.84, 0),
+			V(0.05, 1.12, 0),
+			V(-0.2, 0.84, 0),
+			V(0.05, 0.56, 0),
+		}, 0.14, 0.14, pen.accent)
+		pen.ball(V(0.2, 0.26, 0.16), V(0.05, 0.86, 0), TURQUOISE, true)
+	end,
+	horusEye = function(pen)
+		pen.ball(V(0.84, 0.44, 0.2), V(0.08, 0.6, 0), WHITE)
+		pen.ball(V(0.34, 0.34, 0.24), V(0.08, 0.6, -0.04), pen.accent, true)
+		pen.ball(V(0.14, 0.2, 0.26), V(0.08, 0.6, -0.08), DARK)
+		pen.curve({ V(-0.36, 0.82, 0), V(0.08, 1.04, 0), V(0.56, 0.78, 0) }, 0.13, 0.05, pen.main)
+		pen.curve({ V(0, 0.36, 0), V(0.06, 0, 0) }, 0.12, 0.05, pen.main)
+		pen.curve({ V(0.2, 0.38, 0), V(0.5, 0.14, 0), V(0.68, 0.3, 0) }, 0.11, 0.04, pen.main)
+	end,
+	whirl = function(pen)
+		for i = 0, 4 do
+			local width = 0.24 + i * 0.15
+			local at = V(0.05 + (i % 2) * 0.08, 0.06 + i * 0.22, 0)
+			pen.ball(
+				V(width, 0.15, width),
+				at,
+				if i % 2 == 0 then pen.main else pen.accent,
+				i % 2 == 1
+			)
+		end
+		pen.curve(
+			{ V(-0.3, 0.7, -0.2), V(0.2, 0.86, -0.4), V(0.6, 1.1, 0) },
+			0.1,
+			0.03,
+			WHITE,
+			true
+		)
+	end,
+	crook = function(pen)
+		pen.curve({
+			V(0, 0, 0),
+			V(0, 0.7, 0),
+			V(0.18, 1.02, 0),
+			V(0.42, 0.84, 0),
+			V(0.36, 0.62, 0),
+		}, 0.15, 0.1, pen.main)
+		for i = 0, 2 do
+			pen.ball(V(0.22, 0.11, 0.22), V(0, 0.12 + i * 0.22, 0), pen.accent)
+		end
+		pen.ball(V(0.18, 0.18, 0.18), V(0.34, 0.54, 0), TURQUOISE, true)
+	end,
 	gem = function(pen)
 		pen.box(V(0.5, 0.5, 0.5), V(0, 0.4, 0), pen.accent, true, 45)
 	end,
@@ -389,6 +551,39 @@ local OF: { [string]: string } = {
 	omega_guard = "shield",
 	galaxy_serpent = "star",
 	storm_god = "bolt",
+	snow_hare = "hareEar",
+	ice_penguin = "fin",
+	polar_fox = "pointedEar",
+	ice_seal = "fang",
+	snow_owl = "feather",
+	frost_wolf = "pointedEar",
+	saber_tiger = "fang",
+	polar_bear = "paw",
+	woolly_rhino = "noseHorn",
+	yeti = "snowball",
+	giant_mammoth = "tusk",
+	crystal_stag = "antler",
+	ice_dragon = "iceCrystal",
+	glacier_kraken = "tentacle",
+	ice_king = "crown",
+	aurora_leviathan = "aurora",
+	scarab = "scarab",
+	jerboa = "roundEar",
+	sand_cobra = "cobraHood",
+	desert_camel = "hump",
+	tomb_scorpion = "stinger",
+	desert_jackal = "pointedEar",
+	mummy_warrior = "bandage",
+	sand_worm = "wormMaw",
+	nile_crocodile = "fang",
+	temple_lion = "paw",
+	sandstone_golem = "pyramid",
+	sphinx = "cobraHood",
+	anubis_guard = "ankh",
+	horus_falcon = "horusEye",
+	storm_djinn = "whirl",
+	pharaoh_titan = "crook",
+	sun_god_ra = "sun",
 }
 
 local DnaModel = {}

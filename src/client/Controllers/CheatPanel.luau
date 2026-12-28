@@ -22,6 +22,7 @@ local COMMANDS = {
 	{ command = "Rare", text = "Kosmisch rufen" },
 	{ command = "Title", text = "Titel +1" },
 	{ command = "Fusion", text = "Maschine +1" },
+	{ command = "Index", text = "Index voll" },
 	{ command = "Treadmill", text = "Laufband +1" },
 }
 

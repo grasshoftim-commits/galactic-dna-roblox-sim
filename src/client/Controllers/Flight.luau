@@ -39,6 +39,8 @@ local SKIP_WORTH = 0.5 -- nothing to skip any more when less than this would be 
 local FLASHES: { [string]: Color3 } = {
 	magma = Color3.fromRGB(255, 170, 90),
 	electro = Color3.fromRGB(205, 235, 255),
+	ice = Color3.fromRGB(240, 250, 255),
+	desert = Color3.fromRGB(255, 226, 160),
 }
 
 local localPlayer = Players.LocalPlayer
@@ -115,7 +117,36 @@ local MAGMA_MOOD: Mood = {
 	saturation = 0.08,
 }
 
-local PLANET_MOODS: { [string]: Mood } = { magma = MAGMA_MOOD, electro = ELECTRO_MOOD }
+local ICE_MOOD: Mood = {
+	ambient = Color3.fromRGB(116, 136, 176),
+	outdoor = Color3.fromRGB(128, 150, 192),
+	brightness = 2.4,
+	shift = Color3.fromRGB(10, 35, 70),
+	fogColor = Color3.fromRGB(70, 110, 175),
+	fogEnd = 2400,
+	tint = Color3.fromRGB(232, 244, 255),
+	contrast = 0.08,
+	saturation = 0.12,
+}
+
+local DESERT_MOOD: Mood = {
+	ambient = Color3.fromRGB(134, 108, 92),
+	outdoor = Color3.fromRGB(150, 122, 98),
+	brightness = 2.9,
+	shift = Color3.fromRGB(70, 40, 5),
+	fogColor = Color3.fromRGB(205, 130, 70),
+	fogEnd = 2800,
+	tint = Color3.fromRGB(255, 244, 224),
+	contrast = 0.08,
+	saturation = 0.12,
+}
+
+local PLANET_MOODS: { [string]: Mood } = {
+	magma = MAGMA_MOOD,
+	electro = ELECTRO_MOOD,
+	ice = ICE_MOOD,
+	desert = DESERT_MOOD,
+}
 
 -- The UFO event pulls every mood a little towards green; the tint is multiplied.
 local GREEN_AMBIENT, GREEN_AMBIENT_SHARE = Color3.fromRGB(84, 158, 104), 0.4

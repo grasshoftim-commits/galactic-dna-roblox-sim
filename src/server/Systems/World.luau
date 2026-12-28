@@ -14,7 +14,9 @@ local Island = require(Build.Island)
 local Lab = require(Build.Lab)
 local NewsScreen = require(Build.NewsScreen)
 local Planet = require(Build.Planet)
+local DesertPlanet = require(Build.DesertPlanet)
 local ElectroPlanet = require(Build.ElectroPlanet)
+local IcePlanet = require(Build.IcePlanet)
 local Planets = require(ReplicatedStorage.Shared.Planets)
 local Plaza = require(Build.Plaza)
 local SafeZone = require(Build.SafeZone)
@@ -117,6 +119,8 @@ function World.init()
 	end
 	Planet.build(root)
 	ElectroPlanet.build(root)
+	IcePlanet.build(root)
+	DesertPlanet.build(root)
 	for _, planet in Planets.LIST do
 		SafeZone.build(root, planet)
 	end

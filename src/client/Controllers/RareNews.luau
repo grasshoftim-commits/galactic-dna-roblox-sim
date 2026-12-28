@@ -42,14 +42,21 @@ local function picture(def: Types.CreatureDef, color: Color3, parent: Instance)
 		Size = UDim2.fromOffset(HEIGHT - 18, HEIGHT - 18),
 		Parent = parent,
 	}, { Ui.corner(10), Ui.stroke(color, 2, 0.2) })
-	local model = CreatureModel.build(def, 1)
-	model.Parent = viewport
-	local size = model:GetExtentsSize().Magnitude
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 35
-	camera.CFrame = CFrame.lookAt(Vector3.new(0.55, 0.3, -1).Unit * size * 1.35, Vector3.zero)
-	camera.Parent = viewport
-	viewport.CurrentCamera = camera
+	task.spawn(function()
+		CreatureModel.prepare(def)
+		if not viewport.Parent then
+			return -- the news are over already
+		end
+		local model, _, _, sculpts = CreatureModel.build(def, 1)
+		CreatureModel.chunky(sculpts)
+		model.Parent = viewport
+		local size = model:GetExtentsSize().Magnitude
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = 35
+		camera.CFrame = CFrame.lookAt(Vector3.new(0.55, 0.3, -1).Unit * size * 1.35, Vector3.zero)
+		camera.Parent = viewport
+		viewport.CurrentCamera = camera
+	end)
 end
 
 local function show(news: News)

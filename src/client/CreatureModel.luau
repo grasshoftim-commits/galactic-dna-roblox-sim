@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BrickGrid = require(Shared.BrickGrid)
 local Config = require(Shared.Config)
+local BrickBlocks = require(script.Parent.BrickBlocks)
 local BrickMesh = require(script.Parent.BrickMesh)
 local BrickPaint = require(script.Parent.BrickPaint)
 local Types = require(Shared.Types)
@@ -36,12 +37,15 @@ export type Skin = {
 
 -- A textured mesh that turns into building bricks when somebody comes near.
 export type Sculpt = {
-	part: MeshPart,
+	part: BasePart,
 	mesh: string, -- name in BrickMesh
 	tint: Color3?,
 	reflectance: number,
 	bricks: { MeshPart }?,
 	coarse: boolean?, -- the bricks are the large ones for far away
+	-- Only for creatures without a smooth mesh; the part is a plain rounded body in its place:
+	step: number?, -- see BrickBlocks
+	blocks: { Part }?,
 }
 
 type Paint = { color: Color3, material: Enum.Material, gloss: number? }
@@ -135,11 +139,50 @@ local function paintBrick(brick: MeshPart, own: Color3?, color: Color3)
 	end
 end
 
+-- Shows a piece without a smooth mesh as a few large blocks: in pictures and wherever its bricks cannot
+-- be built.
+local function addBlocks(sculpt: Sculpt)
+	local part, step = sculpt.part, sculpt.step
+	if not step or sculpt.blocks then
+		return
+	end
+	local created: { Part } = {}
+	for _, block in BrickBlocks.get((sculpt.mesh:gsub("@%d+$", "")), step) do
+		local piece = Instance.new("Part")
+		piece.Name = "Block"
+		piece.Size = block.size * part.Size
+		piece.Material = if block.glows then NEON else SMOOTH
+		piece.Reflectance = if block.glows then 0 else sculpt.reflectance
+		piece.Color = BrickBlocks.tinted(block.color, block.glows, sculpt.tint)
+		piece:SetAttribute("Own", block.color)
+		piece.Massless = true
+		piece.CanCollide = false
+		piece.CanTouch = false
+		piece.CanQuery = false
+		piece.CastShadow = part.CastShadow
+		local relative = CFrame.new(block.offset * part.Size)
+		piece.CFrame = part.CFrame * relative
+		local weld = Instance.new("Weld")
+		weld.Part0 = part
+		weld.Part1 = piece
+		weld.C0 = relative
+		weld.Parent = piece
+		piece.Parent = part
+		table.insert(created, piece)
+	end
+	sculpt.blocks = created
+	part.Transparency = 1
+end
+
 -- Swaps between the smooth mesh and its bricks, `coarse` means the large ones for far away. Returns
 -- false while the bricks are being built.
 function CreatureModel.setBricks(sculpt: Sculpt, wanted: boolean, coarse: boolean?): boolean
 	local part = sculpt.part
 	local name = if coarse then BrickMesh.far(sculpt.mesh) else sculpt.mesh
+	if sculpt.step and BrickMesh.isMissing(name) then
+		addBlocks(sculpt) -- there is nothing smooth to go back to
+		return true
+	end
 	local bricks = sculpt.bricks
 	if bricks and wanted and (sculpt.coarse or false) ~= (coarse or false) then
 		if not BrickMesh.get(name) then
@@ -180,6 +223,10 @@ function CreatureModel.setBricks(sculpt: Sculpt, wanted: boolean, coarse: boolea
 		end
 		sculpt.bricks = created
 		sculpt.coarse = coarse
+		for _, block in sculpt.blocks or {} do
+			block:Destroy()
+		end
+		sculpt.blocks = nil
 		bricks = created
 	end
 	if bricks and not wanted then
@@ -188,7 +235,7 @@ function CreatureModel.setBricks(sculpt: Sculpt, wanted: boolean, coarse: boolea
 		end
 		sculpt.bricks = nil
 	end
-	part.Transparency = if wanted then 1 else 0
+	part.Transparency = if wanted or sculpt.blocks then 1 else 0
 	return true
 end
 
@@ -204,6 +251,11 @@ function CreatureModel.tintBricks(sculpt: Sculpt, tint: Color3?)
 		local own = brick:GetAttribute("Own") :: Color3?
 		local color = CreatureModel.brickColor(sculpt, own)
 		paintBrick(brick, own, if tint then color:Lerp(tint, 0.5) else color)
+	end
+	for _, block in sculpt.blocks or {} do
+		local own = block:GetAttribute("Own") :: Color3
+		local color = BrickBlocks.tinted(own, block.Material == NEON, sculpt.tint)
+		block.Color = if tint then color:Lerp(tint, 0.5) else color
 	end
 end
 
@@ -265,8 +317,12 @@ local function createPart(shape: string): BasePart
 	local name = shape:match("^Mesh:(.+)$")
 	if name then
 		local template = Meshes:FindFirstChild(name)
-		assert(template and template:IsA("MeshPart"), `no mesh {name}`)
-		return template:Clone()
+		if template and template:IsA("MeshPart") then
+			return template:Clone()
+		end
+		-- The sculpted creatures have only bricks; until those are ready something round stands there.
+		assert(BrickGrid.has(name), `no mesh {name}`)
+		shape = "Sphere"
 	end
 	if shape == "Wedge" then
 		return Instance.new("WedgePart")
@@ -538,6 +594,63 @@ function CreatureModel.pieces(def: Types.CreatureDef, scale: number): { string }
 	return names
 end
 
+-- Blocks for a piece without a smooth mesh, nil for all others.
+local function blockStep(def: Types.CreatureDef, mesh: string, size: Vector3): number?
+	if Meshes:FindFirstChild(mesh) or not BrickGrid.has(mesh) then
+		return nil
+	end
+	return BrickBlocks.step(mesh, size, math.max(def.size.X, def.size.Y, def.size.Z))
+end
+
+-- Does the slow part of `chunky` before the model is built. Yields, so nothing hitches.
+function CreatureModel.prepare(def: Types.CreatureDef)
+	for _, entry in def.body do
+		local mesh = (entry[1] :: string):match("^Mesh:(.+)$")
+		local step = if mesh then blockStep(def, mesh, entry[2]) else nil
+		if mesh and step then
+			BrickBlocks.get(mesh, step, BrickBlocks.pause)
+		end
+	end
+end
+
+-- For pictures and other places that never show the bricks: creatures without a smooth mesh are made
+-- of large blocks there. Everybody else stays as it is.
+function CreatureModel.chunky(sculpts: { Sculpt })
+	for _, sculpt in sculpts do
+		addBlocks(sculpt)
+	end
+end
+
+-- The same without a hitch, for a creature in the world whose bricks have no room at the moment.
+local busy: { [{ Sculpt }]: boolean } = {}
+function CreatureModel.chunkySoon(def: Types.CreatureDef, sculpts: { Sculpt })
+	if busy[sculpts] then
+		return
+	end
+	local open = false
+	for _, sculpt in sculpts do
+		open = open or (sculpt.step ~= nil and not sculpt.blocks and not sculpt.bricks)
+	end
+	if not open then
+		return
+	end
+	busy[sculpts] = true
+	task.spawn(function()
+		local ok, problem = pcall(CreatureModel.prepare, def)
+		busy[sculpts] = nil
+		if not ok then
+			warn(problem)
+			return
+		end
+		for _, sculpt in sculpts do
+			-- Meanwhile it may be gone or have its bricks.
+			if sculpt.part.Parent and not sculpt.bricks then
+				addBlocks(sculpt)
+			end
+		end
+	end)
+end
+
 function CreatureModel.build(
 	def: Types.CreatureDef,
 	scale: number,
@@ -605,10 +718,10 @@ function CreatureModel.build(
 		part.CastShadow = base == "main" or base == "skin"
 		local surface = part:FindFirstChildOfClass("SurfaceAppearance")
 		local meshName = shape:match("^Mesh:(.+)$")
-		if meshName and part:IsA("MeshPart") and BrickGrid.has(meshName) then
+		if meshName and BrickGrid.has(meshName) then
 			local gold = trait ~= nil and trait.look == "Gold"
 			local toxic = if base ~= slot and second then second.tint else nil
-			table.insert(sculpts, {
+			local sculpt: Sculpt = {
 				part = part,
 				mesh = BrickMesh.sized(meshName, part.Size),
 				tint = if gold
@@ -621,7 +734,12 @@ function CreatureModel.build(
 					)
 					else nil,
 				reflectance = if gold then 0.25 else paint.gloss or 0,
-			})
+				step = blockStep(def, meshName, size),
+			}
+			if sculpt.step then
+				part.Color = BrickBlocks.tinted(BrickGrid.mainColor(meshName), false, sculpt.tint)
+			end
+			table.insert(sculpts, sculpt)
 		end
 		if surface then
 			local look = trait and trait.look

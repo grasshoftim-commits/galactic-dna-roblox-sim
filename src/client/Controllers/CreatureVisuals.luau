@@ -35,7 +35,8 @@ local RAINBOW_INTERVAL = 0.1 -- also for flowing lava
 local LAVA_SPEED = 5
 -- The strongest creature rears up now and then and spits plasma and lava.
 local ROAR_EVERY, ROAR_SECONDS = 9, 2.4
-local WILD_LABEL_DISTANCE = 180
+local WILD_LABEL_DISTANCE = 48 -- from the camera to the surface; only what is close has a name
+local ACTIVE_LABEL_DISTANCE = 180 -- stunned or angry: the player needs the countdown
 -- Small bricks are only worth it near the camera, and only for a few creatures at a time.
 local BRICK_DISTANCE, BRICK_CREATURES = 85, 14
 local BRICK_DISTANCE_TOUCH, BRICK_CREATURES_TOUCH = 50, 7
@@ -135,6 +136,16 @@ local function clearModel(visual: Visual)
 	visual.label = nil
 end
 
+local function labelDistance(visual: Visual): number
+	if visual.state == "Pen" then
+		return PEN_LABEL_DISTANCE
+	elseif visual.state == "Stunned" or visual.state == "Chase" then
+		return ACTIVE_LABEL_DISTANCE
+	end
+	-- The label hangs above the back, which is far away on a large creature.
+	return WILD_LABEL_DISTANCE + math.max(visual.halfWidth, visual.halfHeight * 1.5)
+end
+
 local function createLabel(core: BasePart, top: number, maxDistance: number): TextLabel
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Info"
@@ -224,11 +235,7 @@ local function buildModel(visual: Visual)
 		Creatures.RARITY_COLORS[def.tier]:ToHex(),
 		Creatures.RARITY_NAMES[def.tier]
 	)
-	visual.label = createLabel(
-		core,
-		extents.Y / 2,
-		if visual.state == "Pen" then PEN_LABEL_DISTANCE else WILD_LABEL_DISTANCE
-	)
+	visual.label = createLabel(core, extents.Y / 2, labelDistance(visual))
 	visual.ground = nil
 	model.Parent = folder
 end
@@ -403,9 +410,7 @@ local function refresh(visual: Visual)
 		clearStateEffects(visual)
 		local billboard = core:FindFirstChild("Info")
 		if billboard and billboard:IsA("BillboardGui") then
-			billboard.MaxDistance = if newState == "Pen"
-				then PEN_LABEL_DISTANCE
-				else WILD_LABEL_DISTANCE
+			billboard.MaxDistance = labelDistance(visual)
 		end
 		if newState == "Chase" then
 			addAngryEffects(visual, core)
@@ -737,6 +742,9 @@ local function updateBricks(camera: CFrame)
 			else
 				waiting = true
 			end
+		elseif visual.detail == 0 and visual.def then
+			-- No room for its bricks: without a smooth mesh it is made of a few plain blocks.
+			CreatureModel.chunkySoon(visual.def, visual.sculpts)
 		end
 	end
 	for _, entry in all do

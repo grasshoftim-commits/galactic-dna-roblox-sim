@@ -325,9 +325,7 @@ function Kit.brickUp(sculpts: { CreatureModel.Sculpt }): boolean
 	end
 	if ready then
 		for _, sculpt in sculpts do
-			if not BrickMesh.isMissing(sculpt.mesh) then
-				CreatureModel.setBricks(sculpt, true)
-			end
+			CreatureModel.setBricks(sculpt, not BrickMesh.isMissing(sculpt.mesh))
 		end
 	end
 	return ready

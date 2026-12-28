@@ -33,6 +33,8 @@ local ORIGIN = Vector3.zero
 -- Parts that several creatures give away.
 local SPIKES, FLAME = "Mesh:crest_spikes", "Mesh:crest_flame"
 local BOLT, HORN = "Mesh:crest_bolt", "Mesh:crest_horn"
+local ICE, GOLD = "Mesh:crest_ice", "Mesh:crest_gold"
+local CRESTS: { [string]: string } = { magma = SPIKES, electro = BOLT, ice = ICE, desert = GOLD }
 local TIPPED = CFrame.Angles(math.rad(65), 0, 0) -- points backwards
 local SIDEWAYS = CFrame.Angles(0, math.rad(-90), 0)
 local RAISED = CFrame.Angles(math.rad(-30), 0, 0) * SIDEWAYS
@@ -381,6 +383,39 @@ local HALVES: { [string]: { string } } = {
 	omega_guard = { "Omega", "wächter" },
 	galaxy_serpent = { "Galaxie", "schlange" },
 	storm_god = { "Götter", "gott" },
+	snow_hare = { "Schnee", "hase" },
+	ice_penguin = { "Pinguin", "pinguin" },
+	polar_fox = { "Polar", "pfote" },
+	ice_seal = { "Robben", "robbe" },
+	snow_owl = { "Eulen", "eule" },
+	frost_wolf = { "Frost", "heuler" },
+	saber_tiger = { "Säbel", "tiger" },
+	polar_bear = { "Bären", "bär" },
+	woolly_rhino = { "Woll", "brecher" },
+	yeti = { "Yeti", "yeti" },
+	giant_mammoth = { "Riesen", "stampfer" },
+	crystal_stag = { "Kristall", "hirsch" },
+	ice_dragon = { "Eis", "schwinge" },
+	glacier_kraken = { "Gletscher", "schlinger" },
+	ice_king = { "Königs", "könig" },
+	aurora_leviathan = { "Polarlicht", "wal" },
+	scarab = { "Skarabäus", "skarabäus" },
+	jerboa = { "Spring", "springer" },
+	sand_cobra = { "Sand", "natter" },
+	desert_camel = { "Kamel", "kamel" },
+	tomb_scorpion = { "Grab", "stecher" },
+	desert_jackal = { "Schakal", "schakal" },
+	mummy_warrior = { "Mumien", "mumie" },
+	sand_worm = { "Wurm", "wurm" },
+	nile_crocodile = { "Nil", "krokodil" },
+	temple_lion = { "Tempel", "pranke" },
+	sandstone_golem = { "Sandstein", "riese" },
+	sphinx = { "Sphinx", "sphinx" },
+	anubis_guard = { "Anubis", "anubis" },
+	horus_falcon = { "Falken", "falke" },
+	storm_djinn = { "Dschinn", "dschinn" },
+	pharaoh_titan = { "Pharao", "pharao" },
+	sun_god_ra = { "Ra", "herrscher" },
 }
 
 local function select(parts: { BodyPart }, test: (part: BodyPart) -> boolean): { BodyPart }
@@ -424,7 +459,7 @@ local function derive(def: CreatureDef): Graft
 		headFrom = math.max(size.X, size.Y, size.Z)
 	end
 
-	local crest = if def.planet == "magma" then SPIKES else BOLT
+	local crest = CRESTS[def.planet]
 	local bulk = length * 0.24
 	local fins = motionIs("wingL")
 	local arms = motionIs("clawL", "strideA")

@@ -1,14 +1,15 @@
 --!strict
--- The flight through space, seen only by the traveller. On the way to the electric planet the
--- rocket races past the volcano planet, which erupts right beside it, and dives into the
--- thunderstorm. On the way to the volcano planet it brakes there, and the planets that come
--- later shine in the distance.
+-- The flight through space, seen only by the traveller. The rocket races past the planet before its
+-- goal and dives towards the goal: past the erupting volcanoes into the thunderstorm, past the
+-- lightning to the ice, past bursting glaciers to the pyramids. On the way to the volcano planet it
+-- brakes there, and the electric planet shines in the distance.
 -- Built far away from everything else. The rocket hardly moves, the world flies past it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Bolt = require(script.Parent.Bolt)
+local Globe = require(script.Parent.Space.Globe)
 local Planets = require(ReplicatedStorage:WaitForChild("Shared").Planets)
 local ShotSound = require(script.Parent.ShotSound)
 
@@ -26,20 +27,78 @@ local NEON = Enum.Material.Neon
 
 -- Moments of the trip in seconds, for a trip of ten seconds.
 local LENGTH = 10
-local PASS = 4.9 -- the big volcano is right beside the rocket
+local PASS = 4.9 -- the planet on the way is right beside the rocket
 local STORM_FROM = 6.6
--- The same trip with another goal: when things happen on the way.
-type Course = { eruption: number, rollFrom: number, rollTo: number }
+-- The same trip with another goal: when things happen on the way, and what they look like.
+type Course = {
+	passes: string, -- the planet on the way, the goal itself when the trip stops there
+	eruption: number?, -- lumps fly out of it at this moment
+	rollFrom: number,
+	rollTo: number,
+	lumps: { Color3 }, -- colours of the lumps, the last one is the end of their trail
+	passLight: Color3, -- on the rocket beside the planet on the way
+	goalLight: Color3, -- on the rocket in front of the goal
+	streaks: { Color3 }, -- a common and a rare colour
+	rock: Color3,
+}
+local MAGMA_LUMPS = { LAVA, HOT, Color3.fromRGB(160, 20, 5) }
+local STAR_STREAKS = { Color3.fromRGB(170, 215, 255), VIOLET }
 local COURSES: { [string]: Course } = {
-	electro = { eruption = 4.1, rollFrom = 4.75, rollTo = 5.9 },
-	magma = { eruption = 7, rollFrom = 2.6, rollTo = 3.8 },
+	electro = {
+		passes = "magma",
+		eruption = 4.1,
+		rollFrom = 4.75,
+		rollTo = 5.9,
+		lumps = MAGMA_LUMPS,
+		passLight = HOT,
+		goalLight = ARC,
+		streaks = STAR_STREAKS,
+		rock = Color3.fromRGB(110, 100, 130),
+	},
+	magma = {
+		passes = "magma",
+		eruption = 7,
+		rollFrom = 2.6,
+		rollTo = 3.8,
+		lumps = MAGMA_LUMPS,
+		passLight = HOT,
+		goalLight = ARC,
+		streaks = STAR_STREAKS,
+		rock = Color3.fromRGB(110, 100, 130),
+	},
+	ice = {
+		passes = "electro",
+		rollFrom = 4.75,
+		rollTo = 5.9,
+		lumps = {},
+		passLight = ARC,
+		goalLight = Color3.fromRGB(150, 235, 255),
+		streaks = { Color3.fromRGB(205, 240, 255), Color3.fromRGB(80, 230, 180) },
+		rock = Color3.fromRGB(150, 200, 235),
+	},
+	desert = {
+		passes = "ice",
+		eruption = 4.1,
+		rollFrom = 4.75,
+		rollTo = 5.9,
+		lumps = {
+			Color3.fromRGB(120, 205, 240),
+			Color3.fromRGB(190, 235, 255),
+			Color3.fromRGB(60, 120, 220),
+		},
+		passLight = Color3.fromRGB(150, 235, 255),
+		goalLight = Color3.fromRGB(255, 205, 110),
+		streaks = { Color3.fromRGB(255, 220, 150), Color3.fromRGB(60, 220, 200) },
+		rock = Color3.fromRGB(214, 160, 92),
+	},
 }
 local BRAKE_FROM, BRAKE_TO = 6.4, 9.6 -- only in front of the volcano planet
 
 local VOLCANO_RADIUS = 300
 local VOLCANO_X = 420
 local SPEED = 400 -- of the volcano planet, studs per second
-local STORM_RADIUS = 380
+local GOAL_RADIUS = 380 -- of the planet that fills the picture at the end
+local PASS_ARCS = 2.4 -- seconds before and after passing in which the electric planet flashes
 -- Roblox does not draw things that are too far away, on phones even earlier than on a computer.
 local FARTHEST = 900
 local TAG_DISTANCE = 60
@@ -59,16 +118,16 @@ export type Trip = {
 	rocket: Model?,
 	rocketPivot: CFrame, -- relative to its upright frame
 	plumes: { { part: Part, width: number, length: number } },
-	volcano: Model,
-	crater: Attachment,
+	near: Model, -- the planet on the way, or the volcano planet as the goal
+	crater: Attachment, -- where the lumps come from
 	eruption: { ParticleEmitter },
-	storm: Model,
-	tag: Part?, -- name of the storm planet, when it is still far away
+	far: Model, -- the goal, or the electric planet in the distance
+	tag: Part?, -- name of the electric planet, when it is still far away
 	streaks: { Streak },
 	rocks: { Rock },
 	bombs: { Bomb },
 	fireLight: PointLight,
-	stormLight: PointLight,
+	goalLight: PointLight,
 	erupted: boolean,
 	nextArc: number,
 }
@@ -279,11 +338,11 @@ local function buildVolcanoPlanet(folder: Folder): (Model, Attachment, { Particl
 	return planet, crater, eruption
 end
 
-local function buildStormPlanet(folder: Folder): Model
+-- Without the rings the rocket can pass close to it.
+local function buildStormPlanet(folder: Folder, radius: number, ringed: boolean): Model
 	local random = Random.new(9)
 	local planet = Instance.new("Model")
 	planet.Name = "StormPlanet"
-	local radius = STORM_RADIUS
 	local ball = newPart(planet, Vector3.one * radius * 2, STORM, Enum.Material.Slate)
 	ball.Shape = Enum.PartType.Ball
 	planet.PrimaryPart = ball
@@ -307,7 +366,10 @@ local function buildStormPlanet(folder: Folder): Model
 		crack(planet, random, direction, radius * 1.01, 5, if i % 3 == 0 then VIOLET else ARC)
 	end
 	-- Two rings of light around it.
-	for index, tilt in { CFrame.Angles(0.35, 0, 0.4), CFrame.Angles(-0.5, 0, -0.25) } do
+	local tilts = if ringed
+		then { CFrame.Angles(0.35, 0, 0.4), CFrame.Angles(-0.5, 0, -0.25) }
+		else {}
+	for index, tilt in tilts do
 		local distance = radius * (1.3 + index * 0.14)
 		for i = 1, 44 do
 			local at = tilt
@@ -322,6 +384,23 @@ local function buildStormPlanet(folder: Folder): Model
 	end
 	planet.Parent = folder
 	return planet
+end
+
+-- Any other planet; its best side looks to +Z.
+local function buildGlobe(folder: Folder, id: string, radius: number, ringed: boolean): Model
+	local info = Planets.find(id)
+	local planet = Globe.build(
+		id,
+		if info then info.color else STORM,
+		if info then info.accent else ARC,
+		{ radius = radius, detail = 2, ring = ringed, world = true }
+	)
+	planet.Parent = folder
+	return planet
+end
+
+local function courseTo(goal: string): Course
+	return COURSES[goal] or COURSES.ice
 end
 
 local function cloneRocket(source: Model, folder: Folder): (Model, CFrame)
@@ -374,6 +453,7 @@ local function nameTag(folder: Folder, info: Planets.Planet, rocketLevel: number
 end
 
 function SpaceTrip.create(source: Model?, goal: string, rocketLevel: number): Trip
+	local course = courseTo(goal)
 	local folder = Instance.new("Folder")
 	folder.Name = "SpaceTrip"
 	local random = Random.new()
@@ -401,7 +481,7 @@ function SpaceTrip.create(source: Model?, goal: string, rocketLevel: number): Tr
 		local angle = random:NextNumber(0, math.pi * 2)
 		local distance = clearOfCamera(angle, random:NextNumber(26, 190))
 		local size = Vector3.new(0.35, 0.35, random:NextNumber(22, 70)) * (0.6 + distance / 130)
-		local color = if random:NextNumber() < 0.3 then VIOLET else Color3.fromRGB(170, 215, 255)
+		local color = course.streaks[if random:NextNumber() < 0.3 then 2 else 1]
 		local part = newPart(folder, size, color)
 		part.Transparency = 0.35
 		table.insert(streaks, {
@@ -419,7 +499,7 @@ function SpaceTrip.create(source: Model?, goal: string, rocketLevel: number): Tr
 		local size = random:NextNumber(5, 20)
 		-- Three blocks in one another look like a broken boulder.
 		local parts: { Part } = {}
-		local tint = BASALT:Lerp(Color3.fromRGB(110, 100, 130), random:NextNumber())
+		local tint = BASALT:Lerp(course.rock, random:NextNumber())
 		for _, shape in
 			{ Vector3.new(1, 0.7, 0.75), Vector3.new(0.7, 0.9, 0.8), Vector3.one * 0.78 }
 		do
@@ -446,8 +526,20 @@ function SpaceTrip.create(source: Model?, goal: string, rocketLevel: number): Tr
 		return light
 	end
 
-	local volcano, crater, eruption = buildVolcanoPlanet(folder)
-	local storm = buildStormPlanet(folder)
+	local near: Model, crater: Attachment, eruption: { ParticleEmitter }
+	if course.passes == "magma" then
+		near, crater, eruption = buildVolcanoPlanet(folder)
+	else
+		near = if course.passes == "electro"
+			then buildStormPlanet(folder, VOLCANO_RADIUS, false)
+			else buildGlobe(folder, course.passes, VOLCANO_RADIUS, false)
+		crater, eruption = Instance.new("Attachment"), {}
+		crater.Position = Vector3.new(0, 0, VOLCANO_RADIUS)
+		crater.Parent = near.PrimaryPart
+	end
+	local far = if goal == "electro" or goal == "magma"
+		then buildStormPlanet(folder, GOAL_RADIUS, true)
+		else buildGlobe(folder, goal, GOAL_RADIUS, true)
 	local later = Planets.find("electro")
 	local tag = if goal == "magma" and later then nameTag(folder, later, rocketLevel) else nil
 	local trip: Trip = {
@@ -458,16 +550,16 @@ function SpaceTrip.create(source: Model?, goal: string, rocketLevel: number): Tr
 		rocket = rocket,
 		rocketPivot = rocketPivot,
 		plumes = plumes,
-		volcano = volcano,
+		near = near,
 		crater = crater,
 		eruption = eruption,
-		storm = storm,
+		far = far,
 		tag = tag,
 		streaks = streaks,
 		rocks = rocks,
 		bombs = {},
-		fireLight = lamp(Vector3.new(26, 4, 0), HOT),
-		stormLight = lamp(Vector3.new(0, 14, -34), ARC),
+		fireLight = lamp(Vector3.new(26, 4, 0), course.passLight),
+		goalLight = lamp(Vector3.new(0, 14, -34), course.goalLight),
 		erupted = false,
 		nextArc = 0,
 	}
@@ -513,12 +605,12 @@ local function cameraAt(keys: { Key }, time: number): (Vector3, Vector3)
 	return keys[1].eye, keys[1].look
 end
 
--- Lumps of lava that shoot across the way of the rocket.
-local function throwBombs(trip: Trip, time: number)
+-- Lumps of lava or ice that shoot across the way of the rocket.
+local function throwBombs(trip: Trip, time: number, colors: { Color3 })
 	local from = trip.crater.WorldPosition
 	for i = 1, 16 do
 		local size = 3 + math.random() * 7
-		local part = newPart(trip.folder, Vector3.one * size, if i % 3 == 0 then HOT else LAVA)
+		local part = newPart(trip.folder, Vector3.one * size, colors[if i % 3 == 0 then 2 else 1])
 		part.Shape = Enum.PartType.Ball
 		part.Position = from
 		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
@@ -526,7 +618,7 @@ local function throwBombs(trip: Trip, time: number)
 		a.Parent, b.Parent = part, part
 		local trail = Instance.new("Trail")
 		trail.Attachment0, trail.Attachment1 = a, b
-		trail.Color = ColorSequence.new(HOT, Color3.fromRGB(160, 20, 5))
+		trail.Color = ColorSequence.new(colors[2], colors[3])
 		trail.Transparency = NumberSequence.new(0.1, 1)
 		trail.LightEmission = 1
 		trail.LightInfluence = 0
@@ -568,7 +660,7 @@ function SpaceTrip.update(trip: Trip, elapsed: number, seconds: number, camera: 
 	local time = elapsed / seconds * LENGTH
 	local clock = os.clock()
 	local stops = trip.goal == "magma"
-	local course = COURSES[trip.goal] or COURSES.electro
+	local course = courseTo(trip.goal)
 	local brake = if stops then smooth(BRAKE_FROM, BRAKE_TO, time) else 0
 	trip.travelled += (clock - trip.lastClock) * (1 - brake * 0.85)
 	trip.lastClock = clock
@@ -619,7 +711,7 @@ function SpaceTrip.update(trip: Trip, elapsed: number, seconds: number, camera: 
 		-- The volcano planet grows until it fills the picture, the electric one stays far away.
 		local approach = smooth(2.5, 10.8, time)
 		placePlanet(
-			trip.volcano,
+			trip.near,
 			BASE
 				* CFrame.new(-20, -60, -4300 + approach * 3690)
 				* CFrame.Angles(0, math.rad(62) + (time - LENGTH) * 0.03, 0),
@@ -628,59 +720,87 @@ function SpaceTrip.update(trip: Trip, elapsed: number, seconds: number, camera: 
 		closeness = smooth(6.8, LENGTH, time)
 		local drift = smooth(0, LENGTH, time)
 		placePlanet(
-			trip.storm,
+			trip.far,
 			BASE
 				* CFrame.new(1250 + drift * 750, 260 + drift * 380, -2900)
 				* CFrame.Angles(0, clock * 0.05 % (math.pi * 2), 0),
 			eye
 		)
 	else
-		-- The big volcano turns towards the rocket exactly when it passes.
+		-- The best side turns towards the rocket exactly when it passes: the big volcano stands at
+		-- -X, the other planets show their +Z side.
 		local volcanoZ = (time - PASS) * SPEED
-		local turn = (time - PASS) * 0.16
+		local turn = (time - PASS) * 0.16 + (if course.passes == "magma" then 0 else math.rad(-90))
 		placePlanet(
-			trip.volcano,
+			trip.near,
 			BASE * CFrame.new(VOLCANO_X, -14, volcanoZ) * CFrame.Angles(0, turn, 0),
 			eye
 		)
 		closeness = math.clamp(1 - math.abs(time - PASS) / 2.2, 0, 1)
-		-- The electric planet comes closer and fills the picture at the end.
+		-- The goal comes closer and fills the picture at the end.
 		local approach = smooth(4.5, 10.6, time)
+		-- Storms look the same from all sides, the others arrive with their best side in front.
+		local spin = if trip.goal == "electro"
+			then clock * 0.05 % (math.pi * 2)
+			else (time - LENGTH) * 0.05
 		placePlanet(
-			trip.storm,
-			BASE
-				* CFrame.new(0, -30, -4200 + approach * 3450)
-				* CFrame.Angles(0, clock * 0.05 % (math.pi * 2), 0),
+			trip.far,
+			BASE * CFrame.new(0, -30, -4200 + approach * 3450) * CFrame.Angles(0, spin, 0),
 			eye
 		)
-		trip.stormLight.Brightness = smooth(7, 9.5, time) * (4 + math.noise(clock * 12, 4) * 4)
+		local flicker = if trip.goal == "electro" then math.noise(clock * 12, 4) * 4 else 0
+		trip.goalLight.Brightness = smooth(7, 9.5, time) * (4 + flicker)
 	end
 	trip.fireLight.Brightness = closeness * (5 + math.noise(clock * 9) * 2)
 
 	local shake = 0
 	if camera then
-		if time >= course.eruption and not trip.erupted then
+		local eruption = course.eruption
+		if eruption and time >= eruption and not trip.erupted then
 			trip.erupted = true
-			if time < course.eruption + 1 then -- otherwise that part was skipped
+			if time < eruption + 1 then -- otherwise that part was skipped
 				for _, effect in trip.eruption do
 					effect.Enabled = true
 					effect:Emit(40)
 				end
-				throwBombs(trip, clock)
+				throwBombs(trip, clock, course.lumps)
 				ShotSound.boom(camera.CFrame.Position, "eruption", 1)
 			end
 		end
 		for _, bomb in trip.bombs do
 			bomb.part.Position = bomb.from + bomb.velocity * (clock - bomb.born)
 		end
-		if (stops or time >= STORM_FROM) and clock >= trip.nextArc then
+		local passing = course.passes == "electro" and math.abs(time - PASS) < PASS_ARCS
+		if passing and clock >= trip.nextArc then
+			-- Lightning on the side that the rocket sees, some of it jumps over.
+			trip.nextArc = clock + 0.08 + math.random() * 0.14
+			local centre, size = trip.near:GetPivot().Position, trip.near:GetScale()
+			local reach = VOLCANO_RADIUS * 1.03 * size
+			local a = Vector3.new(-0.8, math.random() - 0.5, math.random() - 0.5).Unit
+			local b = (a + Vector3.new(0, math.random() - 0.5, math.random() - 0.5) * 0.7).Unit
+			local jumps = math.abs(time - PASS) < 0.9 and math.random() < 0.25
+			local to = if jumps
+				then BASE * Vector3.new(34, math.random(-30, 40), math.random(-60, 30))
+				else centre + b * reach
+			Bolt.draw(centre + a * reach, to, {
+				width = if jumps then 1.6 else 4 * size,
+				color = if math.random() < 0.4 then VIOLET else ARC,
+				seconds = 0.35,
+				halo = true,
+			})
+			if jumps then
+				ShotSound.boom(camera.CFrame.Position, "thunder", 0.5)
+			end
+		end
+		local stormy = stops or (trip.goal == "electro" and time >= STORM_FROM)
+		if stormy and clock >= trip.nextArc then
 			trip.nextArc = clock + (if stops then 0.25 else 0.07) + math.random() * 0.12
 			-- Arcs over the planet, near the end also around the rocket.
-			local centre = trip.storm:GetPivot().Position
+			local centre = trip.far:GetPivot().Position
 			local a = (Vector3.new(math.random() - 0.5, math.random() - 0.5, 0.75)).Unit
 			local b = (a + Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * 0.7).Unit
-			local size = trip.storm:GetScale()
-			local reach = STORM_RADIUS * 1.03 * size
+			local size = trip.far:GetScale()
+			local reach = GOAL_RADIUS * 1.03 * size
 			Bolt.draw(centre + a * reach, centre + b * reach, {
 				width = (if stops then 9 else 4) * size,
 				color = if math.random() < 0.4 then VIOLET else ARC,
@@ -710,8 +830,8 @@ function SpaceTrip.update(trip: Trip, elapsed: number, seconds: number, camera: 
 		camera.CFrame = CFrame.lookAt(BASE * (viewer + wobble), BASE * (target + wobble * 2))
 		camera.Focus = BASE
 		if trip.tag then
-			local over = trip.storm:GetPivot().Position
-				+ Vector3.new(0, STORM_RADIUS * 1.7 * trip.storm:GetScale(), 0)
+			local over = trip.far:GetPivot().Position
+				+ Vector3.new(0, GOAL_RADIUS * 1.7 * trip.far:GetScale(), 0)
 			local from = camera.CFrame.Position
 			trip.tag.Position = from + (over - from).Unit * TAG_DISTANCE
 		end

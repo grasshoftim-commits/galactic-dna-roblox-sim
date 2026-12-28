@@ -38,11 +38,12 @@ local STEPS = #Config.REBIRTH_COSTS
 local SPARKS = 14
 local NAME_WIDTH = 84 -- pixels a step needs to show its name
 
-local KEPT = { "🧬 Computer-Baum", "👑 Titel", "💰 Geld-Bonus", "🔫 Waffen-Auswahl" }
+local KEPT =
+	{ "🧬 Computer-Baum", "👑 Titel", "💰 Geld-Bonus", "🔫 Waffen-Auswahl", "📖 Index" }
 local LOST = {
 	"💵 Geld",
 	"⚡ Tempo",
-	"🐾 Tiere",
+	"🐾 Kreaturen",
 	"🧪 DNA",
 	"🔫 Waffen",
 	"🚀 Rakete",
@@ -331,7 +332,7 @@ end
 ---------------------------------------------------------------------------
 
 function Rebirth.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
-	local frame, content = Panel.build(host, "Wiedergeburt", COLORS.orange, true)
+	local frame, content = Panel.build(host, "Wiedergeburt", COLORS.sky, true, "Rebirth")
 	local hero = area(content)
 	local paintPortal, stepPortal = buildPortal(hero)
 	local now, after = buildTitle(hero), buildTitle(hero)

@@ -26,6 +26,7 @@ export type Lab = {
 	color: Color3,
 	folder: Folder,
 	spawn: SpawnLocation,
+	doorstep: CFrame, -- in front of the entrance, for whoever fell off the island
 	sign: TextLabel,
 	labPad: CFrame, -- both pads look to the side where the rocket hatch is
 	planetPads: { [string]: CFrame }, -- by planet id
@@ -440,6 +441,7 @@ function Lab.build(
 		color = color,
 		folder = folder,
 		spawn = spawn,
+		doorstep = origin * CFrame.new(0, 4, ENTRANCE - 5) * CFrame.Angles(0, math.pi, 0),
 		sign = sign,
 		labPad = labPad,
 		planetPads = planetPads,

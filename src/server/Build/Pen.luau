@@ -42,7 +42,7 @@ local WHITE = Color3.new(1, 1, 1)
 -- Shows what all creatures deliver together and how many there are.
 function Pen.show(pen: Pen, count: number, capacity: number, income: number)
 	local running = count > 0
-	pen.label.Text = `⚡ {Balance.formatIncome(income)} $/s   {count}/{capacity} Tiere`
+	pen.label.Text = `⚡ {Balance.formatIncome(income)} $/s   {count}/{capacity} Kreaturen`
 	for _, charge in pen.charges do
 		charge.Transparency = if running then 0.35 else 1
 	end

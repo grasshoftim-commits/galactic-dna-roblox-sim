@@ -1,6 +1,7 @@
 --!strict
 -- Small 3D pictures of creatures. They are built one per frame, so that a menu full of them never
--- hitches, and only with the smooth meshes: the bricks belong to the creatures in the world.
+-- hitches, and only with the smooth meshes or large blocks: the small bricks belong to the creatures
+-- in the world.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -58,7 +59,8 @@ local function remove(picture: Picture)
 end
 
 local function build(picture: Picture, def: Types.CreatureDef)
-	local model = CreatureModel.build(def, 1)
+	local model, _, _, sculpts = CreatureModel.build(def, 1)
+	CreatureModel.chunky(sculpts)
 	-- Viewports do not show them, they would only cost memory.
 	for _, child in model:GetDescendants() do
 		if child:IsA("ParticleEmitter") or child:IsA("Light") then
@@ -81,7 +83,11 @@ local function work()
 		local def = picture.wanted
 		if def and picture.shown ~= def then
 			remove(picture)
-			local ok, problem = pcall(build, picture, def)
+			local ok, problem = pcall(CreatureModel.prepare, def)
+			-- Meanwhile the menu may want something else; then it is in the queue again.
+			if ok and picture.wanted == def and picture.shown ~= def then
+				ok, problem = pcall(build, picture, def)
+			end
 			if not ok then
 				warn(`no picture of {def.id}: {problem}`)
 			end

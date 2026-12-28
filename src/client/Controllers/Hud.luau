@@ -8,7 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Research = require(Shared.Research)
 local Balance = require(Shared.Util.Balance)
-local Config = require(Shared.Config)
+local Collection = require(Shared.Collection)
 local Creatures = require(Shared.Creatures)
 local Guns = require(Shared.Guns)
 local Net = require(Shared.Net)
@@ -24,7 +24,6 @@ type Snapshot = Types.Snapshot
 local COLORS = Ui.COLORS
 local MAX_TOASTS = 4
 local TOAST_SECONDS = 3.5
-local UFO_WARNING = 60 -- seconds before the event
 local FADE = TweenInfo.new(0.35)
 local PULSE = TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 
@@ -47,7 +46,6 @@ local teleportButton: TextButton
 local incomeLabel: TextLabel
 local locationLabel: TextLabel
 local hintLabel: TextLabel
-local eventLabel: TextLabel
 local banner: Frame
 local bannerLabel: TextLabel
 local toastHolder: Frame
@@ -78,7 +76,7 @@ local function nextStep(snapshot: Snapshot): string
 		if #snapshot.creatures >= Balance.penCapacity(snapshot.labLevel) then
 			return if Balance.labCost(snapshot.labLevel)
 				then "Dein Gehege ist voll. Verbessere dein Labor am Schild vor dem Eingang."
-				else "Dein Gehege ist voll. Lass unter Tiere eins frei."
+				else "Dein Gehege ist voll. Lass unter Kreaturen eine frei."
 		end
 		return "Tippe auf Fusion und mixe zwei DNA zusammen!"
 	end
@@ -106,7 +104,7 @@ local function nextStep(snapshot: Snapshot): string
 	if not rocketCost then
 		return "Steig in deine Rakete und such dir einen Planeten aus."
 	elseif snapshot.money >= rocketCost then
-		return "Rüste deine Rakete auf! Das Kontrollpult am Startplatz öffnet den Weg zum Elektro-Planeten."
+		return "Rüste deine Rakete auf! Das Kontrollpult am Startplatz öffnet den Weg zum nächsten Planeten."
 	end
 	return "Steig in deine Rakete und flieg zum Magma-Planeten."
 end
@@ -130,26 +128,8 @@ local function updateTeleport()
 			then "🧪  Zurück ins Labor"
 			else "🔫  Zum Waffenhändler"
 		teleportButton.BackgroundColor3 = if ClientState.nearTrader()
-			then COLORS.blue
-			else COLORS.orange
-	end
-end
-
--- Shown while the UFO event runs and shortly before: what it does and how long it takes.
-local function updateEvent()
-	local started, left = ClientState.ufoEvent()
-	if not ClientState.get() or (not started and (left > UFO_WARNING or left <= 0)) then
-		eventLabel.Visible = false
-		return
-	end
-	local time = string.format("%d:%02d", left // 60, left % 60)
-	eventLabel.Text = if started
-		then `🛸 UFO-EVENT! Jedes {math.round(1 / Config.UFO_SPAWN_CHANCE)}. neue Tier hat UFO: x{Config.UFO_MULTIPLIER} Geld! Noch {time}`
-		else `🛸 Am Himmel tut sich etwas ... UFO-Event in {time}`
-	eventLabel.TextColor3 = Config.UFO_COLOR:Lerp(COLORS.text, 0.35)
-	if not eventLabel.Visible then
-		eventLabel.Visible = true
-		Ui.popIn(eventLabel, 0.6)
+			then COLORS.sky
+			else COLORS.pink
 	end
 end
 
@@ -166,9 +146,10 @@ local function render(snapshot: Snapshot, previous: Snapshot?)
 		Ui.popIn(moneyLabel, 1.12)
 	end
 	updateTeleport()
-	local factor = Balance.formatFactor(Balance.rebirthMultiplier(snapshot.rebirths))
-	local rebirths = if snapshot.rebirths > 0 then `  (x{factor})` else ""
-	incomeLabel.Text = `⚡ +{Ui.income(snapshot.income)} $/s{rebirths}`
+	local factor = Balance.rebirthMultiplier(snapshot.rebirths)
+		* Collection.multiplier(snapshot.discovered)
+	local bonus = if factor > 1 then `  (x{Balance.formatFactor(factor)})` else ""
+	incomeLabel.Text = `⚡ +{Ui.income(snapshot.income)} $/s{bonus}`
 	local planet = Planets.find(snapshot.planet)
 	locationLabel.Text = if snapshot.location == "Planet" and planet
 		then planet.name
@@ -320,7 +301,7 @@ local function buildCenter(gui: ScreenGui)
 		Ui.sizeLimit(Vector2.zero, Vector2.new(640, math.huge)),
 	})
 
-	teleportButton = Ui.button("Zum Waffenhändler", COLORS.orange, {
+	teleportButton = Ui.button("Zum Waffenhändler", COLORS.pink, {
 		Name = "Teleport",
 		LayoutOrder = 0,
 		Size = UDim2.new(1, 0, 0, 48),
@@ -368,28 +349,12 @@ local function buildCenter(gui: ScreenGui)
 	Ui.padding(6).Parent = hintLabel
 	Ui.neon(hintLabel, COLORS.violet, 1.5, 8)
 
-	eventLabel = Ui.label("", 16, {
-		Name = "Event",
-		BackgroundColor3 = COLORS.background,
-		BackgroundTransparency = 0.15,
-		LayoutOrder = 3,
-		Size = UDim2.new(1, 0, 0, 34),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Visible = false,
-		Parent = column,
-	})
-	Ui.corner(12).Parent = eventLabel
-	Ui.padding(6).Parent = eventLabel
-	Ui.neon(eventLabel, Config.UFO_COLOR, 2, 12)
-	Ui.leds(eventLabel, Config.UFO_COLOR)
-
 	-- The displays always sit on the left. In portrait the column takes what is left of the width.
 	Ui.onOrientation(gui, function(portrait)
 		column.AnchorPoint = Vector2.new(if portrait then 1 else 0.5, 0)
 		column.Position = if portrait then UDim2.new(1, -12, 0, 8) else UDim2.new(0.5, 0, 0, 8)
 		column.Size = if portrait then UDim2.new(1, -206, 0.5, 0) else UDim2.fromScale(0.44, 1)
 		hintLabel.Size = UDim2.new(1, 0, 0, if portrait then 70 else 46)
-		eventLabel.Size = UDim2.new(1, 0, 0, if portrait then 52 else 34)
 	end)
 end
 
@@ -431,7 +396,6 @@ function Hud.start()
 	while true do
 		task.wait(0.25)
 		updateTeleport()
-		updateEvent()
 	end
 end
 

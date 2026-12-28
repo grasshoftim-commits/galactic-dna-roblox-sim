@@ -63,7 +63,7 @@ return table.freeze({
 	LAB_COSTS = prices(10, 400, 4.5),
 	-- Price of rocket level 2, 3, ...; Planets says which level reaches which planet. By far the
 	-- biggest goal of a planet.
-	ROCKET_COSTS = { 75000000 },
+	ROCKET_COSTS = { 7.5e7, 5e10, 5e13 },
 
 	-- A rebirth takes everything but the upgrade tree and gives more income and a title for ever.
 	-- The first ones are quick, the last ones are a goal for weeks.

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Types = require(Shared.Types)
 local Ui = require(script.Parent.Parent.Ui)
+local UiIcons = require(script.Parent.Parent.UiIcons)
 
 -- Lights up the button of the open menu. The shop has none: it only opens at the trader.
 export type Tab = (active: boolean) -> ()
@@ -28,7 +29,13 @@ local COLORS = Ui.COLORS
 local Panel = {}
 
 -- Returns the panel and the area below the title. `large` is for menus that show a lot.
-function Panel.build(host: Host, title: string, accent: Color3, large: boolean?): (Frame, Frame)
+function Panel.build(
+	host: Host,
+	title: string,
+	accent: Color3,
+	large: boolean?,
+	icon: UiIcons.Kind?
+): (Frame, Frame)
 	local frame = Ui.panel({
 		Name = title,
 		Active = true, -- taps on the panel must not fire the stun gun
@@ -71,10 +78,20 @@ function Panel.build(host: Host, title: string, accent: Color3, large: boolean?)
 	})
 	Ui.label(title, 28, {
 		Font = Enum.Font.FredokaOne,
-		Position = UDim2.fromOffset(18, 8),
-		Size = UDim2.new(1, -90, 0, 38),
+		Position = UDim2.fromOffset(if icon then 64 else 18, 8),
+		Size = UDim2.new(1, if icon then -136 else -90, 0, 38),
 		Parent = frame,
 	})
+	if icon then
+		-- A little larger than the bar.
+		local socket = Ui.new("Frame", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(8, 0),
+			Size = UDim2.fromOffset(52, 52),
+			Parent = frame,
+		})
+		UiIcons.build(icon, socket)
+	end
 	Ui.button("X", COLORS.red, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -9, 0, 8),

@@ -309,26 +309,6 @@ local function buildDeck(folder: Folder)
 	end)
 end
 
--- Invisible wall behind the peaks: nobody should fall off the island by accident.
-local function buildWall(folder: Folder)
-	local count = 60
-	local last = LobbyMap.ring(0, 0.88)
-	for i = 1, count do
-		local point = LobbyMap.ring(i / count * math.pi * 2, 0.88)
-		local middle = (last + point) / 2
-		local wall = Kit.part(
-			folder,
-			Vector3.new(1, 190, (point - last).Magnitude + 1),
-			CFrame.lookAt(middle, point) + Vector3.new(0, 85, 0),
-			Kit.METAL
-		)
-		wall.Transparency = 1
-		wall.CanQuery = false
-		wall.CastShadow = false
-		last = point
-	end
-end
-
 local function nearTower(spot: Vector3): boolean
 	for _, coil in LobbyMap.COILS do
 		if (Vector3.new(coil.x, 0, coil.z) - spot).Magnitude < coil.radius + 5 then
@@ -401,7 +381,6 @@ function Island.build(root: Instance)
 	buildTerraces(folder)
 	buildChunks(folder)
 	buildDeck(folder)
-	buildWall(folder)
 	buildPlants(folder)
 	for index, coil in LobbyMap.COILS do
 		TeslaTower.build(folder, LobbyMap.footOf(coil), coil.radius, coil.height, index)

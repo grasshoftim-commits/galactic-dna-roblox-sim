@@ -9,6 +9,7 @@ local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
+local Index = require(script.Parent.Index)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
@@ -48,6 +49,7 @@ local function deliver(
 		ufo = result.ufo,
 		income = Balance.income(result.creatureId, result.quality, result.trait, result.ufo),
 	})
+	Index.discover(player, result.creatureId)
 	Plots.refresh(player)
 	PlayerState.push(player)
 	Net.event("MutationResult"):FireClient(

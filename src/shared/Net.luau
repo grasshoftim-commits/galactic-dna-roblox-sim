@@ -27,6 +27,7 @@ export type RemoteName =
 	| "TrainGain"
 	| "SetPace"
 	| "RareSpawn"
+	| "SelectSkin"
 	| "Cheat"
 
 local NAMES: { RemoteName } = {
@@ -53,6 +54,7 @@ local NAMES: { RemoteName } = {
 	"LeaveComputer",
 	"Rebirth",
 	"SetPace",
+	"SelectSkin",
 	"Cheat",
 }
 

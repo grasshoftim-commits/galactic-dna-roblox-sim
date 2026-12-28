@@ -10,13 +10,13 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local Pieces = require(script.Parent.Pieces)
 local Timeline = require(script.Parent.Timeline)
 
-local COUNT = 16
-local LOW_COUNT = 6 -- these stay above the avenue, the others fly higher than the labs
-local FIRST_OUT, LAST_OUT = 3, 9 -- seconds after the start
+local COUNT = 26
+local LOW_COUNT = 9 -- these stay above the avenue, the others fly higher than the labs
+local FIRST_OUT, LAST_OUT = 3, 11 -- seconds after the start
 local ROAM = 5.5 -- seconds from the hatch to the own loop
-local FIRST_BACK, LAST_BACK = 13, 9 -- seconds before the end
+local FIRST_BACK, LAST_BACK = 15, 9 -- seconds before the end
 local RETURN = 4.4
-local HOLD = 7 -- stands still for the beam
+local HOLD = 6 -- stands still for the beam
 local DIVE = 75 -- so far below the hatch the way bends
 
 local BEAM_RADIUS = 5
@@ -153,6 +153,13 @@ local function buildRig(): Rig
 	}
 end
 
+-- The high ones share the whole island evenly: their loops are arranged like the seeds of a sunflower.
+local function spread(place: number, height: number): Vector3
+	local angle = place * 2.39996
+	local share = math.sqrt((place + 0.5) / (COUNT - LOW_COUNT))
+	return Vector3.new(math.cos(angle) * share * 115, height, 20 + math.sin(angle) * share * 92)
+end
+
 function Swarm.create(): Swarm
 	local folder = Instance.new("Folder")
 	folder.Name = "SmallUfos"
@@ -166,7 +173,7 @@ function Swarm.create(): Swarm
 		local radius = random:NextNumber(3.6, 5.9)
 		local model, root = buildCraft(radius, HULLS[i % #HULLS + 1])
 		local pace = random:NextNumber(0.07, 0.1) * (if i % 2 == 0 then 1 else -1)
-		local period = random:NextNumber(32, 48)
+		local period = random:NextNumber(13, 20)
 		table.insert(crafts, {
 			model = model,
 			root = root,
@@ -177,17 +184,13 @@ function Swarm.create(): Swarm
 			centre = if low
 				then Vector3.new(
 					random:NextNumber(-7, 7),
-					18 + place * 4.4,
-					random:NextNumber(15, 85)
+					18 + place * 3,
+					random:NextNumber(5, 105)
 				)
-				else Vector3.new(
-					random:NextNumber(-55, 55),
-					45 + place * 2.6,
-					random:NextNumber(-10, 75)
-				),
+				else spread(place, 46 + place * 2.4),
 			reach = if low
 				then Vector3.new(random:NextNumber(10, 20), 0.8, random:NextNumber(24, 40))
-				else Vector3.new(random:NextNumber(35, 65), 2.5, random:NextNumber(28, 45)),
+				else Vector3.new(random:NextNumber(28, 48), 2, random:NextNumber(24, 36)),
 			pace = Vector3.new(pace, 0.5, pace * random:NextNumber(0.55, 1.3)),
 			phase = Vector3.new(random:NextNumber(), random:NextNumber(), random:NextNumber())
 				* math.pi

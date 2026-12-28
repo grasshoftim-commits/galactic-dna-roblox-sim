@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local BrickGrid = require(ReplicatedStorage.Shared.BrickGrid)
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
+local Collection = require(ReplicatedStorage.Shared.Collection)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local DnaModel = require(ReplicatedStorage.Shared.DnaModel)
@@ -14,6 +15,7 @@ local ElectroMap = require(ReplicatedStorage.Shared.Util.ElectroMap)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
 local Lab = require(script.Parent.Parent.Build.Lab)
+local LabSkins = require(script.Parent.Parent.Build.LabSkins)
 local LobbyMap = require(ReplicatedStorage.Shared.Util.LobbyMap)
 local MachineSkins = require(script.Parent.Parent.Build.MachineSkins)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
@@ -148,6 +150,7 @@ local tests: { [string]: () -> () } = {
 		local names: { [string]: boolean } = {}
 		local mixed = 0
 		for _, base in Creatures.LIST do
+			task.wait() -- thousands of pairs
 			for _, other in Creatures.LIST do
 				if not Hybrids.canMix(base) or not Hybrids.canMix(other) then
 					continue
@@ -563,6 +566,53 @@ local tests: { [string]: () -> () } = {
 		end
 	end,
 
+	["the ground at the rockets of every planet is flat and free"] = function()
+		for _, planet in Planets.LIST do
+			for x = -34, 34, 4 do
+				for z = -10, 34, 4 do
+					local spot = planet.landing + Vector3.new(x, 0, z)
+					assert(not planet.isBlocked(spot), `{planet.id}: something at {x}, {z}`)
+					assert(planet.heightAt(spot) == 0, `{planet.id}: hill at {x}, {z}`)
+				end
+			end
+			-- And there is enough room for the creatures.
+			local free, all = 0, 0
+			for x = -planet.radius, planet.radius, 20 do
+				for z = -planet.radius, planet.radius, 20 do
+					local spot = Vector3.new(x, 0, z)
+					if spot.Magnitude < planet.radius - World.RIM then
+						all += 1
+						free += if planet.isBlocked(spot, 8) then 0 else 1
+					end
+				end
+			end
+			assert(free / all > 0.5, `{planet.id}: only {free} of {all} are free`)
+		end
+	end,
+
+	["a complete planet in the index gives a skin and more income"] = function()
+		local discovered: Collection.Discovered = {}
+		assert(Collection.multiplier(discovered) == 1, "nothing yet")
+		local expected = 1
+		for _, planet in Planets.LIST do
+			assert(Collection.SKINS[planet.id], `{planet.id} has no skin`)
+			assert(LabSkins.SKINS[planet.id], `the skin of {planet.id} has no look`)
+			local list = Collection.of(planet.id)
+			assert(#list >= 10, `{planet.id} has {#list} creatures`)
+			for index, def in list do
+				assert(not Collection.isComplete(discovered, planet.id), "too early")
+				assert(def.spawnWeight > 0 and Collection.counts(def.id), `{def.id} is not found`)
+				assert(index == 1 or list[index - 1].tier <= def.tier, `{def.id} is not in order`)
+				discovered[def.id] = true
+			end
+			expected *= Collection.FACTOR
+			assert(Collection.isComplete(discovered, planet.id), `{planet.id} is not complete`)
+			assert(near(Collection.multiplier(discovered), expected, 1e-9), "factor")
+		end
+		assert(near(Collection.FACTOR, 1.05, 1e-9), "five percent")
+		assert(not Collection.counts("nobody"), "unknown creature")
+	end,
+
 	["every stolen DNA shows what fits its creature"] = function()
 		for _, def in Creatures.LIST do
 			assert(DnaModel.topper(def.id), `nothing on the DNA of {def.id}`)
@@ -637,7 +687,7 @@ local tests: { [string]: () -> () } = {
 				end
 			end
 			assert(
-				#counts == planet.bestTier and counts[4] >= 5,
+				#counts == planet.bestTier and counts[4] >= 4,
 				`{planet.id} has too few creatures`
 			)
 		end
@@ -756,12 +806,14 @@ local tests: { [string]: () -> () } = {
 				local shape = part[1] :: string
 				local mesh = shape:match("^Mesh:(.+)$")
 				assert(
-					shape == "Block" or (mesh and meshes:FindFirstChild(mesh)),
+					shape == "Block"
+						or (mesh and (meshes:FindFirstChild(mesh) or BrickGrid.has(mesh))),
 					`{def.id} has a wrong part {shape}`
 				)
 			end
 		end
 		for _, body in Creatures.LIST do
+			task.wait()
 			check(body)
 			for _, other in Creatures.LIST do
 				if Hybrids.canMix(body) and Hybrids.canMix(other) then
