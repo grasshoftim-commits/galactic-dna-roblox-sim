@@ -8,7 +8,6 @@ local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
 
 local Director = require(script.Parent.Director)
-local Hatch = require(script.Parent.Hatch)
 local Kit = require(script.Parent.Kit)
 local Realm = require(script.Parent.Realm)
 local Stories = script.Parent.Stories
@@ -18,25 +17,10 @@ local Ice = require(Stories.Ice)
 local Magma = require(Stories.Magma)
 
 type Make = (stage: Kit.Stage, realm: Realm.Realm, seconds: number) -> Director.Story
-type Plan = {
-	charges: number, -- how often the DNA is charged
-	each: number, -- seconds for one of them
-	burst: number, -- seconds until it bursts or takes off
-	story: number?, -- seconds in space
-}
 
--- By rank: the tier of the result, more for the best of a planet and for Gold, Diamond and Rainbow.
-local PLANS: { Plan } = {
-	{ charges = 1, each = 0.9, burst = 0.6 },
-	{ charges = 1, each = 1.1, burst = 0.7 },
-	{ charges = 2, each = 0.85, burst = 0.8 },
-	{ charges = 1, each = 0.9, burst = 0.8, story = 3.6 },
-	{ charges = 1, each = 1, burst = 0.8, story = 4.4 },
-	{ charges = 2, each = 0.8, burst = 0.9, story = 6 },
-	{ charges = 2, each = 0.85, burst = 1, story = 7.4 },
-	{ charges = 3, each = 0.8, burst = 1.1, story = 9.5 },
-	{ charges = 3, each = 0.85, burst = 1.2, story = 11 },
-}
+-- Seconds in space by rank: the tier of the result, more for the best of a planet and for Gold,
+-- Diamond and Rainbow.
+local SPACE = { 0, 0, 0, 3.6, 4.4, 6, 7.4, 9.5, 11 }
 local BEST_OF_PLANET = 8 -- least rank
 
 -- By planet id. Other planets borrow the ones of the electric planet.
@@ -82,7 +66,7 @@ local CHOSEN: { [string]: number } = {
 
 local Catalog = {}
 
-Catalog.MAX_RANK = #PLANS
+Catalog.MAX_RANK = #SPACE
 
 local function bodyOf(def: Types.CreatureDef): string
 	return Hybrids.parse(def.id) or def.id
@@ -113,20 +97,16 @@ function Catalog.mirrored(def: Types.CreatureDef): boolean
 	return number(`{bodyOf(def)} side`) % 2 == 1
 end
 
-function Catalog.acts(stage: Kit.Stage, rank: number, def: Types.CreatureDef): { Kit.Act }
-	local plan = PLANS[rank]
-	local realm = Realm.of(def.planet)
-	local story = plan.story
-	local acts = {
-		Hatch.grow(stage, realm, plan.charges, plan.each, plan.burst, story ~= nil),
-	}
-	if story then
-		local body = bodyOf(def)
-		local list = STORIES[def.planet] or STORIES.electro
-		local make = list[CHOSEN[body] or number(body) % #list + 1]
-		table.insert(acts, Director.act(stage, make(stage, realm, story)))
+-- The story in space, if this rank has one.
+function Catalog.story(stage: Kit.Stage, rank: number, def: Types.CreatureDef): Kit.Act?
+	local seconds = SPACE[rank]
+	if seconds == 0 then
+		return nil
 	end
-	return acts
+	local body = bodyOf(def)
+	local list = STORIES[def.planet] or STORIES.electro
+	local make = list[CHOSEN[body] or number(body) % #list + 1]
+	return Director.act(stage, make(stage, Realm.of(def.planet), seconds))
 end
 
 return Catalog

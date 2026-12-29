@@ -32,6 +32,7 @@ export type Story = {
 	step: (share: number, time: number) -> (),
 	finish: () -> (),
 	focus: ((time: number) -> Vector3)?, -- the camera moves along with this
+	plain: boolean?, -- without dust and galaxies far behind
 }
 
 local LENS = 60
@@ -101,7 +102,9 @@ function Director.act(stage: Stage, story: Story): Kit.Act
 			if story.bed then
 				Score.bed(story.bed)
 			end
-			Cosmos.sky(stage.folder, stage.themes[1].glow, stage.themes[1].accent)
+			if not story.plain then
+				Cosmos.sky(stage.folder, stage.themes[1].glow, stage.themes[1].accent)
+			end
 			story.begin()
 			aim(stage, story, 0, 0)
 		end,

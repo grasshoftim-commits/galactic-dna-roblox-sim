@@ -63,6 +63,9 @@ export type Stage = {
 	view: CFrame, -- where the camera is now
 	ready: boolean, -- everything is told; the next tap closes the show
 	hurry: boolean, -- tapped before that: straight to the end
+	-- Set when the creature stands in a place instead of floating in space.
+	ground: number?, -- height of its feet
+	backdrop: (() -> ())?, -- moves that place in every frame
 	cue: ((cue: Cue, power: number) -> ())?, -- set by Elements
 }
 
@@ -71,6 +74,7 @@ export type Act = {
 	begin: () -> (),
 	update: (share: number, time: number) -> (),
 	finish: (() -> ())?,
+	prepare: (() -> ())?, -- called in every frame of the scenes before, for slow work
 }
 
 local Kit = {}
@@ -269,14 +273,24 @@ function Kit.creature(
 	trait: Types.Trait?,
 	size: number,
 	ufo: boolean?
-): (Model, { CreatureModel.Sculpt })
-	local model, _, skins, sculpts = CreatureModel.build(def, scaleFor(def, size), trait)
+): (Model, { CreatureModel.Sculpt }, { CreatureModel.Limb })
+	local model, limbs, skins, sculpts = CreatureModel.build(def, scaleFor(def, size), trait)
 	if ufo then
 		CreatureModel.addUfoGlow(model, model.PrimaryPart :: BasePart, sculpts, skins)
 	end
 	model:PivotTo(Kit.BASE)
 	model.Parent = parent
-	return model, sculpts
+	return model, sculpts, limbs
+end
+
+-- Makes a creature small enough for the screen. Returns its scale, and the height of its centre and
+-- of its feet above its pivot.
+function Kit.fit(model: Model): (number, number, number)
+	local full = model:GetScale() * math.min(1, 13 / model:GetExtentsSize().Y)
+	model:ScaleTo(full)
+	local box, size = model:GetBoundingBox()
+	local middle = box.Position.Y - model:GetPivot().Position.Y
+	return full, middle, middle - size.Y / 2
 end
 
 -- Names of the brick pieces of a creature that is `size` studs long.

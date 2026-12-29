@@ -15,6 +15,7 @@ local Contract = require(Shared.Contract)
 local BrickMesh = require(script.Parent.Parent.BrickMesh)
 local ClientState = require(script.Parent.Parent.ClientState)
 local CreatureModel = require(script.Parent.Parent.CreatureModel)
+local Gait = require(script.Parent.Parent.Gait)
 local Creatures = require(Shared.Creatures)
 local MutationLogic = require(Shared.Util.MutationLogic)
 local Planets = require(Shared.Planets)
@@ -482,49 +483,14 @@ end
 
 -- Legs, wings, tail, ears and head. The phase is the one of the body, so steps and bobbing match.
 local function moveLimbs(visual: Visual, motion: string, time: number)
-	local t = time + visual.seed
-	local moving = math.clamp(visual.speed / 4, 0, 1)
-	local awake = 1 - visual.tip
-	local swing = math.sin(visual.phase) * moving * awake
-	-- Mixed creatures may have wings without flying; they move them slowly.
-	local flap = (if motion == "Float" then math.sin(visual.phase * 2.5) else math.sin(t * 3) * 0.4)
-		* awake
-	local snap = math.sin(t * 2.3) * awake
-	local strike = math.max(0, math.sin(t * 1.1)) ^ 8 * awake
-	local roar = visual.roar
-	local angles: { [string]: CFrame } = {
-		legA = CFrame.Angles(swing * 0.6, 0, 0),
-		legB = CFrame.Angles(-swing * 0.6, 0, 0),
-		crawlA = CFrame.Angles(0, swing * 0.45, math.abs(swing) * 0.15),
-		crawlB = CFrame.Angles(0, -swing * 0.45, math.abs(swing) * 0.15),
-		wingL = CFrame.Angles(0, 0, -flap * 0.5 - 0.05 - roar * 0.3),
-		wingR = CFrame.Angles(0, 0, flap * 0.5 + 0.05 + roar * 0.3),
-		tail = CFrame.Angles(
-			math.sin(t * 1.7) * 0.12,
-			math.sin(t * (2.5 + 5 * moving)) * 0.3 * awake,
-			0
-		),
-		ear = CFrame.Angles((0.12 + 0.45 * moving) * awake + math.sin(t * 3.1) * 0.05, 0, 0),
-		head = CFrame.Angles(
-			math.sin(t * 1.4) * 0.05 * awake + roar * 0.15,
-			math.sin(t * 0.7) * 0.14 * awake,
-			0
-		),
-		strideA = CFrame.Angles(swing * 0.35, 0, 0),
-		strideB = CFrame.Angles(-swing * 0.35, 0, 0),
-		hind = CFrame.Angles(swing * 0.22, 0, 0),
-		skitterA = CFrame.Angles(0, swing * 0.25, math.abs(swing) * 0.08),
-		skitterB = CFrame.Angles(0, swing * 0.25, -math.abs(swing) * 0.08),
-		-- Pincers that open and close, and a tail that strikes.
-		clawL = CFrame.Angles(0, snap * 0.22, 0),
-		clawR = CFrame.Angles(0, -snap * 0.22, 0),
-		sting = CFrame.Angles(
-			-strike * 0.35 + math.sin(t * 1.7) * 0.05,
-			math.sin(t * 1.3) * 0.12,
-			0
-		),
-		orbit = CFrame.Angles(0, t * 1.3 % (math.pi * 2), 0),
-	}
+	local angles = Gait.angles({
+		phase = visual.phase,
+		time = time + visual.seed,
+		moving = math.clamp(visual.speed / 4, 0, 1),
+		awake = 1 - visual.tip,
+		roar = visual.roar,
+		floats = motion == "Float",
+	})
 	for _, limb in visual.limbs do
 		limb.weld.C0 = limb.pivot * angles[limb.motion]
 	end

@@ -5,7 +5,6 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -103,14 +102,18 @@ local function buildSample(
 	return { button = button, color = color, picture = picture, def = def, mark = mark }
 end
 
-function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
+-- onMix: the server has begun to mix these two, `seconds` until the result is there.
+function Fusion.build(
+	host: Panel.Host,
+	tab: Panel.Tab,
+	onMix: (a: Types.CreatureDef, b: Types.CreatureDef, seconds: number) -> ()
+): Panel.Menu
 	local frame, content = Panel.build(host, "Kreaturen mixen", COLORS.pink, true, "Dna")
 
 	local cards: { [string]: SampleCard } = {}
 	local selected: { string } = {}
 	local pendingUntil = 0
-	local animatedUntil: number? = nil
-	local progressTween: Tween? = nil
+	local asked: { Types.CreatureDef } = {} -- parents of the fusion that was just requested
 	local portrait = false
 
 	-- Samples
@@ -196,23 +199,13 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 			Parent = content,
 		})
 
-	-- One strip for both the progress bar and the reason why the button is disabled.
+	-- The reason why the button is disabled.
 	local bottom = area(content)
 	local strip = Ui.new("Frame", {
-		BackgroundColor3 = COLORS.dark,
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(4, 0),
 		Size = UDim2.new(1, -8, 0, 27),
 		Parent = bottom,
-	}, { Ui.corner(8) })
-	local progress = Ui.new("Frame", {
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		Size = UDim2.fromScale(0, 1),
-		Visible = false,
-		Parent = strip,
-	}, {
-		Ui.corner(8),
-		Ui.new("UIGradient", { Color = ColorSequence.new(COLORS.violet, COLORS.blue) }),
 	})
 	local reasonLabel = Ui.label("", 20, {
 		Size = UDim2.fromScale(1, 1),
@@ -248,44 +241,14 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 			return
 		end
 		pendingUntil = os.clock() + REQUEST_TIMEOUT
+		asked = {}
+		for index, uid in selected do
+			asked[index] = cards[uid].def
+		end
 		Net.event("Mutate"):FireServer(selected[1], selected[2])
 		host.refresh()
 		task.delay(REQUEST_TIMEOUT + 0.05, host.refresh)
 	end)
-
-	local function showProgress(mutatingUntil: number?)
-		local remaining = if mutatingUntil then mutatingUntil - Workspace:GetServerTimeNow() else 0
-		if remaining <= 0 then
-			if progressTween then
-				progressTween:Cancel()
-				progressTween = nil
-			end
-			animatedUntil = nil
-			progress.Visible = false
-			strip.BackgroundTransparency = 1
-			return
-		end
-		if animatedUntil == mutatingUntil then
-			return
-		end
-		animatedUntil = mutatingUntil
-		pendingUntil = 0
-		if progressTween then
-			progressTween:Cancel()
-		end
-		local done = math.clamp(1 - remaining / Config.MUTATION_SECONDS, 0, 1)
-		progress.Size = UDim2.fromScale(done, 1)
-		progress.Visible = true
-		strip.BackgroundTransparency = 0
-		local tween = TweenService:Create(
-			progress,
-			TweenInfo.new(remaining, Enum.EasingStyle.Linear),
-			{ Size = UDim2.fromScale(1, 1) }
-		)
-		progressTween = tween
-		tween:Play()
-		task.delay(remaining + 0.05, host.refresh)
-	end
 
 	-- Upright there is only room for the samples or the results.
 	local function showAreas()
@@ -406,7 +369,15 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 		end
 		showAreas()
 
-		showProgress(snapshot.mutatingUntil)
+		local mutatingUntil = snapshot.mutatingUntil
+		if mutatingUntil and #asked == 2 then
+			-- The machine has started: watch the DNA mix instead of waiting here.
+			local a, b = asked[1], asked[2]
+			asked = {}
+			pendingUntil = 0
+			onMix(a, b, mutatingUntil - Workspace:GetServerTimeNow())
+			return
+		end
 		local reason, waiting = blocker(snapshot)
 		reasonLabel.Text = reason or "Bereit!"
 		reasonLabel.TextColor3 = if waiting
@@ -428,7 +399,7 @@ function Fusion.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 		refresh = refresh,
 		onOpen = function()
 			animation = RunService.PreRender:Connect(function()
-				splicer.step(animatedUntil ~= nil)
+				splicer.step(os.clock() < pendingUntil)
 			end)
 		end,
 		onClose = function()

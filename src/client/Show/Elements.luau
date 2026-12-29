@@ -1052,7 +1052,9 @@ function Elements.attach(stage: Stage, rank: number): Handle
 			end
 			side.boost *= math.exp(-4 * passed)
 			local breath = 0.85 + 0.15 * math.sin(time * 5 + side.sign)
-			side.light.Brightness = (layer.level * 2.2 * breath + side.boost * 2) * side.share
+			side.light.Brightness = (layer.level * 2.2 * breath + side.boost * 2)
+				* side.share
+				* (if stage.ground then 0.3 else 1) -- white walls are close there
 		end
 		if time >= nextRates then
 			nextRates = time + 0.1

@@ -1,7 +1,8 @@
 --!strict
--- The show after every fusion, seen only by the owner. Show.Hatch is its beginning, Show.Stories
--- has what happens in space, Show.Catalog says which story a creature gets, Show.Result ends them all.
--- Built far away from everything else, the camera is taken there for some seconds.
+-- The show of every fusion, seen only by the owner. It begins while the server still mixes:
+-- Show.Mix brings the DNA together, Show.Climb tells how rare the result is, Show.Stories have what
+-- happens in space for the rarer ones, in Show.Rampage the creature wrecks a city, and Show.Result
+-- tells everything about it. Built far away from everything else, the camera is taken there.
 -- When the camera must stay where it is, sparks and a card above the running game replace it.
 
 local Lighting = game:GetService("Lighting")
@@ -17,11 +18,15 @@ local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Hybrids = require(Shared.Hybrids)
 local MutationLogic = require(Shared.Util.MutationLogic)
+local Types = require(Shared.Types)
 
 local BrickMesh = require(script.Parent.BrickMesh)
 local Catalog = require(script.Parent.Show.Catalog)
+local Climb = require(script.Parent.Show.Climb)
 local Elements = require(script.Parent.Show.Elements)
 local Kit = require(script.Parent.Show.Kit)
+local Mix = require(script.Parent.Show.Mix)
+local Rampage = require(script.Parent.Show.Rampage)
 local Result = require(script.Parent.Show.Result)
 local Score = require(script.Parent.Show.Score)
 local Title = require(script.Parent.Show.Title)
@@ -38,12 +43,17 @@ local FOLLOW = 7 -- how quickly the camera follows
 local AMBIENT = Color3.fromRGB(150, 140, 155) -- so that rocks in space are not just black
 local STARS = { WHITE, WHITE, Color3.fromRGB(170, 205, 255), Color3.fromRGB(255, 220, 170) }
 local TAP_PAUSE = 0.6 -- the tap that skips the scenes must not close the result as well
+local MIX_LEAST, MIX_DIRECT = 2.4, 2.8 -- seconds of mixing: at least, and when the result is known
+local MIX_PATIENCE = 5 -- seconds the result may be late before the show gives up
+local MIX_RANK = 4 -- how strong the elements are while nobody knows the result
 local KEEP_GUIS = { FusionShow = true, MutationResult = true, Toasts = true }
 
 local FusionShow = {}
 
 local gui: ScreenGui
 local stop: (() -> ())? = nil
+-- The show that is mixing and still waits for its result.
+local waiting: ((reveal: Reveal, done: (() -> ())?) -> ())? = nil
 
 -- Six walls that take the colour of the sky, and stars. Returns the walls.
 local function buildRoom(folder: Folder): { Part }
@@ -229,13 +239,18 @@ local function playSpark(root: Frame, reveal: Reveal, color: Color3, finish: () 
 	end
 end
 
-type Runner = { step: () -> (), tap: () -> () }
+type Runner = {
+	step: () -> (),
+	tap: () -> (),
+	-- The scenes that come after the mixing; the last one is the result.
+	add: (acts: { Act }, elements: Elements.Handle) -> (),
+}
 
--- Runs the scenes one after the other and moves the camera. The last one is the result.
+-- Runs the scenes one after the other and moves the camera.
 local function runActs(
 	stage: Stage,
-	acts: { Act },
-	elements: Elements.Handle,
+	opening: Act,
+	firstElements: Elements.Handle,
 	hint: TextLabel,
 	finish: () -> ()
 ): Runner
@@ -243,23 +258,22 @@ local function runActs(
 	room.Name = "Room"
 	local walls = buildRoom(room)
 	room.Parent = stage.home
+	local acts, elements = { opening }, firstElements
+	local complete, hasty = false, false -- all scenes are known; tapped before that
 	local current, startedAt = 0, 0
 	local before, total = 0, 0 -- seconds of the scenes that are over and of all together
-	for index = 1, #acts - 1 do
-		total += acts[index].seconds
-	end
 	local last = os.clock()
 	local push, orbit, zoom, lift, roll = 0, 0, 0, 0, 0
 
 	local function begin(index: number)
 		current = index
 		startedAt = os.clock()
-		hint.Visible = index < #acts -- the result has its own
+		hint.Visible = not complete or index < #acts -- the result has its own
 		local new = acts[index]
 		local folder = Instance.new("Folder")
 		folder.Parent = stage.home
 		stage.folder = folder
-		if index == #acts then
+		if complete and index == #acts then
 			elements.meet()
 		end
 		new.begin()
@@ -287,6 +301,12 @@ local function runActs(
 		end
 		local act = acts[current]
 		local time = now - startedAt
+		for index = current + 1, #acts do
+			local prepare = acts[index].prepare
+			if prepare then
+				prepare()
+			end
+		end
 		act.update(math.clamp(time / math.max(act.seconds, 0.01), 0, 1), math.max(time, 0))
 		for _, wall in walls do
 			wall.Color = wall.Color:Lerp(stage.sky, math.min(passed * 9, 1))
@@ -326,6 +346,11 @@ local function runActs(
 
 	-- The first tap skips the scenes, the next one closes the result.
 	local function tap()
+		if not complete then
+			hasty = true
+			hint.Text = "Gleich ist es fertig ..."
+			return
+		end
 		if current == #acts then
 			if os.clock() - startedAt < TAP_PAUSE then
 				return
@@ -350,11 +375,27 @@ local function runActs(
 		table.clear(stage.shards)
 		stage.lift, stage.roll = 0, 0
 		stage.eye, stage.calm = nil, false
+		stage.ground, stage.backdrop = nil, nil
 		Score.skip()
 		stage.tone.Saturation, stage.tone.Contrast, stage.tone.Brightness = 0, 0, 0
 		begin(#acts)
 	end
-	return { step = step, tap = tap }
+	local function add(list: { Act }, new: Elements.Handle)
+		elements.folder:Destroy()
+		elements = new
+		total = MIX_DIRECT
+		for index, act in list do
+			table.insert(acts, act)
+			if index < #list then
+				total += act.seconds
+			end
+		end
+		complete = true
+		if hasty then
+			tap()
+		end
+	end
+	return { step = step, tap = tap, add = add }
 end
 
 -- The bricks of the result are built during the show, so that they are ready at its end.
@@ -370,16 +411,18 @@ local function orderBricks(reveal: Reveal)
 	end
 end
 
--- Calls `done` when the result is closed.
-function FusionShow.play(reveal: Reveal, done: (() -> ())?)
+type Session = {
+	root: Frame,
+	run: (step: () -> ()) -> (),
+	cancel: () -> (),
+	onEnd: (cleanup: () -> ()) -> (),
+}
+
+-- An empty screen over everything, on which one show runs. It replaces the one before.
+local function openSession(name: string): Session
 	if stop then
 		stop()
 	end
-	local color = Result.colorOf(reveal)
-	local rank = Catalog.rank(reveal.def, reveal.trait)
-	local planets = { reveal.parents[1].planet, reveal.parents[2].planet }
-	orderBricks(reveal)
-
 	local root = Ui.new("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
@@ -395,6 +438,7 @@ function FusionShow.play(reveal: Reveal, done: (() -> ())?)
 		end
 		over = true
 		stop = nil
+		waiting = nil
 		if connection then
 			connection:Disconnect()
 		end
@@ -404,30 +448,52 @@ function FusionShow.play(reveal: Reveal, done: (() -> ())?)
 		root:Destroy()
 		BrickMesh.pin(nil) -- all clones are gone now
 	end
-	local function finish()
-		if not over then
-			cancel()
-			if done then
-				done()
-			end
-		end
-	end
 	stop = cancel
+	return {
+		root = root,
+		cancel = cancel,
+		onEnd = function(cleanup)
+			table.insert(cleanups, cleanup)
+		end,
+		-- A mistake in the show must never leave the player on a black screen.
+		run = function(step)
+			connection = RunService.PreRender:Connect(function()
+				local worked, problem = pcall(step)
+				if not worked then
+					warn(`[FusionShow] {name}: {problem}`)
+					cancel()
+				end
+			end)
+		end,
+	}
+end
 
-	-- A mistake in the show must never leave the player on a black screen.
-	local function run(step: () -> ())
-		connection = RunService.PreRender:Connect(function()
-			local worked, problem = pcall(step)
-			if not worked then
-				warn(`[FusionShow] {reveal.def.id}: {problem}`)
-				finish()
-			end
-		end)
-	end
+-- The short version above the running game.
+local function playQuick(reveal: Reveal, done: (() -> ())?)
+	local session = openSession(reveal.def.id)
+	orderBricks(reveal)
+	session.run(playSpark(session.root, reveal, Result.colorOf(reveal), function()
+		session.cancel()
+		if done then
+			done()
+		end
+	end))
+end
 
-	if reveal.quick then
-		run(playSpark(root, reveal, color, finish))
-		return
+-- Begins with the mixing. `expected`: seconds until the result will be there.
+-- Returns what tells the result.
+local function open(
+	parents: { Types.CreatureDef },
+	expected: number
+): (reveal: Reveal, done: (() -> ())?) -> ()
+	local session = openSession(`{parents[1].id} + {parents[2].id}`)
+	local root = session.root
+	local whenDone: (() -> ())? = nil
+	local function finish()
+		session.cancel()
+		if whenDone then
+			whenDone()
+		end
 	end
 
 	local home = Instance.new("Folder")
@@ -441,6 +507,13 @@ function FusionShow.play(reveal: Reveal, done: (() -> ())?)
 	bloom.Name = "FusionBloom"
 	bloom.Intensity, bloom.Size, bloom.Threshold = 0.9, 30, 1.1
 	bloom.Parent = Workspace.CurrentCamera
+	local themes = { Kit.themeOf(parents[1]), Kit.themeOf(parents[2]) }
+	if parents[1].id == parents[2].id then
+		-- Two of a kind: the second one in brighter colours.
+		local twin = themes[2]
+		twin.accent = twin.accent:Lerp(WHITE, 0.45)
+		twin.glow = twin.glow:Lerp(WHITE, 0.45)
+	end
 	local stage: Stage = {
 		home = home,
 		folder = home,
@@ -452,8 +525,8 @@ function FusionShow.play(reveal: Reveal, done: (() -> ())?)
 			Parent = root,
 		}),
 		tone = tone,
-		themes = { Kit.themeOf(reveal.parents[1]), Kit.themeOf(reveal.parents[2]) },
-		color = color,
+		themes = themes,
+		color = themes[1].glow,
 		shards = {},
 		push = 0,
 		orbit = 0,
@@ -467,22 +540,14 @@ function FusionShow.play(reveal: Reveal, done: (() -> ())?)
 		look = Vector3.zero,
 		lens = FIELD_OF_VIEW,
 		calm = false,
-		mirror = Catalog.mirrored(reveal.def),
+		mirror = math.random() < 0.5,
 		sky = BLACK,
 		glow = 0.9,
 		ready = false,
 		hurry = false,
+		ground = nil,
+		backdrop = nil,
 	}
-	stage.color = Kit.vivid(color, stage.themes[1])
-	if planets[1] == planets[2] then
-		stage.color = stage.color:Lerp(stage.themes[1].glow, 0.25)
-	end
-	if reveal.parents[1].id == reveal.parents[2].id then
-		-- Two of a kind: the second one in brighter colours.
-		local twin = stage.themes[2]
-		twin.accent = twin.accent:Lerp(WHITE, 0.45)
-		twin.glow = twin.glow:Lerp(WHITE, 0.45)
-	end
 
 	buildBars(root)
 	local hint = Ui.label("Tippen zum Überspringen", 14, {
@@ -494,9 +559,8 @@ function FusionShow.play(reveal: Reveal, done: (() -> ())?)
 		ZIndex = 5,
 		Parent = root,
 	})
-	local acts = Catalog.acts(stage, rank, reveal.def)
-	table.insert(acts, Result.act(stage, reveal, rank))
-	local runner = runActs(stage, acts, Elements.attach(stage, rank), hint, finish)
+	local mix = Mix.new(stage, expected, MIX_LEAST)
+	local runner = runActs(stage, mix.act, Elements.attach(stage, MIX_RANK), hint, finish)
 	Ui.button("", BLACK, {
 		AutoButtonColor = false,
 		BackgroundTransparency = 1,
@@ -505,28 +569,81 @@ function FusionShow.play(reveal: Reveal, done: (() -> ())?)
 		Parent = root,
 	}, runner.tap):ClearAllChildren()
 	Score.open()
-	table.insert(cleanups, Score.close)
 	local ambient = Lighting.Ambient
 	Lighting.Ambient = AMBIENT
-	table.insert(cleanups, function()
+	ProximityPromptService.Enabled = false
+	setControls(false)
+	session.onEnd(Score.close)
+	session.onEnd(hideSky())
+	session.onEnd(hideScreens())
+	session.onEnd(takeCamera())
+	session.onEnd(function()
 		Lighting.Ambient = ambient
-	end)
-	table.insert(cleanups, hideSky())
-	table.insert(cleanups, hideScreens())
-	table.insert(cleanups, takeCamera())
-	table.insert(cleanups, function()
 		home:Destroy()
 		tone:Destroy()
 		bloom:Destroy()
 		ProximityPromptService.Enabled = true
 		setControls(true)
 	end)
-	ProximityPromptService.Enabled = false
-	setControls(false)
-	run(function()
+	local known = false
+	local latest = os.clock() + math.max(expected, MIX_LEAST) + MIX_PATIENCE
+	session.run(function()
+		if not known and os.clock() > latest then
+			finish()
+			return
+		end
 		runner.step()
 		bloom.Intensity += (stage.glow - bloom.Intensity) * 0.2
 	end)
+
+	return function(reveal, done)
+		known = true
+		waiting = nil
+		whenDone = done
+		orderBricks(reveal)
+		local def = reveal.def
+		local rank = Catalog.rank(def, reveal.trait)
+		stage.color = Kit.vivid(Result.colorOf(reveal), themes[1])
+		if themes[1].planet == themes[2].planet then
+			stage.color = stage.color:Lerp(themes[1].glow, 0.25)
+		end
+		local traitId = if reveal.trait then reveal.trait.id else "None"
+		local acts: { Act } = {
+			Climb.act(stage, def.tier, MutationLogic.showOdds(def.tier, traitId)),
+		}
+		local story = Catalog.story(stage, rank, def)
+		if story then
+			table.insert(acts, story)
+		end
+		table.insert(acts, Rampage.act(stage, def, rank))
+		table.insert(acts, Result.act(stage, reveal, rank))
+		mix.land()
+		runner.add(acts, Elements.attach(stage, rank))
+	end
+end
+
+-- The server has begun to mix these two; the result comes in about `seconds`.
+function FusionShow.mix(a: Types.CreatureDef, b: Types.CreatureDef, seconds: number)
+	waiting = open({ a, b }, math.max(seconds, 0))
+end
+
+-- There will be no result.
+function FusionShow.cancelMix()
+	if waiting and stop then
+		stop()
+	end
+end
+
+-- Calls `done` when the result is closed.
+function FusionShow.play(reveal: Reveal, done: (() -> ())?)
+	local tell = waiting
+	if tell then
+		tell(reveal, done)
+	elseif reveal.quick then
+		playQuick(reveal, done)
+	else
+		open(reveal.parents, MIX_DIRECT)(reveal, done)
+	end
 end
 
 -- For the test panel: one show after the other.

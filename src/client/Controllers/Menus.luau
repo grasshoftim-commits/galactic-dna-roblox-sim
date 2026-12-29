@@ -602,6 +602,7 @@ local function onResult(
 )
 	local def, a, b = Creatures.find(creatureId), Creatures.find(parentA), Creatures.find(parentB)
 	if not def or not a or not b then
+		FusionShow.cancelMix()
 		return
 	end
 	closeMenu()
@@ -634,7 +635,10 @@ function Menus.init()
 	popupGui.IgnoreGuiInset = true
 
 	local tabs = buildMenuButtons(buttonGui)
-	menus.Mutation = Fusion.build(hostOf("Mutation"), tabs.Mutation)
+	menus.Mutation = Fusion.build(hostOf("Mutation"), tabs.Mutation, function(a, b, seconds)
+		closeMenu()
+		FusionShow.mix(a, b, seconds)
+	end)
 	menus.Creatures = buildCreatures(tabs.Creatures)
 	menus.Shop = buildShop()
 	menus.Rebirth = Rebirth.build(hostOf("Rebirth"), tabs.Rebirth)
