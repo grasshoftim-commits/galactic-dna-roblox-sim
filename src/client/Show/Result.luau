@@ -545,10 +545,7 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 		seconds = 60,
 		begin = function()
 			stage.ready, stage.hurry = false, false
-			if stage.ground then
-				-- It comes out of the city, where it has just shown its element.
-				breathTo = 0
-			else
+			if not stage.ground then
 				stage.sky = realm.sky:Lerp(BLACK, 0.72)
 			end
 			stage.glow = if stage.ground then 0.24 else 0.75
@@ -562,7 +559,7 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 			local model = plain.model
 			full, middle, feet = Kit.fit(model)
 			if breathTo > 0 then
-				breather = Breath.new(stage.folder, realm, model, plain.sculpts)
+				breather = Breath.new(stage.folder, realm, model, plain.sculpts, plain.limbs)
 			end
 			model:ScaleTo(full * 0.02)
 			if trait then
@@ -683,17 +680,18 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 				end
 				current = if changedOnce then look else plain
 			end
-			local angles = Gait.angles({
+			Gait.move(current.limbs, {
 				phase = time * 13,
 				time = time,
 				moving = if ground then pace else 0,
 				awake = 1,
 				roar = if breathing then 1 else 0,
+				thrust = if breathing then 1 else 0,
+				rear = if breathTo > 0 and since < breathFrom
+					then Kit.smooth(breathFrom - 0.5, breathFrom, since) * 0.5
+					else 0,
 				floats = false,
-			})
-			for _, limb in current.limbs do
-				limb.weld.C0 = limb.pivot * angles[limb.motion]
-			end
+			}, current.model:GetScale())
 			-- First its own values, the extra mutation is a surprise.
 			if
 				trait
@@ -722,7 +720,15 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 
 			if breather then
 				local on = since >= breathFrom and since < breathTo and not finished
-				breather.step(current.model, on, time)
+				breather.step(current.model, on, time, {
+					charge = if on
+						then 0
+						else Kit.smooth(breathFrom - 0.5, breathFrom, since) * (if since
+								< breathFrom
+							then 1
+							else 0),
+					turn = math.sin(time * 2.6) * 0.18,
+				})
 				if on ~= breathing then
 					breathing = on
 					if on then

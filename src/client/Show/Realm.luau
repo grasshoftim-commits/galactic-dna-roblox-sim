@@ -7,6 +7,7 @@ local Kit = require(script.Parent.Kit)
 type Rig = Kit.Rig
 
 export type Breath = {
+	kind: "fire" | "bolt" | "frost" | "sand",
 	texture: string,
 	color: ColorSequence,
 	size: NumberSequence,
@@ -81,13 +82,14 @@ local MAGMA: Realm = {
 	rise = "riseMagma",
 	sting = "stingMagma",
 	breath = {
+		kind = "fire",
 		texture = Kit.FIRE,
 		color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, rgb(255, 245, 190)),
 			ColorSequenceKeypoint.new(0.3, rgb(255, 170, 40)),
 			ColorSequenceKeypoint.new(1, rgb(220, 20, 0)),
 		}),
-		size = fades(2, 11),
+		size = fades(3, 15),
 		sound = "lava",
 	},
 }
@@ -122,9 +124,10 @@ local ELECTRO: Realm = {
 	rise = "riseElectro",
 	sting = "stingElectro",
 	breath = {
+		kind = "bolt",
 		texture = Kit.SPARKLE,
 		color = ColorSequence.new(rgb(235, 252, 255), rgb(40, 90, 255)),
-		size = fades(1.5, 5),
+		size = fades(2, 9),
 		bolts = true,
 		sound = "thunder",
 	},
@@ -178,9 +181,10 @@ local FROST: Realm = {
 	rise = "riseIce",
 	sting = "stingIce",
 	breath = {
+		kind = "frost",
 		texture = Kit.SMOKE,
 		color = ColorSequence.new(rgb(215, 245, 255), rgb(50, 150, 255)),
-		size = fades(2, 13),
+		size = fades(3, 16),
 		sound = "ice",
 	},
 }
@@ -230,13 +234,14 @@ local DESERT: Realm = {
 	rise = "riseDesert",
 	sting = "stingDesert",
 	breath = {
+		kind = "sand",
 		texture = Kit.SMOKE,
 		color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, rgb(255, 225, 130)),
 			ColorSequenceKeypoint.new(0.35, rgb(255, 180, 50)),
 			ColorSequenceKeypoint.new(1, rgb(205, 95, 15)),
 		}),
-		size = fades(2, 12),
+		size = fades(3, 16),
 		sound = "sand",
 	},
 }

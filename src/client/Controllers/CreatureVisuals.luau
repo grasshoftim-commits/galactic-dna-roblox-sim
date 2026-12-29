@@ -483,7 +483,7 @@ end
 
 -- Legs, wings, tail, ears and head. The phase is the one of the body, so steps and bobbing match.
 local function moveLimbs(visual: Visual, motion: string, time: number)
-	local angles = Gait.angles({
+	Gait.move(visual.limbs, {
 		phase = visual.phase,
 		time = time + visual.seed,
 		moving = math.clamp(visual.speed / 4, 0, 1),
@@ -491,9 +491,6 @@ local function moveLimbs(visual: Visual, motion: string, time: number)
 		roar = visual.roar,
 		floats = motion == "Float",
 	})
-	for _, limb in visual.limbs do
-		limb.weld.C0 = limb.pivot * angles[limb.motion]
-	end
 end
 
 -- Starts and ends the roar of the creatures that have one.

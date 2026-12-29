@@ -6,7 +6,8 @@
 -- Needs the setting "Allow Mesh / Image APIs" of the experience; without it the smooth meshes stay.
 -- The engine has little memory for built meshes, enough for a handful of creatures. So whoever uses
 -- them says with BrickMesh.want which pieces matter now; the others make room when it gets tight.
--- A piece is called "mesh@bricks", see BrickMesh.sized. With FAR in front it means the same piece
+-- A piece is called "mesh@bricks", see BrickMesh.sized; an axis behind it means that there are bones
+-- along this axis, so that the piece can bend. With FAR in front it means the same piece
 -- out of cells that are twice as large, for creatures far away.
 
 local AssetService = game:GetService("AssetService")
@@ -30,8 +31,23 @@ local MOST = 6 -- bricks along a cell
 local BUDGET = 0.007 -- seconds of work per frame
 
 local FAR = "~"
+local AXES: { [string]: Vector3 } = { x = Vector3.xAxis, y = Vector3.yAxis, z = Vector3.zAxis }
 
 local BrickMesh = {}
+
+BrickMesh.BONES = 5
+
+-- Where a bone is, as a share of the length of the piece.
+function BrickMesh.boneShare(index: number): number
+	return (index - 0.5) / BrickMesh.BONES
+end
+
+-- The bone before a place, and how far it is on the way to the next one.
+function BrickMesh.boneAt(share: number): (number, number)
+	local along = math.clamp(share * BrickMesh.BONES - 0.5, 0, BrickMesh.BONES - 1)
+	local index = math.min(math.floor(along), BrickMesh.BONES - 2)
+	return index + 1, along - index
+end
 
 -- Triangles that fit; shrinks when a device has less room. In Studio 138000 fit, and the unfinished
 -- mesh takes the room of 20000.
@@ -57,6 +73,7 @@ type Piece = {
 	cell: number, -- width of the cells in units of the smooth mesh
 	bricks: number, -- along the width of a cell
 	far: boolean,
+	axis: Vector3?, -- of the bones
 }
 
 local pieces: { [string]: Piece } = {}
@@ -67,24 +84,24 @@ local function parse(name: string): Piece
 		return known
 	end
 	local far = name:sub(1, 1) == FAR
-	local mesh, count = (if far then name:sub(2) else name):match("^(.-)@(%d+)$")
-	assert(mesh and count, `no brick size in {name}`)
+	local mesh, count, axis = (if far then name:sub(2) else name):match("^(.-)@(%d+)([xyz]?)$")
+	assert(mesh and count and axis, `no brick size in {name}`)
 	local bricks = tonumber(count) :: number
 	local cell = BrickGrid.measures(mesh)
 	if far then
 		cell *= 2
 		bricks *= 2
 	end
-	local piece = { mesh = mesh, cell = cell, bricks = bricks, far = far }
+	local piece = { mesh = mesh, cell = cell, bricks = bricks, far = far, axis = AXES[axis] }
 	pieces[name] = piece
 	return piece
 end
 
--- Name of a piece of this size in studs.
-function BrickMesh.sized(mesh: string, size: Vector3): string
+-- Name of a piece of this size in studs. `axis`: x, y or z, when it shall bend.
+function BrickMesh.sized(mesh: string, size: Vector3, axis: string?): string
 	local width, own = BrickGrid.measures(mesh)
 	local scale = (size.X * size.Y * size.Z / (own.X * own.Y * own.Z)) ^ (1 / 3)
-	return `{mesh}@{math.clamp(math.round(width * scale / BRICK), 1, MOST)}`
+	return `{mesh}@{math.clamp(math.round(width * scale / BRICK), 1, MOST)}{axis or ""}`
 end
 
 local function isNeeded(name: string): boolean
@@ -149,7 +166,12 @@ local function face(
 end
 
 -- Writes the faces into a mesh around the origin: a part does not move its mesh to the middle.
-local function write(sink: Sink, palette: { Color3 }, middle: Vector3): EditableMesh
+local function write(
+	sink: Sink,
+	palette: { Color3 },
+	middle: Vector3,
+	bend: Vector3? -- length of the piece along its bones
+): EditableMesh
 	local mesh = AssetService:CreateEditableMesh()
 	assert(mesh, "no memory for another mesh")
 	table.insert(made, mesh)
@@ -166,6 +188,16 @@ local function write(sink: Sink, palette: { Color3 }, middle: Vector3): Editable
 	local spots: { [Vector2]: number } = {}
 	local normals: { [Vector3]: number } = {}
 	local corners: { [Vector3]: number } = {} -- shared by all faces that meet there
+	local bones: { number } = {}
+	if bend then
+		for i = 1, BrickMesh.BONES do
+			bones[i] = mesh:AddBone({
+				Name = `Bone{i}`,
+				CFrame = CFrame.new(bend * (BrickMesh.boneShare(i) - 0.5) - middle),
+				Virtual = false,
+			})
+		end
+	end
 	for number, entry in sink.faces do
 		if number % 60 == 0 then
 			pause()
@@ -181,6 +213,12 @@ local function write(sink: Sink, palette: { Color3 }, middle: Vector3): Editable
 			if not id then
 				id = mesh:AddVertex(at - middle)
 				corners[at] = id
+				if bend then
+					local share = at:Dot(bend) / bend:Dot(bend) + 0.5
+					local bone, weight = BrickMesh.boneAt(share)
+					mesh:SetVertexBones(id, { bones[bone], bones[bone + 1] })
+					mesh:SetVertexBoneWeights(id, { 1 - weight, weight })
+				end
 			end
 			ids[i] = id
 			local uv = entry.uv[i]
@@ -203,7 +241,7 @@ local function write(sink: Sink, palette: { Color3 }, middle: Vector3): Editable
 end
 
 -- `bricks`: along the width of a cell.
-local function build(grid: BrickGrid.Grid, bricks: number): Entry
+local function build(grid: BrickGrid.Grid, bricks: number, along: Vector3?): Entry
 	-- One free layer all around, so that everything outside is connected.
 	local nx, ny, nz = grid.x + 2, grid.y + 2, grid.z + 2
 	local stepY, stepZ = nx, nx * ny
@@ -253,6 +291,7 @@ local function build(grid: BrickGrid.Grid, bricks: number): Entry
 	local width, height = grid.width, grid.height
 	local scale = Vector3.new(width, height, width)
 	local first = grid.corner - Vector3.one -- cell of index 1
+	local bend = if along then along * grid.size else nil
 	local function place(x: number, y: number, z: number): Vector3
 		return (first + Vector3.new(x, y, z)) * scale
 	end
@@ -264,7 +303,7 @@ local function build(grid: BrickGrid.Grid, bricks: number): Entry
 			return -- bricks inside the body, nobody sees them
 		end
 		local middle = (sink.high + sink.low) / 2
-		local mesh = write(sink, grid.palette, middle)
+		local mesh = write(sink, grid.palette, middle, bend)
 		local ok, compact =
 			pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh))
 		mesh:Destroy()
@@ -310,10 +349,26 @@ local function build(grid: BrickGrid.Grid, bricks: number): Entry
 	local sizes = { nx, ny, nz }
 	local steps = { 1, stepY, stepZ }
 	local units = { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis }
+	-- Large sides end where a bone is, else they could not bend.
+	local function borders(axis: number): { boolean }?
+		if not bend or bend:Dot(units[axis]) == 0 then
+			return nil
+		end
+		local list: { boolean } = {}
+		local last = 0
+		for i = 0, sizes[axis] - 1 do
+			local at = place(i, i, i):Dot(units[axis])
+			local part = math.floor((at / bend.Magnitude + 0.5) * BrickMesh.BONES * 2)
+			list[i + 1] = part ~= last
+			last = part
+		end
+		return list
+	end
 	local function sideOf(axis: number, sign: number)
 		-- `a` runs along the joints between the layers, `b` across them.
 		local a = if axis == 1 then 3 else 1
 		local b = if axis == 2 then 3 else 2
+		local endsA, endsB = borders(a), borders(b)
 		local toward = steps[axis] * sign
 		local normal = units[axis] * sign
 		local flip = units[a]:Cross(units[b]):Dot(normal) < 0
@@ -348,11 +403,12 @@ local function build(grid: BrickGrid.Grid, bricks: number): Entry
 					while
 						long < widest
 						and i + long < na
+						and not (endsA and endsA[i + long + 1])
 						and mask[j * na + i + long + 1] == color
 					do
 						long += 1
 					end
-					while j + tall < nb do
+					while j + tall < nb and not (endsB and endsB[j + tall + 1]) do
 						local same = true
 						for k = 0, long - 1 do
 							same = same and mask[(j + tall) * na + i + k + 1] == color
@@ -457,7 +513,8 @@ local function work()
 		if grid and makeRoom(BrickMesh.triangles(name)) then
 			local before = used
 			table.clear(made)
-			local ok, result = pcall(build, grid, piece.bricks)
+			local ok, result =
+				pcall(build, grid, piece.bricks, if piece.far then nil else piece.axis)
 			if not ok then
 				for _, unfinished in made do
 					unfinished:Destroy()
@@ -490,6 +547,11 @@ function BrickMesh.triangles(name: string): number
 		guesses[name] = sidesOf(parse(name)) * GUESS
 	end
 	return guesses[name]
+end
+
+-- The axis of the bones of a piece.
+function BrickMesh.axisOf(name: string): Vector3?
+	return parse(name).axis
 end
 
 function BrickMesh.far(name: string): string

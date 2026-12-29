@@ -22,7 +22,22 @@ local GOLD = Color3.fromRGB(255, 200, 50)
 
 -- Joint seen from the core. All parts that move together hang on the same one, so that only a few
 -- welds change per frame.
-export type Limb = { weld: Weld, motion: string, pivot: CFrame }
+export type Limb = {
+	weld: Weld,
+	motion: string, -- see Types; "trunk" is the body, "rider" everything that is fixed to it
+	pivot: CFrame,
+	parts: number, -- how many hang on it
+	chain: Chain?, -- how it bends, see Gait
+}
+
+-- A piece that has bones along one axis as soon as it is made of bricks.
+export type Chain = {
+	sculpt: Sculpt,
+	axis: Vector3,
+	size: Vector3,
+	place: CFrame, -- seen from the joint
+	fromEnd: boolean, -- the joint is at the last bone
+}
 
 -- Glowing texture of a mesh; CreatureVisuals makes the lava in it pulsate.
 export type Skin = {
@@ -42,6 +57,7 @@ export type Sculpt = {
 	reflectance: number,
 	bricks: { MeshPart }?,
 	coarse: boolean?, -- the bricks are the large ones for far away
+	bones: { { Bone } }?, -- of every part of the bricks, while they can bend
 	-- Only for creatures without a smooth mesh; the part is a plain rounded body in its place:
 	step: number?, -- see BrickBlocks
 	blocks: { Part }?,
@@ -66,6 +82,10 @@ local FIXED: { [string]: Paint } = {
 }
 
 local CreatureModel = {}
+
+CreatureModel.BONES = BrickMesh.BONES
+CreatureModel.boneShare = BrickMesh.boneShare
+CreatureModel.boneAt = BrickMesh.boneAt
 
 local addHalo: (core: BasePart, tier: number, own: { Color3 }?) -> ()
 
@@ -140,7 +160,7 @@ local function addBlocks(sculpt: Sculpt)
 		return
 	end
 	local created: { Part } = {}
-	for _, block in BrickBlocks.get((sculpt.mesh:gsub("@%d+$", "")), step) do
+	for _, block in BrickBlocks.get((sculpt.mesh:gsub("@.*$", "")), step) do
 		local piece = Instance.new("Part")
 		piece.Name = "Block"
 		piece.Size = block.size * part.Size
@@ -190,6 +210,8 @@ function CreatureModel.setBricks(sculpt: Sculpt, wanted: boolean, coarse: boolea
 			return BrickMesh.isMissing(name)
 		end
 		local created: { MeshPart } = {}
+		local axis = if coarse then nil else BrickMesh.axisOf(name)
+		local bones: { { Bone } } = {}
 		for _, block in blocks do
 			local brick = block.part:Clone()
 			brick.Name = "Bricks"
@@ -211,10 +233,23 @@ function CreatureModel.setBricks(sculpt: Sculpt, wanted: boolean, coarse: boolea
 			weld.Part1 = brick
 			weld.C0 = relative
 			weld.Parent = brick
+			if axis then
+				local row: { Bone } = {}
+				for i = 1, BrickMesh.BONES do
+					local bone = Instance.new("Bone")
+					bone.Name = `Bone{i}`
+					local along = axis * (BrickMesh.boneShare(i) - 0.5)
+					bone.CFrame = CFrame.new((along - block.offset) * part.Size)
+					bone.Parent = brick
+					row[i] = bone
+				end
+				table.insert(bones, row)
+			end
 			brick.Parent = part
 			table.insert(created, brick)
 		end
 		sculpt.bricks = created
+		sculpt.bones = if axis then bones else nil
 		sculpt.coarse = coarse
 		for _, block in sculpt.blocks or {} do
 			block:Destroy()
@@ -227,6 +262,7 @@ function CreatureModel.setBricks(sculpt: Sculpt, wanted: boolean, coarse: boolea
 			brick:Destroy() -- BrickMesh may need the room
 		end
 		sculpt.bricks = nil
+		sculpt.bones = nil
 	end
 	part.Transparency = if wanted or sculpt.blocks then 1 else 0
 	return true
@@ -573,13 +609,38 @@ function addHalo(core: BasePart, tier: number, own: { Color3 }?)
 	end
 end
 
+-- Along which axis a piece bends, or nil. The trunk is the first piece without a motion.
+local BENDING = {
+	legA = "y",
+	legB = "y",
+	strideA = "y",
+	strideB = "y",
+	hind = "y",
+	wingL = "x",
+	wingR = "x",
+}
+local function axisFor(size: Vector3, motion: string?, isTrunk: boolean): string?
+	if isTrunk then
+		return if size.Y > size.Z * 1.25 then "y" else "z"
+	elseif motion == "tail" then
+		return if size.Y > size.Z * 1.2 then "y" else "z"
+	end
+	return if motion then BENDING[motion] else nil
+end
+local AXES: { [string]: Vector3 } = { x = Vector3.xAxis, y = Vector3.yAxis, z = Vector3.zAxis }
+
 -- Names of the brick pieces of a creature that is built with this scale, for BrickMesh.pin.
 function CreatureModel.pieces(def: Types.CreatureDef, scale: number): { string }
 	local names: { string } = {}
+	local trunk = false
 	for _, entry in def.body do
 		local mesh = (entry[1] :: string):match("^Mesh:(.+)$")
 		if mesh and BrickGrid.has(mesh) then
-			local name = BrickMesh.sized(mesh, (entry[2] :: Vector3) * scale)
+			local size = entry[2] :: Vector3
+			local motion = entry[6] :: string?
+			local axis = axisFor(size, motion, not motion and not trunk)
+			trunk = trunk or not motion
+			local name = BrickMesh.sized(mesh, size * scale, axis)
 			if not table.find(names, name) then
 				table.insert(names, name)
 			end
@@ -679,7 +740,8 @@ function CreatureModel.build(
 	local skins: { Skin } = {}
 	local sculpts: { Sculpt } = {}
 	local mouth = core
-	local hubs: { [string]: BasePart } = {}
+	local hubs: { [string]: Limb } = {}
+	local trunk = false
 	local neck: Vector3? = nil -- the whole head nods around the same point
 	for _, entry in def.body do
 		local shape = entry[1] :: string
@@ -711,13 +773,18 @@ function CreatureModel.build(
 		part.CanQuery = true
 		part.CastShadow = base == "main" or base == "skin"
 		local surface = part:FindFirstChildOfClass("SurfaceAppearance")
+		local motion = entry[6] :: string?
+		local axis: string? = nil
+		local bent: Sculpt? = nil
 		local meshName = shape:match("^Mesh:(.+)$")
 		if meshName and BrickGrid.has(meshName) then
+			axis = axisFor(size, motion, not motion and not trunk)
+			trunk = trunk or not motion
 			local gold = trait ~= nil and trait.look == "Gold"
 			local toxic = if base ~= slot and second then second.tint else nil
 			local sculpt: Sculpt = {
 				part = part,
-				mesh = BrickMesh.sized(meshName, part.Size),
+				mesh = BrickMesh.sized(meshName, part.Size, axis),
 				tint = if gold
 					then GOLD
 					elseif trait and trait.look == "Rainbow" then color
@@ -734,6 +801,7 @@ function CreatureModel.build(
 				part.Color = BrickBlocks.tinted(BrickGrid.mainColor(meshName), false, sculpt.tint)
 			end
 			table.insert(sculpts, sculpt)
+			bent = if axis then sculpt else nil
 		end
 		if surface then
 			local look = trait and trait.look
@@ -773,7 +841,6 @@ function CreatureModel.build(
 		part.CFrame = relative
 		part.Parent = model
 
-		local motion = entry[6] :: string?
 		if motion then
 			local joint = entry[7] :: Vector3?
 			if not joint and motion == "head" then
@@ -783,19 +850,47 @@ function CreatureModel.build(
 			local at = (joint or defaultJoint(motion, size, offset)) * scale
 			local pivot = CFrame.new(at)
 			local key = string.format("%s %.2f %.2f %.2f", motion, at.X, at.Y, at.Z)
-			local hub = hubs[key]
-			if not hub then
+			local limb = hubs[key]
+			if not limb then
 				local created, weld = addJoint(core, pivot)
-				hub = created
-				hubs[key] = created
-				table.insert(limbs, { weld = weld, motion = motion, pivot = pivot })
+				limb = { weld = weld, motion = motion, pivot = pivot, parts = 0 }
+				hubs[key] = limb
+				table.insert(limbs, limb)
 				if motion == "head" then
 					mouth = created
 				end
 			end
-			addWeld(hub, part, pivot:Inverse() * relative)
+			limb.parts += 1
+			local place = pivot:Inverse() * relative
+			addWeld(limb.weld.Part1 :: BasePart, part, place)
+			if bent and axis then
+				local along = AXES[axis]
+				limb.chain = {
+					sculpt = bent,
+					axis = along,
+					size = part.Size,
+					place = place,
+					fromEnd = place.Position:Dot(along) < 0,
+				}
+			end
 		else
-			addWeld(core, part, relative)
+			local weld = addWeld(core, part, relative)
+			local isTrunk = bent ~= nil
+			table.insert(limbs, {
+				weld = weld,
+				motion = if isTrunk then "trunk" else "rider",
+				pivot = relative,
+				parts = 1,
+				chain = if bent and axis
+					then {
+						sculpt = bent,
+						axis = AXES[axis],
+						size = part.Size,
+						place = relative,
+						fromEnd = false,
+					}
+					else nil,
+			})
 		end
 	end
 

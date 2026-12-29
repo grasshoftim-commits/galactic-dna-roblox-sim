@@ -21,11 +21,15 @@ local MutationLogic = require(Shared.Util.MutationLogic)
 local Types = require(Shared.Types)
 
 local BrickMesh = require(script.Parent.BrickMesh)
+local Birth = require(script.Parent.Show.Birth)
 local Catalog = require(script.Parent.Show.Catalog)
 local Climb = require(script.Parent.Show.Climb)
+local Doom = require(script.Parent.Show.Doom)
 local Elements = require(script.Parent.Show.Elements)
+local Fx = require(script.Parent.Show.Fx)
 local Kit = require(script.Parent.Show.Kit)
 local Mix = require(script.Parent.Show.Mix)
+local Paint = require(script.Parent.Show.Paint)
 local Rampage = require(script.Parent.Show.Rampage)
 local Result = require(script.Parent.Show.Result)
 local Score = require(script.Parent.Show.Score)
@@ -615,7 +619,20 @@ local function open(
 		if story then
 			table.insert(acts, story)
 		end
-		table.insert(acts, Rampage.act(stage, def, rank))
+		if rank >= Catalog.CITY_RANK then
+			-- A new star is born, its creature wrecks a street, and then the whole city.
+			table.insert(acts, Birth.act(stage, def, rank))
+			local raze: (() -> ())? = nil
+			local doom, showMetro = Doom.act(stage, def, rank, function()
+				if raze then
+					raze()
+				end
+			end)
+			local rampage, razeCity = Rampage.act(stage, def, rank, showMetro)
+			raze = razeCity
+			table.insert(acts, rampage)
+			table.insert(acts, doom)
+		end
 		table.insert(acts, Result.act(stage, reveal, rank))
 		mix.land()
 		runner.add(acts, Elements.attach(stage, rank))
@@ -696,6 +713,8 @@ end
 function FusionShow.init()
 	gui = Ui.screen("FusionShow", 34)
 	gui.IgnoreGuiInset = true
+	Fx.preload()
+	Paint.start()
 end
 
 return FusionShow

@@ -20,7 +20,7 @@ type Make = (stage: Kit.Stage, realm: Realm.Realm, seconds: number) -> Director.
 
 -- Seconds in space by rank: the tier of the result, more for the best of a planet and for Gold,
 -- Diamond and Rainbow.
-local SPACE = { 0, 0, 0, 3.6, 4.4, 6, 7.4, 9.5, 11 }
+local SPACE = { 0, 0, 0, 4.2, 5.4, 7.4, 9, 11.5, 13 }
 local BEST_OF_PLANET = 8 -- least rank
 
 -- By planet id. Other planets borrow the ones of the electric planet.
@@ -67,6 +67,7 @@ local CHOSEN: { [string]: number } = {
 local Catalog = {}
 
 Catalog.MAX_RANK = #SPACE
+Catalog.CITY_RANK = 5 -- from here on the creature wrecks a city
 
 local function bodyOf(def: Types.CreatureDef): string
 	return Hybrids.parse(def.id) or def.id

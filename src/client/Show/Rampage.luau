@@ -16,6 +16,7 @@ local Breath = require(script.Parent.Breath)
 local City = require(script.Parent.City)
 local CreatureModel = require(script.Parent.Parent.CreatureModel)
 local Director = require(script.Parent.Director)
+local Fx = require(script.Parent.Fx)
 local Gait = require(script.Parent.Parent.Gait)
 local Kit = require(script.Parent.Kit)
 local Realm = require(script.Parent.Realm)
@@ -45,6 +46,9 @@ type Element = {
 	wreck: (scene: Scene, block: Block) -> (),
 	step: (scene: Scene) -> (),
 	final: (scene: Scene) -> (),
+	-- The breath of the creature hits the street here; about 14 times a second.
+	scorch: (scene: Scene, at: Vector3, ahead: Vector3) -> (),
+	wet: Color3?, -- what the puddles mirror afterwards, nil when they are gone
 }
 
 local V = Vector3.new
@@ -62,11 +66,62 @@ local smooth = Kit.smooth
 local NIGHT = Color3.fromRGB(16, 18, 46)
 local BUDGET = 0.003 -- seconds of a frame that building the city may take
 local LEAD = 26 -- studs that the destruction is ahead of the creature
+local REACH = 40 -- the same while it breathes
 local STOP = -16 -- where the creature stands at the end; Show.Result goes on there
 -- By rank, see Catalog.
-local SECONDS = { 5.5, 5.8, 6.2, 7, 7.6, 8.4, 9, 9.8, 10.6 }
+local SECONDS = { 9, 9, 9, 9, 9.6, 10.4, 11.2, 12, 13 }
 -- Shares of the scene.
-local BREAK, ROAR, RUN, LAST = 0.2, 0.25, 0.32, 0.86
+local ALARM, BREAK, ROAR, RUN, LAST = 0.06, 0.2, 0.25, 0.32, 0.9
+-- Two attacks: it breathes in, then the jet sweeps over the houses. Between them it leaps.
+type Attack = { charge: number, from: number, to: number }
+local ATTACKS: { Attack } = {
+	{ charge = 0.36, from = 0.405, to = 0.52 },
+	{ charge = 0.67, from = 0.715, to = 0.83 },
+}
+local LEAP, LANDS = 0.565, 0.635
+-- How much of the street lies behind it at which time: slow while it breathes, then a gallop.
+local PACE = {
+	{ RUN, 0 },
+	{ 0.38, 0.16 },
+	{ 0.52, 0.32 },
+	{ LANDS, 0.63 },
+	{ 0.7, 0.72 },
+	{ 0.83, 0.83 },
+	{ LAST, 1 },
+}
+
+local function paceAt(share: number): number
+	local before = PACE[1]
+	if share <= before[1] then
+		return 0
+	end
+	for i = 2, #PACE do
+		local entry = PACE[i]
+		if share <= entry[1] then
+			-- The speed changes gently from one stretch to the next.
+			local wide = entry[1] - before[1]
+			local slope = (entry[2] - before[2]) / wide
+			local function speedAt(index: number): number
+				local a, b, c = PACE[index - 1], PACE[index], PACE[index + 1]
+				if not a or not c then
+					return slope
+				end
+				local left = (b[2] - a[2]) / (b[1] - a[1])
+				local right = (c[2] - b[2]) / (c[1] - b[1])
+				return 2 * left * right / (left + right)
+			end
+			local t = (share - before[1]) / wide
+			local from, to = speedAt(i - 1) * wide, speedAt(i) * wide
+			local t2, t3 = t * t, t * t * t
+			return before[2] * (2 * t3 - 3 * t2 + 1)
+				+ from * (t3 - 2 * t2 + t)
+				+ entry[2] * (3 * t2 - 2 * t3)
+				+ to * (t3 - t2)
+		end
+		before = entry
+	end
+	return 1
+end
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
@@ -145,6 +200,8 @@ end
 local function magma(): Element
 	local cracks: { Part } = {}
 	local fires = 0
+	local trail: Part
+	local lit = 0
 	local cloud: Part
 	local EMBER = rgb(255, 110, 20)
 	-- Flames as wide as the house, `up`: from its roof, otherwise along its front.
@@ -155,29 +212,21 @@ local function magma(): Element
 		fires += 1
 		local base = block.chunks[1].size
 		local wide = math.min(base.X, base.Z)
-		local hearth =
-			Kit.part(scene.city.folder, if up then V(base.X, 1, base.Z) else V(1, 1, base.Z), BLACK)
+		local hearth = Kit.part(
+			scene.city.folder,
+			if up then V(base.X * 0.7, 1, base.Z * 0.7) else V(1, block.height * 0.4, base.Z * 0.8),
+			BLACK
+		)
 		hearth.Transparency = 1
 		local at = if up
-			then V(0, block.height * 0.55, 0)
-			else V(-block.side * (base.X / 2 + 1), 1, 0)
+			then V(0, block.height * 0.6 + wide * 0.3, 0)
+			else V(-block.side * (base.X / 2 + 1.5), block.height * 0.22, 0)
 		hearth.CFrame = BASE * CFrame.new(block.foot + at)
-		Kit.emitter(hearth, {
-			Texture = Kit.FIRE,
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, rgb(255, 240, 170)),
-				ColorSequenceKeypoint.new(0.35, rgb(255, 140, 30)),
-				ColorSequenceKeypoint.new(1, rgb(150, 20, 0)),
-			}),
-			Rate = 34 * scene.thrift,
-			Lifetime = NumberRange.new(0.6, 1.2),
-			Speed = NumberRange.new(12, 24),
-			SpreadAngle = Vector2.new(14, 14),
-			Rotation = NumberRange.new(0, 360),
-			Size = NumberSequence.new(wide * (if up then 0.75 else 0.5), wide * 0.12),
-			Transparency = NumberSequence.new(0.25, 1),
-			ZOffset = 4,
-		})
+		if up then
+			Fx.fire(hearth, wide * 1.15, scene.thrift, true)
+		else
+			Fx.fire(hearth, wide * 0.7, scene.thrift * 0.8, false)
+		end
 	end
 	local function explode(scene: Scene, block: Block)
 		local count = #block.chunks
@@ -210,9 +259,33 @@ local function magma(): Element
 		end)
 	end
 	return {
-		sky = rgb(78, 18, 8),
+		wet = rgb(255, 110, 20),
+		-- The street burns where the jet has been.
+		scorch = function(scene, at, _)
+			trail.CFrame = BASE * CFrame.new(at + V(0, 3.4, 0))
+			for _, child in trail:GetChildren() do
+				if child:IsA("ParticleEmitter") then
+					child:Emit(1)
+				end
+			end
+			lit += 1
+			if lit % 5 == 0 then
+				Kit.burst(scene.stage, at, 2, 34, function(i)
+					return Vector3.one * (0.5 + i * 0.3), EMBER, nil
+				end)
+			end
+		end,
+		sky = rgb(44, 13, 9),
 		dust = rgb(70, 45, 40),
 		begin = function(scene)
+			trail = Kit.part(scene.city.folder, V(5, 1, 5), BLACK)
+			trail.Transparency = 1
+			Fx.fire(trail, 9, 1, true)
+			for _, child in trail:GetChildren() do
+				if child:IsA("ParticleEmitter") then
+					child.Enabled = false
+				end
+			end
 			-- The street is torn open behind the creature, first invisible.
 			local random = scene.random
 			for i = 1, 34 do
@@ -250,15 +323,17 @@ local function magma(): Element
 			rock.Material, rock.Color = Enum.Material.CrackedLava, EMBER
 			local goal = middleOf(block)
 			rock.CFrame = BASE * CFrame.new(goal + V(-block.side * 46, 95, -30))
-			Kit.emitter(rock, {
-				Texture = Kit.FIRE,
+			Fx.film(rock, Fx.JET, {
 				Color = ColorSequence.new(rgb(255, 220, 120), rgb(255, 60, 10)),
-				Rate = 90 * scene.thrift,
-				Lifetime = NumberRange.new(0.3, 0.6),
-				Speed = NumberRange.new(0, 4),
-				Size = NumberSequence.new(9, 1),
-				Transparency = NumberSequence.new(0.1, 1),
+				Rate = 70 * scene.thrift,
+				Brightness = 1.4,
+				Lifetime = NumberRange.new(0.4, 0.8),
+				Speed = NumberRange.new(0, 5),
+				Rotation = NumberRange.new(0, 360),
+				Size = NumberSequence.new(12, 3),
+				Transparency = NumberSequence.new(0.05, 1),
 			})
+			Fx.smoke(rock, 9, rgb(40, 28, 28), 26 * scene.thrift)
 			TweenService:Create(
 				rock,
 				TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
@@ -312,7 +387,24 @@ local function electro(): Element
 		})
 	end
 	return {
-		sky = rgb(14, 20, 84),
+		sky = rgb(12, 15, 52),
+		wet = rgb(60, 130, 255),
+		scorch = function(scene, at, ahead)
+			local random = scene.random
+			local to = at + ahead * 10 + V(random:NextNumber(-9, 9), 0.3, random:NextNumber(-9, 9))
+			Bolt.draw(BASE * (at + V(0, 0.4, 0)), BASE * to, {
+				width = 0.45,
+				color = BLUE,
+				seconds = 0.45,
+				branches = 3,
+				halo = true,
+			})
+			if random:NextNumber() < 0.3 then
+				Kit.burst(scene.stage, at, 3, 45, function()
+					return V(0.3, 0.3, 2.4), BLUE, nil
+				end)
+			end
+		end,
 		dust = rgb(80, 100, 150),
 		begin = function(scene)
 			weather(scene, {
@@ -411,20 +503,94 @@ local function frost(): Element
 			end
 		end)
 	end
-	local function crystal(scene: Scene, at: Vector3, long: number)
+	-- A house disappears in a block of clear ice, with icicles on its edges and snow on top.
+	local function encase(scene: Scene, block: Block, chunk: Chunk, isRoof: boolean)
 		local random = scene.random
-		local lean = CFrame.Angles(random:NextNumber(-0.5, 0.5), 0, random:NextNumber(-0.5, 0.5))
-		local wide = long * 0.24
-		local place = CFrame.new(at)
-			* lean
-			* CFrame.new(0, long * 0.3, 0)
-			* CFrame.Angles(0, 0.78, 0)
-		grow(scene, V(wide, long, wide), place, DEEP:Lerp(WHITE, random:NextNumber(0, 0.6)), ICE)
+		local function stick(
+			size: Vector3,
+			at: CFrame,
+			color: Color3,
+			material: Enum.Material
+		): Part
+			local part = Kit.part(scene.city.folder, size, color)
+			part.Material, part.Color = material, color
+			part.CFrame = BASE * chunk.middle * at
+			table.insert(chunk.parts, part)
+			table.insert(chunk.offsets, at)
+			return part
+		end
+		local size = chunk.size
+		if isRoof then
+			local snow = V(size.X + 2.2, 1.6, size.Z + 2.2)
+			stick(snow, CFrame.new(0, 1.1, 0), rgb(226, 238, 248), Enum.Material.Snow)
+		else
+			local shell = stick(
+				size + V(1.6, -0.1, 1.6),
+				CFrame.identity,
+				rgb(120, 196, 236),
+				Enum.Material.Glass
+			)
+			shell.Reflectance = 0.12
+			shell.Transparency = 1
+			TweenService:Create(shell, TweenInfo.new(0.35), { Transparency = 0.42 }):Play()
+		end
+		if block.side == 0 then
+			return
+		end
+		for i = 1, if scene.thrift < 1 then 1 else 3 do
+			local long = random:NextNumber(1.6, 4.4)
+			local at = CFrame.new(
+				-block.side * (size.X / 2 + 0.9),
+				size.Y / 2 - long / 2,
+				(i - 2) * size.Z * 0.3 + random:NextNumber(-1.5, 1.5)
+			)
+			local tint = rgb(196, 232, 250)
+			stick(V(0.7, long * 0.6, 0.7), at * CFrame.new(0, long * 0.2, 0), tint, ICE)
+			stick(V(0.35, long, 0.35), at, tint, ICE)
+		end
 	end
+	-- A spike of ice that gets thinner towards its tip and shoots up along `up`.
+	local function crystal(scene: Scene, at: Vector3, long: number, up: Vector3?)
+		local random = scene.random
+		local way = up or V(random:NextNumber(-0.5, 0.5), 1, random:NextNumber(-0.5, 0.5))
+		local place = CFrame.lookAt(at, at + way, Vector3.zAxis)
+			* CFrame.Angles(-TAU / 4, 0, 0)
+			* CFrame.Angles(0, random:NextNumber(0, 1.5), 0)
+		local tint = DEEP:Lerp(rgb(214, 240, 255), random:NextNumber(0.25, 0.85))
+		local wide = long * 0.24
+		for i = 0, 2 do
+			local thick = wide * (1 - i * 0.32)
+			local tall = long * (0.5 + i * 0.25)
+			local part = grow(
+				scene,
+				V(thick, tall, thick),
+				place * CFrame.new(0, tall / 2 - 1, 0) * CFrame.Angles(0, i * 0.5, 0),
+				tint,
+				if i == 0 then Enum.Material.Glass else ICE
+			)
+			part.Transparency = if i == 0 then 0.25 else 0
+		end
+	end
+	local mist: Part
+	local spikes = 0
 	return {
-		sky = rgb(26, 58, 100),
+		sky = rgb(16, 34, 60),
+		-- Spikes shoot out of the street where the jet hits it.
+		scorch = function(scene, at, ahead)
+			spikes += 1
+			if spikes % 2 == 0 and spikes < 90 then
+				local random = scene.random
+				local side = V(random:NextNumber(-5, 5), 0, random:NextNumber(-3, 3))
+				local way = ahead * 0.6 + V(random:NextNumber(-0.4, 0.4), 1, 0)
+				crystal(scene, at + side, random:NextNumber(5, 11), way)
+			end
+			scene.puff(at + V(0, 2, 0), 9, 1)
+		end,
 		dust = rgb(225, 245, 255),
 		begin = function(scene)
+			mist = Kit.part(scene.city.folder, V(60, 1, 70), BLACK)
+			mist.Transparency = 1
+			Fx.mist(mist, 20, rgb(190, 226, 250), 20 * scene.thrift)
 			cloud = weather(scene, {
 				Texture = Kit.SPARKLE,
 				Color = ColorSequence.new(WHITE, PALE),
@@ -443,6 +609,7 @@ local function frost(): Element
 			for i, chunk in block.chunks do
 				scene.later(i * 0.05, function()
 					freeze(scene, chunk)
+					encase(scene, block, chunk, i == #block.chunks)
 				end)
 			end
 			for i = 1, if scene.thrift < 1 then 2 else 4 do
@@ -468,9 +635,10 @@ local function frost(): Element
 		end,
 		step = function(scene)
 			cloud.CFrame = BASE * CFrame.new(10, 50, scene.runner - 5)
+			mist.CFrame = BASE * CFrame.new(0, GROUND + 2, scene.runner + 6)
 			local cold = smooth(FAR, 60, scene.runner)
-			scene.city.road.Color = rgb(52, 54, 62):Lerp(rgb(104, 146, 176), cold)
-			scene.city.ground.Color = rgb(58, 92, 62):Lerp(rgb(146, 168, 190), cold)
+			scene.city.road.Color = rgb(26, 27, 38):Lerp(rgb(104, 146, 176), cold)
+			scene.city.ground.Color = rgb(38, 40, 52):Lerp(rgb(146, 168, 190), cold)
 			if cold > 0.35 and scene.city.road.Material ~= ICE then
 				scene.city.road.Material = ICE
 				scene.city.ground.Material = Enum.Material.Snow
@@ -547,7 +715,13 @@ local function desert(): Element
 		grow(scene, size, CFrame.new(at) * lean, TAN:Lerp(GOLD, random:NextNumber(0, 0.4)), SAND)
 	end
 	return {
-		sky = rgb(150, 92, 36),
+		sky = rgb(58, 34, 17),
+		scorch = function(scene, at, ahead)
+			scene.puff(at + V(0, 3, 0), 13, 2)
+			if scene.random:NextNumber() < 0.14 then
+				dune(scene, at + ahead * 4, V(scene.random:NextNumber(8, 14), 3, 9))
+			end
+		end,
 		dust = rgb(230, 180, 105),
 		begin = function(scene)
 			local random = scene.random
@@ -635,8 +809,8 @@ local function desert(): Element
 			end
 			Workspace:BulkMoveTo(whirl, places, Enum.BulkMoveMode.FireCFrameChanged)
 			local dry = smooth(FAR, 50, scene.runner)
-			scene.city.road.Color = rgb(52, 54, 62):Lerp(TAN, dry)
-			scene.city.ground.Color = rgb(58, 92, 62):Lerp(TAN, dry)
+			scene.city.road.Color = rgb(26, 27, 38):Lerp(TAN, dry)
+			scene.city.ground.Color = rgb(38, 40, 52):Lerp(TAN, dry)
 			if dry > 0.4 and scene.city.road.Material ~= SAND then
 				scene.city.road.Material, scene.city.ground.Material = SAND, SAND
 			end
@@ -668,15 +842,15 @@ local ELEMENTS: { [string]: () -> Element } = {
 -- Cameras. Up to RUN they look at the city, then along with the creature.
 
 local STREET: { Director.Shot } = {
-	{ at = 0, look = V(0, 10, 70), far = 104, high = 40, turn = 0.12, lens = 62 },
+	{ at = 0, look = V(0, 112, 150), far = 200, high = 26, turn = 0.1, lens = 72 },
 	{ at = 0.185, look = V(0, 8, 118), far = 96, high = 4, lens = 56, ease = "soft" },
 }
 local ABOVE: { Director.Shot } = {
-	{ at = 0, look = V(0, 2, 60), far = 74, high = 118, turn = 0.5, lens = 60, roll = 0.12 },
+	{ at = 0, look = V(10, 118, 140), far = 180, high = -10, turn = -0.3, lens = 74, roll = 0.1 },
 	{ at = 0.185, look = V(0, 12, 120), far = 82, high = 12, turn = -0.06, lens = 58 },
 }
 local LOW: { Director.Shot } = {
-	{ at = 0, look = V(-9, 3, 40), far = 40, high = 0.5, turn = 0.1, lens = 74 },
+	{ at = 0, look = V(-3, 46, 90), far = 122, high = -40, turn = 0.03, lens = 78 },
 	{ at = 0.185, look = V(0, 14, 130), far = 86, high = -9, turn = 0.04, lens = 60 },
 }
 -- It breaks through the tower.
@@ -684,65 +858,112 @@ local ENTRANCE: { Director.Shot } = {
 	{ at = 0.19, look = V(0, 14, FAR), far = 84, high = -8, lens = 60, ease = "cut" },
 	{ at = RUN - 0.01, look = V(0, 7, FAR - 8), far = 42, high = -4, lens = 56, ease = "brake" },
 }
+-- Beside its face while it breathes, behind its back so that the jet shoots into the city, from
+-- above in the gallop.
 local CHASES: { { Director.Shot } } = {
 	{
 		{ at = RUN, look = V(0, 5, 0), far = 46, turn = 0.12, high = 4, lens = 64, ease = "cut" },
-		{ at = 0.5, look = V(0, 5, 0), far = 34, turn = -0.16, high = 1, lens = 68, ease = "flow" },
-		{ at = 0.505, look = V(0, 6, 6), far = 66, turn = 0.4, high = 78, lens = 62, ease = "cut" },
-		{ at = 0.68, look = V(0, 4, 0), far = 58, turn = -0.2, high = 58, ease = "soft" },
 		{
-			at = 0.685,
-			look = V(0, 8, 0),
-			far = 30,
-			turn = -0.25,
-			high = -7,
-			lens = 82,
+			at = 0.4,
+			look = V(0, 6, -3),
+			far = 33,
+			turn = 0.3,
+			high = -3,
+			lens = 70,
+			ease = "brake",
+		},
+		{ at = 0.525, look = V(0, 6, -8), far = 38, turn = -0.3, high = 0, ease = "flow" },
+		{ at = 0.53, look = V(0, 6, 6), far = 60, turn = 0.4, high = 46, lens = 62, ease = "cut" },
+		{ at = 0.65, look = V(0, 4, 0), far = 44, turn = -0.2, high = 26, ease = "soft" },
+		{
+			at = 0.655,
+			look = V(0, 8, -22),
+			far = 46,
+			turn = math.pi - 0.3,
+			high = 17,
 			ease = "cut",
 		},
-	},
-	{
-		{ at = RUN, look = V(0, 6, 0), far = 30, turn = -0.2, high = -6, lens = 80, ease = "cut" },
-		{ at = 0.48, look = V(0, 6, 0), far = 40, turn = 0.2, high = 3, lens = 66, ease = "flow" },
-		{ at = 0.485, look = V(0, 8, -24), far = 46, turn = math.pi, high = 22, ease = "cut" },
 		{
-			at = 0.67,
-			look = V(0, 6, -20),
-			far = 40,
-			turn = math.pi - 0.15,
-			high = 14,
-			ease = "flow",
-		},
-		{ at = 0.675, look = V(0, 5, 0), far = 44, turn = 0.16, high = 5, lens = 64, ease = "cut" },
-	},
-	{
-		{ at = RUN, look = V(0, 6, 4), far = 74, turn = -0.3, high = 70, lens = 58, ease = "cut" },
-		{ at = 0.47, look = V(0, 6, 0), far = 40, turn = 0, high = 6, lens = 66, ease = "rush" },
-		{
-			at = 0.62,
-			look = V(0, 5, 0),
-			far = 30,
-			turn = 0.25,
-			high = -2,
-			lens = 76,
+			at = 0.83,
+			look = V(0, 7, -26),
+			far = 52,
+			turn = math.pi - 0.45,
+			high = 19,
 			ease = "flow",
 		},
 		{
-			at = 0.625,
-			look = V(0, 9, -20),
-			far = 44,
-			turn = math.pi + 0.1,
-			high = 26,
-			ease = "cut",
-		},
-		{ at = 0.76, look = V(0, 6, -16), far = 34, turn = math.pi, high = 12, ease = "flow" },
-		{
-			at = 0.765,
-			look = V(0, 6, 0),
-			far = 34,
+			at = 0.835,
+			look = V(0, 7, 0),
+			far = 32,
 			turn = -0.2,
-			high = -5,
+			high = -6,
 			lens = 78,
 			ease = "cut",
+		},
+	},
+	{
+		{ at = RUN, look = V(0, 6, 0), far = 34, turn = -0.2, high = -6, lens = 78, ease = "cut" },
+		{ at = 0.385, look = V(0, 6, 0), far = 30, turn = -0.1, high = -5, ease = "flow" },
+		{
+			at = 0.39,
+			look = V(0, 8, -22),
+			far = 44,
+			turn = math.pi + 0.3,
+			high = 17,
+			lens = 66,
+			ease = "cut",
+		},
+		{
+			at = 0.525,
+			look = V(0, 7, -26),
+			far = 50,
+			turn = math.pi + 0.45,
+			high = 19,
+			ease = "flow",
+		},
+		{ at = 0.53, look = V(0, 8, 0), far = 36, turn = 0.2, high = -6, lens = 76, ease = "cut" },
+		{ at = 0.65, look = V(0, 5, 0), far = 34, turn = -0.1, high = -3, ease = "soft" },
+		{
+			at = 0.7,
+			look = V(0, 6, -2),
+			far = 30,
+			turn = -0.3,
+			high = -4,
+			lens = 74,
+			ease = "soft",
+		},
+		{ at = 0.83, look = V(0, 6, -8), far = 40, turn = 0.3, high = 2, lens = 68, ease = "flow" },
+	},
+	{
+		{ at = RUN, look = V(0, 6, 4), far = 60, turn = -0.3, high = 44, lens = 58, ease = "cut" },
+		{ at = 0.4, look = V(0, 6, -4), far = 40, turn = 0.28, high = 8, lens = 64, ease = "rush" },
+		{ at = 0.525, look = V(0, 5, -10), far = 44, turn = 0.1, high = 12, ease = "flow" },
+		{ at = 0.53, look = V(0, 8, -10), far = 42, turn = math.pi + 0.1, high = 18, ease = "cut" },
+		{
+			at = 0.65,
+			look = V(0, 6, -10),
+			far = 36,
+			turn = math.pi + 0.3,
+			high = 17,
+			ease = "flow",
+		},
+		{
+			at = 0.655,
+			look = V(0, 7, -2),
+			far = 31,
+			turn = 0.32,
+			high = -5,
+			lens = 74,
+			ease = "cut",
+		},
+		{
+			at = 0.83,
+			look = V(0, 6, -8),
+			far = 38,
+			turn = -0.28,
+			high = 1,
+			lens = 70,
+			ease = "flow",
 		},
 	},
 }
@@ -757,7 +978,7 @@ local ENDING: { Director.Shot } = {
 		lens = 66,
 		ease = "flow",
 	},
-	{ at = 0.92, look = V(0, 8, 0), far = 62, high = 16, lens = 66, ease = "brake" },
+	{ at = 0.945, look = V(0, 8, 0), far = 62, high = 16, lens = 66, ease = "brake" },
 	{ at = 1, look = V(0, 3, 0), far = 30, high = 1, lens = 60, ease = "soft" },
 }
 
@@ -770,7 +991,13 @@ local function grainOf(def: Types.CreatureDef): number
 	return math.clamp(1.8 - (def.tier - 1) * 0.09, 0.9, 1.8)
 end
 
-function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Act
+-- `shown` is called when the city appears. Also returns what removes the houses behind the street.
+function Rampage.act(
+	stage: Stage,
+	def: Types.CreatureDef,
+	rank: number,
+	shown: (() -> ())?
+): (Kit.Act, () -> ())
 	local realm = Realm.of(def.planet)
 	local element = (ELEMENTS[def.planet] or electro)()
 	local seconds = SECONDS[rank]
@@ -781,7 +1008,7 @@ function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Ac
 	local frame = 0
 	local city: City.City
 	local worker = coroutine.create(function()
-		city = City.build(grainOf(def), function()
+		city = City.build(stage.home, grainOf(def), function()
 			if os.clock() - frame > BUDGET then
 				coroutine.yield()
 			end
@@ -806,7 +1033,9 @@ function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Ac
 	local feet = 0
 	local breath: Breath.Breath
 	local phase, lastStep = 0, 0
-	local roar = 0
+	local roar, rear, thrust, facing = 0, 0, 0, 0
+	local attacked = 0
+	local nextScorch = 0
 	local queue: { { at: number, run: () -> () } } = {}
 	local puffs: { ParticleEmitter } = {}
 	local nextPuff = 1
@@ -820,7 +1049,7 @@ function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Ac
 		elseif share < RUN then
 			return FAR + 22 - smooth(BREAK, ROAR, share) * 40
 		end
-		local way = math.clamp((share - RUN) / (LAST - RUN), 0, 1)
+		local way = paceAt(share)
 		local start = FAR - 18
 		local slow = math.clamp((share - LAST) / (1 - LAST), 0, 1)
 		return start + (-4 - start) * way + (STOP + 4) * smooth(0, 1, slow)
@@ -829,7 +1058,16 @@ function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Ac
 	local function wreck(block: Block)
 		block.hit = true
 		wrecked += 1
-		element.wreck(scene, block)
+		if block.bridge then
+			for i, chunk in block.chunks do
+				local side = if chunk.middle.X > 0 then 1 else -1
+				toss(scene, chunk, side, 0.8, i * 0.02)
+			end
+			scene.puff(V(0, City.TRACKS, block.foot.Z), 26, 10)
+			Score.play("slam", 0.8, 0.8)
+		else
+			element.wreck(scene, block)
+		end
 		Kit.hit(stage, 0.75)
 		Score.play(
 			if wrecked % 2 == 0 then "slam" else "hit",
@@ -863,7 +1101,10 @@ function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Ac
 		plain = true,
 		begin = function()
 			work(true)
-			city.folder.Parent = stage.home
+			city.show()
+			if shown then
+				shown()
+			end
 			stage.ground = GROUND
 			stage.sky = NIGHT
 			stage.glow = 0.24
@@ -875,7 +1116,7 @@ function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Ac
 			local _, _, low = Kit.fit(model)
 			feet = GROUND - low
 			bricked = Kit.brickUp(sculpts)
-			breath = Breath.new(stage.folder, realm, model, sculpts)
+			breath = Breath.new(stage.folder, realm, model, sculpts, limbs)
 			local front = Kit.lamp(model, Vector3.zero, realm.glow:Lerp(WHITE, 0.5), 40, 1.1)
 			front.Name = "Front"
 
@@ -964,16 +1205,28 @@ function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Ac
 				end,
 			},
 			{
-				at = RUN + 0.02,
+				at = ALARM,
 				run = function()
-					Score.play(realm.breath.sound, 0.8)
+					city.alarm = true
 				end,
 			},
 			{
-				at = 0.62,
+				at = LEAP,
 				run = function()
-					Score.play("roar", 0.7, 1.1)
-					Score.play(realm.breath.sound, 0.7)
+					Score.play("whoosh", 0.8, 0.8)
+				end,
+			},
+			{
+				at = LANDS,
+				run = function()
+					local at = V(0, GROUND, scene.runner)
+					Kit.wave(stage, at, realm.glow, 60, 0.5)
+					scene.puff(at + V(0, 2, 0), 18, 8)
+					Kit.burst(stage, at, math.round(16 * thrift), 44, function(i)
+						return Vector3.one * (0.6 + i % 3 * 0.5), rgb(60, 60, 74), SLATE
+					end)
+					Kit.hit(stage, 1.9)
+					Score.play("slam", 0.9, 0.75)
 				end,
 			},
 			{
@@ -984,7 +1237,7 @@ function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Ac
 						if not block.hit then
 							block.hit = true
 							scene.later(index * 0.02, function()
-								element.wreck(scene, block)
+								wreck(block)
 							end)
 						end
 					end
@@ -1002,15 +1255,41 @@ function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Ac
 		},
 		step = function(share, time)
 			local passed = math.min(time - scene.time, 0.1)
+			local before = scene.runner
 			scene.time, scene.passed = time, passed
 			scene.runner = runnerAt(share)
+			local pace = math.abs(before - scene.runner) / math.max(passed, 0.001)
+			local charge, blowing, sweep = 0, false, 0
+			for index, attack in ATTACKS do
+				if share >= attack.charge and share < attack.from then
+					charge = smooth(attack.charge, attack.from, share)
+				elseif share >= attack.from and share < attack.to then
+					blowing = true
+					local done = (share - attack.from) / (attack.to - attack.from)
+					sweep = math.cos(done * math.pi * 1.5) * (if index == 1 then -0.55 else 0.55)
+				end
+				if index > attacked and share >= attack.from then
+					attacked = index
+					Score.play("roar", 0.8, 1.1)
+					Score.play(realm.breath.sound, 0.9)
+					Kit.hit(stage, 1.1)
+					Kit.speedLines(stage.root, realm.glow)
+				end
+			end
+			rear += ((if charge > 0 then 1 elseif share >= ROAR and share < RUN then 0.7 else 0) - rear) * math.min(
+				passed * 9,
+				1
+			)
+			thrust += ((if blowing then 1 else 0) - thrust) * math.min(passed * 14, 1)
+			facing += (sweep - facing) * math.min(passed * 8, 1)
 			if not bricked then
 				bricked = Kit.brickUp(sculpts)
 			end
 
 			-- Before it is seen, its steps already shake the street and the lamps flicker.
 			local running = share >= RUN and share < 0.97
-			phase += passed * (if running then 13 else 5)
+			-- The faster it is, the quicker its steps.
+			phase += passed * (if running then math.clamp(pace * 0.34, 5, 16) else 4)
 			local steps = math.floor((if share < BREAK then time * 2.2 else phase / math.pi))
 			if steps ~= lastStep then
 				lastStep = steps
@@ -1028,51 +1307,82 @@ function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Ac
 
 			-- The creature itself.
 			local loud = (if share >= ROAR and share < RUN then 1 else 0)
-				+ (if share >= LAST and share < 0.95 then 1 else 0)
+				+ (if share >= LAST and share < 0.96 then 1 else 0)
 			roar += (loud - roar) * math.min(passed * 10, 1)
-			local moving = if running then 1 else 0.15
-			local jump = if floats
-				then 3 + math.sin(phase * 0.5) * 1.2
-				else math.abs(math.sin(phase)) * 1.6 * moving
-			local sway = if running and share < LAST then math.sin(time * 1.9) * 4 else 0
-			local look = if running and share < LAST then math.sin(time * 2.6) * 0.42 else 0
+			local moving = if running then math.clamp(pace / 34, 0.35, 1) else 0.12
+			local leap = math.clamp((share - LEAP) / (LANDS - LEAP), 0, 1)
+			local air = math.sin(leap * math.pi)
+			local jump = air * 8
+				+ (
+					if floats
+						then 3 + math.sin(phase * 0.5) * 1.2
+						else math.abs(math.sin(phase)) * 1.3 * moving * (1 - air)
+				)
+			local free = if running and share < LAST then 1 - math.max(thrust, rear) else 0
+			local sway = math.sin(time * 1.9)
+				* 4
+				* smooth(RUN, 0.4, share)
+				* (1 - smooth(0.84, LAST, share))
+			local look = math.sin(time * 2.6) * 0.3 * math.max(free, 0) + facing * 0.45
 			model:PivotTo(
 				BASE
 					* CFrame.new(sway, feet + jump, scene.runner)
 					* CFrame.Angles(0, look, 0)
 					* CFrame.Angles(
-						roar * 0.16 - (if running then 0.08 else 0),
+						-- Nose up when it takes off, down when it lands.
+						math.cos(leap * math.pi)
+							* 0.32 * (if leap > 0 and leap < 1 then 1 else 0)
+							- (if running then 0.05 else 0),
 						0,
-						math.sin(phase) * 0.05 * moving
+						-look * 0.25 * moving
 					)
 			)
-			local angles = Gait.angles({
+			Gait.move(limbs, {
 				phase = phase,
 				time = time,
-				moving = moving,
+				moving = moving * (1 - air * 0.6),
 				awake = 1,
 				roar = roar,
 				floats = floats,
-			})
-			for _, limb in limbs do
-				limb.weld.C0 = limb.pivot * angles[limb.motion]
-			end
+				rear = math.max(rear, air * 0.35),
+				thrust = thrust,
+				turn = facing * 1.2,
+			}, model:GetScale())
 			local lamp = model:FindFirstChild("Front", true)
 			local bulb = lamp and lamp.Parent
 			if bulb and bulb:IsA("BasePart") then
 				bulb.CFrame = model:GetPivot() * CFrame.new(0, 8, -17)
 			end
-			breath.step(model, running and share < LAST, time, math.sin(time * 2.6) * 0.5)
+			breath.step(model, blowing, time, {
+				turn = facing * 0.6,
+				pitch = -0.1,
+				charge = charge,
+			})
+			if blowing and time >= nextScorch then
+				nextScorch = time + 0.07
+				-- Where the jet reaches the street.
+				local from = BASE:ToObjectSpace(breath.mouth.CFrame)
+				local way = from.LookVector
+				local far = math.clamp((from.Position.Y - GROUND) / math.max(-way.Y, 0.05), 12, 44)
+				local at = from.Position + way * far
+				element.scorch(scene, V(at.X, GROUND, at.Z), (way * V(1, 0, 1)).Unit)
+			end
 
 			if share >= BREAK then
 				for _, block in city.blocks do
 					if not block.hit and share > ROAR and share < LAST then
-						if block.foot.Z > scene.runner - LEAD then
+						if block.foot.Z > scene.runner - (if blowing then REACH else LEAD) then
 							wreck(block)
 						end
 					end
 				end
 				blowProps(false)
+				for _, light in city.gloss do
+					if BASE:PointToObjectSpace(light.Position).Z > scene.runner - 24 then
+						light.Color = Kit.dim(element.wet or BLACK)
+						light.Transparency = if element.wet then 0.7 else 1
+					end
+				end
 				element.step(scene)
 				stage.sky = stage.sky:Lerp(
 					NIGHT:Lerp(element.sky, smooth(BREAK, 0.5, share)),
@@ -1088,7 +1398,11 @@ function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Ac
 				end
 			end
 			city.step()
-			stage.tremble = if share < BREAK then 0.05 elseif running then 0.32 else 0.15
+			stage.tremble = if share < BREAK
+				then 0.05
+				elseif blowing then 0.45
+				elseif running then 0.28
+				else 0.15
 		end,
 		finish = function()
 			-- What still flies comes down while the creature is shown.
@@ -1123,7 +1437,9 @@ function Rampage.act(stage: Stage, def: Types.CreatureDef, rank: number): Kit.Ac
 	act.prepare = function()
 		work(false)
 	end
-	return act
+	return act, function()
+		city.raze()
+	end
 end
 
 return Rampage
