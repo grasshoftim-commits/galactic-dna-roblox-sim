@@ -113,7 +113,13 @@ function ShotSound.preload()
 	folder.Parent = SoundService
 	local players: { Instance } = {}
 	local seen: { [string]: boolean } = {}
-	for _, group in { Sounds.SHOTS, Sounds.EFFECTS } do
+	local groups = { Sounds.SHOTS, Sounds.EFFECTS }
+	local show: { [string]: { Sounds.Layer } } = {}
+	for name, cue in Sounds.SHOW do
+		show[name] = cue.layers
+	end
+	table.insert(groups, show)
+	for _, group in groups do
 		for _, layers in group do
 			for _, layer in layers do
 				if seen[layer.asset] then

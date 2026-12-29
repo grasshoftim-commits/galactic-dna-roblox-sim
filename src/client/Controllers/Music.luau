@@ -62,7 +62,8 @@ end
 local function update()
 	local hunted = isHunted()
 	local flying = Players.LocalPlayer:GetAttribute("Flying") == true
-	local wanted = if flying then "Flight" elseif hunted then "Chase" else place
+	local shown = Players.LocalPlayer:GetAttribute("ShowOn") -- the fusion show has its own sound
+	local wanted = if shown then nil elseif flying then "Flight" elseif hunted then "Chase" else place
 	if wanted == current then
 		return
 	end

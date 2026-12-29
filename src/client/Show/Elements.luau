@@ -1,6 +1,6 @@
 --!strict
--- The planets of both parents in every scene of the fusion show: fire and lava from the one,
--- lightning from the other. The scenes know nothing about it: this layer lies over them and
+-- The planets of both parents in every scene of the fusion show: fire and lava, lightning,
+-- a blizzard or a sandstorm. The scenes know nothing about it: this layer lies over them and
 -- reacts to Kit.hit and to the creature that comes out. The rarer the result, the wilder it gets.
 -- A new planet only needs an entry in ELEMENTS; until then it gets stardust in its own colour.
 
@@ -10,7 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Bolt = require(script.Parent.Parent.Bolt)
 local Kit = require(script.Parent.Kit)
-local ShotSound = require(script.Parent.Parent.ShotSound)
+local Score = require(script.Parent.Score)
 local Ui = require(script.Parent.Parent.Ui)
 
 type Stage = Kit.Stage
@@ -58,7 +58,7 @@ type Layer = {
 	power: number, -- 0 to 1, by rank
 	thrift: number, -- less on phones and tablets
 	reach: number, -- half of the visible width around the middle
-	time: number, -- stands still while the scene is frozen
+	time: number,
 	level: number, -- how wild it is right now
 	heart: Vector3, -- where the creature is or will be
 	sides: { Side },
@@ -501,7 +501,7 @@ MAGMA = {
 			layer.orbiters = rig
 		end
 		if layer.rank >= 4 then
-			Kit.boom("eruption", 0.25 + layer.power * 0.3)
+			Score.play("lava", 0.25 + layer.power * 0.3)
 		end
 	end,
 	splash = function(holder, color, count, unit)
@@ -590,7 +590,7 @@ ELECTRO = {
 	out = function(layer, side)
 		ELECTRO.hit(layer, side, 1.6)
 		if layer.rank >= 4 then
-			Kit.boom("thunder", 0.25 + layer.power * 0.35)
+			Score.play("thunder", 0.25 + layer.power * 0.35)
 		end
 	end,
 	splash = function(holder, color, count, unit)
@@ -623,6 +623,226 @@ ELECTRO = {
 			end
 		end
 		splashDots(holder, color, count // 2, unit, 0)
+	end,
+}
+
+-- Something hard flies out of the middle and falls, with a ring behind it.
+local function scatter(
+	layer: Layer,
+	side: Side,
+	power: number,
+	count: number,
+	make: (i: number) -> (Vector3, Color3, Enum.Material?)
+)
+	side.spray:Emit(allowed(layer, side, 6 + 34 * layer.power * math.min(power, 1.5)))
+	if power < 1 or layer.rank < 3 then
+		return
+	end
+	hoop(layer, side.glow, 28 + layer.power * 22, 1.6, 0.04, 0.75)
+	for i = 1, allowed(layer, side, count) do
+		local out = random:NextUnitVector()
+		local velocity = Vector3.new(out.X * 38, math.abs(out.Y) * 26 + 6, out.Z * 8)
+		local size, color, material = make(i)
+		throw(layer, layer.heart, velocity, 26, 2.2, size, color, material)
+	end
+end
+
+local FROST: Element
+FROST = {
+	tone = Color3.fromRGB(190, 228, 255),
+	hot = Color3.fromRGB(70, 160, 255),
+	lampHeight = 16,
+	cloudHeight = -24,
+	setUp = function(layer, side)
+		-- A blizzard from one side, and calm flakes around the creature.
+		fill(layer, side, Vector3.new(0, 10, 0), Vector3.new(layer.reach * 2.2, 44, 40), 130, {
+			Texture = Kit.SPARKLE,
+			Color = ColorSequence.new(WHITE, side.glow),
+			Lifetime = NumberRange.new(1.2, 2.2),
+			Speed = NumberRange.new(2, 6),
+			SpreadAngle = Vector2.new(180, 180),
+			Acceleration = Vector3.new(16, -11, 0),
+			Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(0.2, 0.8, 0.4),
+				NumberSequenceKeypoint.new(1, 0.2),
+			}),
+		})
+		surround(layer, side, 34, {
+			Texture = Kit.SPARKLE,
+			Color = ColorSequence.new(WHITE, side.hot),
+			Lifetime = NumberRange.new(1, 2),
+			Speed = NumberRange.new(1, 4),
+			SpreadAngle = Vector2.new(180, 180),
+			Acceleration = Vector3.new(0, -4, 0),
+			Size = NumberSequence.new(1, 0),
+		})
+	end,
+	tick = function(layer, side)
+		-- Splinters of ice race through the picture.
+		local sign = pickSign(side)
+		local from = Vector3.new(
+			sign * layer.reach * 1.15,
+			random:NextNumber(4, 30),
+			random:NextNumber(2, 24)
+		)
+		local way = Vector3.new(-sign * random:NextNumber(30, 60), random:NextNumber(-34, -14), 0)
+		local wide = random:NextNumber(0.3, 0.8)
+		local shiny = random:NextNumber() < 0.5
+		throw(
+			layer,
+			from,
+			way,
+			0,
+			1.6,
+			Vector3.new(wide, wide, wide * 6),
+			side.glow:Lerp(WHITE, 0.3),
+			if shiny then nil else Enum.Material.Ice
+		)
+		return math.max(0.9 - layer.level * 0.85, 0.12)
+	end,
+	hit = function(layer, side, power)
+		scatter(layer, side, power, 3 + layer.power * 10, function(i)
+			local wide = random:NextNumber(0.4, 1)
+			local tint = side.glow:Lerp(WHITE, random:NextNumber(0, 0.5))
+			local material = if i % 2 == 0 then Enum.Material.Ice else nil
+			return Vector3.new(wide, wide, wide * 3.4), tint, material
+		end)
+		if power >= 1.8 and layer.rank >= 5 then
+			crack(layer, side.glow, if layer.thrift < 1 then 6 else 9, 34 + layer.power * 26)
+		end
+	end,
+	meet = MAGMA.meet,
+	out = function(layer, side)
+		FROST.hit(layer, side, 2)
+		if layer.rank >= 5 then
+			-- A crown of crystals circles around the creature.
+			local rig = Kit.rig(layer.folder)
+			local count = allowed(layer, side, 6 + layer.rank)
+			for i = 1, count do
+				local at = CFrame.Angles(0, i / count * TAU, 0)
+					* CFrame.new(0, random:NextNumber(-1, 1), -12.5)
+					* CFrame.Angles(random:NextNumber(-0.4, 0.4), 0.78, 0)
+				local size = Vector3.new(0.5, random:NextNumber(1, 2.2), 0.5)
+				if i % 2 == 0 then
+					Kit.attach(rig, size, at, side.hot)
+				else
+					Kit.solid(rig, size, at, side.glow:Lerp(WHITE, 0.4), Enum.Material.Ice)
+				end
+			end
+			layer.orbiters = rig
+		end
+		if layer.rank >= 4 then
+			Score.play("ice", 0.3 + layer.power * 0.4)
+		end
+	end,
+	splash = function(holder, color, count, unit)
+		splashDots(holder, color:Lerp(WHITE, 0.4), count * 2, unit, -0.1)
+	end,
+}
+
+local SANDSTORM: Element
+SANDSTORM = {
+	tone = Color3.fromRGB(255, 226, 170),
+	hot = Color3.fromRGB(255, 170, 40),
+	lampHeight = 16,
+	cloudHeight = -22,
+	setUp = function(layer, side)
+		local gold = Color3.fromRGB(255, 215, 95)
+		fill(layer, side, Vector3.new(0, -6, 0), Vector3.new(layer.reach * 2.2, 34, 40), 130, {
+			Texture = Kit.SPARKLE,
+			Color = ColorSequence.new(gold:Lerp(WHITE, 0.4), side.hot),
+			Lifetime = NumberRange.new(0.9, 1.8),
+			Speed = NumberRange.new(4, 9),
+			SpreadAngle = Vector2.new(180, 180),
+			Acceleration = Vector3.new(-26, 3, 0),
+			Size = NumberSequence.new(0.6, 0.1),
+		})
+		if layer.rank >= 3 then
+			fill(layer, side, Vector3.new(0, -20, 14), Vector3.new(layer.reach * 2.4, 6, 14), 16, {
+				Texture = Kit.SMOKE,
+				LightEmission = 0.4,
+				Color = ColorSequence.new(Color3.fromRGB(235, 165, 75)),
+				Lifetime = NumberRange.new(1.2, 2),
+				Speed = NumberRange.new(1, 4),
+				Acceleration = Vector3.new(-18, 0, 0),
+				Rotation = NumberRange.new(0, 360),
+				RotSpeed = NumberRange.new(-40, 40),
+				Size = NumberSequence.new(9, 16),
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1),
+					NumberSequenceKeypoint.new(0.3, 0.72),
+					NumberSequenceKeypoint.new(1, 1),
+				}),
+			})
+		end
+		surround(layer, side, 34, {
+			Texture = Kit.SPARKLE,
+			Color = ColorSequence.new(gold, side.glow),
+			Lifetime = NumberRange.new(0.8, 1.6),
+			Speed = NumberRange.new(2, 6),
+			SpreadAngle = Vector2.new(180, 180),
+			Acceleration = Vector3.new(0, 5, 0),
+			Size = NumberSequence.new(1, 0),
+		})
+	end,
+	tick = function(layer, side)
+		-- Stones and golden grains carried by the storm.
+		local from =
+			Vector3.new(layer.reach * 1.2, random:NextNumber(-22, 16), random:NextNumber(2, 22))
+		local way = Vector3.new(-random:NextNumber(40, 75), random:NextNumber(4, 16), 0)
+		local wide = random:NextNumber(0.3, 0.9)
+		if random:NextNumber() < 0.45 then
+			local stone = Vector3.one * wide * 1.5
+			throw(
+				layer,
+				from,
+				way,
+				12,
+				2,
+				stone,
+				STONE:Lerp(side.hot, 0.5),
+				Enum.Material.Sandstone
+			)
+		else
+			throw(layer, from, way, 12, 2, Vector3.new(wide, wide, wide * 5) * 0.7, side.hot)
+		end
+		return math.max(0.9 - layer.level * 0.85, 0.12)
+	end,
+	hit = function(layer, side, power)
+		scatter(layer, side, power, 3 + layer.power * 10, function(i)
+			local size = Vector3.one * random:NextNumber(0.6, 1.5)
+			if i % 3 == 0 then
+				return size, side.glow, nil
+			elseif i % 3 == 1 then
+				return size, side.hot, nil
+			end
+			return size, Color3.fromRGB(205, 150, 80), Enum.Material.Sandstone
+		end)
+		if power >= 1.8 and layer.rank >= 5 then
+			crack(layer, side.hot, if layer.thrift < 1 then 5 else 8, 34 + layer.power * 26)
+		end
+	end,
+	meet = MAGMA.meet,
+	out = function(layer, side)
+		SANDSTORM.hit(layer, side, 2)
+		if layer.rank >= 5 then
+			-- Golden plates like the necklace of a pharaoh, every third one of turquoise.
+			local rig = Kit.rig(layer.folder)
+			local count = allowed(layer, side, 10 + layer.rank)
+			for i = 1, count do
+				local at = CFrame.Angles(0, i / count * TAU, 0) * CFrame.new(0, -4, -12.5)
+				local size = Vector3.new(0.8, 1.3, 0.3)
+				Kit.attach(rig, size, at, if i % 3 == 0 then side.glow else side.hot)
+			end
+			layer.orbiters = rig
+		end
+		if layer.rank >= 4 then
+			Score.play("sand", 0.3 + layer.power * 0.4)
+		end
+	end,
+	splash = function(holder, color, count, unit)
+		splashDots(holder, color:Lerp(SANDSTORM.hot :: Color3, 0.6), count * 2, unit, 0.04)
 	end,
 }
 
@@ -670,6 +890,8 @@ STARDUST = {
 local ELEMENTS: { [string]: Element } = {
 	magma = MAGMA,
 	electro = ELECTRO,
+	ice = FROST,
+	desert = SANDSTORM,
 }
 
 local function elementOf(planet: string): Element
@@ -793,7 +1015,7 @@ function Elements.attach(stage: Stage, rank: number): Handle
 		end
 		-- The result hits as well, but "out" has already answered that.
 		local close = layer.time - layer.hitAt < HIT_GAP and power <= layer.hitPower + 0.5
-		if power < LEAST_HIT or close or layer.metAt or layer.outAt then
+		if stage.calm or power < LEAST_HIT or close or layer.metAt or layer.outAt then
 			return
 		end
 		layer.hitAt, layer.hitPower = layer.time, power
@@ -803,23 +1025,8 @@ function Elements.attach(stage: Stage, rank: number): Handle
 		end
 	end
 
-	local frozen = false
 	local nextRates = 0
 	local function step(passed: number, build: number)
-		-- When a scene stops the time, fire and lightning stop as well.
-		local still = stage.flow == 0
-		if still ~= frozen then
-			frozen = still
-			for _, side in layer.sides do
-				for _, source in side.sources do
-					source.emitter.TimeScale = if still then 0 else 1
-				end
-				side.spray.TimeScale = if still then 0 else 1
-			end
-		end
-		if still then
-			return
-		end
 		layer.time += passed
 		local time = layer.time
 		if layer.outAt then
@@ -829,6 +1036,9 @@ function Elements.attach(stage: Stage, rank: number): Handle
 			layer.level = layer.power * (0.35 + 0.65 * build ^ 1.5)
 		end
 
+		if stage.calm then
+			layer.level = 0 -- the scenes in space have effects of their own
+		end
 		local metAt = layer.metAt
 		if metAt and time >= layer.nextMeet and time - metAt < MEET then
 			layer.nextMeet = time + MEET_STEP
@@ -837,7 +1047,7 @@ function Elements.attach(stage: Stage, rank: number): Handle
 			end
 		end
 		for _, side in layer.sides do
-			if time >= side.nextTick and (not metAt or time - metAt > MEET) then
+			if time >= side.nextTick and not stage.calm and (not metAt or time - metAt > MEET) then
 				side.nextTick = time + side.element.tick(layer, side) / (0.5 + side.share / 2)
 			end
 			side.boost *= math.exp(-4 * passed)
@@ -898,12 +1108,11 @@ function Elements.splash(root: Frame, themes: { Kit.Theme }, rank: number)
 	for planet, theme in planets do
 		elementOf(planet).splash(holder, theme.glow, math.round(8 + power * 14), unit)
 	end
-	local at = Workspace.CurrentCamera.CFrame.Position
 	for planet in planets do
 		if planet == "electro" then
-			ShotSound.boom(at, "thunder", 0.12 + power * 0.12)
+			Score.play("thunder", 0.12 + power * 0.12)
 		elseif planet == "magma" then
-			ShotSound.boom(at, "eruption", 0.12 + power * 0.12)
+			Score.play("lava", 0.12 + power * 0.12)
 		end
 	end
 	task.delay(0.95, holder.Destroy, holder)

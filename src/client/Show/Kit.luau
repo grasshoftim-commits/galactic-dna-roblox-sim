@@ -12,7 +12,6 @@ local Types = require(Shared.Types)
 
 local BrickMesh = require(script.Parent.Parent.BrickMesh)
 local CreatureModel = require(script.Parent.Parent.CreatureModel)
-local ShotSound = require(script.Parent.Parent.ShotSound)
 local Ui = require(script.Parent.Parent.Ui)
 
 -- Colours of one parent and of the planet it comes from.
@@ -43,26 +42,32 @@ export type Stage = {
 	tone: ColorCorrectionEffect,
 	themes: { Theme }, -- of both parents
 	color: Color3, -- of the rarity of the result
-	hole: boolean, -- a black hole stays behind the result
 	shards: { Shard },
 	-- The camera follows these smoothly.
 	push: number, -- studs closer
 	orbit: number, -- radians around the middle
 	zoom: number, -- degrees added to the field of view
+	lift: number, -- studs higher, still looking at the middle
+	roll: number, -- radians, the picture tilts
+	sky: Color3, -- of the walls around everything
+	glow: number, -- how wide everything bright shines
+	-- While `eye` is set the camera stands exactly there instead; all of it seen from BASE.
+	eye: Vector3?,
+	look: Vector3,
+	lens: number, -- field of view
+	calm: boolean, -- the effects of the planets pause
+	mirror: boolean, -- left and right are swapped, so that two creatures never see the same
 	tremble: number, -- shaking as long as it is set
 	joltAt: number,
 	jolt: number, -- one hit that fades away
 	view: CFrame, -- where the camera is now
-	flow: number, -- how fast time runs for the black hole; negative is backwards
-	tilt: number, -- 0: its disc lies flat, 1: it faces the camera
-	movers: { (now: number, flowed: number) -> () }, -- go on after their scene
+	ready: boolean, -- everything is told; the next tap closes the show
+	hurry: boolean, -- tapped before that: straight to the end
 	cue: ((cue: Cue, power: number) -> ())?, -- set by Elements
 }
 
 export type Act = {
 	seconds: number,
-	goal: number?, -- the climbing "1 in N" reaches this during the scene
-	keep: boolean?, -- what was built stays when the scene is over
 	begin: () -> (),
 	update: (share: number, time: number) -> (),
 	finish: (() -> ())?,
@@ -78,9 +83,8 @@ Kit.BASE = CFrame.new(9000, 4000, 0) -- creatures look to -Z, where the camera i
 Kit.EYE = Vector3.new(0, 2, -46)
 Kit.UPRIGHT = CFrame.Angles(math.rad(90), 0, 0) -- turns a flat ring towards the camera
 Kit.FLOOR = -16 -- height of the ground in scenes that have one
--- Lengths of the creatures; their bricks are ordered for exactly these.
+-- Length of the creature; its bricks are ordered for exactly this.
 Kit.RESULT_SIZE = 18
-Kit.PARENT_SIZE = 7.5
 Kit.WHITE = Color3.new(1, 1, 1)
 Kit.BLACK = Color3.new()
 Kit.SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
@@ -193,14 +197,6 @@ function Kit.solid(
 	return part
 end
 
--- Moves a part of a rig, seen from its hub.
-function Kit.place(part: Part, place: CFrame)
-	local weld = part:FindFirstChildOfClass("Weld")
-	if weld then
-		weld.C0 = place
-	end
-end
-
 function Kit.lamp(
 	parent: Instance,
 	at: Vector3,
@@ -243,26 +239,6 @@ function Kit.ring(
 	end
 end
 
--- Dark floor of a lab with a glowing grid.
-function Kit.floor(stage: Stage, color: Color3)
-	local rig = Kit.rig(stage.folder)
-	local dim = color:Lerp(BLACK, 0.5)
-	Kit.solid(
-		rig,
-		Vector3.new(150, 1, 90),
-		CFrame.new(0, Kit.FLOOR - 1, 10),
-		Color3.fromRGB(16, 18, 30)
-	)
-	for i = -7, 7 do
-		local line = CFrame.new(i * 10, Kit.FLOOR - 0.45, 10)
-		Kit.attach(rig, Vector3.new(0.3, 0.1, 90), line, dim)
-	end
-	for i = -3, 5 do
-		local line = CFrame.new(0, Kit.FLOOR - 0.45, i * 10)
-		Kit.attach(rig, Vector3.new(150, 0.1, 0.3), line, dim)
-	end
-end
-
 function Kit.fade(rig: Rig, transparency: number)
 	for _, part in rig.parts do
 		part.Transparency = transparency
@@ -288,7 +264,7 @@ end
 
 -- Creature that is `size` studs long, whatever it measures in the game.
 function Kit.creature(
-	parent: Instance,
+	parent: Instance?,
 	def: Types.CreatureDef,
 	trait: Types.Trait?,
 	size: number,
@@ -334,10 +310,6 @@ end
 ---------------------------------------------------------------------------
 -- Effects
 
-function Kit.boom(effect: string, volume: number)
-	ShotSound.boom((Kit.BASE * CFrame.new(Kit.EYE)).Position, effect, volume)
-end
-
 function Kit.flash(stage: Stage, color: Color3, seconds: number)
 	stage.flash.BackgroundColor3 = tintPlain(stage, color, 0.3)
 	stage.flash.BackgroundTransparency = 0
@@ -358,18 +330,6 @@ function Kit.hit(stage: Stage, power: number)
 	stage.jolt = power
 	stage.joltAt = os.clock()
 	Kit.cue(stage, "hit", power)
-end
-
--- Impact frame of a fighting game: for a moment everything is hard black and white.
--- A single one, never a flicker, because flicker can hurt people.
-function Kit.impact(stage: Stage, seconds: number)
-	local tone = stage.tone
-	tone.Saturation, tone.Contrast, tone.Brightness = -1, 1.4, 0.05
-	TweenService:Create(
-		tone,
-		TweenInfo.new(seconds, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
-		{ Saturation = 0, Contrast = 0, Brightness = 0 }
-	):Play()
 end
 
 -- Lines that rush from the middle to the edge of the screen.

@@ -1,276 +1,132 @@
 --!strict
--- All animations of the fusion show and for which ranks they are. The rank is the tier of the
--- result, a bit higher with a rare extra mutation: the better the creature, the scarier the show.
+-- Which scenes a fusion gets. Every planet has three stories in space (see Show.Stories), and every
+-- creature always gets the same one. Common results only see the DNA burst in the machine.
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Hybrids = require(Shared.Hybrids)
+local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
 
-local Classics = require(script.Parent.Classics)
-local Clock = require(script.Parent.Clock)
-local Dark = require(script.Parent.Dark)
-local Gentle = require(script.Parent.Gentle)
-local Homes = require(script.Parent.Homes)
+local Director = require(script.Parent.Director)
+local Hatch = require(script.Parent.Hatch)
 local Kit = require(script.Parent.Kit)
-local Wild = require(script.Parent.Wild)
-local Worlds = require(script.Parent.Worlds)
+local Realm = require(script.Parent.Realm)
+local Stories = script.Parent.Stories
+local Desert = require(Stories.Desert)
+local Electro = require(Stories.Electro)
+local Ice = require(Stories.Ice)
+local Magma = require(Stories.Magma)
 
-type CreatureDef = Types.CreatureDef
-type Stage = Kit.Stage
-type Act = Kit.Act
-
-export type Animation = {
-	id: string,
-	name: string, -- for the test panel
-	from: number, -- first and last rank
-	to: number,
-	parents: boolean?, -- shows both parents as creatures
-	planet: string?, -- only if a parent comes from there
-	acts: (stage: Stage, seconds: number, def: CreatureDef, parents: { CreatureDef }) -> { Act },
+type Make = (stage: Kit.Stage, realm: Realm.Realm, seconds: number) -> Director.Story
+type Plan = {
+	charges: number, -- how often the DNA is charged
+	each: number, -- seconds for one of them
+	burst: number, -- seconds until it bursts or takes off
+	story: number?, -- seconds in space
 }
 
-local MAX_RANK = 9
--- Seconds until the creature appears, by rank.
-local SECONDS = { 2.6, 3, 3.4, 4.4, 5.2, 6.4, 7.6, 9, 11 }
+-- By rank: the tier of the result, more for the best of a planet and for Gold, Diamond and Rainbow.
+local PLANS: { Plan } = {
+	{ charges = 1, each = 0.9, burst = 0.6 },
+	{ charges = 1, each = 1.1, burst = 0.7 },
+	{ charges = 2, each = 0.85, burst = 0.8 },
+	{ charges = 1, each = 0.9, burst = 0.8, story = 3.6 },
+	{ charges = 1, each = 1, burst = 0.8, story = 4.4 },
+	{ charges = 2, each = 0.8, burst = 0.9, story = 6 },
+	{ charges = 2, each = 0.85, burst = 1, story = 7.4 },
+	{ charges = 3, each = 0.8, burst = 1.1, story = 9.5 },
+	{ charges = 3, each = 0.85, burst = 1.2, story = 11 },
+}
+local BEST_OF_PLANET = 8 -- least rank
+
+-- By planet id. Other planets borrow the ones of the electric planet.
+local STORIES: { [string]: { Make } } = {
+	magma = { Magma.supernova, Magma.dive, Magma.comet },
+	electro = { Electro.pulsar, Electro.warp, Electro.storm },
+	ice = { Ice.zero, Ice.rings, Ice.crystal },
+	desert = { Desert.hourglass, Desert.eclipse, Desert.gate },
+}
+-- By the creature whose body the result has; all others are spread by their name.
+local CHOSEN: { [string]: number } = {
+	comet_lion = 3,
+	fire_phoenix = 1,
+	volcano_dragon = 2,
+	magma_titan = 2,
+	lava_hydra = 3,
+	inferno_demon = 2,
+	ember_leviathan = 3,
+	sun_devourer = 1,
+	ember_cerberus = 1,
+	volcano_turtle = 2,
+	tesla_colossus = 1,
+	storm_mammoth = 1,
+	volt_griffin = 2,
+	storm_dragon = 3,
+	storm_kraken = 3,
+	volt_wyvern = 2,
+	thunder_reaper = 1,
+	omega_guard = 2,
+	galaxy_serpent = 3,
+	storm_god = 1,
+	giant_mammoth = 1,
+	ice_dragon = 3,
+	glacier_kraken = 2,
+	ice_king = 3,
+	aurora_leviathan = 2,
+	anubis_guard = 1,
+	horus_falcon = 2,
+	storm_djinn = 1,
+	pharaoh_titan = 3,
+	sun_god_ra = 2,
+}
 
 local Catalog = {}
 
-local LIST: { Animation } = {
-	{
-		id = "helix",
-		name = "DNA-Spirale",
-		from = 1,
-		to = 3,
-		parents = true,
-		acts = function(stage, seconds, _, parents)
-			return { Classics.dna(stage, parents, seconds) }
-		end,
-	},
-	{
-		id = "tubes",
-		name = "Reagenzgläser",
-		from = 1,
-		to = 3,
-		acts = function(stage, seconds)
-			return { Gentle.tubes(stage, seconds) }
-		end,
-	},
-	{
-		id = "egg",
-		name = "Baustein-Ei",
-		from = 1,
-		to = 3,
-		acts = function(stage, seconds)
-			return { Gentle.egg(stage, seconds) }
-		end,
-	},
-	{
-		id = "bricks",
-		name = "Bausteine",
-		from = 1,
-		to = 3,
-		acts = function(stage, seconds)
-			return { Gentle.bricks(stage, seconds) }
-		end,
-	},
-	{
-		id = "storm",
-		name = "Laborgewitter",
-		from = 4,
-		to = 6,
-		planet = "electro",
-		acts = function(stage, seconds)
-			return { Wild.storm(stage, seconds) }
-		end,
-	},
-	{
-		id = "magma",
-		name = "Schmelztiegel",
-		from = 4,
-		to = 6,
-		planet = "magma",
-		acts = function(stage, seconds)
-			return { Wild.magma(stage, seconds) }
-		end,
-	},
-	{
-		id = "cage",
-		name = "Käfig",
-		from = 4,
-		to = 6,
-		acts = function(stage, seconds)
-			return { Wild.cage(stage, seconds) }
-		end,
-	},
-	{
-		id = "strike",
-		name = "Einschlag",
-		from = 4,
-		to = 5,
-		acts = function(stage, seconds)
-			return { Worlds.act(stage, "strike", math.min(seconds, 4)) }
-		end,
-	},
-	{
-		id = "split",
-		name = "Welt zerbricht",
-		from = 5,
-		to = 6,
-		acts = function(stage, seconds)
-			return { Worlds.act(stage, "split", math.min(seconds, 4.6)) }
-		end,
-	},
-	{
-		id = "volcano",
-		name = "Vulkanausbruch",
-		from = 6,
-		to = 9,
-		planet = "magma",
-		acts = function(stage, seconds)
-			return { Homes.volcano(stage, math.min(seconds, 9)) }
-		end,
-	},
-	{
-		id = "tempest",
-		name = "Blitztürme",
-		from = 6,
-		to = 9,
-		planet = "electro",
-		acts = function(stage, seconds)
-			return { Homes.tempest(stage, math.min(seconds, 9)) }
-		end,
-	},
-	{
-		id = "eyes",
-		name = "Augen im Dunkeln",
-		from = 6,
-		to = 9,
-		acts = function(stage, seconds)
-			return { Dark.eyes(stage, math.min(seconds, 9)) }
-		end,
-	},
-	{
-		id = "claws",
-		name = "Krallen",
-		from = 6,
-		to = 8,
-		acts = function(stage, seconds)
-			return { Dark.claws(stage, math.min(seconds, 8)) }
-		end,
-	},
-	{
-		id = "heart",
-		name = "Geister-Herzschlag",
-		from = 6,
-		to = 9,
-		acts = function(stage, seconds)
-			return { Dark.heart(stage, seconds) }
-		end,
-	},
-	{
-		id = "galaxies",
-		name = "Galaxien prallen zusammen",
-		from = 7,
-		to = 8,
-		acts = function(stage, seconds)
-			return {
-				Worlds.act(stage, "dive", seconds * 0.5),
-				Classics.galaxies(stage, seconds * 0.44),
-				Classics.pause(stage, seconds * 0.06),
-			}
-		end,
-	},
-	{
-		id = "giant",
-		name = "Riese im Nebel",
-		from = 7,
-		to = 9,
-		acts = function(stage, seconds, def)
-			return { Dark.giant(stage, seconds, def) }
-		end,
-	},
-	{
-		id = "hole",
-		name = "Schwarzes Loch",
-		from = 8,
-		to = 9,
-		acts = function(stage, seconds)
-			return {
-				Classics.galaxies(stage, seconds * 0.45),
-				Classics.pause(stage, 0.6),
-				Classics.hole(stage, seconds * 0.55 - 0.6),
-			}
-		end,
-	},
-	{
-		id = "clock",
-		name = "Die Zeit bleibt stehen",
-		from = 8,
-		to = 9,
-		acts = function(stage, seconds)
-			return {
-				Classics.hole(stage, seconds * 0.35),
-				Clock.act(stage, seconds * 0.65),
-			}
-		end,
-	},
-	{
-		id = "glass",
-		name = "Zersprungenes Glas",
-		from = 8,
-		to = 9,
-		acts = function(stage, seconds)
-			return {
-				Worlds.act(stage, "dive", seconds * 0.42),
-				Classics.hole(stage, seconds * 0.36),
-				Clock.shatterAct(stage, seconds * 0.22),
-			}
-		end,
-	},
-}
+Catalog.MAX_RANK = #PLANS
 
-Catalog.LIST = LIST
+local function bodyOf(def: Types.CreatureDef): string
+	return Hybrids.parse(def.id) or def.id
+end
+
+local function number(text: string): number
+	local sum = 7
+	for i = 1, #text do
+		sum = (sum * 31 + text:byte(i)) % 100003
+	end
+	return sum
+end
 
 -- hype: how rare the extra mutation is, see Config.TRAITS. Gold is one rank more, Diamond and
 -- Rainbow are two.
-function Catalog.rank(tier: number, trait: Types.Trait?): number
-	local hype = if trait then trait.hype else 1
-	local extra = if hype >= 50 then 2 elseif hype >= 25 then 1 else 0
-	return math.clamp(tier + extra, 1, MAX_RANK)
-end
-
-function Catalog.seconds(rank: number): number
-	return SECONDS[rank]
-end
-
-local last: string? = nil
-
--- A random animation of this rank, never the same twice in a row; or the one with this id. The
--- scenes of a planet come more often if both parents are from there, and never without any.
-function Catalog.pick(rank: number, planets: { string }, id: string?): Animation
-	local fitting: { Animation } = {}
-	for _, animation in LIST do
-		if animation.id == id then
-			return animation
-		end
-		if rank < animation.from or rank > animation.to or animation.id == last then
-			continue
-		end
-		local lots = 1
-		if animation.planet then
-			lots = 0
-			for _, planet in planets do
-				if planet == animation.planet then
-					lots += 2
-				end
-			end
-		end
-		for _ = 1, lots do
-			table.insert(fitting, animation)
-		end
+function Catalog.rank(def: Types.CreatureDef, trait: Types.Trait?): number
+	local rank = def.tier
+	local planet = Planets.find(def.planet)
+	if planet and def.tier >= planet.bestTier then
+		rank = math.max(rank, BEST_OF_PLANET)
 	end
-	local chosen = fitting[math.random(#fitting)]
-	last = chosen.id
-	return chosen
+	local hype = if trait then trait.hype else 1
+	rank += if hype >= 50 then 2 elseif hype >= 25 then 1 else 0
+	return math.clamp(rank, 1, Catalog.MAX_RANK)
+end
+
+function Catalog.mirrored(def: Types.CreatureDef): boolean
+	return number(`{bodyOf(def)} side`) % 2 == 1
+end
+
+function Catalog.acts(stage: Kit.Stage, rank: number, def: Types.CreatureDef): { Kit.Act }
+	local plan = PLANS[rank]
+	local realm = Realm.of(def.planet)
+	local story = plan.story
+	local acts = {
+		Hatch.grow(stage, realm, plan.charges, plan.each, plan.burst, story ~= nil),
+	}
+	if story then
+		local body = bodyOf(def)
+		local list = STORIES[def.planet] or STORIES.electro
+		local make = list[CHOSEN[body] or number(body) % #list + 1]
+		table.insert(acts, Director.act(stage, make(stage, realm, story)))
+	end
+	return acts
 end
 
 return Catalog
