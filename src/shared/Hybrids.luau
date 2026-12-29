@@ -3,6 +3,7 @@
 -- Every creature has something typical for each of them, and it keeps its own colours.
 
 local Body = require(script.Parent.Body)
+local Regalia = require(script.Parent.Regalia)
 local Types = require(script.Parent.Types)
 
 type BodyPart = Types.BodyPart
@@ -42,7 +43,6 @@ local DIAMOND = CFrame.Angles(math.rad(45), 0, math.rad(35)) -- a cube standing 
 
 local MAX_REGULAR_TIER = 9
 local ULTRA_TIER = 11 -- after the regular ones and the secret one
-local ORBIT_PIECES = 12
 
 -- Bits that say which parts come from the second creature.
 local HEAD, BACK, SIDES, TAIL = 1, 2, 4, 8
@@ -562,8 +562,7 @@ local function transplant(
 	end
 end
 
--- Golden crown and a ring of light around the body.
-local function addRegalia(body: { BodyPart }, graft: Graft, size: Vector3, joint: Vector3)
+local function addCrown(body: { BodyPart }, graft: Graft, joint: Vector3)
 	local radius = graft.headSize * 0.32
 	local top = graft.neck + V(0, graft.headSize * 0.62, 0.2)
 	for index = 1, 6 do
@@ -573,20 +572,6 @@ local function addRegalia(body: { BodyPart }, graft: Graft, size: Vector3, joint
 		table.insert(body, { "Block", band, spike.Position, "gold", turn, "head", joint })
 		local tip = spike * V(0, 0.45, 0)
 		table.insert(body, { "Block", V(0.28, 0.8, 0.2), tip, "gold", turn, "head", joint })
-	end
-
-	local orbit = math.max(size.X, size.Z) / 2 + 0.8
-	local length = 2 * orbit * math.tan(math.pi / ORBIT_PIECES) * 0.7
-	local tilt = CFrame.Angles(math.rad(12), 0, 0)
-	for index = 1, ORBIT_PIECES do
-		local piece = tilt
-			* CFrame.Angles(0, index * 2 * math.pi / ORBIT_PIECES, 0)
-			* CFrame.new(0, 0, -orbit)
-		local block = V(length, orbit * 0.07, orbit * 0.07)
-		table.insert(
-			body,
-			{ "Block", block, piece.Position, "rainbow", piece.Rotation, "orbit", ORIGIN }
-		)
 	end
 end
 
@@ -639,7 +624,8 @@ function Hybrids.build(
 
 	local ultra = tier == ULTRA_TIER
 	if ultra then
-		addRegalia(body, graft, base.size, joint)
+		addCrown(body, graft, joint)
+		Regalia.add(body, base.size, base.planet, other.planet)
 	end
 
 	local def = table.clone(base)

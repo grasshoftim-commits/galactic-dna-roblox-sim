@@ -72,7 +72,7 @@ type Visual = {
 	detail: number, -- of the bricks, see showBricks
 	roars: { ParticleEmitter },
 	roar: number, -- 0 calm, 1 in the middle of a roar
-	winged: boolean, -- wings or a ring, too wide to fall over
+	winged: boolean, -- wings or something around it, too wide to fall over
 	label: TextLabel?,
 	header: string,
 	baseColors: { [BasePart]: Color3 },
@@ -197,7 +197,7 @@ local function buildModel(visual: Visual)
 	for _, child in model:GetChildren() do
 		if child:IsA("BasePart") and child ~= core and child.Name ~= CreatureModel.JOINT then
 			visual.baseColors[child] = child.Color
-			if CreatureModel.isRainbow(child.Name, def.ultra, trait) then
+			if CreatureModel.isRainbow(child.Name, trait) then
 				table.insert(visual.rainbow, child)
 			elseif CreatureModel.isLava(child.Name) then
 				table.insert(visual.lava, {

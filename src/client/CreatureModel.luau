@@ -19,7 +19,6 @@ local FIRE = "rbxasset://textures/particles/fire_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local BLACK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
 local GOLD = Color3.fromRGB(255, 200, 50)
-local ULTRA = Color3.fromRGB(255, 75, 225)
 
 -- Joint seen from the core. All parts that move together hang on the same one, so that only a few
 -- welds change per frame.
@@ -59,30 +58,24 @@ local FIXED: { [string]: Paint } = {
 	glint = { color = WHITE, material = NEON },
 	bone = { color = Color3.fromRGB(245, 235, 210), material = SMOOTH },
 	gold = { color = GOLD, material = NEON },
-	rainbow = { color = ULTRA, material = NEON },
 	metal = { color = Color3.fromRGB(235, 165, 45), material = Enum.Material.Metal, gloss = 0.12 },
 	ice = { color = Color3.fromRGB(110, 235, 250), material = SMOOTH, gloss = 0.05 },
+	crystal = { color = Color3.fromRGB(35, 105, 200), material = SMOOTH, gloss = 0.05 },
 	steel = { color = Color3.fromRGB(62, 64, 76), material = SMOOTH },
 	plasma = { color = Color3.fromRGB(150, 120, 255), material = NEON },
 }
 
 local CreatureModel = {}
 
-local addHalo: (core: BasePart, tier: number) -> ()
+local addHalo: (core: BasePart, tier: number, own: { Color3 }?) -> ()
 
 CreatureModel.JOINT = "Joint" -- name of the invisible parts in the joints
 CreatureModel.ROAR = "Roar" -- name of the emitters that only work while the creature roars
 
 -- Does the slot change its colour all the time? Eyes and claws never do.
-function CreatureModel.isRainbow(slot: string, ultra: boolean?, trait: Types.Trait?): boolean
+function CreatureModel.isRainbow(slot: string, trait: Types.Trait?): boolean
 	local base = slot:gsub("2$", "")
-	if base == "rainbow" then
-		return true
-	elseif FIXED[base] then
-		return false
-	end
-	local glows = base == "accent" or base == "flame" or base == "lava"
-	return (trait ~= nil and trait.look == "Rainbow") or (ultra == true and glows)
+	return trait ~= nil and trait.look == "Rainbow" and not FIXED[base]
 end
 
 -- Colours of one parent, repainted by a mutation like Gold.
@@ -506,7 +499,7 @@ local HALOS: { [number]: Halo } = {
 	[8] = { colors = { rgb(215, 150, 255), rgb(90, 40, 255) }, glow = 8, rays = 9, stars = 34 },
 	[9] = { colors = { rgb(255, 255, 255), rgb(255, 220, 120) }, glow = 9, rays = 12, stars = 44 },
 	[10] = { colors = { rgb(170, 255, 225), rgb(40, 235, 160) }, glow = 8, rays = 8, stars = 26 },
-	[11] = { colors = { rgb(255, 170, 245), rgb(255, 60, 220) }, glow = 8, rays = 8, stars = 24 },
+	[11] = { colors = {}, glow = 8, rays = 8, stars = 24 }, -- ultra, in its own colours
 }
 local FADE_IN_OUT = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 1),
@@ -514,13 +507,14 @@ local FADE_IN_OUT = NumberSequence.new({
 	NumberSequenceKeypoint.new(1, 1),
 })
 
-function addHalo(core: BasePart, tier: number)
+function addHalo(core: BasePart, tier: number, own: { Color3 }?)
 	local halo = HALOS[tier]
 	if not halo then
 		return
 	end
 	local size = math.max(core.Size.X, core.Size.Y, core.Size.Z)
-	local colors = ColorSequence.new(halo.colors[1], halo.colors[2])
+	local pair = own or halo.colors
+	local colors = ColorSequence.new(pair[1], pair[2])
 
 	-- Big soft clouds that follow the body and overlap to a glowing shell.
 	local shell = Instance.new("ParticleEmitter")
@@ -699,7 +693,7 @@ function CreatureModel.build(
 		local base = slot:gsub("2$", "")
 		local paint = FIXED[base] or (if base == slot then own else other)[base]
 		local color = paint.color
-		if CreatureModel.isRainbow(slot, def.ultra, trait) then
+		if CreatureModel.isRainbow(slot, trait) then
 			-- Start of the rainbow; CreatureVisuals keeps it moving.
 			color = Color3.fromHSV((offset.Y - offset.Z) * 0.07 % 1, 0.75, 1)
 		end
@@ -807,10 +801,14 @@ function CreatureModel.build(
 
 	if def.aura then
 		addAura(core, mouth, def.aura, own.accent.color, scale)
-		addHalo(core, def.tier)
+		addHalo(
+			core,
+			def.tier,
+			if def.ultra then { own.accent.color:Lerp(WHITE, 0.35), other.accent.color } else nil
+		)
 	end
 	if def.ultra then
-		addGlow(core, core.Size, traitColor or ULTRA, 24)
+		addGlow(core, core.Size, traitColor or other.accent.color, 24)
 	elseif traitColor then
 		addGlow(core, core.Size, traitColor, if trait and trait.look then 14 else 6)
 	end
