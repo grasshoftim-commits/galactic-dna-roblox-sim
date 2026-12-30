@@ -1,5 +1,5 @@
 --!strict
--- Mutation machine and creature ownership.
+-- Mutation machine: turns two samples into a creature.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -35,13 +35,13 @@ end
 type Result = { creatureId: string, quality: number, trait: string, ufo: boolean, size: string }
 type Parents = { a: string, b: string } -- creature ids, for the show on the client
 
-local function deliver(
-	player: Player,
-	profile: PlayerState.Profile,
-	result: Result,
-	parents: Parents
-)
-	table.insert(profile.creatures, {
+-- Into the enclosure, or into the inventory when that is full.
+local function keep(profile: PlayerState.Profile, result: Result)
+	local full = #profile.creatures >= Balance.penCapacity(profile.labLevel)
+	if full then
+		profile.storageChanged = true
+	end
+	table.insert(if full then profile.storage else profile.creatures, {
 		uid = PlayerState.newUid(),
 		creatureId = result.creatureId,
 		quality = result.quality,
@@ -56,6 +56,15 @@ local function deliver(
 			result.size
 		),
 	})
+end
+
+local function deliver(
+	player: Player,
+	profile: PlayerState.Profile,
+	result: Result,
+	parents: Parents
+)
+	keep(profile, result)
 	Index.discover(player, result.creatureId)
 	Plots.refresh(player)
 	PlayerState.push(player)
@@ -91,6 +100,27 @@ function Mutation.giveUltra(player: Player)
 		ufo = false,
 		size = MutationLogic.rollSize(rng),
 	}, { a = a, b = b })
+end
+
+-- For the test panel: ten random mutants at once, without any show.
+function Mutation.fill(player: Player)
+	local profile = PlayerState.get(player)
+	if not profile then
+		return
+	end
+	local parents: { string } = {}
+	for _, def in Creatures.LIST do
+		if Hybrids.canMix(def) then
+			table.insert(parents, def.id)
+		end
+	end
+	for _ = 1, 10 do
+		if Plots.hasRoom(profile) then
+			local a, b =
+				parents[random:NextInteger(1, #parents)], parents[random:NextInteger(1, #parents)]
+			keep(profile, MutationLogic.mutate(a, b, rng, profile.fusionLevel))
+		end
+	end
 end
 
 -- For the test panel: every extra mutation in turn, each second round with the UFO trait.
@@ -140,7 +170,7 @@ function Mutation.giveTier(player: Player)
 	if Plots.hasRoom(profile) then
 		deliver(player, profile, result, parents)
 	else
-		-- With a full enclosure there is still the show.
+		-- Without any room there is still the show.
 		Net.event("MutationResult")
 			:FireClient(
 				player,
@@ -185,7 +215,7 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 	if not Plots.hasRoom(profile) then
 		PlayerState.notify(
 			player,
-			"Dein Gehege ist voll. Vergrößere dein Labor oder lass eine Kreatur frei.",
+			"Gehege und Inventar sind voll. Verkaufe Kreaturen am Stand neben der Bestenliste!",
 			"Bad"
 		)
 		return
@@ -222,24 +252,8 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 	deliver(player, profile, result, { a = a.creatureId, b = b.creatureId })
 end
 
-local function onRelease(player: Player, uid: unknown)
-	local profile = PlayerState.get(player)
-	if typeof(uid) ~= "string" or not profile then
-		return
-	end
-	for index, creature in profile.creatures do
-		if creature.uid == uid then
-			table.remove(profile.creatures, index)
-			Plots.refresh(player)
-			PlayerState.push(player)
-			return
-		end
-	end
-end
-
 function Mutation.start()
 	Net.handle("Mutate", 2, 3, onMutate)
-	Net.handle("ReleaseCreature", 3, 6, onRelease)
 end
 
 return Mutation

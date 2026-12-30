@@ -20,6 +20,8 @@
 --                Active: boolean is true, faster with a higher Level: number.
 -- TAG_TRADER     Model, the gun trader. Parts have the attribute Group: "Body" | "Head" |
 --                "ArmL" | "ArmR"; its PrimaryPart marks where he stands.
+-- TAG_SELLER     Model, the buyer of creatures at his stand, made like the gun trader. His prompt has
+--                Menu = "Sell", everyone may use it.
 -- TAG_SPINNER    Model that slowly turns around its pivot (guns, helices). Attribute
 --                Range: number? = distance up to which it turns,
 --                Speed: number? = radians per second.
@@ -44,6 +46,7 @@
 --
 -- Remotes, server -> client:
 --   State(snapshot: Types.Snapshot)           full state, at least once per second
+--   Storage(creatures: { Types.OwnedCreature })   the inventory, only when it has changed
 --   Notify(text: string, kind: "Info" | "Good" | "Bad")
 --   Flight(userId: number, rocket: Model?, seconds: number)
 --                                             to everyone; rocket has a PrimaryPart and
@@ -63,6 +66,10 @@
 --   Knock(velocity: Vector3)                  a rolling ball or a tornado hit the player
 -- Remotes, client -> server:
 --   Shoot(target: Vector3)   Mutate(uidA: string, uidB: string)
+--   EquipCreature(uid: string)   from the inventory into the enclosure
+--   StoreCreature(uid: string)   back into the inventory
+--   EquipBest()
+--   SellCreatures(uids: { string })   of the inventory, only at the stand
 --   ReleaseCreature(uid: string)   SelectGun(id: string)   buys it, or equips an owned one
 --   Teleport(target: "Shop" | "Lab")
 --   Launch(planetId: string)   from the own launch pad, needs the right rocket level
@@ -75,7 +82,7 @@
 --   SelectSkin(planetId: string)   skin of the lab, only of a planet that is complete in the
 --                                             index; an empty text takes it off
 --   Cheat(command: "Money" | "Dna" | "Speed" | "ClearCreatures" | "Ultra" | "Look" | "Tier" |
---         "Ufo" | "Rare" | "Title" | "Fusion" | "Index" | "Size")   Studio only
+--         "Ufo" | "Rare" | "Title" | "Fusion" | "Index" | "Size" | "Fill")   Studio only
 
 return table.freeze({
 	TAG_CREATURE = "Creature",
@@ -84,6 +91,7 @@ return table.freeze({
 	TAG_PROMPT = "OwnedPrompt",
 	TAG_TREADMILL = "Treadmill",
 	TAG_TRADER = "GunTrader",
+	TAG_SELLER = "CreatureBuyer",
 	TAG_SPINNER = "Spinner",
 	TAG_UPGRADE = "UpgradeSign",
 	TAG_GUN = "GunExhibit",

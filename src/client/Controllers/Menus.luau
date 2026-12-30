@@ -1,6 +1,6 @@
 --!strict
--- Opens and closes all menus; has the creature list and the gun shop. The others are in the folder
--- Menus. FusionShow presents the results of a fusion.
+-- Opens and closes all menus; has the gun shop. The others are in the folder Menus.
+-- FusionShow presents the results of a fusion.
 -- Everything here is a request or a preview; the server decides.
 
 local Players = game:GetService("Players")
@@ -10,8 +10,6 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Balance = require(Shared.Util.Balance)
-local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local GunModel = require(Shared.GunModel)
 local Guns = require(Shared.Guns)
@@ -20,19 +18,20 @@ local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 
 local ClientState = require(script.Parent.Parent.ClientState)
+local CreatureMenu = require(script.Parent.Parent.Menus.Creatures)
 local Destinations = require(script.Parent.Parent.Menus.Destinations)
 local Fusion = require(script.Parent.Parent.Menus.Fusion)
 local FusionShow = require(script.Parent.Parent.FusionShow)
 local Index = require(script.Parent.Parent.Menus.Index)
 local Panel = require(script.Parent.Parent.Menus.Panel)
-local Picture = require(script.Parent.Parent.Menus.Picture)
 local Rebirth = require(script.Parent.Parent.Menus.Rebirth)
+local Sell = require(script.Parent.Parent.Menus.Sell)
 local Sfx = require(script.Parent.Parent.Sfx)
 local Ui = require(script.Parent.Parent.Ui)
 local UiIcons = require(script.Parent.Parent.UiIcons)
 
 type Snapshot = Types.Snapshot
-type MenuName = "Mutation" | "Creatures" | "Shop" | "Planets" | "Rebirth" | "Index"
+type MenuName = "Mutation" | "Creatures" | "Shop" | "Planets" | "Rebirth" | "Index" | "Sell"
 type Tab = Panel.Tab
 type Menu = Panel.Menu
 type GunCard = {
@@ -44,23 +43,11 @@ type GunCard = {
 	picture: ViewportFrame,
 	stage: Frame,
 }
-type CreatureRow = {
-	frame: Frame,
-	def: Types.CreatureDef,
-	picture: Picture.Picture,
-	details: TextLabel,
-	traits: TextLabel, -- extra mutations, hidden without any
-	income: TextLabel,
-	button: TextButton,
-	stage: "Idle" | "Confirm" | "Sent",
-	token: number, -- invalidates older reset timers
-}
 
 local COLORS = Ui.COLORS
-local CENTER = Enum.TextXAlignment.Center
 
+local PROMPT_MENUS: { unknown } = { "Mutation", "Shop", "Planets", "Sell" }
 local REQUEST_TIMEOUT = 2 -- seconds until an unanswered request may be repeated
-local CONFIRM_SECONDS = 4
 local BUTTON_GAP = 0.075 -- between the menu buttons, share of the height of their column
 local TIPS_END = 150 -- pixels, in portrait
 local SMALL_SCREEN, JUMP_SMALL, JUMP_LARGE = 500, 90, 140 -- Roblox's jump button, from the bottom
@@ -124,185 +111,6 @@ local function hostOf(name: MenuName): Panel.Host
 			refreshIfOpen(name)
 		end,
 	}
-end
-
----------------------------------------------------------------------------
--- Creatures
-
--- "Gold x3   UFO x7", every one in its colour.
-local function traitText(creature: Types.OwnedCreature): string
-	local texts: { string } = {}
-	local function add(name: string, multiplier: number, color: Color3)
-		table.insert(texts, `<font color="#{color:ToHex()}">{name} x{multiplier}</font>`)
-	end
-	local trait = MutationLogic.traitInfo(creature.trait)
-	if trait then
-		add(trait.name, trait.multiplier, trait.color)
-	end
-	local size = MutationLogic.sizeInfo(creature.size)
-	if size.scale > 1 then
-		local factor = Balance.formatFactor(size.multiplier)
-		table.insert(texts, `<font color="#{size.color:ToHex()}">{size.name} x{factor}</font>`)
-	end
-	if creature.ufo then
-		add("🛸 UFO", Config.UFO_MULTIPLIER, Config.UFO_COLOR)
-	end
-	return table.concat(texts, "   ")
-end
-
-local function buildCreatures(tab: Tab): Menu
-	local frame, content =
-		Panel.build(hostOf("Creatures"), "Meine Kreaturen", COLORS.sky, false, "Monster")
-	local rows: { [string]: CreatureRow } = {}
-
-	local countLabel = Ui.label("", 21, {
-		Size = UDim2.new(1, 0, 0, 28),
-		TextColor3 = COLORS.muted,
-		Parent = content,
-	})
-	local list = Ui.list({
-		Position = UDim2.fromOffset(0, 32),
-		Size = UDim2.new(1, 0, 1, -32),
-		Parent = content,
-	})
-	local emptyLabel = Ui.label("Dein Gehege ist leer. Mixe zwei DNA zusammen!", 28, {
-		Position = UDim2.fromOffset(0, 40),
-		Size = UDim2.new(1, 0, 0, 80),
-		TextColor3 = COLORS.muted,
-		TextXAlignment = CENTER,
-		Parent = content,
-	})
-
-	local function setStage(row: CreatureRow, stage: "Idle" | "Confirm" | "Sent")
-		row.stage = stage
-		row.token += 1
-		if stage == "Idle" then
-			Ui.setButton(row.button, true, "Freilassen", COLORS.raised)
-			return
-		elseif stage == "Confirm" then
-			Ui.setButton(row.button, true, "Wirklich freilassen?", COLORS.red)
-		else
-			Ui.setButton(row.button, false, "...", COLORS.raised)
-		end
-		local token = row.token
-		task.delay(if stage == "Confirm" then CONFIRM_SECONDS else REQUEST_TIMEOUT, function()
-			if row.token == token and row.frame.Parent then
-				setStage(row, "Idle")
-			end
-		end)
-	end
-
-	local function buildRow(creature: Types.OwnedCreature): CreatureRow
-		local def = Creatures.get(creature.creatureId)
-		local color = Creatures.RARITY_COLORS[def.tier]
-		local special = traitText(creature) ~= ""
-		local rowFrame = Ui.card({
-			Size = UDim2.new(1, 0, 0, if special then 100 else 80),
-			Parent = list,
-		}, color)
-		local stage = Ui.new("Frame", {
-			AnchorPoint = Vector2.new(0, 0.5),
-			BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.25),
-			Position = UDim2.new(0, 8, 0.5, 0),
-			Size = UDim2.fromOffset(66, 66),
-			Parent = rowFrame,
-		}, { Ui.corner(14) })
-		local picture = Picture.create({ Size = UDim2.fromScale(1, 1), Parent = stage })
-		Ui.label(def.name, 22, {
-			Position = UDim2.fromOffset(86, 6),
-			Size = UDim2.new(0.66, -90, 0, 25),
-			Parent = rowFrame,
-		})
-		local details = Ui.label("", 16, {
-			Position = UDim2.fromOffset(86, 31),
-			Size = UDim2.new(0.66, -90, 0, 18),
-			TextColor3 = color,
-			Parent = rowFrame,
-		})
-		local traits = Ui.label("", 16, {
-			Font = Enum.Font.FredokaOne,
-			Position = UDim2.fromOffset(86, 50),
-			RichText = true,
-			Size = UDim2.new(0.66, -90, 0, 20),
-			Visible = special,
-			Parent = rowFrame,
-		})
-		local income = Ui.label("", 18, {
-			Position = UDim2.fromOffset(86, if special then 71 else 50),
-			Size = UDim2.new(0.66, -90, 0, 23),
-			TextColor3 = COLORS.gold,
-			Parent = rowFrame,
-		})
-
-		local row: CreatureRow
-		local button = Ui.button("", COLORS.raised, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -8, 0.5, 0),
-			Size = UDim2.new(0.34, -12, 0, 52),
-			Parent = rowFrame,
-		}, function()
-			if row.stage == "Idle" then
-				setStage(row, "Confirm")
-			elseif row.stage == "Confirm" then
-				setStage(row, "Sent")
-				Net.event("ReleaseCreature"):FireServer(creature.uid)
-			end
-		end)
-		Ui.sizeLimit(Vector2.zero, Vector2.new(190, 52)).Parent = button
-		row = {
-			frame = rowFrame,
-			def = def,
-			picture = picture,
-			details = details,
-			traits = traits,
-			income = income,
-			button = button,
-			stage = "Idle",
-			token = 0,
-		}
-		setStage(row, "Idle")
-		return row
-	end
-
-	local function refresh(snapshot: Snapshot)
-		local present: { [string]: boolean } = {}
-		for order, creature in snapshot.creatures do
-			present[creature.uid] = true
-			local row = rows[creature.uid]
-			if not row then
-				row = buildRow(creature)
-				rows[creature.uid] = row
-			end
-			local def = Creatures.get(creature.creatureId)
-			row.frame.LayoutOrder = order
-			Picture.show(row.picture, row.def)
-			row.details.Text =
-				`{Creatures.RARITY_NAMES[def.tier]} ⭐ Qualität {Ui.percent(creature.quality)}`
-			row.traits.Text = traitText(creature)
-			row.income.Text = `💰 +{Ui.income(creature.income)} $ pro Sekunde`
-		end
-		for uid, row in rows do
-			if not present[uid] then
-				Picture.show(row.picture, nil)
-				row.frame:Destroy()
-				rows[uid] = nil
-			end
-		end
-		countLabel.Text =
-			`🏠 Im Gehege: {#snapshot.creatures}/{Balance.penCapacity(snapshot.labLevel)}`
-		emptyLabel.Visible = #snapshot.creatures == 0
-	end
-
-	local function onClose()
-		for _, row in rows do
-			Picture.show(row.picture, nil)
-			if row.stage == "Confirm" then
-				setStage(row, "Idle")
-			end
-		end
-	end
-
-	return { frame = frame, tab = tab, refresh = refresh, onClose = onClose }
 end
 
 ---------------------------------------------------------------------------
@@ -658,7 +466,8 @@ function Menus.init()
 		closeMenu()
 		FusionShow.mix(a, b, seconds)
 	end)
-	menus.Creatures = buildCreatures(tabs.Creatures)
+	menus.Creatures = CreatureMenu.build(hostOf("Creatures"), tabs.Creatures)
+	menus.Sell = Sell.build(hostOf("Sell"))
 	menus.Shop = buildShop()
 	menus.Rebirth = Rebirth.build(hostOf("Rebirth"), tabs.Rebirth)
 	menus.Index = Index.build(hostOf("Index"), tabs.Index)
@@ -674,6 +483,7 @@ function Menus.start()
 		-- Walked or teleported away from the trader, started running or sat down.
 		if
 			(openName == "Shop" and not ClientState.nearTrader())
+			or (openName == "Sell" and not ClientState.nearBuyer())
 			or (openName == "Planets" and snapshot.location ~= "Lab")
 			or (snapshot.trainingSince and previous and not previous.trainingSince)
 			or (snapshot.atComputer and previous and not previous.atComputer)
@@ -697,7 +507,7 @@ function Menus.start()
 
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		local menu = prompt:GetAttribute("Menu")
-		if menu ~= "Mutation" and menu ~= "Shop" and menu ~= "Planets" then
+		if not table.find(PROMPT_MENUS, menu) then
 			return
 		end
 		local owner = prompt:GetAttribute("OwnerUserId")

@@ -111,6 +111,9 @@ return table.freeze({
 	LAB_COUNT = 6,
 	PEN_CAPACITY = 10, -- creatures in the enclosure of a new lab
 	PEN_CAPACITY_STEP = 1, -- more with every level
+	STORAGE_CAPACITY = 80, -- creatures in the inventory, in every lab
+	SELL_SECONDS = 120, -- a sold creature brings what it earns in this time
+	SELL_RANGE = 26, -- how close to the stand you must be to sell
 	-- Price of lab level 2, 3, ...
 	LAB_COSTS = prices(10, 400, 4.5),
 	-- Price of rocket level 2, 3, ...; Planets says which level reaches which planet. By far the

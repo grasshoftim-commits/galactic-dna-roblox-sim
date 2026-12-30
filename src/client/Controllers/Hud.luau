@@ -13,6 +13,7 @@ local Creatures = require(Shared.Creatures)
 local Guns = require(Shared.Guns)
 local Net = require(Shared.Net)
 local Planets = require(Shared.Planets)
+local Stock = require(Shared.Util.Stock)
 local Types = require(Shared.Types)
 
 local ClientState = require(script.Parent.Parent.ClientState)
@@ -76,11 +77,13 @@ local function nextStep(snapshot: Snapshot): string
 	if mutatingUntil and mutatingUntil > Workspace:GetServerTimeNow() then
 		return "Die Mutation läuft. Gleich schlüpft etwas Neues!"
 	end
+	local capacity = Balance.penCapacity(snapshot.labLevel)
+	if Stock.canImprove(snapshot.creatures, snapshot.storage, capacity) then
+		return "Im Inventar wartet etwas Besseres! Tippe auf Kreaturen."
+	end
 	if samples >= 2 then
-		if #snapshot.creatures >= Balance.penCapacity(snapshot.labLevel) then
-			return if Balance.labCost(snapshot.labLevel)
-				then "Dein Gehege ist voll. Verbessere dein Labor am Schild vor dem Eingang."
-				else "Dein Gehege ist voll. Lass unter Kreaturen eine frei."
+		if not Stock.hasRoom(#snapshot.creatures, #snapshot.storage, snapshot.labLevel) then
+			return "Alles voll! Verkaufe Kreaturen am Verkaufsstand neben der Bestenliste."
 		end
 		return "Tippe auf Fusion und mixe zwei DNA zusammen!"
 	end

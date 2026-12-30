@@ -27,6 +27,7 @@ export type Picture = {
 local FIELD_OF_VIEW = 30
 local HALF_TAN = math.tan(math.rad(FIELD_OF_VIEW / 2))
 local START_ANGLE = -0.6
+local MARGIN = 160 -- pixels above and below a list
 
 local Picture = {}
 
@@ -159,6 +160,18 @@ function Picture.show(picture: Picture, def: Types.CreatureDef?)
 			working = true
 			task.spawn(work)
 		end
+	end
+end
+
+-- In a long list only the creatures in sight, and those just outside of it, are worth a model.
+type Item = { frame: GuiObject, picture: Picture, def: Types.CreatureDef }
+function Picture.showVisible(list: ScrollingFrame, items: { [any]: any })
+	local top, height = list.AbsolutePosition.Y, list.AbsoluteSize.Y
+	for _, entry in items do
+		local item = entry :: Item
+		local at, size = item.frame.AbsolutePosition.Y - top, item.frame.AbsoluteSize.Y
+		local visible = at + size > -MARGIN and at < height + MARGIN
+		Picture.show(item.picture, if visible then item.def else nil)
 	end
 end
 

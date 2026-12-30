@@ -8,7 +8,6 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Balance = require(Shared.Util.Balance)
 local ClientState = require(script.Parent.Parent.ClientState)
 local Creatures = require(Shared.Creatures)
 local MutationLogic = require(Shared.Util.MutationLogic)
@@ -18,6 +17,7 @@ local Panel = require(script.Parent.Panel)
 local Picture = require(script.Parent.Picture)
 local Research = require(Shared.Research)
 local Splicer = require(script.Parent.Splicer)
+local Stock = require(Shared.Util.Stock)
 local Types = require(Shared.Types)
 local Ui = require(script.Parent.Parent.Ui)
 
@@ -215,8 +215,8 @@ function Fusion.build(
 			return "Maschine startet ...", true
 		elseif snapshot.location ~= "Lab" then
 			return "Nur im Labor möglich", false
-		elseif #snapshot.creatures >= Balance.penCapacity(snapshot.labLevel) then
-			return "Dein Gehege ist voll", false
+		elseif not Stock.hasRoom(#snapshot.creatures, #snapshot.storage, snapshot.labLevel) then
+			return "Gehege und Inventar sind voll", false
 		elseif #selected < 2 then
 			return "Tippe zwei DNA an!", false
 		end

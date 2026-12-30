@@ -14,6 +14,7 @@ local Machine = require(script.Parent.Parent.Build.Machine)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local PlayerState = require(script.Parent.PlayerState)
 local Pen = require(script.Parent.Parent.Build.Pen)
+local Stock = require(ReplicatedStorage.Shared.Util.Stock)
 local Treadmill = require(script.Parent.Parent.Build.Treadmill)
 local World = require(script.Parent.World)
 
@@ -132,9 +133,9 @@ function Plots.refresh(player: Player)
 	Pen.show(pen, #profile.creatures, capacity, PlayerState.incomeOf(profile))
 end
 
--- Is there room for another creature in the enclosure?
+-- Is there room for another creature, in the enclosure or in the inventory?
 function Plots.hasRoom(profile: PlayerState.Profile): boolean
-	return #profile.creatures < Balance.penCapacity(profile.labLevel)
+	return Stock.hasRoom(#profile.creatures, #profile.storage, profile.labLevel)
 end
 
 -- CharacterAutoLoads is off, so a failed load must be retried here.

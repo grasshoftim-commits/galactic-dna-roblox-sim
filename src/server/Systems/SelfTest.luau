@@ -29,6 +29,7 @@ local NewsStories = require(ReplicatedStorage.Shared.NewsStories)
 local Ranking = require(ReplicatedStorage.Shared.Util.Ranking)
 local Research = require(ReplicatedStorage.Shared.Research)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local Stock = require(ReplicatedStorage.Shared.Util.Stock)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 local TreadmillSkins = require(script.Parent.Parent.Build.TreadmillSkins)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -449,6 +450,28 @@ local tests: { [string]: () -> () } = {
 			assert(costs[level] > costs[level - 1], `level {level} is too cheap`)
 		end
 		assert(Balance.labCost(#costs + 1) == nil, "there must be a maximum")
+	end,
+
+	["the best creatures earn money and the rest waits in the inventory"] = function()
+		local function creature(uid: string, income: number): Types.OwnedCreature
+			return { uid = uid, creatureId = "", quality = 1, trait = "None", income = income }
+		end
+		local pen = { creature("a", 5), creature("b", 1) }
+		local storage = { creature("c", 9), creature("d", 1), creature("e", 3) }
+		assert(Stock.canImprove(pen, storage, 2), "c is better than b")
+		local best, rest = Stock.arrange(pen, storage, 2)
+		assert(#best == 2 and best[1].uid == "c" and best[2].uid == "a", "wrong choice")
+		assert(#rest == 3 and rest[1].uid == "e", "somebody is lost")
+		assert(rest[2].uid == "b", "equal ones must keep their order")
+		assert(not Stock.canImprove(best, rest, 2), "it cannot get better")
+		assert(Stock.canImprove(best, rest, 3), "a free place is wasted")
+		assert(not Stock.canImprove(pen, {}, 5), "nothing to add")
+		local full = Config.STORAGE_CAPACITY
+		assert(full == 80, "the inventory holds 80")
+		assert(Stock.hasRoom(10, full - 1, 1) and Stock.hasRoom(9, full, 1), "there is room")
+		assert(not Stock.hasRoom(10, full, 1), "everything is full")
+		assert(Stock.price(creature("f", 10), 1.5) == 15 * Config.SELL_SECONDS, "price")
+		assert(Stock.price(creature("g", 0), 1) >= 1, "nobody is worth nothing")
 	end,
 
 	["every enclosure level looks mightier than the one before"] = function()

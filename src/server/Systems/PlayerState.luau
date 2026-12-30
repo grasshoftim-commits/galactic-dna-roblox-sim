@@ -33,7 +33,9 @@ export type Profile = {
 	pace: number, -- see Balance.limitSpeed
 	mutatingUntil: number?,
 	dna: { Types.DnaSample },
-	creatures: { Types.OwnedCreature },
+	creatures: { Types.OwnedCreature }, -- in the enclosure, only they earn money
+	storage: { Types.OwnedCreature }, -- the inventory
+	storageChanged: boolean, -- the client does not know the inventory yet
 	discovered: Collection.Discovered, -- for the index; a rebirth does not change it
 	skin: string?, -- of the lab, a planet id; a rebirth does not change it either
 }
@@ -60,6 +62,8 @@ function PlayerState.create(player: Player): Profile
 		location = "Lab",
 		dna = {},
 		creatures = {},
+		storage = {},
+		storageChanged = true,
 		discovered = {},
 	}
 	profiles[player] = profile
@@ -80,6 +84,8 @@ function PlayerState.rebirth(profile: Profile)
 	profile.guns = { Guns.STARTER }
 	profile.dna = {}
 	profile.creatures = {}
+	profile.storage = {}
+	profile.storageChanged = true
 end
 
 function PlayerState.remove(player: Player)
@@ -98,14 +104,17 @@ function PlayerState.newUid(): string
 	return HttpService:GenerateGUID(false)
 end
 
+-- Multiplies everything that creatures bring in.
+function PlayerState.factorOf(profile: Profile): number
+	return Balance.rebirthMultiplier(profile.rebirths) * Collection.multiplier(profile.discovered)
+end
+
 function PlayerState.incomeOf(profile: Profile): number
 	local total = 0
 	for _, creature in profile.creatures do
 		total += creature.income
 	end
-	return total
-		* Balance.rebirthMultiplier(profile.rebirths)
-		* Collection.multiplier(profile.discovered)
+	return total * PlayerState.factorOf(profile)
 end
 
 -- Studs per second on foot, without the speed lanes.
@@ -121,6 +130,11 @@ function PlayerState.push(player: Player)
 	local profile = profiles[player]
 	if not profile then
 		return
+	end
+	-- It can be long, so it is not part of the snapshot that goes out every second.
+	if profile.storageChanged then
+		profile.storageChanged = false
+		Net.event("Storage"):FireClient(player, profile.storage)
 	end
 	local snapshot: Types.Snapshot = {
 		money = profile.money,
@@ -145,6 +159,7 @@ function PlayerState.push(player: Player)
 		mutatingUntil = profile.mutatingUntil,
 		dna = profile.dna,
 		creatures = profile.creatures,
+		storage = {},
 		discovered = profile.discovered,
 		skin = profile.skin,
 	}

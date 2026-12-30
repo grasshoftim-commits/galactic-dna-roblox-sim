@@ -1,5 +1,5 @@
 --!strict
--- Brings the plaza to life: the trader breathes, looks at you and waves; the guns turn and the neon
+-- Brings the plaza to life: trader and buyer breathe, look at you and wave; the guns turn and the neon
 -- signs of the shop flicker on.
 
 local CollectionService = game:GetService("CollectionService")
@@ -228,9 +228,11 @@ local function observeTag(tag: string, added: (Instance) -> (), removed: (Instan
 end
 
 function PlazaFx.start()
-	observeTag(Contract.TAG_TRADER, onTraderAdded, function(instance)
-		traders[instance] = nil
-	end)
+	for _, tag in { Contract.TAG_TRADER, Contract.TAG_SELLER } do
+		observeTag(tag, onTraderAdded, function(instance)
+			traders[instance] = nil
+		end)
+	end
 	observeTag(Contract.TAG_SPINNER, onSpinnerAdded, function(instance)
 		for gun in spinners do
 			if gun.Parent == nil or gun:IsDescendantOf(instance) then

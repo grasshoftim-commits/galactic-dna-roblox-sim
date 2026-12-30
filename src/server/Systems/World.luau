@@ -26,6 +26,7 @@ local DinoPlanet = require(Build.DinoPlanet)
 local Planets = require(ReplicatedStorage.Shared.Planets)
 local Plaza = require(Build.Plaza)
 local SafeZone = require(Build.SafeZone)
+local SellStand = require(Build.SellStand)
 local Strata = require(Build.Strata)
 
 export type Lab = Lab.Lab
@@ -38,6 +39,9 @@ local ROWS = {
 	{ z = 84, height = 0 },
 }
 local PLAZA_CENTRE = Vector3.new(0, 0, -28)
+
+-- Between the eastern leaderboard and the rocket of lab 6, turned towards the avenue.
+local SELL_STAND = CFrame.new(48, 0, 151) * CFrame.Angles(0, math.rad(32), 0)
 
 local BLACK_SKY = "rbxasset://textures/blackBkg_square.png"
 local LAB_COLORS = {
@@ -55,6 +59,7 @@ World.LAB_DISTANCE = LAB_DISTANCE
 World.RIM = 25 -- creatures stay this far away from the edge of a planet
 World.shop = (nil :: any) :: Plaza.Shop -- set in init()
 World.boards = (nil :: any) :: Board.Boards -- set in init()
+World.sellStand = Vector3.zero -- where the buyer stands, set in init()
 World.labs = {} :: { Lab }
 World.creatureFolder = Instance.new("Folder")
 
@@ -121,6 +126,7 @@ function World.init()
 	Hub.build(root)
 	World.shop = Plaza.build(root, PLAZA_CENTRE)
 	World.boards = Board.buildAll(root, Hub.STAGE, Config.LEADERBOARD_SIZE)
+	World.sellStand = SellStand.build(root, SELL_STAND)
 	NewsScreen.build(root, Hub.STAGE)
 	for index = 1, Config.LAB_COUNT do
 		table.insert(World.labs, buildLab(root, index))

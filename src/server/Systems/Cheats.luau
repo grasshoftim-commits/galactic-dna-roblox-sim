@@ -50,6 +50,10 @@ function Cheats.start()
 			end
 		elseif command == "ClearCreatures" then
 			table.clear(profile.creatures)
+			table.clear(profile.storage)
+			profile.storageChanged = true
+		elseif command == "Fill" then
+			Mutation.fill(player)
 		elseif command == "Ultra" then
 			Mutation.giveUltra(player)
 		elseif command == "Look" then

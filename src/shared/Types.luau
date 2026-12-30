@@ -139,7 +139,8 @@ export type Snapshot = {
 	pace: number, -- share of the own speed that the player has chosen
 	mutatingUntil: number?, -- workspace:GetServerTimeNow() based
 	dna: { DnaSample },
-	creatures: { OwnedCreature },
+	creatures: { OwnedCreature }, -- in the enclosure
+	storage: { OwnedCreature }, -- in the inventory; always empty in the remote, ClientState fills it
 	discovered: { [string]: boolean }, -- ids of all creatures ever had, see Collection
 	skin: string?, -- of the lab: id of a complete planet
 }
