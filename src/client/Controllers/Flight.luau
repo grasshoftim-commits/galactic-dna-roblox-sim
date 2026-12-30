@@ -2,18 +2,17 @@
 -- Rocket launches as seen by everyone, plus camera, fade and lighting mood for the traveller.
 -- Purely visual: the server anchors and teleports the character.
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Air = require(script.Parent.Parent.Air)
 local ClientState = require(script.Parent.Parent.ClientState)
 local Sfx = require(script.Parent.Parent.Sfx)
 local ShotSound = require(script.Parent.Parent.ShotSound)
 local Config = require(Shared.Config)
-local Glow = require(script.Parent.Parent.Ufo.Glow)
 local LaunchFx = require(script.Parent.Parent.LaunchFx)
 local Moods = require(script.Parent.Parent.Moods)
 local Net = require(Shared.Net)
@@ -39,8 +38,6 @@ local SKIP_WORTH = 0.5 -- nothing to skip any more when less than this would be 
 
 local localPlayer = Players.LocalPlayer
 
-type Mood = Moods.Mood
-
 type Flight = {
 	userId: number,
 	started: number,
@@ -65,12 +62,6 @@ type Flight = {
 	cameraStart: CFrame?,
 }
 
--- The UFO event pulls every mood a little towards green; the tint is multiplied.
-local GREEN_AMBIENT, GREEN_AMBIENT_SHARE = Color3.fromRGB(84, 158, 104), 0.4
-local GREEN_SHIFT, GREEN_SHIFT_SHARE = Color3.fromRGB(12, 72, 24), 0.6
-local GREEN_FOG, GREEN_FOG_SHARE = Color3.fromRGB(34, 104, 52), 0.4
-local GREEN_TINT = Color3.fromRGB(222, 255, 226)
-
 local Flight = {}
 
 local FLYING = "Flying"
@@ -79,29 +70,7 @@ local flights: { [number]: Flight } = {} -- by user id
 local fade = 0 -- 0 clear, 1 black
 local fadeGui: ScreenGui
 local fadeFrame: Frame
-local colorCorrection: ColorCorrectionEffect
-local currentMood: Mood? = nil
-local currentGreen = 0 -- share of the UFO event
-
-local function applyMood(mood: Mood)
-	local green = Glow.amount()
-	if currentMood == mood and currentGreen == green then
-		return
-	end
-	currentMood, currentGreen = mood, green
-	Lighting.Ambient = mood.ambient:Lerp(GREEN_AMBIENT, GREEN_AMBIENT_SHARE * green)
-	Lighting.OutdoorAmbient = mood.outdoor:Lerp(GREEN_AMBIENT, GREEN_AMBIENT_SHARE * green)
-	Lighting.Brightness = mood.brightness
-	Lighting.ColorShift_Top = mood.shift:Lerp(GREEN_SHIFT, GREEN_SHIFT_SHARE * green)
-	Lighting.FogColor = mood.fogColor:Lerp(GREEN_FOG, GREEN_FOG_SHARE * green)
-	Lighting.FogStart = 0
-	Lighting.FogEnd = mood.fogEnd
-	local tint = mood.tint
-	local greenest = Color3.new(tint.R * GREEN_TINT.R, tint.G * GREEN_TINT.G, tint.B * GREEN_TINT.B)
-	colorCorrection.TintColor = tint:Lerp(greenest, green)
-	colorCorrection.Contrast = mood.contrast
-	colorCorrection.Saturation = mood.saturation
-end
+local releaseAir: (() -> ())? = nil -- while the player sees space
 
 local function humanoidOf(character: Model?): Humanoid?
 	return if character then character:FindFirstChildOfClass("Humanoid") else nil
@@ -169,6 +138,10 @@ local function finish(flight: Flight)
 	if flight.trip then
 		SpaceTrip.destroy(flight.trip)
 		flight.trip = nil
+		if releaseAir then
+			releaseAir()
+			releaseAir = nil
+		end
 	end
 
 	if flight.hiddenConnection then
@@ -352,9 +325,7 @@ local function skip()
 end
 
 local function update(dt: number)
-	if currentMood then
-		applyMood(currentMood) -- follows the UFO event
-	end
+	Air.refresh()
 	local now = os.clock()
 	for _, flight in table.clone(flights) do
 		local elapsed = now - flight.started
@@ -383,6 +354,9 @@ local function update(dt: number)
 		end
 		applyHidden(flight, 1)
 		if flight.trip and elapsed >= flight.launch then
+			if not releaseAir then
+				releaseAir = Air.hold()
+			end
 			local length = flight.seconds - flight.launch
 			local time = math.min(elapsed - flight.launch, length)
 			SpaceTrip.update(flight.trip, time, length, Workspace.CurrentCamera)
@@ -436,26 +410,16 @@ function Flight.init()
 
 	SkipHint.init(skip)
 
-	colorCorrection = Instance.new("ColorCorrectionEffect")
-	colorCorrection.Name = "PlanetMood"
-	colorCorrection.Parent = Lighting
-
-	-- Soft glow around everything neon: fire, lava, lamps.
-	local bloom = Instance.new("BloomEffect")
-	bloom.Name = "Glow"
-	bloom.Intensity = 0.3
-	bloom.Size = 18
-	bloom.Threshold = 1.5
-	bloom.Parent = Lighting
+	Air.init()
 end
 
 function Flight.start()
 	ClientState.observe(function(snapshot)
 		-- While flying the old mood stays until the screen is dark and the player has arrived.
 		if snapshot.location == "Planet" and snapshot.planet then
-			applyMood(Moods.PLANETS[snapshot.planet] or Moods.LAB)
+			Air.apply(Moods.PLANETS[snapshot.planet] or Moods.LAB)
 		elseif snapshot.location == "Lab" then
-			applyMood(Moods.LAB)
+			Air.apply(Moods.LAB)
 		end
 	end)
 	Net.event("Flight").OnClientEvent:Connect(onFlight)

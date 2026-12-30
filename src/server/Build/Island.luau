@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(script.Parent.Kit)
 local LobbyMap = require(ReplicatedStorage.Shared.Util.LobbyMap)
 local Paving = require(script.Parent.Paving)
+local Strata = require(script.Parent.Strata)
 local TeslaTower = require(script.Parent.TeslaTower)
 
 local Island = {}
@@ -27,6 +28,9 @@ local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new()
 local NEON = Enum.Material.Neon
 local PLASTIC = Enum.Material.SmoothPlastic
+local ROCK, GRASS = Enum.Material.Rock, Enum.Material.Grass
+local SLATE, SNOW_COVER = Enum.Material.Slate, Enum.Material.Snow
+local LAST_GRASS = 5 -- terraces above it are bare or covered with snow
 
 -- Tops of the terraces from the floor to the peaks.
 local TOPS = {
@@ -129,7 +133,13 @@ local function block(
 		(top + bottom) / 2,
 		(rect.row + (rect.length - 1) / 2) * cell
 	)
-	return Kit.part(parent, size, CFrame.new(middle), color, material or PLASTIC)
+	return Kit.part(parent, size, CFrame.new(middle), color, material or ROCK)
+end
+
+-- Textures darken a colour; this one looks on them as it was meant.
+local function clear(color: Color3): Color3
+	local hue, saturation, value = color:ToHSV()
+	return Color3.fromHSV(hue, saturation * 0.95, math.min(value * 1.25, 1))
 end
 
 -- A little lighter or darker, so that single blocks can be told apart.
@@ -188,8 +198,12 @@ local function buildTerraces(folder: Folder)
 			CELL,
 			capBottom(level),
 			LEVELS[level],
-			if glows then color else shade(random, color),
-			if glows then NEON else PLASTIC
+			if glows then color else shade(random, clear(color)),
+			if glows
+				then NEON
+				elseif kind == SNOW or level >= 10 then SNOW_COVER
+				elseif level <= LAST_GRASS then GRASS
+				else SLATE
 		)
 	end
 
@@ -215,7 +229,7 @@ local function buildTerraces(folder: Folder)
 		end
 		local color = rockAt((first - 2) / (#LEVELS - 2))
 		for _, rect in merge(grid, 8, hidden) do
-			local rock = shade(random, color)
+			local rock = shade(random, clear(color))
 			block(folder, rect, CELL, capBottom(first - 1), capBottom(rect.key), rock)
 		end
 	end
@@ -241,7 +255,7 @@ local function buildUnderside(folder: Folder)
 			color = color:Lerp(WHITE, 0.1)
 		end
 		for index, rect in merge(grid, if layer == 1 then 100 else 12) do
-			local tint = if layer == 1 then color else shade(random, color)
+			local tint = clear(if layer == 1 then color else shade(random, color))
 			local rock = block(folder, rect, cell, -depth, top, tint)
 			rock.CastShadow = false
 			if layer > 1 then
@@ -275,16 +289,23 @@ local function buildChunks(folder: Folder)
 		local size = random:NextNumber(9, 20)
 		local centre = CFrame.new(spot - Vector3.new(0, random:NextNumber(8, 60), 0))
 			* CFrame.Angles(0, random:NextInteger(0, 3) * math.rad(15), 0)
-		local rock = shade(random, ROCK_LOW)
-		local function piece(width: number, height: number, y: number, color: Color3)
+		local rock = clear(shade(random, ROCK_LOW))
+		local function piece(
+			width: number,
+			height: number,
+			y: number,
+			color: Color3,
+			material: Enum.Material?
+		)
 			Kit.trim(
 				folder,
 				Vector3.new(width, height, width * 0.85) * size,
 				centre * CFrame.new(0, y * size, 0),
-				color
+				color,
+				material or ROCK
 			)
 		end
-		piece(1, 0.16, 0.38, TOPS[i % 4 + 1])
+		piece(1, 0.16, 0.38, clear(TOPS[i % 4 + 1]), GRASS)
 		piece(1, 0.4, 0.1, rock)
 		piece(0.66, 0.4, -0.3, rock:Lerp(BLACK, 0.15))
 		piece(0.32, 0.4, -0.7, rock:Lerp(BLACK, 0.3))
@@ -319,14 +340,20 @@ local function nearTower(spot: Vector3): boolean
 end
 
 local function buildTree(folder: Folder, foot: Vector3, size: number, color: Color3)
-	local function box(width: number, height: number, y: number, tint: Color3)
+	local function box(
+		width: number,
+		height: number,
+		y: number,
+		tint: Color3,
+		material: Enum.Material
+	)
 		local middle = CFrame.new(foot + Vector3.new(0, y, 0) * size)
-		Kit.part(folder, Vector3.new(width, height, width) * size, middle, tint)
+		Kit.part(folder, Vector3.new(width, height, width) * size, middle, clear(tint), material)
 	end
-	box(1.1, 4, 2, Color3.fromRGB(96, 66, 104))
-	box(5, 2.2, 4.6, color)
-	box(3.6, 1.8, 6.6, color:Lerp(WHITE, 0.12))
-	box(1.8, 1.4, 8.2, color:Lerp(WHITE, 0.25))
+	box(1.1, 4, 2, Color3.fromRGB(96, 66, 104), Enum.Material.Wood)
+	box(5, 2.2, 4.6, color, GRASS)
+	box(3.6, 1.8, 6.6, color:Lerp(WHITE, 0.12), GRASS)
+	box(1.8, 1.4, 8.2, color:Lerp(WHITE, 0.25), GRASS)
 end
 
 local function buildCrystal(folder: Folder, foot: Vector3, random: Random, color: Color3)
@@ -377,8 +404,9 @@ end
 function Island.build(root: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "Island"
-	buildUnderside(folder)
 	buildTerraces(folder)
+	Strata.add(folder, Vector3.zero, 71)
+	buildUnderside(folder)
 	buildChunks(folder)
 	buildDeck(folder)
 	buildPlants(folder)

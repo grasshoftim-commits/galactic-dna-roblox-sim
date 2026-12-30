@@ -26,6 +26,7 @@ local DinoPlanet = require(Build.DinoPlanet)
 local Planets = require(ReplicatedStorage.Shared.Planets)
 local Plaza = require(Build.Plaza)
 local SafeZone = require(Build.SafeZone)
+local Strata = require(Build.Strata)
 
 export type Lab = Lab.Lab
 
@@ -92,6 +93,7 @@ function World.init()
 	-- of station and planet is set by the clients, see Flight. LightingStyle cannot be set by
 	-- scripts, it is in default.project.json.
 	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.2
 	Lighting.ClockTime = 9.5
 	Lighting.GeographicLatitude = 25
 	Lighting.Brightness = 3
@@ -133,6 +135,14 @@ function World.init()
 	MedievalPlanet.build(root)
 	ShadowPlanet.build(root)
 	DinoPlanet.build(root)
+	-- Before the safe zones and creatures come, so that only the landscape gets it.
+	for index, planet in Planets.LIST do
+		local folder =
+			root:FindFirstChild(planet.id:sub(1, 1):upper() .. planet.id:sub(2) .. "Planet")
+		if folder then
+			Strata.add(folder, planet.origin, index)
+		end
+	end
 	for _, planet in Planets.LIST do
 		SafeZone.build(root, planet)
 	end

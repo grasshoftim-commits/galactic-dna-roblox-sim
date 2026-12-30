@@ -20,6 +20,7 @@ local Hybrids = require(Shared.Hybrids)
 local MutationLogic = require(Shared.Util.MutationLogic)
 local Types = require(Shared.Types)
 
+local Air = require(script.Parent.Air)
 local BrickMesh = require(script.Parent.BrickMesh)
 local Birth = require(script.Parent.Show.Birth)
 local Catalog = require(script.Parent.Show.Catalog)
@@ -573,6 +574,7 @@ local function open(
 		Parent = root,
 	}, runner.tap):ClearAllChildren()
 	Score.open()
+	local releaseAir = Air.hold()
 	local ambient = Lighting.Ambient
 	Lighting.Ambient = AMBIENT
 	ProximityPromptService.Enabled = false
@@ -583,6 +585,7 @@ local function open(
 	session.onEnd(takeCamera())
 	session.onEnd(function()
 		Lighting.Ambient = ambient
+		releaseAir()
 		home:Destroy()
 		tone:Destroy()
 		bloom:Destroy()
