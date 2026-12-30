@@ -32,7 +32,7 @@ local function findSample(profile: PlayerState.Profile, uid: string): Types.DnaS
 	return nil
 end
 
-type Result = { creatureId: string, quality: number, trait: string, ufo: boolean }
+type Result = { creatureId: string, quality: number, trait: string, ufo: boolean, size: string }
 type Parents = { a: string, b: string } -- creature ids, for the show on the client
 
 local function deliver(
@@ -47,7 +47,14 @@ local function deliver(
 		quality = result.quality,
 		trait = result.trait,
 		ufo = result.ufo,
-		income = Balance.income(result.creatureId, result.quality, result.trait, result.ufo),
+		size = result.size,
+		income = Balance.income(
+			result.creatureId,
+			result.quality,
+			result.trait,
+			result.ufo,
+			result.size
+		),
 	})
 	Index.discover(player, result.creatureId)
 	Plots.refresh(player)
@@ -59,7 +66,8 @@ local function deliver(
 		result.trait,
 		parents.a,
 		parents.b,
-		result.ufo
+		result.ufo,
+		result.size
 	)
 end
 
@@ -81,6 +89,7 @@ function Mutation.giveUltra(player: Player)
 		quality = 1,
 		trait = "None",
 		ufo = false,
+		size = MutationLogic.rollSize(rng),
 	}, { a = a, b = b })
 end
 
@@ -126,14 +135,38 @@ function Mutation.giveTier(player: Player)
 		quality = 1,
 		trait = "None",
 		ufo = false,
+		size = MutationLogic.rollSize(rng),
 	}
 	if Plots.hasRoom(profile) then
 		deliver(player, profile, result, parents)
 	else
 		-- With a full enclosure there is still the show.
 		Net.event("MutationResult")
-			:FireClient(player, result.creatureId, 1, "None", parents.a, parents.b)
+			:FireClient(
+				player,
+				result.creatureId,
+				1,
+				"None",
+				parents.a,
+				parents.b,
+				false,
+				result.size
+			)
 	end
+end
+
+-- For the test panel: every size in turn, from the smallest to the largest.
+local nextSize = 0
+function Mutation.giveSize(player: Player)
+	local profile = PlayerState.get(player)
+	if not profile or not Plots.hasRoom(profile) then
+		return
+	end
+	local parents = SHOW_PARENTS[nextSize % #SHOW_PARENTS + 1]
+	nextSize = nextSize % #Config.SIZES + 1
+	local result = MutationLogic.mutate(parents.a, parents.b, rng, profile.fusionLevel)
+	result.size = Config.SIZES[nextSize].id
+	deliver(player, profile, result, parents)
 end
 
 local function onMutate(player: Player, uidA: unknown, uidB: unknown)

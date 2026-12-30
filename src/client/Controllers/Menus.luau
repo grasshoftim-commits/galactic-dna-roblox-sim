@@ -7,9 +7,9 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Research = require(Shared.Research)
 local Balance = require(Shared.Util.Balance)
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
@@ -61,6 +61,9 @@ local CENTER = Enum.TextXAlignment.Center
 
 local REQUEST_TIMEOUT = 2 -- seconds until an unanswered request may be repeated
 local CONFIRM_SECONDS = 4
+local BUTTON_GAP = 0.075 -- between the menu buttons, share of the height of their column
+local TIPS_END = 150 -- pixels, in portrait
+local SMALL_SCREEN, JUMP_SMALL, JUMP_LARGE = 500, 90, 140 -- Roblox's jump button, from the bottom
 
 local Menus = {}
 
@@ -136,6 +139,11 @@ local function traitText(creature: Types.OwnedCreature): string
 	if trait then
 		add(trait.name, trait.multiplier, trait.color)
 	end
+	local size = MutationLogic.sizeInfo(creature.size)
+	if size.scale > 1 then
+		local factor = Balance.formatFactor(size.multiplier)
+		table.insert(texts, `<font color="#{size.color:ToHex()}">{size.name} x{factor}</font>`)
+	end
 	if creature.ufo then
 		add("🛸 UFO", Config.UFO_MULTIPLIER, Config.UFO_COLOR)
 	end
@@ -187,7 +195,7 @@ local function buildCreatures(tab: Tab): Menu
 	local function buildRow(creature: Types.OwnedCreature): CreatureRow
 		local def = Creatures.get(creature.creatureId)
 		local color = Creatures.RARITY_COLORS[def.tier]
-		local special = creature.ufo == true or MutationLogic.traitInfo(creature.trait) ~= nil
+		local special = traitText(creature) ~= ""
 		local rowFrame = Ui.card({
 			Size = UDim2.new(1, 0, 0, if special then 100 else 80),
 			Parent = list,
@@ -307,7 +315,7 @@ local function gunPicture(gun: Types.GunDef, parent: Instance): (Frame, Viewport
 		BackgroundColor3 = COLORS.background,
 		Position = UDim2.fromOffset(8, 8),
 		Parent = parent,
-	}, { Ui.corner(8), Ui.stroke(gun.glow, 1.5, 0.3) })
+	}, { Ui.corner(8) })
 	local viewport = Ui.new("ViewportFrame", {
 		Ambient = Color3.fromRGB(170, 175, 200),
 		BackgroundTransparency = 1,
@@ -464,12 +472,10 @@ local function buildShop(): Menu
 			local equipped = gun.id == snapshot.gun
 			Ui.setAccent(card.frame, if equipped then COLORS.gold else card.color)
 			if equipped then
-				Ui.leds(card.frame, COLORS.gold)
 				Ui.setButton(button, false, "✔ Dabei", COLORS.gold)
 				button.TextColor3 = COLORS.gold
 				continue
 			end
-			Ui.clearLeds(card.frame)
 			if table.find(snapshot.guns, gun.id) then
 				Ui.setButton(button, true, "NEHMEN", COLORS.blue)
 			else
@@ -503,7 +509,7 @@ local function buildMenuButton(
 	local button = Ui.button("", color, {
 		Name = text,
 		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 1 / 4, -11),
+		Size = UDim2.fromScale(1, (1 - 3 * BUTTON_GAP) / 4),
 		Parent = column,
 	}, function()
 		if openName == name then
@@ -532,7 +538,6 @@ local function buildMenuButton(
 	})
 	local function setActive(active: boolean)
 		Ui.setAccent(button, if active then COLORS.text else color)
-		Ui.leds(button, if active then COLORS.gold else color)
 	end
 	setActive(false)
 	return setActive
@@ -543,17 +548,32 @@ local function buildMenuButtons(gui: ScreenGui): { [MenuName]: Tab }
 	local column = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 1,
-		Position = UDim2.new(1, -10, 0.4, 0),
-		Size = UDim2.fromScale(0.17, 0.5),
 		Parent = gui,
 	}, {
-		-- Every button stays at least 44 pixels high.
-		Ui.sizeLimit(Vector2.new(142, 222), Vector2.new(236, 350)),
 		Ui.new("UIListLayout", {
-			Padding = UDim.new(0, 14),
+			Padding = UDim.new(BUTTON_GAP, 0),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
+	local function place()
+		local screen = gui.AbsoluteSize
+		local room = screen.Y - 20
+		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+			local small = math.min(screen.X, screen.Y) <= SMALL_SCREEN
+			room -= if small then JUMP_SMALL else JUMP_LARGE
+		end
+		local portrait = screen.X < screen.Y
+		local share = if portrait then 0.4 else 0.54
+		local height = math.min(math.clamp(screen.Y * share, 224, 390), room)
+		-- In portrait the tips are above it.
+		local wanted = if portrait then TIPS_END + height / 2 else screen.Y * 0.4
+		local middle = math.clamp(wanted, 8 + height / 2, 8 + room - height / 2)
+		column.Position = UDim2.new(1, -12, 0, middle)
+		column.Size = UDim2.fromOffset(math.clamp(screen.X * 0.17, 142, 236), height)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
+	place()
 	return {
 		Mutation = buildMenuButton(column, 1, "Fusion", "Mutation", COLORS.pink, "Dna"),
 		Creatures = buildMenuButton(column, 2, "Kreaturen", "Creatures", COLORS.sky, "Monster"),
@@ -598,7 +618,8 @@ local function onResult(
 	traitId: string,
 	parentA: string,
 	parentB: string,
-	ufo: boolean?
+	ufo: boolean?,
+	size: string?
 )
 	local def, a, b = Creatures.find(creatureId), Creatures.find(parentA), Creatures.find(parentB)
 	if not def or not a or not b then
@@ -607,15 +628,13 @@ local function onResult(
 	end
 	closeMenu()
 	local snapshot = ClientState.get()
-	local luck = if snapshot then Research.luck(snapshot.research) else 0
-	local rare = MutationLogic.deservesShow(creatureId, traitId, parentA, parentB, luck)
 	FusionShow.play({
 		def = def,
 		trait = MutationLogic.traitInfo(traitId),
 		ufo = ufo == true,
 		quality = quality,
-		-- The big number is only for results that are really rare.
-		odds = if rare then MutationLogic.showOdds(def.tier, traitId) else nil,
+		size = MutationLogic.sizeInfo(size),
+		odds = MutationLogic.showOdds(creatureId, traitId, size),
 		parents = { a, b },
 		-- The camera must not leave a flight, the treadmill or the computer.
 		quick = not snapshot

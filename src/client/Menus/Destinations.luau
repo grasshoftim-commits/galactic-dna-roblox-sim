@@ -19,12 +19,10 @@ type Stop = {
 	planet: Planets.Planet,
 	card: Frame,
 	fill: UIGradient,
-	line: UIStroke,
 	stage: Frame,
 	glow: Frame,
 	picture: ViewportFrame,
 	camera: Camera,
-	lock: TextLabel,
 	name: TextLabel,
 	description: TextLabel,
 	danger: TextLabel,
@@ -47,6 +45,7 @@ local WHITE = Color3.new(1, 1, 1)
 local SPACE = Color3.fromRGB(13, 11, 40)
 local DIM = Color3.fromRGB(88, 88, 122)
 local WARNING = Color3.fromRGB(255, 176, 150)
+local GREY = Color3.fromRGB(120, 120, 134)
 local MIDDLE = Vector2.new(0.5, 0.5)
 local CENTER = Enum.TextXAlignment.Center
 
@@ -131,7 +130,23 @@ end
 ---------------------------------------------------------------------------
 -- Planets
 
-local function buildPicture(planet: Planets.Planet, stage: Frame): (ViewportFrame, Camera)
+-- What the picture shows: the planet, or only its grey shape while nobody can fly there.
+local function showGlobe(viewport: ViewportFrame, planet: Planets.Planet, open: boolean)
+	local before = viewport:FindFirstChildOfClass("Model")
+	if before then
+		before:Destroy()
+	end
+	Globe.build(planet.id, planet.color, planet.accent, {
+		radius = RADIUS,
+		detail = 1,
+		ring = true,
+		world = false,
+		shadow = if open then nil else GREY,
+	}).Parent =
+		viewport
+end
+
+local function buildPicture(stage: Frame): (ViewportFrame, Camera)
 	local viewport: ViewportFrame = Ui.new("ViewportFrame", {
 		Ambient = Color3.fromRGB(120, 120, 155),
 		BackgroundTransparency = 1,
@@ -141,13 +156,6 @@ local function buildPicture(planet: Planets.Planet, stage: Frame): (ViewportFram
 		ZIndex = 2,
 		Parent = stage,
 	})
-	Globe.build(planet.id, planet.color, planet.accent, {
-		radius = RADIUS,
-		detail = 1,
-		ring = true,
-		world = false,
-	}).Parent =
-		viewport
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = FIELD_OF_VIEW
 	camera.CFrame = VIEW
@@ -165,7 +173,6 @@ local function buildStop(map: Frame, planet: Planets.Planet, order: number, laun
 		ZIndex = 2,
 		Parent = map,
 	}, { Ui.corner(24), fill })
-	local line = Ui.neon(card, planet.accent, 3, 12)
 
 	local stage = Ui.new("Frame", {
 		AnchorPoint = MIDDLE,
@@ -190,16 +197,7 @@ local function buildStop(map: Frame, planet: Planets.Planet, order: number, laun
 			Parent = glow,
 		})
 	end
-	local picture, camera = buildPicture(planet, stage)
-	local lock = Ui.label("🔒", 60, {
-		AnchorPoint = MIDDLE,
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.36, 0.36),
-		TextXAlignment = CENTER,
-		Visible = false,
-		ZIndex = 4,
-		Parent = stage,
-	})
+	local picture, camera = buildPicture(stage)
 
 	local function text(words: string, size: number, color: Color3): TextLabel
 		return Ui.label(words, size, { TextColor3 = color, ZIndex = 4, Parent = card })
@@ -215,7 +213,6 @@ local function buildStop(map: Frame, planet: Planets.Planet, order: number, laun
 		Parent = card,
 	})
 	Ui.corner(9).Parent = rarity
-	Ui.stroke(tint, 2).Parent = rarity
 	Ui.new("UIPadding", {
 		PaddingLeft = UDim.new(0, 8),
 		PaddingRight = UDim.new(0, 8),
@@ -233,12 +230,10 @@ local function buildStop(map: Frame, planet: Planets.Planet, order: number, laun
 		planet = planet,
 		card = card,
 		fill = fill,
-		line = line,
 		stage = stage,
 		glow = glow,
 		picture = picture,
 		camera = camera,
-		lock = lock,
 		name = text(planet.name, 29, planet.accent),
 		description = text(planet.description, 19, COLORS.text),
 		danger = text(`⚠️ {planet.danger}`, 18, WARNING),
@@ -282,25 +277,16 @@ end
 local function setOpen(stop: Stop, open: boolean)
 	stop.open = open
 	local planet = stop.planet
-	local tint = if open then planet.accent else DIM
 	stop.fill.Color = if open
 		then ColorSequence.new(planet.color:Lerp(SPACE, 0.45), planet.color:Lerp(SPACE, 0.82))
 		else ColorSequence.new(DIM:Lerp(SPACE, 0.72), SPACE)
-	stop.line.Color = tint
 	stop.glow.Visible = open
-	stop.lock.Visible = not open
-	-- Of a locked planet only the dark shape is visible.
-	stop.picture.ImageColor3 = if open then WHITE else Color3.fromRGB(72, 70, 104)
-	stop.name.TextColor3 = if open then planet.accent:Lerp(WHITE, 0.15) else COLORS.muted
+	showGlobe(stop.picture, planet, open)
+	stop.name.TextColor3 = if open then planet.accent:Lerp(WHITE, 0.15) else COLORS.text
 	stop.description.TextColor3 = if open then COLORS.text else COLORS.disabled
 	stop.danger.TextColor3 = if open then WARNING else COLORS.disabled
 	local locked = `🔒 Rakete Stufe {planet.rocketLevel} nötig`
 	Ui.setButton(stop.button, open, if open then "🚀 START" else locked, COLORS.green)
-	if open then
-		Ui.leds(stop.button, planet.accent)
-	else
-		Ui.clearLeds(stop.button)
-	end
 end
 
 ---------------------------------------------------------------------------

@@ -124,6 +124,175 @@ local STYLES: { [string]: Style } = {
 			{ "Block", V(0.6, 0.6, 0.6), V(0, 1.1, 0), "accent2", turned(45, 0, 35) },
 		},
 	},
+	-- Huge leaves with a glowing rib, a blossom sits at every second root.
+	jungle = {
+		spokes = 7,
+		grow = 1.2,
+		spoke = function(index)
+			local long = if index % 2 == 0 then 3.4 else 2.5
+			local parts: { BodyPart } = {
+				{ "Block", V(0.55, 1.4, 0.4), V(0, 0.3, 0), "dark" },
+				{ "Block", V(1.15, 1.15, 0.3), V(0, long * 0.42, 0), "skin", turned(0, 0, 45) },
+				{ "Block", V(1.45, 1.45, 0.3), V(0, long * 0.66, 0), "skin", turned(0, 0, 45) },
+				{ "Block", V(0.8, 0.8, 0.3), V(0, long, 0), "accent", turned(0, 0, 45) },
+				{ "Block", V(0.28, long, 0.45), V(0, long / 2, 0), "accent" },
+			}
+			if index % 2 == 1 then
+				table.insert(parts, { "Block", V(1, 1, 0.6), V(0, 0.1, -0.2), "flame" })
+				table.insert(
+					parts,
+					{ "Block", V(1, 1, 0.55), V(0, 0.1, -0.2), "accent", turned(0, 0, 45) }
+				)
+			end
+			return parts
+		end,
+		floater = {
+			{ "Block", V(1.5, 1.5, 1.5), V(0, 0, 0), "accent2", turned(45, 0, 35) },
+			{ "Block", V(2.9, 0.35, 0.9), V(0, -0.7, 0), "dark2", turned(0, 30, 0) },
+			{ "Block", V(2.9, 0.35, 0.9), V(0, -0.7, 0), "dark2", turned(0, 90, 0) },
+			{ "Block", V(2.9, 0.35, 0.9), V(0, -0.7, 0), "dark2", turned(0, 150, 0) },
+		},
+	},
+	-- Ribs of a giant that bend outwards and end in glowing claws.
+	dino = {
+		spokes = 6,
+		grow = 1.35,
+		spoke = function(_, side)
+			local bend = side * -24
+			local upper = CFrame.new(0, 1.8, 0) * turned(0, 0, bend)
+			local tip = upper * CFrame.new(0, 1.5, 0) * turned(0, 0, bend)
+			return {
+				{ "Block", V(1.5, 0.8, 1.2), V(0, 0, 0), "dark", turned(0, 0, 45) },
+				{ "Block", V(0.85, 2, 0.8), V(0, 0.9, 0), "bone" },
+				{ "Block", V(1.1, 0.5, 1), V(0, 1.8, 0), "bone", turned(0, 0, bend / 2) },
+				{ "Block", V(0.7, 1.6, 0.65), upper * V(0, 0.8, 0), "bone", upper.Rotation },
+				{ "Block", V(0.45, 1.4, 0.45), tip * V(0, 0.6, 0), "flame", tip.Rotation },
+			}
+		end,
+		link = { slot = "dark", width = 0.5, depth = 0.5 },
+		floater = {
+			{ "Block", V(1.7, 1.7, 1.7), V(0, 0, 0), "dark2", turned(30, 20, 40) },
+			{ "Block", V(1.35, 1.35, 2.1), V(0, 0, 0), "lava2", turned(30, 20, 40) },
+			{ "Block", V(0.6, 0.6, 1.5), V(0.3, 0.6, 1.5), "lava2", turned(-20, 10, 0) },
+		},
+	},
+	-- Stand of a stadium: golden pillars that carry rows of floodlights, trophies hover beside it.
+	sports = {
+		spokes = 6,
+		grow = 1.25,
+		spoke = function(index)
+			local parts: { BodyPart } = {
+				{ "Block", V(0.8, 0.8, 0.8), V(0, 0, 0), "metal", turned(0, 45, 0) },
+				{ "Block", V(0.45, 2.6, 0.45), V(0, 1.3, 0), "steel" },
+				{ "Block", V(1.9, 1.25, 0.35), V(0, 3, 0), "dark" },
+			}
+			for i = 0, 3 do
+				local at = V((i % 2 - 0.5) * 0.85, 2.72 + i // 2 * 0.56, -0.2)
+				local slot = if index % 2 == 1 then "accent" else "flame"
+				table.insert(parts, { "Block", V(0.65, 0.42, 0.25), at, slot })
+			end
+			return parts
+		end,
+		link = { slot = "metal", width = 0.55, depth = 0.55 },
+		floater = {
+			{ "Block", V(1.3, 0.5, 1.3), V(0, -1.5, 0), "dark2" },
+			{ "Block", V(0.4, 0.8, 0.4), V(0, -0.9, 0), "metal" },
+			{ "Block", V(1.5, 1.3, 1.5), V(0, 0.1, 0), "metal" },
+			{ "Block", V(1.9, 0.35, 1.9), V(0, 0.9, 0), "metal" },
+			{ "Block", V(0.8, 0.8, 1.65), V(0, 0.1, 0), "accent2", turned(0, 0, 45) },
+			{ "Block", V(2.7, 0.3, 0.3), V(0, 0.5, 0), "metal" },
+		},
+	},
+	-- Fan of swords with glowing blades, shields hover beside it.
+	medieval = {
+		spokes = 7,
+		grow = 1.15,
+		spoke = function(index)
+			local long = if index % 2 == 0 then 3.4 else 2.5
+			return {
+				{ "Block", V(0.4, 0.9, 0.4), V(0, -0.2, 0), "dark" },
+				{ "Block", V(1.5, 0.4, 0.5), V(0, 0.4, 0), "metal" },
+				{ "Block", V(0.7, long, 0.25), V(0, 0.5 + long / 2, 0), "steel" },
+				{ "Block", V(0.5, 0.5, 0.25), V(0, 0.5 + long, 0), "steel", turned(0, 0, 45) },
+				{ "Block", V(0.26, long * 0.85, 0.36), V(0, 0.5 + long / 2, 0), "accent" },
+			}
+		end,
+		link = { slot = "dark", width = 0.6, depth = 0.4 },
+		floater = {
+			{ "Block", V(2.3, 1.5, 0.45), V(0, 0.6, 0), "metal" },
+			{ "Block", V(1.63, 1.63, 0.45), V(0, -0.15, 0), "metal", turned(0, 0, 45) },
+			{ "Block", V(1.9, 1.2, 0.6), V(0, 0.6, 0), "dark2" },
+			{ "Block", V(1.3, 1.3, 0.6), V(0, -0.15, 0), "dark2", turned(0, 0, 45) },
+			{ "Block", V(0.35, 2, 0.75), V(0, 0.2, 0), "accent2" },
+			{ "Block", V(1.5, 0.35, 0.75), V(0, 0.55, 0), "accent2" },
+		},
+	},
+	-- Marble columns with golden capitals and flashes of lightning between them.
+	olympus = {
+		spokes = 5,
+		grow = 1.3,
+		spoke = function(index, side)
+			local flip = if side < 0 then -1 else 1
+			local parts: { BodyPart } = {
+				{ "Block", V(1.3, 0.4, 1.1), V(0, 0, 0), "metal" },
+				{ "Block", V(0.85, 2.5, 0.8), V(0, 1.4, 0), "bone" },
+				{ "Block", V(0.25, 2.3, 0.95), V(0, 1.4, 0), "metal" },
+				{ "Block", V(1.5, 0.45, 1.1), V(0, 2.8, 0), "metal" },
+			}
+			if index % 2 == 1 then
+				table.insert(
+					parts,
+					{ "Block", V(0.9, 0.9, 0.7), V(0, 3.6, 0), "flame", turned(0, 0, 45) }
+				)
+			else
+				table.insert(parts, bar(V(0, 3, 0), V(0.6 * flip, 3.9, 0), 0.5, 0.4, "accent"))
+				table.insert(
+					parts,
+					bar(V(0.6 * flip, 3.9, 0), V(-0.3 * flip, 3.8, 0), 0.4, 0.4, "accent")
+				)
+				table.insert(
+					parts,
+					bar(V(-0.3 * flip, 3.8, 0), V(0.3 * flip, 5.2, 0), 0.4, 0.35, "accent")
+				)
+			end
+			return parts
+		end,
+		link = { slot = "metal", width = 0.45, depth = 0.45 },
+		floater = {
+			{ "Block", V(2.6, 0.4, 1.8), V(0, -1, 0), "bone" },
+			{ "Block", V(0.5, 1.4, 0.5), V(-0.85, -0.1, 0), "bone" },
+			{ "Block", V(0.5, 1.4, 0.5), V(0.85, -0.1, 0), "bone" },
+			{ "Block", V(0.8, 0.8, 0.8), V(0, -0.2, 0), "accent2", turned(45, 0, 35) },
+			{ "Block", V(2.6, 0.4, 1.8), V(0, 0.75, 0), "metal" },
+			bar(V(-1.3, 0.95, 0), V(0, 1.7, 0), 0.4, 1.5, "metal"),
+			bar(V(1.3, 0.95, 0), V(0, 1.7, 0), 0.4, 1.5, "metal"),
+		},
+	},
+	-- Claws of darkness that close around a violet glow; every second one has burst.
+	shadow = {
+		spokes = 7,
+		grow = 1.25,
+		spoke = function(index, side)
+			local bend = side * -30
+			local upper = CFrame.new(0, 1.9, 0) * turned(0, 0, bend)
+			local tip = upper * CFrame.new(0, 1.7, 0) * turned(0, 0, bend)
+			local gap = if index % 2 == 0 then 0.6 else 0
+			return {
+				{ "Block", V(1, 1, 1), V(0, 0, 0), "accent", turned(45, 0, 35) },
+				{ "Block", V(0.95, 2, 0.8), V(0, 0.95, 0), "dark" },
+				{ "Block", V(0.3, 1.6, 0.95), V(0, 0.95, 0), "accent" },
+				{ "Block", V(0.75, 1.7, 0.65), upper * V(0, 0.8 + gap, 0), "dark", upper.Rotation },
+				{ "Block", V(0.4, 1.2, 0.4), tip * V(0, 0.5 + gap, 0), "accent", tip.Rotation },
+			}
+		end,
+		floater = {
+			{ "Block", V(1.1, 1.1, 1.1), V(0, 0, 0), "accent2", turned(45, 0, 35) },
+			{ "Block", V(0.7, 2.4, 0.5), V(-1, 0.2, 0), "dark2", turned(0, 0, 14) },
+			{ "Block", V(0.7, 1.9, 0.5), V(1, -0.2, 0), "dark2", turned(0, 0, 18) },
+			{ "Block", V(1.7, 0.5, 0.5), V(0.1, -1.5, 0), "dark2", turned(0, 0, -12) },
+			{ "Block", V(1.2, 0.5, 0.5), V(0, 1.6, 0), "dark2", turned(0, 0, 10) },
+		},
+	},
 }
 
 local Regalia = {}

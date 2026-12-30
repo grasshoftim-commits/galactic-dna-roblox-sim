@@ -61,6 +61,24 @@ local FROST = {
 local GOLD =
 	{ V(0.24, 0.1, 0.02), V(0.62, 0.32, 0.08), V(0.95, 0.62, 0.2), V(1, 0.86, 0.5), V(1, 1, 0.85) }
 
+local LEAVES =
+	{ V(0.01, 0.1, 0.02), V(0.05, 0.36, 0.08), V(0.24, 0.72, 0.14), V(0.75, 1, 0.35), V(1, 1, 0.8) }
+local BALL =
+	{ V(0.12, 0.04, 0.01), V(0.75, 0.24, 0.04), V(1, 0.46, 0.1), V(1, 0.75, 0.35), V(1, 1, 0.85) }
+local HEAVEN = {
+	V(0.5, 0.32, 0.06),
+	V(0.95, 0.68, 0.2),
+	V(1, 0.88, 0.5),
+	V(1, 0.97, 0.82),
+	V(1, 1, 1),
+}
+local FORGE =
+	{ V(0.1, 0.09, 0.12), V(0.3, 0.27, 0.32), V(0.8, 0.2, 0.08), V(1, 0.62, 0.2), V(1, 1, 0.8) }
+local VOID =
+	{ V(0.02, 0, 0.05), V(0.12, 0.02, 0.28), V(0.42, 0.08, 0.85), V(0.8, 0.45, 1), V(1, 0.92, 1) }
+local FOSSIL =
+	{ V(0.12, 0.05, 0.02), V(0.4, 0.2, 0.08), V(0.85, 0.42, 0.1), V(1, 0.75, 0.3), V(1, 1, 0.85) }
+
 local STARS: { [string]: Painter } = {
 	-- Glowing veins that meander over dark rock.
 	magma = function(u, v)
@@ -96,6 +114,58 @@ local STARS: { [string]: Painter } = {
 		local band = 0.5 + 0.5 * math.sin((y + bend) * 17)
 		local grain = noise(x * 14, y * 30, z * 14) * 0.22
 		local r, g, b = ramp(GOLD, band * 0.75 + grain + 0.08)
+		return r, g, b, 1
+	end,
+	-- Leaves over leaves, light in the gaps.
+	jungle = function(u, v)
+		local x, y, z = onBall(u, v)
+		local bend = noise(x * 3, y * 3, z * 3)
+		local leaf = math.abs(math.sin((x + bend * 0.4) * 13) * math.sin((y - z + bend * 0.4) * 11))
+		local vein = clamp(1 - math.abs(noise(x * 6, y * 6 + 3, z * 6)) * 6, 0, 1)
+		local r, g, b = ramp(LEAVES, 0.15 + leaf * 0.5 + vein ^ 3 * 0.55)
+		return r, g, b, 1
+	end,
+	-- The skin of a glowing basketball with its black lines.
+	sports = function(u, v)
+		local x, y, z = onBall(u, v)
+		local grain = noise(x * 30, y * 30, z * 30) * 0.3
+		local line = math.min(math.abs(x), math.abs(y), math.abs(math.abs(z) - 0.62 - y * y * 0.2))
+		local r, g, b = ramp(BALL, if line < 0.035 then 0.02 else 0.55 + grain)
+		return r, g, b, 1
+	end,
+	-- Soft golden clouds.
+	olympus = function(u, v)
+		local x, y, z = onBall(u, v)
+		local cloud = noise(x * 2, y * 4, z * 2) + 0.5 * noise(x * 5, y * 9, z * 5)
+		local fine = noise(x * 12, y * 18, z * 12) * 0.25
+		local r, g, b = ramp(HEAVEN, 0.45 + cloud * 0.6 + fine)
+		return r, g, b, 1
+	end,
+	-- Plates of iron, white-hot at the seams.
+	medieval = function(u, v)
+		local fx, fy = math.abs(u * 12 % 1 - 0.5) * 2, math.abs(v * 7 % 1 - 0.5) * 2
+		local seam = clamp((math.max(fx, fy) - 0.8) * 5, 0, 1)
+		local plate = noise(math.floor(u * 12) * 3.7 + 0.5, math.floor(v * 7) * 5.1 + 0.5) * 0.3
+		local r, g, b = ramp(FORGE, 0.16 + plate + seam ^ 2 * 0.8)
+		return r, g, b, 1
+	end,
+	-- Violet eddies in the dark.
+	shadow = function(u, v)
+		local x, y, z = onBall(u, v)
+		local bend = noise(x * 2, y * 2, z * 2) * 2.4
+		local eddy = 0.5 + 0.5 * math.sin((x + y) * 6 + bend * 5)
+		local rim = clamp(1 - math.abs(noise(x * 4 + bend, y * 4, z * 4)) * 4, 0, 1)
+		local r, g, b = ramp(VOID, eddy ^ 3 * 0.45 + rim ^ 4 * 0.75)
+		return r, g, b, 1
+	end,
+	-- Scales, like the back of a giant.
+	dino = function(u, v)
+		local row = math.floor(v * 22)
+		local fx, fy = (u * 34 + row % 2 * 0.5) % 1 - 0.5, v * 22 % 1
+		local scale = clamp(1 - math.sqrt(fx * fx * 3 + fy * fy) * 0.95, 0, 1)
+		local x, y, z = onBall(u, v)
+		local heat = noise(x * 2.5, y * 2.5, z * 2.5) * 0.5
+		local r, g, b = ramp(FOSSIL, 0.16 + scale * 0.5 + heat)
 		return r, g, b, 1
 	end,
 }

@@ -246,12 +246,299 @@ local DESERT: Realm = {
 	},
 }
 
+-- Trunk with hanging vines and a crown out of leaves.
+local JUNGLE: Realm = {
+	hot = rgb(20, 170, 50),
+	glow = rgb(140, 255, 70),
+	pale = rgb(240, 255, 190),
+	ground = rgb(34, 58, 26),
+	sky = rgb(8, 46, 22),
+	material = Enum.Material.Grass,
+	build = function(rig, place, height, random)
+		local bark = rgb(92, 62, 36):Lerp(BLACK, random:NextNumber(0, 0.3))
+		local wide = height * 0.16
+		local at = place
+		for i = 1, 4 do
+			at *= CFrame.Angles(random:NextNumber(-0.1, 0.1), 0, random:NextNumber(-0.1, 0.1))
+			local size = wide * (1.25 - i * 0.14)
+			Kit.solid(
+				rig,
+				V(size, height / 4 + 1, size),
+				at * CFrame.new(0, height / 8, 0),
+				bark,
+				Enum.Material.Wood
+			)
+			at *= CFrame.new(0, height / 4, 0)
+		end
+		for i = 1, 6 do
+			local turn = at * CFrame.Angles(0, i / 6 * math.pi * 2, 0)
+			local long = height * random:NextNumber(0.3, 0.45)
+			local leaf = rgb(40, 150, 50):Lerp(rgb(130, 220, 60), random:NextNumber())
+			local spot = turn * CFrame.Angles(-0.25, 0, 0) * CFrame.new(0, 0, -long / 2)
+			Kit.solid(rig, V(long * 0.4, height * 0.05, long), spot, leaf, Enum.Material.Grass)
+			local vine = turn * CFrame.new(0, -long * 0.55, -long * 0.8)
+			Kit.solid(rig, V(0.6, long, 0.6), vine, rgb(50, 120, 40), Enum.Material.Grass)
+			if i % 2 == 0 then
+				local flower = turn * CFrame.new(0, -long * 1.1, -long * 0.8)
+				Kit.attach(rig, Vector3.one * height * 0.05, flower, rgb(255, 80, 170))
+			end
+		end
+	end,
+	voice = "roar",
+	rise = "riseWild",
+	sting = "stingMagma",
+	breath = {
+		kind = "sand",
+		texture = Kit.SMOKE,
+		color = ColorSequence.new(rgb(220, 255, 120), rgb(20, 160, 40)),
+		size = fades(3, 15),
+		sound = "sand",
+	},
+}
+
+-- Floodlights, and hoops in between.
+local SPORTS: Realm = {
+	hot = rgb(255, 90, 20),
+	glow = rgb(255, 180, 50),
+	pale = rgb(255, 250, 225),
+	ground = rgb(38, 104, 52),
+	sky = rgb(12, 26, 66),
+	material = Enum.Material.Grass,
+	build = function(rig, place, height, random)
+		local steel = rgb(70, 76, 96)
+		local wide = height * 0.08
+		Kit.solid(rig, V(wide, height, wide), place * CFrame.new(0, height / 2, 0), steel, METAL)
+		if random:NextNumber() < 0.4 then
+			local board = place * CFrame.new(0, height * 0.98, -wide)
+			Kit.solid(rig, V(height * 0.5, height * 0.34, 1), board, WHITE)
+			Kit.attach(
+				rig,
+				V(height * 0.18, height * 0.13, 0.4),
+				board * CFrame.new(0, -height * 0.05, -0.6),
+				rgb(255, 60, 40)
+			)
+			local hoop = place * CFrame.new(0, height * 0.86, -wide - height * 0.12)
+			Kit.ring(rig, hoop, height * 0.1, 0.9, { rgb(255, 100, 20), rgb(255, 60, 10) }, 14)
+			return
+		end
+		local head = place * CFrame.new(0, height, 0) * CFrame.Angles(0.2, 0, 0)
+		Kit.solid(rig, V(height * 0.46, height * 0.3, 2), head, steel, METAL)
+		for x = -1, 1 do
+			for y = -1, 1, 2 do
+				local lamp = head * CFrame.new(x * height * 0.14, y * height * 0.07, -1.2)
+				Kit.attach(rig, V(height * 0.1, height * 0.1, 0.5), lamp, rgb(255, 250, 225))
+			end
+		end
+	end,
+	voice = "bell",
+	rise = "riseWild",
+	sting = "stingDesert",
+	breath = {
+		kind = "fire",
+		texture = Kit.FIRE,
+		color = ColorSequence.new(rgb(255, 255, 230), rgb(255, 100, 10)),
+		size = fades(3, 14),
+		sound = "launch",
+	},
+}
+
+-- Marble columns with gold on top; some are broken.
+local OLYMPUS: Realm = {
+	hot = rgb(255, 170, 30),
+	glow = rgb(255, 225, 110),
+	pale = rgb(255, 252, 230),
+	ground = rgb(214, 222, 240),
+	sky = rgb(40, 62, 128),
+	material = Enum.Material.Marble,
+	build = function(rig, place, height, random)
+		local stone = rgb(236, 232, 222)
+		local wide = height * 0.17
+		local broken = random:NextNumber() < 0.25
+		local high = if broken then height * random:NextNumber(0.4, 0.7) else height
+		local marble = Enum.Material.Marble
+		Kit.solid(rig, V(wide * 1.7, 3, wide * 1.7), place * CFrame.new(0, 1.5, 0), stone, marble)
+		for side = 0, 2 do
+			local turn = CFrame.Angles(0, side * math.pi / 6, 0)
+			local at = place * CFrame.new(0, high / 2, 0) * turn
+			Kit.solid(rig, V(wide, high, wide), at, stone:Lerp(BLACK, side * 0.06), marble)
+		end
+		if broken then
+			return
+		end
+		local gold = rgb(255, 195, 60)
+		Kit.solid(rig, V(wide * 1.7, 3, wide * 1.7), place * CFrame.new(0, high, 0), gold, METAL)
+		for _, x in { -1, 1 } do
+			local roll = place * CFrame.new(x * wide * 0.85, high - 2.4, 0)
+			Kit.attach(rig, V(wide * 0.4, wide * 0.4, wide * 1.5), roll, gold)
+		end
+		Kit.attach(rig, V(wide, 4, wide), place * CFrame.new(0, high + 3.4, 0), rgb(255, 230, 130))
+	end,
+	voice = "thunder",
+	rise = "riseElectro",
+	sting = "stingElectro",
+	breath = {
+		kind = "bolt",
+		texture = Kit.SPARKLE,
+		color = ColorSequence.new(rgb(255, 252, 225), rgb(255, 170, 20)),
+		size = fades(2, 9),
+		bolts = true,
+		sound = "thunder",
+	},
+}
+
+-- Towers of a castle with battlements, torches and flags.
+local MEDIEVAL: Realm = {
+	hot = rgb(215, 30, 40),
+	glow = rgb(255, 175, 65),
+	pale = rgb(255, 240, 200),
+	ground = rgb(62, 72, 46),
+	sky = rgb(34, 24, 60),
+	material = Enum.Material.Cobblestone,
+	build = function(rig, place, height, random)
+		local stone = rgb(126, 124, 134):Lerp(BLACK, random:NextNumber(0, 0.3))
+		local cobble = Enum.Material.Cobblestone
+		local wide = height * 0.3
+		Kit.solid(rig, V(wide, height, wide), place * CFrame.new(0, height / 2, 0), stone, cobble)
+		local rim = place * CFrame.new(0, height, 0)
+		Kit.solid(rig, V(wide * 1.25, height * 0.08, wide * 1.25), rim, stone, cobble)
+		for i = 0, 3 do
+			local turn = rim * CFrame.Angles(0, i * math.pi / 2, 0)
+			for _, x in { -0.5, 0, 0.5 } do
+				local at = turn * CFrame.new(x * wide, height * 0.08, -wide * 0.55)
+				Kit.solid(rig, V(wide * 0.26, height * 0.09, wide * 0.16), at, stone, cobble)
+			end
+		end
+		local window = place * CFrame.new(0, height * 0.68, -wide / 2 - 0.1)
+		Kit.attach(rig, V(wide * 0.18, height * 0.13, 0.4), window, rgb(255, 185, 70))
+		local cloth = if random:NextNumber() < 0.5 then rgb(205, 30, 45) else rgb(50, 80, 210)
+		local banner = place * CFrame.new(0, height * 0.38, -wide / 2 - 0.3)
+		Kit.solid(rig, V(wide * 0.45, height * 0.34, 0.4), banner, cloth, Enum.Material.Fabric)
+		Kit.attach(rig, V(wide * 0.2, wide * 0.2, 0.7), banner, rgb(255, 200, 70))
+	end,
+	voice = "clank",
+	rise = "riseHuge",
+	sting = "stingDesert",
+	breath = {
+		kind = "fire",
+		texture = Kit.FIRE,
+		color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, rgb(255, 250, 210)),
+			ColorSequenceKeypoint.new(0.35, rgb(255, 190, 60)),
+			ColorSequenceKeypoint.new(1, rgb(190, 0, 40)),
+		}),
+		size = fades(3, 14),
+		sound = "lava",
+	},
+}
+
+-- Black thorns that bend over the street, with violet cracks.
+local SHADOW: Realm = {
+	hot = rgb(110, 20, 220),
+	glow = rgb(200, 100, 255),
+	pale = rgb(244, 220, 255),
+	ground = rgb(16, 10, 26),
+	sky = rgb(30, 6, 62),
+	material = Enum.Material.Basalt,
+	build = function(rig, place, height, random)
+		local ink = rgb(22, 12, 38)
+		local at = place * CFrame.Angles(0, random:NextNumber(-0.6, 0.6), 0)
+		local wide = height * 0.24
+		local bend = random:NextNumber(0.1, 0.24)
+		for i = 1, 6 do
+			local long = height * 0.2
+			local size = wide * (1.12 - i * 0.17)
+			local middle = at * CFrame.new(0, long / 2, 0)
+			Kit.solid(rig, V(size, long * 1.15, size), middle, ink, Enum.Material.Basalt)
+			local crack = middle * CFrame.new(random:NextNumber(-0.3, 0.3) * size, 0, -size / 2)
+			Kit.attach(rig, V(size * 0.14, long * 0.9, 0.5), crack, rgb(190, 80, 255))
+			at = at * CFrame.new(0, long, 0) * CFrame.Angles(-bend, 0, 0)
+		end
+		local eye = place * CFrame.new(0, height * 0.3, -wide * 0.62)
+		if random:NextNumber() < 0.4 then
+			for _, x in { -1, 1 } do
+				local spot = eye * CFrame.new(x * wide * 0.2, 0, 0) * CFrame.Angles(0, 0, x * 0.4)
+				Kit.attach(rig, V(wide * 0.24, wide * 0.1, 0.6), spot, rgb(245, 210, 255))
+			end
+		end
+	end,
+	voice = "suck",
+	rise = "riseHuge",
+	sting = "stingIce",
+	breath = {
+		kind = "frost",
+		texture = Kit.SMOKE,
+		color = ColorSequence.new(rgb(225, 150, 255), rgb(60, 0, 150)),
+		size = fades(3, 17),
+		sound = "suck",
+	},
+}
+
+-- Ribs of giants and small volcanoes.
+local DINO: Realm = {
+	hot = rgb(255, 80, 15),
+	glow = rgb(255, 190, 70),
+	pale = rgb(255, 244, 200),
+	ground = rgb(74, 62, 36),
+	sky = rgb(66, 26, 14),
+	material = Enum.Material.Ground,
+	build = function(rig, place, height, random)
+		if random:NextNumber() < 0.45 then
+			for i = 1, 5 do
+				local wide = height * (1.25 - i * 0.2)
+				local at = place * CFrame.new(0, (i - 0.5) * height * 0.15, 0)
+				local turn = CFrame.Angles(0, i * 0.4, 0)
+				local tint = rgb(84, 60, 48):Lerp(BLACK, i * 0.05)
+				Kit.solid(rig, V(wide, height * 0.16, wide), at * turn, tint, SLATE)
+			end
+			local rim = place * CFrame.new(0, height * 0.76, 0)
+			Kit.attach(rig, V(height * 0.24, 1.4, height * 0.24), rim, rgb(255, 130, 30))
+			local flow = place
+				* CFrame.new(0, height * 0.4, -height * 0.4)
+				* CFrame.Angles(0.5, 0, 0)
+			Kit.attach(rig, V(height * 0.1, height * 0.7, 1), flow, rgb(255, 90, 20))
+			return
+		end
+		-- Two ribs that meet high above.
+		local bone = rgb(232, 218, 184)
+		for _, side in { -1, 1 } do
+			local at = place * CFrame.new(side * height * 0.3, 0, 0)
+			for i = 1, 5 do
+				local long = height * 0.24
+				local wide = height * (0.09 - i * 0.01)
+				local middle = at * CFrame.new(0, long / 2, 0)
+				Kit.solid(rig, V(wide, long * 1.12, wide), middle, bone)
+				at = at * CFrame.new(0, long, 0) * CFrame.Angles(0, 0, side * 0.24)
+			end
+		end
+	end,
+	voice = "roar",
+	rise = "riseMagma",
+	sting = "stingMagma",
+	breath = {
+		kind = "fire",
+		texture = Kit.FIRE,
+		color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, rgb(255, 255, 220)),
+			ColorSequenceKeypoint.new(0.3, rgb(255, 200, 70)),
+			ColorSequenceKeypoint.new(1, rgb(230, 60, 0)),
+		}),
+		size = fades(4, 16),
+		sound = "lava",
+	},
+}
+
 -- By planet id.
 local REALMS: { [string]: Realm } = {
 	magma = MAGMA,
 	electro = ELECTRO,
 	ice = FROST,
 	desert = DESERT,
+	jungle = JUNGLE,
+	sports = SPORTS,
+	olympus = OLYMPUS,
+	medieval = MEDIEVAL,
+	shadow = SHADOW,
+	dino = DINO,
 }
 
 local Realm = {}

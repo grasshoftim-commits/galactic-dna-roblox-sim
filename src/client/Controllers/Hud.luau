@@ -26,6 +26,7 @@ local MAX_TOASTS = 4
 local TOAST_SECONDS = 3.5
 local FADE = TweenInfo.new(0.35)
 local PULSE = TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+local MOVE = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local LOCATION_NAMES: { [string]: string } = {
 	Lab = "Dein Labor",
@@ -46,6 +47,9 @@ local teleportButton: TextButton
 local incomeLabel: TextLabel
 local locationLabel: TextLabel
 local hintLabel: TextLabel
+local column: Frame
+local room = 0 -- height that a card at the top needs
+local portraitMode = false
 local banner: Frame
 local bannerLabel: TextLabel
 local toastHolder: Frame
@@ -157,7 +161,8 @@ local function render(snapshot: Snapshot, previous: Snapshot?)
 
 	local carrying = snapshot.carrying
 	banner.Visible = carrying ~= nil
-	hintLabel.Visible = carrying == nil
+	-- On the treadmill the room belongs to the shouts.
+	hintLabel.Visible = carrying == nil and snapshot.trainingSince == nil
 	if carrying then
 		local def = Creatures.find(carrying)
 		local name = if def then def.name else "Unbekannt"
@@ -169,6 +174,14 @@ local function render(snapshot: Snapshot, previous: Snapshot?)
 	else
 		hintLabel.Text = nextStep(snapshot)
 	end
+end
+
+local function columnPlace(): UDim2
+	return if portraitMode then UDim2.new(1, -12, 0, 8 + room) else UDim2.new(0.5, 0, 0, 8 + room)
+end
+
+local function toastPlace(): UDim2
+	return UDim2.new(0.5, 0, 0, if portraitMode then 260 else 122 + room)
 end
 
 local function removeToast(toast: TextLabel)
@@ -184,15 +197,14 @@ local function showToast(text: string, kind: string)
 	toastOrder += 1
 
 	local toast = Ui.label(text, 17, {
-		BackgroundColor3 = color:Lerp(COLORS.background, 0.8),
-		BackgroundTransparency = 0.05,
+		BackgroundColor3 = color:Lerp(COLORS.dark, 0.65),
+		BackgroundTransparency = 0.1,
 		LayoutOrder = toastOrder,
 		Size = UDim2.new(1, 0, 0, 40),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 	Ui.corner(10).Parent = toast
 	Ui.padding(5).Parent = toast
-	local line = Ui.neon(toast, color, 2, 12)
 	toast.Parent = toastHolder
 	table.insert(toasts, toast)
 	Ui.popIn(toast, 0.8)
@@ -207,29 +219,18 @@ local function showToast(text: string, kind: string)
 		end
 		TweenService:Create(toast, FADE, { BackgroundTransparency = 1, TextTransparency = 1 })
 			:Play()
-		TweenService:Create(line, FADE, { Transparency = 1 }):Play()
-		for _, name in { "Gap", "Glow", "TextRim" } do
-			local part = toast:FindFirstChild(name)
-			if part then
-				TweenService:Create(part, FADE, { Transparency = 1 }):Play()
-			end
+		local rim = toast:FindFirstChild("TextRim")
+		if rim then
+			TweenService:Create(rim, FADE, { Transparency = 1 }):Play()
 		end
 		task.wait(FADE.Time)
 		removeToast(toast)
 	end)
 end
 
--- LED display at the left edge with an icon in front.
+-- Dark display at the left edge with an icon in front.
 local function buildDisplay(gui: ScreenGui, name: string, icon: UiIcons.Kind, color: Color3): Frame
 	local panel = Ui.panel({ Name = name, Parent = gui }, color)
-	-- The dark glass behind the digits.
-	Ui.new("Frame", {
-		BackgroundColor3 = Color3.fromRGB(4, 5, 14),
-		BackgroundTransparency = 0.25,
-		Position = UDim2.fromOffset(44, 5),
-		Size = UDim2.new(1, -50, 1, -10),
-		Parent = panel,
-	}, { Ui.corner(9) })
 	local holder = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundTransparency = 1,
@@ -238,7 +239,6 @@ local function buildDisplay(gui: ScreenGui, name: string, icon: UiIcons.Kind, co
 		Parent = panel,
 	})
 	UiIcons.build(icon, holder)
-	Ui.leds(panel, color)
 	return panel
 end
 
@@ -287,7 +287,7 @@ local function buildMoney(gui: ScreenGui)
 end
 
 local function buildCenter(gui: ScreenGui)
-	local column = Ui.new("Frame", {
+	column = Ui.new("Frame", {
 		Name = "Center",
 		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 1,
@@ -311,7 +311,6 @@ local function buildCenter(gui: ScreenGui)
 		teleport(if ClientState.nearTrader() then "Lab" else "Shop")
 	end)
 	Ui.sizeLimit(Vector2.zero, Vector2.new(250, 48)).Parent = teleportButton
-	Ui.leds(teleportButton, COLORS.gold)
 
 	banner = Ui.new("Frame", {
 		Name = "DnaWarning",
@@ -324,8 +323,6 @@ local function buildCenter(gui: ScreenGui)
 		Ui.corner(12),
 		Ui.sizeLimit(Vector2.new(0, 56), Vector2.new(math.huge, 84)),
 	})
-	local bannerStroke = Ui.neon(banner, COLORS.gold, 3.5, 26)
-	Ui.leds(banner, COLORS.gold)
 	bannerLabel = Ui.label("", 28, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -334,25 +331,21 @@ local function buildCenter(gui: ScreenGui)
 		Parent = banner,
 	})
 	TweenService:Create(banner, PULSE, { BackgroundColor3 = Color3.fromRGB(165, 20, 60) }):Play()
-	TweenService:Create(bannerStroke, PULSE, { Color = COLORS.red }):Play()
 
+	-- Tips are only white letters, without a box.
 	hintLabel = Ui.label("", 21, {
 		Name = "Hint",
-		BackgroundColor3 = COLORS.background,
-		BackgroundTransparency = 0.15,
 		LayoutOrder = 2,
 		Size = UDim2.new(1, 0, 0, 46),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = column,
 	})
-	Ui.corner(12).Parent = hintLabel
-	Ui.padding(6).Parent = hintLabel
-	Ui.neon(hintLabel, COLORS.violet, 1.5, 8)
 
 	-- The displays always sit on the left. In portrait the column takes what is left of the width.
 	Ui.onOrientation(gui, function(portrait)
+		portraitMode = portrait
 		column.AnchorPoint = Vector2.new(if portrait then 1 else 0.5, 0)
-		column.Position = if portrait then UDim2.new(1, -12, 0, 8) else UDim2.new(0.5, 0, 0, 8)
+		column.Position = columnPlace()
 		column.Size = if portrait then UDim2.new(1, -206, 0.5, 0) else UDim2.fromScale(0.44, 1)
 		hintLabel.Size = UDim2.new(1, 0, 0, if portrait then 70 else 46)
 	end)
@@ -374,13 +367,19 @@ local function buildToasts()
 		Ui.sizeLimit(Vector2.zero, Vector2.new(520, math.huge)),
 	})
 	Ui.onOrientation(gui, function(portrait)
-		toastHolder.Position = if portrait
-			then UDim2.new(0.5, 0, 0, 260)
-			else UDim2.new(0.5, 0, 0, 122)
+		portraitMode = portrait
+		toastHolder.Position = toastPlace()
 		toastHolder.Size = if portrait
 			then UDim2.fromScale(0.9, 0.4)
 			else UDim2.fromScale(0.42, 0.6)
 	end)
+end
+
+-- Moves the tips and messages down while a card of this height is shown at the top.
+function Hud.makeRoom(height: number)
+	room = height
+	TweenService:Create(column, MOVE, { Position = columnPlace() }):Play()
+	TweenService:Create(toastHolder, MOVE, { Position = toastPlace() }):Play()
 end
 
 function Hud.init()

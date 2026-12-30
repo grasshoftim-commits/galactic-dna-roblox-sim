@@ -20,8 +20,11 @@ local LobbyMap = require(ReplicatedStorage.Shared.Util.LobbyMap)
 local MachineSkins = require(script.Parent.Parent.Build.MachineSkins)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local Pen = require(script.Parent.Parent.Build.Pen)
+local IceMap = require(ReplicatedStorage.Shared.Util.IceMap)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local Planets = require(ReplicatedStorage.Shared.Planets)
+local RoverPaths = require(ReplicatedStorage.Shared.Util.RoverPaths)
+local Hazards = require(ReplicatedStorage.Shared.Hazards)
 local NewsStories = require(ReplicatedStorage.Shared.NewsStories)
 local Ranking = require(ReplicatedStorage.Shared.Util.Ranking)
 local Research = require(ReplicatedStorage.Shared.Research)
@@ -38,6 +41,20 @@ local SelfTest = {}
 
 local function near(a: number, b: number, tolerance: number): boolean
 	return math.abs(a - b) <= tolerance
+end
+
+local FRAME_BUDGET = 0.01 -- seconds of testing until the game gets a turn
+local resumedAt = 0
+local function breathe()
+	if os.clock() - resumedAt > FRAME_BUDGET then
+		task.wait()
+		resumedAt = os.clock()
+	end
+end
+
+-- So many mutants are not kept, they would fill the memory.
+local function peek(id: string): Types.CreatureDef
+	return assert(Creatures.peek(id), `unknown creature {id}`)
 end
 
 local tests: { [string]: () -> () } = {
@@ -150,20 +167,20 @@ local tests: { [string]: () -> () } = {
 		local names: { [string]: boolean } = {}
 		local mixed = 0
 		for _, base in Creatures.LIST do
-			task.wait() -- thousands of pairs
 			for _, other in Creatures.LIST do
+				breathe()
 				if not Hybrids.canMix(base) or not Hybrids.canMix(other) then
 					continue
 				end
 				mixed += 1
 				local all = Hybrids.ALL_PARTS
-				local name = Creatures.get(Hybrids.id(base.id, other.id, 3, all)).name
+				local name = peek(Hybrids.id(base.id, other.id, 3, all)).name
 				assert(not names[name], `{name} exists twice`)
 				names[name] = true
 				-- Every combination of parts only for some pairs, otherwise the start takes too long.
 				for parts = if mixed % 23 == 0 then 1 else all, all do
 					local id = Hybrids.id(base.id, other.id, 3, parts)
-					local def = Creatures.get(id)
+					local def = peek(id)
 					assert(def.id == id and def.tier == 3, `{id} is wrong`)
 					local own, foreign = 0, 0
 					for _, part in def.body do
@@ -176,8 +193,8 @@ local tests: { [string]: () -> () } = {
 					-- The eel is only its body once head and tail are replaced.
 					assert(own >= 1 and foreign >= 1, `{id} is not mixed: {own} + {foreign}`)
 				end
-				local def = Creatures.get(Hybrids.id(base.id, other.id, 3, all))
-				local ultra = Creatures.get(Hybrids.id(base.id, other.id, Hybrids.ULTRA_TIER, all))
+				local def = peek(Hybrids.id(base.id, other.id, 3, all))
+				local ultra = peek(Hybrids.id(base.id, other.id, Hybrids.ULTRA_TIER, all))
 				assert(ultra.ultra and #ultra.body > #def.body, `{ultra.name} looks ordinary`)
 				assert(ultra.income > def.income, `{ultra.name} earns too little`)
 			end
@@ -340,7 +357,7 @@ local tests: { [string]: () -> () } = {
 	["the show number grows with the rarity"] = function()
 		for tier = 2, #Creatures.RARITY_NAMES do
 			assert(
-				MutationLogic.showOdds(tier, "None") > MutationLogic.showOdds(tier - 1, "None"),
+				MutationLogic.exact(Config.SHOW_ODDS[tier - 1], "a") < Config.SHOW_ODDS[tier],
 				`tier {tier}`
 			)
 		end
@@ -708,7 +725,10 @@ local tests: { [string]: () -> () } = {
 			local before, planet = Planets.LIST[index - 1], Planets.LIST[index]
 			local share = average(before.id, before.bestTier) / average(planet.id, 4)
 			assert(share > 0.8 and share < 1.25, `{before.id} to {planet.id}: {share}`)
-			assert(planet.bestTier > before.bestTier, `{planet.id} has nothing new`)
+			assert(
+				planet.bestTier > before.bestTier or before.bestTier == 9,
+				`{planet.id} has nothing new`
+			)
 		end
 	end,
 
@@ -763,6 +783,7 @@ local tests: { [string]: () -> () } = {
 
 	["every creature has its bricks"] = function()
 		for _, def in Creatures.LIST do
+			breathe()
 			for _, part in def.body do
 				local mesh = (part[1] :: string):match("^Mesh:(.+)$")
 				if mesh then
@@ -772,11 +793,102 @@ local tests: { [string]: () -> () } = {
 		end
 	end,
 
-	["only rare fusions get the big number"] = function()
-		local common = Hybrids.id("ash_rat", "lava_toad", 2, Hybrids.ALL_PARTS)
-		local rare = Hybrids.id("ash_rat", "lava_toad", 6, Hybrids.ALL_PARTS)
-		assert(not MutationLogic.deservesShow(common, "None", "ash_rat", "lava_toad", 0), "common")
-		assert(MutationLogic.deservesShow(rare, "None", "ash_rat", "lava_toad", 0), "rare")
+	["the number of a fusion is exact, never round and always the same"] = function()
+		for tier = 1, #Config.SHOW_ODDS do
+			if tier == Hybrids.MAX_REGULAR_TIER + 1 then
+				continue -- no mutant has it
+			end
+			local id = Hybrids.id("ash_rat", "lava_toad", tier, Hybrids.ALL_PARTS)
+			local seen: { [number]: string } = {}
+			for _, trait in { "None", "Gold", "Diamond", "Rainbow" } do
+				for _, size in Config.SIZES do
+					local odds = MutationLogic.showOdds(id, trait, size.id)
+					local name = `{tier} {trait} {size.id}: {odds}`
+					assert(odds == MutationLogic.showOdds(id, trait, size.id), `{name} changes`)
+					assert(odds % 1 == 0 and odds < 2 ^ 53, `{name} is not exact`)
+					assert(odds < 100 or odds % 10 ~= 0, `{name} is round`)
+					assert(odds < 100000 or not seen[odds], `{name} like {seen[odds]}`)
+					seen[odds] = name
+				end
+			end
+		end
+		local weak = Hybrids.id("ash_rat", "lava_toad", 1, Hybrids.ALL_PARTS)
+		assert(MutationLogic.showOdds(weak, "None", "Colossus") < 100, "weak ones stay modest")
+	end,
+
+	["sizes come as often as the machine says"] = function()
+		local wanted = {
+			Normal = { 1 / 32, 1, 1 },
+			Big = { 1 / 2, 1.5, 1.5 },
+			Huge = { 1 / 4, 2, 3 },
+			Mega = { 1 / 8, 3, 5 },
+			Titan = { 1 / 16, 5, 8 },
+			Colossus = { 1 / 32, 8, 15 },
+		}
+		local steps = 3200
+		local counts: { [string]: number } = {}
+		for step = 1, steps do
+			local id = MutationLogic.rollSize(function()
+				return (step - 0.5) / steps
+			end)
+			counts[id] = (counts[id] or 0) + 1
+		end
+		local sum = 0
+		assert(#Config.SIZES == 6, `{#Config.SIZES} sizes`)
+		for _, size in Config.SIZES do
+			local rule = wanted[size.id]
+			assert(rule and size.chance == rule[1], `chance of {size.id}`)
+			assert(size.scale == rule[2] and size.multiplier == rule[3], `factors of {size.id}`)
+			assert(counts[size.id] == steps * size.chance, `{size.id}: {counts[size.id]}`)
+			sum += size.chance
+		end
+		assert(sum == 1, `sum {sum}`)
+	end,
+
+	["larger mutants earn more, old ones without a size are normal"] = function()
+		local plain = Balance.income("comet_lion", 1, "Gold", true)
+		for _, size in Config.SIZES do
+			local income = Balance.income("comet_lion", 1, "Gold", true, size.id)
+			assert(near(income, plain * size.multiplier, 0.1), `{size.id} earns {income}`)
+		end
+		assert(MutationLogic.sizeInfo(nil).id == "Normal", "no size")
+		assert(MutationLogic.sizeInfo("nonsense").scale == 1, "unknown size")
+	end,
+
+	["the largest mutant fits into the enclosure and nothing hangs above it"] = function()
+		local front = CFrame.new(0, -900, 0)
+		local largest = Config.SIZES[#Config.SIZES].scale
+		for level = 1, #Config.LAB_COSTS + 1 do
+			task.wait()
+			local pen = Pen.build(Workspace, front, level, Color3.new(1, 0, 0))
+			local problem: string? = nil
+			for _, part in pen.model:GetDescendants() do
+				if part:IsA("BasePart") then
+					local at = pen.area:PointToObjectSpace(part.Position)
+					if at.Y > 11.5 and Vector2.new(at.X, at.Z).Magnitude < 20 then
+						problem = `level {level}: {part:GetFullName()} at {at}`
+					end
+				end
+			end
+			local room = pen.areaSize
+			pen.model:Destroy()
+			assert(not problem, problem)
+			assert(room.X >= 40 and room.Y >= 40, `room {room}`)
+		end
+		local function check(def: Types.CreatureDef)
+			local normal, colossus = Creatures.penSize(def, 1), Creatures.penSize(def, largest)
+			assert(colossus.X <= 40 and colossus.Z <= 40, `{def.id} is {colossus} large`)
+			assert(near(colossus.Y, normal.Y * largest, 1e-3), `{def.id} has another factor`)
+			assert(normal.Y > 0.5, `{def.id} is tiny: {normal}`)
+		end
+		for index, def in Creatures.LIST do
+			task.wait()
+			check(def)
+			local other = Creatures.LIST[#Creatures.LIST + 1 - index]
+			if Hybrids.canMix(def) and Hybrids.canMix(other) then
+				check(Creatures.get(Hybrids.id(def.id, other.id, 9, Hybrids.ALL_PARTS)))
+			end
+		end
 	end,
 
 	["every rebirth costs more and pays half as much again"] = function()
@@ -813,11 +925,11 @@ local tests: { [string]: () -> () } = {
 			end
 		end
 		for _, body in Creatures.LIST do
-			task.wait()
 			check(body)
 			for _, other in Creatures.LIST do
+				breathe()
 				if Hybrids.canMix(body) and Hybrids.canMix(other) then
-					check(Creatures.get(Hybrids.id(body.id, other.id, 1, Hybrids.ALL_PARTS)))
+					check(peek(Hybrids.id(body.id, other.id, 1, Hybrids.ALL_PARTS)))
 				end
 			end
 		end
@@ -855,6 +967,44 @@ local tests: { [string]: () -> () } = {
 				last and farthest - last.maxDistance < farthest * 0.06,
 				`far end of {planet.id} is empty`
 			)
+		end
+	end,
+
+	["the cold rivers run around everything solid"] = function()
+		for index, way in IceMap.RIVERS do
+			for i, point in way.points do
+				local where = `river {index}, point {i}: {point}`
+				assert(not IceMap.isBlocked(point, IceMap.RIVER_HALF), where)
+				assert(IceMap.heightAt(point) == 0, `{where} on a hill`)
+				assert(not IceMap.isSafe(point, 4), `{where} at the rockets`)
+				assert(IceMap.touchesRiver(point), `{where} is harmless`)
+				assert(not IceMap.touchesRiver(point + Vector3.new(0, 3, 0)), "jumping is safe")
+			end
+		end
+	end,
+
+	["balls and tornados find a way around everything solid"] = function()
+		for id, rover in Hazards.ROVERS do
+			local planet = Planets.find(id)
+			assert(planet, `no planet {id}`)
+			for index = 1, rover.count do
+				local path = RoverPaths.of(id)[index]
+				assert(path.length > 120, `{id} {index} only moves {path.length} studs`)
+				for time = 0, path.length / rover.speed, 0.5 do
+					local spot = RoverPaths.at(id, index, time)
+					assert(not planet.isBlocked(spot, 1), `{id} {index} runs into something`)
+					local world = planet.origin + spot
+					assert(Planets.outsideSafeZone(planet, world) > 0, `{id} {index}: not safe`)
+				end
+			end
+		end
+	end,
+
+	["every kind of strike has somewhere to come from"] = function()
+		for id, strike in Hazards.STRIKES do
+			local planet = Planets.find(id)
+			assert(planet, `no planet {id}`)
+			assert(strike.slant or #(planet.throwers or {}) > 0, `nobody throws on {id}`)
 		end
 	end,
 
@@ -983,7 +1133,11 @@ function SelfTest.start()
 	local passed, failed = 0, 0
 	for name, test in tests do
 		task.wait() -- all of them together would be too much for one frame
+		resumedAt = os.clock()
+		script:SetAttribute("Running", name) -- tells which one hangs
+		local startedAt = os.clock()
 		local ok, message = pcall(test)
+		script:SetAttribute(name:gsub("%W", "_"):sub(1, 90), os.clock() - startedAt)
 		if ok then
 			passed += 1
 		else

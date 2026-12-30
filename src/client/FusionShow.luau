@@ -611,17 +611,20 @@ local function open(
 		if themes[1].planet == themes[2].planet then
 			stage.color = stage.color:Lerp(themes[1].glow, 0.25)
 		end
-		local traitId = if reveal.trait then reveal.trait.id else "None"
-		local acts: { Act } = {
-			Climb.act(stage, def.tier, MutationLogic.showOdds(def.tier, traitId)),
-		}
+		local odds = reveal.odds
+		local tint = Creatures.RARITY_COLORS[def.tier]
+		-- The number comes back in every scene; `from` and `to` are shares of its time.
+		local function remind(act: Act, from: number, to: number): Act
+			return Title.remind(stage, act, odds, tint, act.seconds * from, act.seconds * to)
+		end
+		local acts: { Act } = { Climb.act(stage, def.tier, odds) }
 		local story = Catalog.story(stage, rank, def)
 		if story then
-			table.insert(acts, story)
+			table.insert(acts, remind(story, 0.4, 0.75))
 		end
 		if rank >= Catalog.CITY_RANK then
 			-- A new star is born, its creature wrecks a street, and then the whole city.
-			table.insert(acts, Birth.act(stage, def, rank))
+			table.insert(acts, remind(Birth.act(stage, def, rank), 0.7, 1))
 			local raze: (() -> ())? = nil
 			local doom, showMetro = Doom.act(stage, def, rank, function()
 				if raze then
@@ -630,8 +633,8 @@ local function open(
 			end)
 			local rampage, razeCity = Rampage.act(stage, def, rank, showMetro)
 			raze = razeCity
-			table.insert(acts, rampage)
-			table.insert(acts, doom)
+			table.insert(acts, remind(rampage, 0.3, 0.55))
+			table.insert(acts, remind(doom, 0.8, 1))
 		end
 		table.insert(acts, Result.act(stage, reveal, rank))
 		mix.land()
@@ -666,6 +669,7 @@ end
 -- For the test panel: one show after the other.
 -- Returns what is shown.
 type Preview = { a: string, b: string, tier: number, trait: string }
+local previewSize = 0 -- another one every time
 local PREVIEWS: { Preview } = {
 	-- All twelve stories first, then the mutations and the weaker ones.
 	{ a = "fire_phoenix", b = "ember_scorpion", tier = 6, trait = "None" },
@@ -696,18 +700,20 @@ function FusionShow.preview(index: number?): string
 	local entry = PREVIEWS[previewed]
 	local trait = MutationLogic.traitInfo(entry.trait)
 	local def = Creatures.get(Hybrids.id(entry.a, entry.b, entry.tier, Hybrids.ALL_PARTS))
+	previewSize = previewSize % #Config.SIZES + 1
+	local size = Config.SIZES[previewSize]
 	FusionShow.play({
 		def = def,
 		trait = trait,
+		size = size,
 		quality = Config.QUALITY_MAX,
-		odds = if entry.tier >= Config.SHOW_MIN_TIER
-			then MutationLogic.showOdds(entry.tier, entry.trait)
-			else nil,
+		odds = MutationLogic.showOdds(def.id, entry.trait, size.id),
 		parents = { Creatures.get(entry.a), Creatures.get(entry.b) },
 		quick = false,
 	})
 	return `{Creatures.RARITY_NAMES[entry.tier]} {def.planet}`
 		.. (if trait then ` {trait.name}` else "")
+		.. ` {size.name}`
 end
 
 function FusionShow.init()

@@ -25,6 +25,7 @@ export type Host = {
 }
 
 local COLORS = Ui.COLORS
+local SIDE = 172 -- pixels for the menu buttons
 
 local Panel = {}
 
@@ -47,27 +48,26 @@ function Panel.build(
 	Ui.sizeLimit(Vector2.zero, largest).Parent = frame
 	Ui.fitScreen(host.gui, frame, largest * Vector2.new(1.3, 1.12), 1.7)
 	Ui.onOrientation(host.gui, function(portrait)
+		-- In landscape the menu buttons at the right edge stay free.
+		local beside = UDim2.new(0.5, -SIDE / 2, 0.48, 0)
 		if large then
-			frame.Position =
-				UDim2.fromScale(if portrait then 0.5 else 0.42, if portrait then 0.55 else 0.48)
+			frame.Position = if portrait then UDim2.fromScale(0.5, 0.55) else beside
 			frame.Size = if portrait
 				then UDim2.fromScale(0.95, 0.82)
-				else UDim2.fromScale(0.77, 0.94)
+				else UDim2.new(1, -SIDE - 24, 0.94, 0)
 		else
-			frame.Position =
-				UDim2.fromScale(if portrait then 0.5 else 0.46, if portrait then 0.58 else 0.48)
+			frame.Position = if portrait then UDim2.fromScale(0.5, 0.58) else beside
 			frame.Size = if portrait
 				then UDim2.fromScale(0.94, 0.62)
 				else UDim2.fromScale(0.68, 0.92)
 		end
 	end)
 
-	Ui.leds(frame, accent)
 	-- Bright bar behind the title.
 	Ui.new("Frame", {
 		BackgroundColor3 = accent,
 		Position = UDim2.fromOffset(6, 6),
-		Size = UDim2.new(1, -66, 0, 42),
+		Size = UDim2.new(1, -78, 0, 42),
 		Parent = frame,
 	}, {
 		Ui.corner(15),
@@ -79,7 +79,7 @@ function Panel.build(
 	Ui.label(title, 28, {
 		Font = Enum.Font.FredokaOne,
 		Position = UDim2.fromOffset(if icon then 64 else 18, 8),
-		Size = UDim2.new(1, if icon then -136 else -90, 0, 38),
+		Size = UDim2.new(1, if icon then -148 else -102, 0, 38),
 		Parent = frame,
 	})
 	if icon then

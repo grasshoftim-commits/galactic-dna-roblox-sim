@@ -184,7 +184,7 @@ function Swarm.create(): Swarm
 			centre = if low
 				then Vector3.new(
 					random:NextNumber(-7, 7),
-					18 + place * 3,
+					26 + place * 3,
 					random:NextNumber(5, 105)
 				)
 				else spread(place, 46 + place * 2.4),

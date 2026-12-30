@@ -6,7 +6,8 @@
 --                CreatureId: string, State: "Wander" | "Stunned" | "Chase" | "Pen",
 --                WakeAt: number? (server time, while Stunned),
 --                Trait: string? / Quality: number? / Income: number? (while Pen),
---                Ufo: boolean? (has the UFO trait, wild or in a pen)
+--                Ufo: boolean? (has the UFO trait, wild or in a pen),
+--                SizeId: string? (while Pen: id in Config.SIZES)
 -- TAG_MACHINE    BasePart, core of a mutation machine. Attributes:
 --                OwnerUserId: number (0 = nobody), ActiveUntil: number? (server time),
 --                Level: number. Beside it is the model "Skin" with the look of the level.
@@ -14,7 +15,7 @@
 --                OwnerUserId: number (0 = nobody), Menu: "Mutation" | nil
 --                (Menu set = triggering it opens that menu on the client; the prompt of the
 --                trader has Menu = "Shop" but no tag and no owner, everyone may use it;
---                "Planets" is the choice of the destination, once the rocket is good enough)
+--                "Planets" is the choice of the destination)
 -- TAG_TREADMILL  Model, one per lab. Parts named "Stripe" move while the attribute
 --                Active: boolean is true, faster with a higher Level: number.
 -- TAG_TRADER     Model, the gun trader. Parts have the attribute Group: "Body" | "Head" |
@@ -28,10 +29,15 @@
 --                "Status" take the colour of the state, "Arrow1" to "Arrow3" light up in turn.
 -- TAG_GUN        Gun on show at the trader (Model) or its price plate (BasePart). Attribute
 --                Gun: string = its id; clients blacken what cannot be bought yet, see GunShow.
+-- LEAVES_AT      attribute on a wild creature: server time when it despawns; nil while it is stunned
+--                with stolen DNA or angry.
+-- TAG_THROWER    Model on a planet that throws something: a monkey, an archer, Zeus. Inside is a
+--                model "Arm" whose pivot is the shoulder; clients swing it, see StrikeFx.
 -- PEN_AREA, PEN_SIZE   attributes on a creature in a pen: middle of the floor (CFrame) and its
 --                size (Vector2). The server only places the hitbox once; every client lets it
 --                roam on its own, see PenLife.
--- IN_LAVA        attribute on a character: true while it burns.
+-- HARM           attribute on a character: what the ground does to it right now, a key of
+--                Hazards.ZONES, nil on harmless ground.
 -- UFO_STARTED, UFO_CHANGES_AT   attributes of Workspace: server time when the running UFO event
 --                began, nil without one, and the server time when it ends or the next one starts.
 -- REBIRTHS       attribute of a player: number, for the title above the head, see Titles.
@@ -46,10 +52,15 @@
 --                                             Facing: Vector3 towards the free side
 --   Shot(from: Vector3, to: Vector3, hit: boolean, gunId: string, userId: number)   to everyone
 --   MutationResult(creatureId: string, quality: number, trait: string,
---                                             parentA: string, parentB: string, ufo: boolean)
+--                                             parentA: string, parentB: string, ufo: boolean,
+--                                             size: string)
 --   RareSpawn(creatureId: string, ufo: boolean)   to everyone, one of the best of a planet
 --   Lightning(position: Vector3, strikeAt: number)   to everyone on the electric planet;
 --                                             the server checks at strikeAt who gets hurt
+--   Strike(planetId: string, spot: Vector3, from: Vector3, strikeAt: number)   to everyone on that
+--                                             planet: something flies from `from` to `spot`, see
+--                                             Hazards.STRIKES; the server checks who gets hurt
+--   Knock(velocity: Vector3)                  a rolling ball or a tornado hit the player
 -- Remotes, client -> server:
 --   Shoot(target: Vector3)   Mutate(uidA: string, uidB: string)
 --   ReleaseCreature(uid: string)   SelectGun(id: string)   buys it, or equips an owned one
@@ -64,7 +75,7 @@
 --   SelectSkin(planetId: string)   skin of the lab, only of a planet that is complete in the
 --                                             index; an empty text takes it off
 --   Cheat(command: "Money" | "Dna" | "Speed" | "ClearCreatures" | "Ultra" | "Look" | "Tier" |
---         "Ufo" | "Rare" | "Title" | "Fusion" | "Index")   Studio only
+--         "Ufo" | "Rare" | "Title" | "Fusion" | "Index" | "Size")   Studio only
 
 return table.freeze({
 	TAG_CREATURE = "Creature",
@@ -76,7 +87,9 @@ return table.freeze({
 	TAG_SPINNER = "Spinner",
 	TAG_UPGRADE = "UpgradeSign",
 	TAG_GUN = "GunExhibit",
-	IN_LAVA = "InLava",
+	LEAVES_AT = "LeavesAt",
+	TAG_THROWER = "Thrower",
+	HARM = "Harm",
 	UFO_STARTED = "UfoStarted",
 	UFO_CHANGES_AT = "UfoChangesAt",
 	REBIRTHS = "Rebirths",

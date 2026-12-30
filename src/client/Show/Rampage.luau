@@ -16,6 +16,7 @@ local Breath = require(script.Parent.Breath)
 local City = require(script.Parent.City)
 local CreatureModel = require(script.Parent.Parent.CreatureModel)
 local Director = require(script.Parent.Director)
+local Havoc = require(script.Parent.Havoc)
 local Fx = require(script.Parent.Fx)
 local Gait = require(script.Parent.Parent.Gait)
 local Kit = require(script.Parent.Kit)
@@ -830,13 +831,19 @@ local function desert(): Element
 	}
 end
 
--- By planet id. Other planets borrow the one of the electric planet.
+-- By planet id. The later planets are in Show.Havoc and use the tools of this file.
 local ELEMENTS: { [string]: () -> Element } = {
 	magma = magma,
 	electro = electro,
 	ice = frost,
 	desert = desert,
 }
+local TOOLS: Havoc.Tools = { toss = toss, crush = crush, grow = grow, weather = weather }
+for planet, make in Havoc.MAKE do
+	ELEMENTS[planet] = function()
+		return make(TOOLS) :: any
+	end
+end
 
 ---------------------------------------------------------------------------
 -- Cameras. Up to RUN they look at the city, then along with the creature.

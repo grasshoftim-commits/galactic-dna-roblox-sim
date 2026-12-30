@@ -15,6 +15,7 @@ local ShotSound = require(script.Parent.Parent.ShotSound)
 local Config = require(Shared.Config)
 local Glow = require(script.Parent.Parent.Ufo.Glow)
 local LaunchFx = require(script.Parent.Parent.LaunchFx)
+local Moods = require(script.Parent.Parent.Moods)
 local Net = require(Shared.Net)
 local SkipHint = require(script.Parent.Parent.SkipHint)
 local SpaceTrip = require(script.Parent.Parent.SpaceTrip)
@@ -35,15 +36,10 @@ local MAX_PROGRESS = 2.6
 local CUT_SECONDS = 0.1
 local SKIP_FROM = 0.8 -- so that the key that started the rocket does not skip the flight
 local SKIP_WORTH = 0.5 -- nothing to skip any more when less than this would be saved
--- Colour of the arrival after a trip through space.
-local FLASHES: { [string]: Color3 } = {
-	magma = Color3.fromRGB(255, 170, 90),
-	electro = Color3.fromRGB(205, 235, 255),
-	ice = Color3.fromRGB(240, 250, 255),
-	desert = Color3.fromRGB(255, 226, 160),
-}
 
 local localPlayer = Players.LocalPlayer
+
+type Mood = Moods.Mood
 
 type Flight = {
 	userId: number,
@@ -67,85 +63,6 @@ type Flight = {
 	sawFlying: boolean,
 	sounds: { AudioPlayer },
 	cameraStart: CFrame?,
-}
-
-type Mood = {
-	ambient: Color3,
-	outdoor: Color3,
-	brightness: number,
-	shift: Color3, -- tint of everything the sun shines on
-	fogColor: Color3,
-	fogEnd: number,
-	tint: Color3,
-	contrast: number,
-	saturation: number,
-}
-
-local LAB_MOOD: Mood = {
-	ambient = Color3.fromRGB(104, 102, 146),
-	outdoor = Color3.fromRGB(116, 112, 160),
-	brightness = 3,
-	shift = Color3.fromRGB(30, 20, 60),
-	fogColor = Color3.fromRGB(10, 12, 30),
-	fogEnd = 100000,
-	tint = Color3.new(1, 1, 1),
-	contrast = 0,
-	saturation = 0,
-}
-
-local ELECTRO_MOOD: Mood = {
-	ambient = Color3.fromRGB(112, 120, 168),
-	outdoor = Color3.fromRGB(122, 130, 182),
-	brightness = 2.6,
-	shift = Color3.fromRGB(10, 25, 80),
-	fogColor = Color3.fromRGB(26, 32, 84),
-	fogEnd = 2200,
-	tint = Color3.fromRGB(226, 236, 255),
-	contrast = 0.08,
-	saturation = 0.1,
-}
-
-local MAGMA_MOOD: Mood = {
-	ambient = Color3.fromRGB(118, 78, 68),
-	outdoor = Color3.fromRGB(132, 86, 72),
-	brightness = 2.4,
-	shift = Color3.fromRGB(70, 25, 5),
-	fogColor = Color3.fromRGB(120, 38, 18),
-	fogEnd = 2000,
-	tint = Color3.fromRGB(255, 232, 218),
-	contrast = 0.06,
-	saturation = 0.08,
-}
-
-local ICE_MOOD: Mood = {
-	ambient = Color3.fromRGB(116, 136, 176),
-	outdoor = Color3.fromRGB(128, 150, 192),
-	brightness = 2.4,
-	shift = Color3.fromRGB(10, 35, 70),
-	fogColor = Color3.fromRGB(70, 110, 175),
-	fogEnd = 2400,
-	tint = Color3.fromRGB(232, 244, 255),
-	contrast = 0.08,
-	saturation = 0.12,
-}
-
-local DESERT_MOOD: Mood = {
-	ambient = Color3.fromRGB(134, 108, 92),
-	outdoor = Color3.fromRGB(150, 122, 98),
-	brightness = 2.9,
-	shift = Color3.fromRGB(70, 40, 5),
-	fogColor = Color3.fromRGB(205, 130, 70),
-	fogEnd = 2800,
-	tint = Color3.fromRGB(255, 244, 224),
-	contrast = 0.08,
-	saturation = 0.12,
-}
-
-local PLANET_MOODS: { [string]: Mood } = {
-	magma = MAGMA_MOOD,
-	electro = ELECTRO_MOOD,
-	ice = ICE_MOOD,
-	desert = DESERT_MOOD,
 }
 
 -- The UFO event pulls every mood a little towards green; the tint is multiplied.
@@ -487,7 +404,7 @@ local function update(dt: number)
 			and elapsed < own.launch + CUT_SECONDS
 		dark = arriving or cut
 		-- The trip ends in a flash of lightning or lava instead of darkness.
-		local flash = if own.trip and arriving then FLASHES[own.trip.goal] else nil
+		local flash = if own.trip and arriving then Moods.FLASHES[own.trip.goal] else nil
 		fadeFrame.BackgroundColor3 = flash or Color3.new(0, 0, 0)
 	end
 	local before = fade
@@ -536,9 +453,9 @@ function Flight.start()
 	ClientState.observe(function(snapshot)
 		-- While flying the old mood stays until the screen is dark and the player has arrived.
 		if snapshot.location == "Planet" and snapshot.planet then
-			applyMood(PLANET_MOODS[snapshot.planet] or MAGMA_MOOD)
+			applyMood(Moods.PLANETS[snapshot.planet] or Moods.LAB)
 		elseif snapshot.location == "Lab" then
-			applyMood(LAB_MOOD)
+			applyMood(Moods.LAB)
 		end
 	end)
 	Net.event("Flight").OnClientEvent:Connect(onFlight)

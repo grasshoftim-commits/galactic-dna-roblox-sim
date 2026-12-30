@@ -18,6 +18,7 @@ local COMMANDS = {
 	{ command = "Ultra", text = "Ultra-Pet" },
 	{ command = "Look", text = "Gold, UFO ..." },
 	{ command = "Tier", text = "Fusions-Show" },
+	{ command = "Size", text = "Größe +1" },
 	{ command = "Ufo", text = "UFO-Event" },
 	{ command = "Rare", text = "Kosmisch rufen" },
 	{ command = "Title", text = "Titel +1" },

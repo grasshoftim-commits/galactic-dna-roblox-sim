@@ -1,6 +1,6 @@
 --!strict
 -- Music and shot sounds. All of them come from the libraries that Roblox licensed for every
--- experience: APM Music, Pro Sound Effects and DistroKid (desert).
+-- experience: APM Music, Pro Sound Effects and DistroKid (desert, medieval).
 
 export type Layer = {
 	asset: string,
@@ -22,6 +22,13 @@ local MUSIC: { [string]: Track } = {
 	-- Christmas Journey: awe-inspiring orchestra with glockenspiel
 	ice = { asset = "rbxassetid://9038460626", volume = 0.6 },
 	desert = { asset = "rbxassetid://91467503192880", volume = 0.55 }, -- Desert Throne
+	jungle = { asset = "rbxassetid://1840382472", volume = 0.5 }, -- African Drums
+	sports = { asset = "rbxassetid://1837328500", volume = 0.5 }, -- Call to Glory
+	olympus = { asset = "rbxassetid://1841702120", volume = 0.5 }, -- War of the Gods
+	medieval = { asset = "rbxassetid://84333425304607", volume = 0.5 }, -- Medieval Drinking Song
+	-- She Was a Great Leader: pensive choir over low drones
+	shadow = { asset = "rbxassetid://9038328601", volume = 0.6 },
+	dino = { asset = "rbxassetid://9045929119", volume = 0.55 }, -- Ancient Grounds
 	-- In the rocket: hard, driving machine rock.
 	Flight = { asset = "rbxassetid://1846093377", volume = 0.7 }, -- Robot Attack (B)
 	-- While a creature runs after the player: fast action.
@@ -37,6 +44,21 @@ local EFFECTS: { [string]: { Layer } } = {
 	},
 	eruption = {
 		{ asset = "rbxassetid://9126083117", start = 0, volume = 1.6, speed = 0.6 },
+	},
+	-- A ball or a tornado hits the player.
+	bump = {
+		{ asset = "rbxasset://sounds/action_jump_land.mp3", start = 0, volume = 1.6, speed = 0.55 },
+		{ asset = "rbxassetid://9117848644", start = 0, volume = 0.9, speed = 0.5 },
+	},
+	coconut = {
+		{ asset = "rbxassetid://9117848644", start = 0, volume = 1.2, speed = 0.6 },
+		{ asset = "rbxasset://sounds/action_jump_land.mp3", start = 0, volume = 1.3, speed = 0.9 },
+	},
+	arrow = {
+		{ asset = "rbxasset://sounds/action_jump_land.mp3", start = 0, volume = 0.9, speed = 1.9 },
+	},
+	meteor = {
+		{ asset = "rbxasset://sounds/impact_explosion_03.mp3", start = 0, volume = 1, speed = 0.8 },
 	},
 }
 

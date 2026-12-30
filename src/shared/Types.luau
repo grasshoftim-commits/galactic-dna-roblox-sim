@@ -22,6 +22,18 @@ export type Aura = {
 	roars: boolean?, -- rears up now and then, breathes and lets its craters erupt
 }
 
+-- What a creature is made from, see Species and Creatures.
+export type Species = {
+	id: string,
+	name: string,
+	tier: number,
+	motion: string,
+	main: Color3,
+	accent: Color3,
+	aura: Aura?, -- special one, otherwise it comes from the rarity
+	secret: boolean?,
+}
+
 export type CreatureDef = {
 	id: string,
 	name: string,
@@ -78,6 +90,16 @@ export type Trait = {
 	look: string, -- "Gold" | "Diamond" | "Rainbow": repaints the whole creature
 }
 
+-- How large a mutant comes out of the machine.
+export type Size = {
+	id: string,
+	name: string,
+	chance: number, -- all of them together are 1
+	scale: number,
+	multiplier: number, -- of the income
+	color: Color3,
+}
+
 export type Recipe = { a: string, b: string, result: string, chance: number }
 
 export type DnaSample = { uid: string, creatureId: string, ufo: boolean? }
@@ -88,6 +110,7 @@ export type OwnedCreature = {
 	quality: number,
 	trait: string, -- trait id or "None"
 	ufo: boolean?, -- has the UFO trait on top of it
+	size: string?, -- id in Config.SIZES, nil is Normal
 	income: number, -- per second
 }
 

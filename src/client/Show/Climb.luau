@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
+local MutationLogic = require(Shared.Util.MutationLogic)
 local Types = require(Shared.Types)
 
 local CreatureModel = require(script.Parent.Parent.CreatureModel)
@@ -109,6 +110,11 @@ local function crackScreen(root: Frame)
 		end
 	end
 	return holder
+end
+
+-- What the number passes at the end of each rarity, as exact as the result.
+local function rung(step: number): number
+	return if step < 1 then 1 else MutationLogic.exact(Config.SHOW_ODDS[step], `rung {step}`)
 end
 
 -- `target`: the N of "1 in N" where the number ends.
@@ -300,7 +306,7 @@ function Climb.act(stage: Stage, tier: number, target: number): Kit.Act
 				Parent = stage.root,
 			})
 			scale = Ui.new("UIScale", { Parent = holder })
-			label = Ui.label("1 in 1", 230, {
+			label = Ui.label("1 zu 1", 230, {
 				Font = Enum.Font.FredokaOne,
 				Size = UDim2.fromScale(1, 1),
 				TextColor3 = WHITE,
@@ -339,13 +345,12 @@ function Climb.act(stage: Stage, tier: number, target: number): Kit.Act
 			wall.Color = BLACK:Lerp(Kit.dim(color), lit)
 
 			-- The number climbs through every rarity to its goal and swells at the end.
-			local from = if step <= 1 then 1 else Config.SHOW_ODDS[step - 1]
-			local to = if step == tier then target else Config.SHOW_ODDS[step]
+			local from, to = rung(step - 1), if step == tier then target else rung(step)
 			local long = if step == 1 then FIRST else STEP
 			local value = if asked
 				then target
 				else Title.between(from, to, math.clamp(since / long, 0, 1))
-			label.Text = `1 in {Ui.dots(value)}`
+			label.Text = `1 zu {Ui.dots(value)}`
 			label.TextColor3 = color:Lerp(WHITE, 0.35 + 0.65 * math.exp(-4 * since))
 			local final = if asked then smooth(0, 0.25, time - climbing) else 0
 			local wide = 0.3 + build * 0.3 + final * (0.12 + tier * 0.022)

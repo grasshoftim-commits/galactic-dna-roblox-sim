@@ -73,6 +73,7 @@ local function river(corners: { Vector3 }): River
 	end
 	return measure(points)
 end
+PlanetMap.river = river
 
 -- The stem comes down from the volcano and splits into two arms that cut the island in half. A
 -- creek from a waterfall on the rim joins each arm.
@@ -280,6 +281,19 @@ function PlanetMap.isBlocked(offset: Vector3, margin: number?): boolean
 end
 
 -- Do feet at this offset touch lava? On a bridge, on a stone or mid-jump they do not.
+-- Is the point over a river, given the half of its width?
+function PlanetMap.overRiver(way: River, point: Vector3, half: number): boolean
+	for i = 2, #way.points do
+		local from, to = way.points[i - 1], way.points[i]
+		local line = to - from
+		local share = math.clamp((point - from):Dot(line) / line:Dot(line), 0, 1)
+		if (point - from - line * share).Magnitude <= half then
+			return true
+		end
+	end
+	return false
+end
+
 function PlanetMap.touchesLava(feet: Vector3): boolean
 	return feet.Y < SAFE_FEET and PlanetMap.isLava(feet)
 end

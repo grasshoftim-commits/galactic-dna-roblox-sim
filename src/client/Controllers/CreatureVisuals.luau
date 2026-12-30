@@ -3,6 +3,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -16,14 +17,13 @@ local BrickMesh = require(script.Parent.Parent.BrickMesh)
 local ClientState = require(script.Parent.Parent.ClientState)
 local CreatureModel = require(script.Parent.Parent.CreatureModel)
 local Gait = require(script.Parent.Parent.Gait)
+local Motion = require(script.Parent.Parent.Motion)
 local Creatures = require(Shared.Creatures)
 local MutationLogic = require(Shared.Util.MutationLogic)
 local Planets = require(Shared.Planets)
 local Research = require(Shared.Research)
 local Types = require(Shared.Types)
 
-local FOLLOW_RATE = 14 -- higher = tighter to the hitbox, lower = smoother
-local SNAP_DISTANCE = 25
 local FAR_DISTANCE = 170 -- beyond this a creature only updates a few times per second
 local FAR_INTERVAL = 0.25
 local BEHIND_INTERVAL = 0.1 -- behind the camera
@@ -31,7 +31,8 @@ local BEHIND_INTERVAL = 0.1 -- behind the camera
 local CALM_SPEED = 0.5
 local CALM_NEAR, CALM_MIDDLE = 28, 60
 local CALM_MIDDLE_INTERVAL, CALM_INTERVAL = 0.03, 0.06
-local LIMB_DISTANCE = 110 -- beyond this legs and wings stand still
+local LIMB_DISTANCE = 110 -- beyond this legs and wings stand still; giants count as closer
+local NOTICE_DISTANCE = 26 -- how near something must be to be looked at
 local RAINBOW_INTERVAL = 0.1 -- also for flowing lava
 local LAVA_SPEED = 5
 -- The strongest creature rears up now and then and spits plasma and lava.
@@ -59,8 +60,10 @@ type Visual = {
 	creatureId: string?,
 	trait: string?,
 	ufo: boolean,
+	size: Types.Size, -- how large it came out of the machine
 	state: string?,
 	wakeAt: number?,
+	leavesAt: number?, -- server time when it despawns
 	-- Only set while a model exists:
 	def: Types.CreatureDef?,
 	model: Model?,
@@ -73,7 +76,8 @@ type Visual = {
 	detail: number, -- of the bricks, see showBricks
 	roars: { ParticleEmitter },
 	roar: number, -- 0 calm, 1 in the middle of a roar
-	winged: boolean, -- wings or something around it, too wide to fall over
+	motion: Motion.Motion?, -- how its body moves
+	senses: Motion.Senses,
 	label: TextLabel?,
 	header: string,
 	baseColors: { [BasePart]: Color3 },
@@ -83,10 +87,6 @@ type Visual = {
 	angryEffects: { Instance },
 	stars: BasePart?,
 	-- Animation:
-	ground: CFrame?,
-	speed: number,
-	phase: number,
-	tip: number, -- 0 upright, 1 knocked over
 	elapsed: number, -- time since the last animation update
 	seed: number,
 	nextRainbow: number, -- time of the next colour change
@@ -135,11 +135,12 @@ local function clearModel(visual: Visual)
 	visual.detail = 0
 	visual.roars = {}
 	visual.label = nil
+	visual.motion = nil
 end
 
 local function labelDistance(visual: Visual): number
 	if visual.state == "Pen" then
-		return PEN_LABEL_DISTANCE
+		return PEN_LABEL_DISTANCE + visual.halfWidth + visual.halfHeight * 2
 	elseif visual.state == "Stunned" or visual.state == "Chase" then
 		return ACTIVE_LABEL_DISTANCE
 	end
@@ -177,6 +178,47 @@ local function createLabel(core: BasePart, top: number, maxDistance: number): Te
 	return label
 end
 
+-- What a creature may look at: players, and others that make a fuss or simply pass by.
+local function interesting(visual: Visual): BasePart?
+	local hitbox = visual.hitbox
+	local reach = NOTICE_DISTANCE + visual.halfWidth * 2
+	local best: BasePart?, bestGap = nil, reach
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local gap = (root.Position - hitbox.Position).Magnitude * 0.7
+			if gap < bestGap then
+				best, bestGap = root, gap
+			end
+		end
+	end
+	for other, its in visuals do
+		if other ~= hitbox then
+			local gap = (other.Position - hitbox.Position).Magnitude
+			if its.state == "Stunned" or its.state == "Chase" then
+				gap *= 0.4
+			end
+			if gap < bestGap then
+				best, bestGap = other, gap
+			end
+		end
+	end
+	return best
+end
+
+-- Height of the ground on the planet of a wild creature.
+local function groundOf(visual: Visual): ((position: Vector3) -> number)?
+	local def = visual.def
+	local planet = if def and visual.state ~= "Pen" then Planets.find(def.planet) else nil
+	if not planet then
+		return nil
+	end
+	return function(position)
+		return planet.heightAt(position - planet.origin)
+	end
+end
+
 local function buildModel(visual: Visual)
 	clearModel(visual)
 	local id = visual.creatureId
@@ -186,7 +228,9 @@ local function buildModel(visual: Visual)
 	end
 
 	local trait = if visual.trait then MutationLogic.traitInfo(visual.trait) else nil
-	local own = if visual.state == "Pen" then Creatures.penScale(def) else def.scale
+	local own = if visual.state == "Pen"
+		then Creatures.penScale(def) * visual.size.scale
+		else def.scale
 	local scale = own * (if trait then trait.scale else 1)
 	local model, limbs, skins, sculpts = CreatureModel.build(def, scale, trait)
 	local core = model.PrimaryPart :: BasePart
@@ -222,12 +266,6 @@ local function buildModel(visual: Visual)
 			table.insert(visual.roars, child)
 		end
 	end
-	visual.winged = false
-	for _, limb in limbs do
-		if limb.motion == "wingL" or limb.motion == "orbit" then
-			visual.winged = true
-		end
-	end
 	visual.halfHeight = def.size.Y * scale / 2
 	visual.halfWidth = extents.X / 2
 	visual.header = string.format(
@@ -237,7 +275,11 @@ local function buildModel(visual: Visual)
 		Creatures.RARITY_NAMES[def.tier]
 	)
 	visual.label = createLabel(core, extents.Y / 2, labelDistance(visual))
-	visual.ground = nil
+	visual.motion = Motion.new(limbs, def.motion, core.Size, visual.halfWidth)
+	visual.senses.heightAt = groundOf(visual)
+	visual.senses.interest = function()
+		return interesting(visual)
+	end
 	model.Parent = folder
 end
 
@@ -359,10 +401,22 @@ local function updateText(visual: Visual)
 		text ..= `\n<font color="{color}" size="22">{seconds} s</font>`
 	elseif visual.state == "Chase" then
 		text = `<font color="#FF3A2A" size="24">WÜTEND!</font>\n{text}`
+	elseif visual.leavesAt then
+		-- Right below the name.
+		local left = math.max(0, math.ceil(visual.leavesAt - Workspace:GetServerTimeNow()))
+		text = `{visual.header}\n<font color="#FF4632">Despawnt in {left} s</font>{text:sub(
+			#visual.header + 1
+		)}`
 	elseif visual.state == "Pen" then
 		local trait = if visual.trait then MutationLogic.traitInfo(visual.trait) else nil
 		if trait then
 			text ..= `\n<font color="#{trait.color:ToHex()}">{trait.name} x{trait.multiplier}</font>`
+		end
+		local size = visual.size
+		if size.scale > 1 then
+			text ..= `\n<font color="#{size.color:ToHex()}">{size.name} x{Balance.formatFactor(
+				size.multiplier
+			)}</font>`
 		end
 		local quality = visual.hitbox:GetAttribute("Quality")
 		if typeof(quality) == "number" then
@@ -384,6 +438,8 @@ local function refresh(visual: Visual)
 	local id = hitbox:GetAttribute("CreatureId")
 	local trait = hitbox:GetAttribute("Trait")
 	local ufo = hitbox:GetAttribute("Ufo") == true
+	local sizeId = hitbox:GetAttribute("SizeId")
+	local size = MutationLogic.sizeInfo(if typeof(sizeId) == "string" then sizeId else nil)
 	local state = hitbox:GetAttribute("State")
 	local wakeAt = hitbox:GetAttribute("WakeAt")
 
@@ -394,12 +450,16 @@ local function refresh(visual: Visual)
 	local lookChanged = creatureId ~= visual.creatureId
 		or traitId ~= visual.trait
 		or ufo ~= visual.ufo
+		or size ~= visual.size
 
 	visual.creatureId = creatureId
 	visual.trait = traitId
 	visual.ufo = ufo
+	visual.size = size
 	visual.state = newState
 	visual.wakeAt = if typeof(wakeAt) == "number" then wakeAt else nil
+	local leavesAt = hitbox:GetAttribute(Contract.LEAVES_AT)
+	visual.leavesAt = if typeof(leavesAt) == "number" then leavesAt else nil
 
 	if lookChanged or not visual.model then
 		buildModel(visual)
@@ -424,75 +484,6 @@ local function refresh(visual: Visual)
 	updateText(visual)
 end
 
--- Offset of the core from the ground point below the creature.
-local function pose(visual: Visual, motion: string, dt: number, time: number): (CFrame, number)
-	local chasing = visual.state == "Chase"
-	local stunned = visual.state == "Stunned"
-	local moving = math.clamp(visual.speed / 4, 0, 1)
-	local t = time + visual.seed
-
-	local lift, pitch, yaw, roll = 0, 0, 0, 0
-	if motion == "Hop" then
-		visual.phase += dt * (4 + visual.speed * 0.25)
-		local jump = math.abs(math.sin(visual.phase))
-		local idle = math.max(0, math.sin(t * 2.2)) ^ 2 * 0.4
-		lift = idle * (1 - moving) + jump * moving * (if chasing then 2.4 else 1.4)
-		pitch = math.sin(visual.phase * 2) * 9 * moving
-	elseif motion == "Stomp" then
-		visual.phase += dt * (3 + visual.speed * 0.25)
-		lift = math.abs(math.sin(visual.phase)) * 0.45 * moving
-		roll = math.sin(visual.phase) * 7 * moving + math.sin(t * 1.2) * 1.2
-		yaw = math.cos(visual.phase) * 6 * moving
-	elseif motion == "Float" then
-		visual.phase += dt * (if chasing then 7 else 2)
-		lift = 1.4 + math.sin(visual.phase) * 0.6
-		roll = math.sin(visual.phase * 0.5) * 6
-		pitch = -8 * moving
-	else -- Walk
-		visual.phase += dt * (5 + visual.speed * 0.45)
-		lift = math.abs(math.sin(visual.phase)) * 0.3 * moving
-			+ (0.5 + 0.5 * math.sin(t * 2)) * 0.1 * (1 - moving)
-		roll = math.sin(visual.phase) * 4 * moving
-		pitch = math.cos(visual.phase * 2) * 2.5 * moving
-	end
-	if chasing then
-		pitch -= 6
-		yaw += math.sin(t * 25) * 2.5
-	end
-	pitch += visual.roar * 7
-
-	visual.tip += ((if stunned then 1 else 0) - visual.tip) * (1 - math.exp(-9 * dt))
-	local tip = visual.tip
-	local upright = 1 - tip
-	-- Wings would dig into the ground, so everything with wings only sinks down and leans.
-	local staysUp = motion == "Float" or visual.winged
-	local tipAngle = math.rad(if staysUp then 15 else 82) * tip
-	local height = visual.halfHeight
-	if not staysUp then
-		height = height * math.cos(tipAngle) + visual.halfWidth * math.sin(tipAngle)
-	end
-
-	local offset = CFrame.new(0, height + lift * upright, 0)
-		* CFrame.Angles(
-			math.rad(pitch) * upright,
-			math.rad(yaw) * upright,
-			math.rad(roll) * upright + tipAngle
-		)
-	return offset, height
-end
-
--- Legs, wings, tail, ears and head. The phase is the one of the body, so steps and bobbing match.
-local function moveLimbs(visual: Visual, motion: string, time: number)
-	Gait.move(visual.limbs, {
-		phase = visual.phase,
-		time = time + visual.seed,
-		moving = math.clamp(visual.speed / 4, 0, 1),
-		awake = 1 - visual.tip,
-		roar = visual.roar,
-		floats = motion == "Float",
-	})
-end
-
 -- Starts and ends the roar of the creatures that have one.
 local function updateRoar(visual: Visual, time: number)
 	if #visual.roars == 0 then
@@ -507,19 +498,24 @@ local function updateRoar(visual: Visual, time: number)
 end
 
 local function updateInterval(visual: Visual, distance: number, behind: boolean): number
+	local motion = visual.motion
 	if distance > FAR_DISTANCE then
 		return FAR_INTERVAL
 	elseif behind then
 		return BEHIND_INTERVAL
-	elseif visual.speed > CALM_SPEED or visual.state == "Stunned" or distance < CALM_NEAR then
+	elseif
+		(motion ~= nil and motion.pace > CALM_SPEED)
+		or visual.state == "Stunned"
+		or distance < CALM_NEAR
+	then
 		return 0
 	end
 	return if distance < CALM_MIDDLE then CALM_MIDDLE_INTERVAL else CALM_INTERVAL
 end
 
 local function animate(visual: Visual, frameTime: number, time: number, camera: CFrame)
-	local core, def = visual.core, visual.def
-	if not core or not def then
+	local core, motion = visual.core, visual.motion
+	if not core or not motion then
 		return
 	end
 	local hitbox = visual.hitbox
@@ -529,28 +525,27 @@ local function animate(visual: Visual, frameTime: number, time: number, camera: 
 	-- Nobody sees the limbs of a creature behind the camera.
 	local behind = camera:PointToObjectSpace(hitbox.Position).Z > hitbox.Size.Magnitude
 
-	if visual.ground and visual.elapsed < updateInterval(visual, cameraDistance, behind) then
+	if
+		motion.placed
+		and visual.elapsed < updateInterval(visual, cameraDistance - visual.halfWidth, behind)
+	then
 		return
 	end
 	local dt = math.max(visual.elapsed, 1e-4)
 	visual.elapsed = 0
 
-	local target = hitbox.CFrame * CFrame.new(0, -hitbox.Size.Y / 2, 0)
-	local current = visual.ground
-	local ground = target
-	local speed = 0
-	if current and (target.Position - current.Position).Magnitude <= SNAP_DISTANCE then
-		ground = current:Lerp(target, 1 - math.exp(-FOLLOW_RATE * dt))
-		speed = (ground.Position - current.Position).Magnitude / dt
-	end
-	visual.ground = ground
-	visual.speed += (speed - visual.speed) * (1 - math.exp(-8 * dt))
-
+	local close = cameraDistance - visual.halfWidth < LIMB_DISTANCE and not behind
+	local senses = visual.senses
+	senses.state = visual.state
+	senses.near = close
+	senses.wakeIn = if visual.wakeAt then visual.wakeAt - Workspace:GetServerTimeNow() else 100
 	updateRoar(visual, time)
-	local offset, height = pose(visual, def.motion, dt, time)
-	core.CFrame = ground * offset
-	if cameraDistance < LIMB_DISTANCE and not behind then
-		moveLimbs(visual, def.motion, time)
+	senses.roar = visual.roar
+	local target = hitbox.CFrame * CFrame.new(0, -hitbox.Size.Y / 2, 0)
+	local place, height = Motion.update(motion, target, time, dt, senses)
+	core.CFrame = place
+	if close then
+		Gait.move(visual.limbs, Motion.pose(motion, place, time, senses))
 		if time >= visual.nextRainbow then
 			visual.nextRainbow = time + RAINBOW_INTERVAL
 			for index, part in visual.rainbow do
@@ -576,7 +571,7 @@ local function animate(visual: Visual, frameTime: number, time: number, camera: 
 	end
 
 	if visual.stars then
-		visual.stars.CFrame = CFrame.new(ground.Position + Vector3.new(0, height * 2 + 0.6, 0))
+		visual.stars.CFrame = CFrame.new(motion.position + Vector3.new(0, height * 2 + 0.6, 0))
 			* CFrame.Angles(0, time * 4 % (math.pi * 2), 0)
 	end
 	if visual.state == "Stunned" then
@@ -740,6 +735,7 @@ local function onAdded(instance: Instance)
 		creatureId = nil,
 		trait = nil,
 		ufo = false,
+		size = Config.SIZES[1],
 		state = nil,
 		wakeAt = nil,
 		def = nil,
@@ -753,7 +749,17 @@ local function onAdded(instance: Instance)
 		detail = 0,
 		roars = {},
 		roar = 0,
-		winged = false,
+		motion = nil,
+		senses = {
+			state = nil,
+			roar = 0,
+			wakeIn = 100,
+			near = false,
+			heightAt = nil,
+			interest = function()
+				return nil
+			end,
+		},
 		label = nil,
 		header = "",
 		baseColors = {},
@@ -761,10 +767,6 @@ local function onAdded(instance: Instance)
 		halfWidth = 0,
 		angryEffects = {},
 		stars = nil,
-		ground = nil,
-		speed = 0,
-		phase = math.random() * math.pi * 2,
-		tip = 0,
 		elapsed = 0,
 		seed = math.random() * 10,
 		nextRainbow = 0,

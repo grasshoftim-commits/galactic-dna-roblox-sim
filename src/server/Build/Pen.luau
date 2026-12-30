@@ -3,6 +3,8 @@
 -- roam. They feed energy tanks through glowing tubes.
 -- Energy is the income of the lab, so an empty cage has dark tanks and no flow.
 -- Every level looks mightier than the one before and holds more creatures; the size never changes.
+-- The cage is open at the top and nothing hangs above its middle, because the largest mutants are
+-- much taller than the glass.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -51,7 +53,7 @@ function Pen.show(pen: Pen, count: number, capacity: number, income: number)
 	end
 end
 
--- Coil with a glowing ball on top: decorates the roof of the higher levels.
+-- Coil with a glowing ball on top: decorates the upper edge of the higher levels.
 local function coil(parent: Instance, foot: Vector3, size: number, color: Color3)
 	local energy = Kit.tones(color).light
 	local function up(y: number): Vector3
@@ -166,26 +168,21 @@ local function buildCage(model: Model, front: CFrame, level: number, color: Colo
 		strip(Vector3.new(1.7, 0.7, 0.9), side * (halfWidth - 0.4), top + 0.5, 0, color)
 	end
 
-	-- Level 2: beams of light across the roof. From level 4 on they are golden.
+	-- Level 2: fins of light lean outwards on the long sides. From level 4 on they are golden.
 	if level >= 2 then
-		for i = 1, spans - 1 do
-			local z = length * i / spans
-			local tint = if level >= 4 then GOLD else DARK
-			local beam = Kit.part(
-				model,
-				Vector3.new(WIDTH, 0.6, 0.8),
-				front * CFrame.new(0, top + 0.5, z),
-				tint,
-				STEEL
-			)
-			beam.CastShadow = false
-			strip(
-				Vector3.new(WIDTH - 2, 0.15, 0.3),
-				0,
-				top + 0.12,
-				z,
-				if i % 2 == 0 then color else energy
-			)
+		for _, side in { -1, 1 } do
+			for i = 1, spans * 2 - 1 do
+				local tall = if i % 2 == 0 then 4.4 else 3
+				local fin = front
+					* CFrame.new(side * (halfWidth - 0.2), top + 1, length * i / (spans * 2))
+					* CFrame.Angles(0, 0, -side * 0.3)
+					* CFrame.new(0, tall / 2, 0)
+				local tint = if level >= 4 then GOLD else DARK
+				Kit.trim(model, Vector3.new(0.7, tall, 1.5), fin, tint, STEEL)
+				local line = fin * CFrame.new(-side * 0.4, 0, 0)
+				local shine = if i % 2 == 0 then color else energy
+				Kit.trim(model, Vector3.new(0.2, tall - 0.6, 0.5), line, shine, NEON)
+			end
 		end
 	end
 	-- Level 3: coils on the front corners. Level 5: on every other pillar, too.
@@ -212,25 +209,29 @@ local function buildCage(model: Model, front: CFrame, level: number, color: Colo
 		local gem = front * CFrame.new(0, BASE + 11.7, -0.8) * CFrame.Angles(0, 0, math.rad(45))
 		Kit.neon(model, Vector3.new(1.6, 1.6, 0.6), gem, energy)
 	end
-	-- Level 5: a reactor ring in the floor. Level 6: a core of energy floats above it.
+	-- Level 5: a reactor ring in the floor. Level 6: a core of energy glows in the middle of it.
 	local heart = front * Vector3.new(0, BASE + 0.1, length / 2)
 	if level >= 5 then
 		Kit.ring(model, heart, 7, 28, 0.1, 0.7, GOLD, STEEL)
 		Kit.ring(model, heart, 5.6, 24, 0.12, 0.4, energy, NEON)
 	end
 	if level >= 6 then
-		local core = heart + Vector3.new(0, HEIGHT - 1.4, 0)
-		local ball = Kit.ellipsoid(model, Vector3.one * 2.6, CFrame.new(core), energy, NEON)
-		Kit.light(ball, energy, 40, 1.6)
-		Kit.ring(model, core, 2.4, 16, 0.4, 0.4, GOLD, STEEL)
-		Kit.ring(model, core, 3.6, 20, 0.25, 0.3, color, NEON)
-		Kit.emitter(ball, {
+		local core = Kit.disc(model, 2.2, 0.12, heart + Vector3.new(0, 0.02, 0), energy, NEON)
+		core.CanCollide = false
+		core.CastShadow = false
+		Kit.light(core, energy, 40, 1.6)
+		Kit.ring(model, heart, 2.4, 16, 0.14, 0.4, GOLD, STEEL)
+		Kit.ring(model, heart, 3.6, 20, 0.13, 0.3, color, NEON)
+		local source = Instance.new("Attachment")
+		source.Parent = core
+		source.WorldCFrame = CFrame.new(heart + Vector3.new(0, 0.3, 0))
+		Kit.emitter(source, {
 			Name = "Core",
 			Texture = Kit.SPARKLE,
 			Rate = 14,
 			Lifetime = NumberRange.new(0.8, 1.6),
-			Speed = NumberRange.new(2, 5),
-			SpreadAngle = Vector2.new(180, 180),
+			Speed = NumberRange.new(4, 9),
+			SpreadAngle = Vector2.new(25, 25),
 			LightEmission = 1,
 			Size = NumberSequence.new(0.7, 0),
 			Color = ColorSequence.new(WHITE, energy),
@@ -268,7 +269,7 @@ local function buildTank(
 	Kit.helix(model, up(1.1), 5.4, 0.7, 5, 0.24, energy, color)
 	Kit.disc(model, 1.7, 0.9, up(7.2), DARK, STEEL)
 	Kit.disc(model, 1.75, 0.2, up(7), energy, NEON)
-	-- Pipe from the lid back to the roof of the cage.
+	-- Pipe from the lid back to the upper edge of the cage.
 	local roofHeight = BASE + HEIGHT + 0.5 - 0.4
 	local bend = up(roofHeight)
 	Kit.beam(model, up(7.6), bend, 0.5, METAL, STEEL)

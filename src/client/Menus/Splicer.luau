@@ -6,7 +6,6 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Picture = require(script.Parent.Picture)
 local Sfx = require(script.Parent.Parent.Sfx)
@@ -107,7 +106,6 @@ local function buildCapsule(parent: Frame, index: number, onTap: () -> ()): Caps
 		Parent = button,
 	})
 	Ui.round().Parent = ufo
-	Ui.stroke(Config.UFO_COLOR, 2).Parent = ufo
 	local dots: { Frame } = {}
 	for number = 1, PAIRS * 2 do
 		dots[number] = Ui.new("Frame", {

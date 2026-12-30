@@ -1,7 +1,7 @@
 --!strict
 -- Every creature in the game. The rarity decides how big, fast, valuable and far away it is; the
--- shapes are in LavaBodies, ElectroBodies, WildBodies, IceBodies and DesertBodies, their bricks in
--- Bricks. The creatures of ice and desert have no smooth meshes, only bricks.
+-- shapes are in the modules called ...Bodies, their bricks in Bricks. From the ice planet on they have
+-- no smooth meshes, only bricks. The later planets keep their lists in Species.
 -- Several creatures share a rarity: the later one in the list is the better one.
 
 local Config = require(script.Parent.Config)
@@ -13,6 +13,12 @@ local LavaBodies = require(script.Parent.LavaBodies)
 local Planets = require(script.Parent.Planets)
 local Types = require(script.Parent.Types)
 local WildBodies = require(script.Parent.WildBodies)
+local JungleBodies = require(script.Parent.JungleBodies)
+local SportsBodies = require(script.Parent.SportsBodies)
+local OlympusBodies = require(script.Parent.OlympusBodies)
+local MedievalBodies = require(script.Parent.MedievalBodies)
+local ShadowBodies = require(script.Parent.ShadowBodies)
+local DinoBodies = require(script.Parent.DinoBodies)
 
 type CreatureDef = Types.CreatureDef
 
@@ -27,17 +33,10 @@ type Rarity = {
 	far: number,
 }
 
-type Species = {
-	id: string,
-	name: string,
-	tier: number,
-	motion: string,
-	main: Color3,
-	accent: Color3,
-	aura: Types.Aura?, -- special one, otherwise it comes from the rarity
-	secret: boolean?,
-}
+type Species = Types.Species
+type Sculpted = { body: { Types.BodyPart }, size: Vector3 }
 
+local Kinds = script.Parent.Species
 local Creatures = {}
 
 local RARITIES: { Rarity } = {
@@ -163,6 +162,12 @@ local PLANET_SPEED: { [string]: { base: number, factor: number } } = {
 	electro = { base = 32, factor = 0.82 },
 	ice = { base = 44, factor = 0.66 },
 	desert = { base = 52, factor = 0.58 },
+	jungle = { base = 56, factor = 0.54 },
+	sports = { base = 60, factor = 0.5 },
+	olympus = { base = 63, factor = 0.47 },
+	medieval = { base = 66, factor = 0.44 },
+	shadow = { base = 69, factor = 0.41 },
+	dino = { base = 72, factor = 0.38 },
 }
 -- And they wake up sooner.
 local PLANET_STUN: { [string]: number } = {
@@ -170,7 +175,22 @@ local PLANET_STUN: { [string]: number } = {
 	electro = 0.75,
 	ice = 0.64,
 	desert = 0.56,
+	jungle = 0.5,
+	sports = 0.46,
+	olympus = 0.42,
+	medieval = 0.39,
+	shadow = 0.36,
+	dino = 0.33,
 }
+-- The later planets all have the same steps; `epic` is what the fourth rarity earns.
+local function later(epic: number): { number }
+	local steps = { 0.04, 0.1, 0.28, 1, 6, 40, 250, 1500, 10000, 230, 0 }
+	for tier, step in steps do
+		steps[tier] = step * epic
+	end
+	return steps
+end
+
 -- Money per second of an average creature, for every rarity. The best rarity of a planet earns about
 -- as much as an Epic of the next one, so that a lucky find stays worth something there.
 local PLANET_INCOME: { [string]: { number } } = {
@@ -178,6 +198,12 @@ local PLANET_INCOME: { [string]: { number } } = {
 	electro = { 60, 150, 400, 1500, 10000, 90000, 900000, 6e6, 4e7, 300000, 0 },
 	ice = { 3.5e4, 9e4, 2.5e5, 9e5, 6e6, 5e7, 5e8, 6e9, 5e10, 3e8, 0 },
 	desert = { 2.5e8, 6e8, 1.7e9, 6e9, 4e10, 3.5e11, 3.5e12, 4e13, 5e14, 3e12, 0 },
+	jungle = later(5e14),
+	sports = later(5e18),
+	olympus = later(5e22),
+	medieval = later(5e26),
+	shadow = later(5e30),
+	dino = later(5e34),
 }
 -- Every farther planet has a larger share of the rare ones: factor for every tier.
 local PLANET_RARE: { [string]: number } = {
@@ -185,9 +211,16 @@ local PLANET_RARE: { [string]: number } = {
 	electro = 1.22,
 	ice = 1.35,
 	desert = 1.5,
+	jungle = 1.55,
+	sports = 1.6,
+	olympus = 1.65,
+	medieval = 1.7,
+	shadow = 1.75,
+	dino = 1.8,
 }
--- In the enclosure there is less room.
-local PEN_LENGTH, PEN_LENGTH_STEP = 5.6, 0.7
+-- In the enclosure there is less room. Mutants are up to eight times as large as this.
+local PEN_LENGTH, PEN_LENGTH_STEP = 3, 0.15
+local PEN_ROOM = 40 -- studs that the largest one may take up there with its wings and tail
 
 local rgb = Color3.fromRGB
 local V = Vector3.new
@@ -868,6 +901,12 @@ local SPECIES: { [string]: { Species } } = {
 			accent = rgb(255, 160, 35),
 		},
 	},
+	jungle = require(Kinds.Jungle),
+	sports = require(Kinds.Sports),
+	olympus = require(Kinds.Olympus),
+	medieval = require(Kinds.Medieval),
+	shadow = require(Kinds.Shadow),
+	dino = require(Kinds.Dino),
 }
 
 Creatures.RARITIES = RARITIES
@@ -908,6 +947,28 @@ local function auraOf(tier: number, planet: string): Types.Aura
 	}
 end
 
+-- Those that only exist as bricks.
+local SCULPTED: { { [string]: Sculpted } } = {
+	WildBodies,
+	IceBodies,
+	DesertBodies,
+	JungleBodies,
+	SportsBodies,
+	OlympusBodies,
+	MedievalBodies,
+	ShadowBodies,
+	DinoBodies,
+}
+
+local function sculpted(id: string): Sculpted
+	for _, bodies in SCULPTED do
+		if bodies[id] then
+			return bodies[id]
+		end
+	end
+	error(`{id} has no body`)
+end
+
 local LIST: { CreatureDef } = {}
 local byId: { [string]: CreatureDef } = {}
 for _, planet in Planets.LIST do
@@ -927,8 +988,7 @@ for _, planet in Planets.LIST do
 		local body = LavaBodies[species.id] or ElectroBodies[species.id]
 		local size = SIZES[species.id]
 		if not body then
-			local wild = WildBodies[species.id] or IceBodies[species.id] or DesertBodies[species.id]
-			assert(wild, `{species.id} has no body`)
+			local wild = sculpted(species.id)
 			body, size = wild.body, wild.size
 		end
 		local def: CreatureDef = {
@@ -972,7 +1032,8 @@ local function mixedIncome(a: CreatureDef, b: CreatureDef, tier: number): number
 end
 
 -- Mixed creatures are put together when somebody asks for them the first time.
-function Creatures.find(id: string): CreatureDef?
+-- Like find, but a mutant is built anew and not kept. For looking at very many of them.
+function Creatures.peek(id: string): CreatureDef?
 	local known = byId[id]
 	if known then
 		return known
@@ -990,7 +1051,14 @@ function Creatures.find(id: string): CreatureDef?
 	if def.strongBody then
 		def.income *= Config.MUTATION_BODY_BONUS
 	end
-	byId[id] = def
+	return def
+end
+
+function Creatures.find(id: string): CreatureDef?
+	local def = Creatures.peek(id)
+	if def then
+		byId[id] = def
+	end
 	return def
 end
 
@@ -1002,14 +1070,58 @@ function Creatures.get(id: string): CreatureDef
 	return def
 end
 
--- Scale in the enclosure: rarer ones are still bigger, but all of them fit.
-function Creatures.penScale(def: CreatureDef): number
-	local rank = if def.tier > Hybrids.MAX_REGULAR_TIER then Hybrids.MAX_REGULAR_TIER else def.tier
-	return math.min(def.scale, (PEN_LENGTH + PEN_LENGTH_STEP * rank) / longest(def.size))
+-- Width of the square on the floor in which the creature can turn with everything it has, before it
+-- is scaled.
+local widths: { [string]: number } = {}
+local function widthOf(def: CreatureDef): number
+	local known = widths[def.id]
+	if known then
+		return known
+	end
+	local reach = math.max(def.size.X, def.size.Z) / 2
+	for _, part in def.body do
+		local size, offset, turn = part[2] :: Vector3, part[3] :: Vector3, part[5]
+		local frame = if typeof(turn) == "CFrame"
+			then turn
+			else CFrame.Angles(0, 0, math.rad(turn or 0))
+		local x, y, z = frame.XVector * size.X, frame.YVector * size.Y, frame.ZVector * size.Z
+		reach = math.max(
+			reach,
+			math.abs(offset.X) + (math.abs(x.X) + math.abs(y.X) + math.abs(z.X)) / 2,
+			math.abs(offset.Z) + (math.abs(x.Z) + math.abs(y.Z) + math.abs(z.Z)) / 2
+		)
+	end
+	widths[def.id] = reach * 2
+	return reach * 2
 end
 
-function Creatures.penSize(def: CreatureDef): Vector3
-	return def.size * Creatures.penScale(def)
+local MOST_GROWTH = 1
+for _, size in Config.SIZES do
+	MOST_GROWTH = math.max(MOST_GROWTH, size.scale)
+end
+do
+	local trait = 1
+	for _, entry in Config.TRAITS do
+		trait = math.max(trait, entry.scale)
+	end
+	MOST_GROWTH *= trait
+end
+
+-- Scale of the normal size in the enclosure: rarer ones are still bigger, and the largest size of
+-- everyone fits between the glass walls.
+function Creatures.penScale(def: CreatureDef): number
+	local rank = if def.tier > Hybrids.MAX_REGULAR_TIER then Hybrids.MAX_REGULAR_TIER else def.tier
+	return math.min(
+		def.scale,
+		(PEN_LENGTH + PEN_LENGTH_STEP * rank) / longest(def.size),
+		PEN_ROOM / MOST_GROWTH / widthOf(def)
+	)
+end
+
+-- Room of a creature in the enclosure; `growth` is the scale of its size, see Config.SIZES.
+function Creatures.penSize(def: CreatureDef, growth: number): Vector3
+	local width = widthOf(def)
+	return Vector3.new(width, def.size.Y, width) * Creatures.penScale(def) * growth
 end
 
 return Creatures

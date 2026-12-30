@@ -1,10 +1,11 @@
 --!strict
--- What a fusion can bring: every possible rarity with a picture, name and chance, and the chances of
--- the four extra mutations.
+-- What a fusion can bring: the sizes with their chances, every possible rarity with a picture, name
+-- and chance, and the chances of the four extra mutations.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Balance = require(Shared.Util.Balance)
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Hybrids = require(Shared.Hybrids)
@@ -29,7 +30,7 @@ export type Badges = {
 	update: (bonus: MutationLogic.TraitBonus, ufoParents: number, ready: boolean) -> (),
 }
 export type Outcomes = {
-	list: ScrollingFrame,
+	list: ScrollingFrame, -- only the sizes until two parents are known
 	show: (a: CreatureDef, b: CreatureDef, luck: number) -> (),
 	free: () -> (), -- throws the pictures away
 }
@@ -224,10 +225,70 @@ local function buildRow(
 	}
 end
 
+-- One line for each size: how large, how much money, how likely.
+local function buildSizes(parent: Instance): Frame
+	local HEAD, LINE = 27, 22
+	local card: Frame = Ui.new("Frame", {
+		BackgroundColor3 = COLORS.dark,
+		BackgroundTransparency = 0.25,
+		LayoutOrder = 0,
+		Size = UDim2.new(1, 0, 0, HEAD + LINE * #Config.SIZES + 6),
+		Parent = parent,
+	}, { Ui.corner(10) })
+	Ui.label("Größe ist Glückssache!", 17, {
+		Position = UDim2.fromOffset(6, 3),
+		Size = UDim2.new(1, -12, 0, HEAD - 5),
+		TextColor3 = COLORS.gold,
+		TextXAlignment = CENTER,
+		Parent = card,
+	})
+	for index, size in Config.SIZES do
+		local line = Ui.new("Frame", {
+			BackgroundColor3 = size.color,
+			BackgroundTransparency = if index % 2 == 0 then 0.8 else 0.9,
+			Position = UDim2.fromOffset(5, HEAD + (index - 1) * LINE),
+			Size = UDim2.new(1, -10, 0, LINE - 2),
+			Parent = card,
+		}, { Ui.corner(5) })
+		local scale, money = Balance.formatFactor(size.scale), Balance.formatFactor(size.multiplier)
+		local cells = {
+			{ text = size.name, from = 0.02, to = 0.19, color = size.color:Lerp(WHITE, 0.25) },
+			{ text = `{scale}x größer`, from = 0.2, to = 0.52, color = COLORS.text },
+			{ text = `{money}x Geld`, from = 0.53, to = 0.79, color = COLORS.gold },
+			{
+				text = `1 zu {math.round(1 / size.chance)}`,
+				from = 0.8,
+				to = 0.98,
+				color = COLORS.text,
+			},
+		}
+		for column, cell in cells do
+			Ui.label(cell.text, 15, {
+				Position = UDim2.fromScale(cell.from, 0.02),
+				Size = UDim2.fromScale(cell.to - cell.from, 0.96),
+				TextColor3 = cell.color,
+				TextXAlignment = if column == 4 then RIGHT else Enum.TextXAlignment.Left,
+				Parent = line,
+			})
+		end
+	end
+	return card
+end
+
 function Outcomes.build(props: Props): Outcomes
 	local list = Ui.list(props)
 	local layout = list:FindFirstChildOfClass("UIListLayout") :: UIListLayout
 	layout.Padding = UDim.new(0, 11)
+
+	local sizes = buildSizes(list)
+	local invite =
+		Ui.label("Steck zwei DNA in die Kapseln. Dann siehst du, was entstehen kann!", 24, {
+			LayoutOrder = 1,
+			Size = UDim2.new(1, 0, 0, 96),
+			TextColor3 = COLORS.muted,
+			TextXAlignment = CENTER,
+			Parent = list,
+		})
 
 	local rows: { [number]: Row } = {}
 	local function add(tier: number)
@@ -242,7 +303,6 @@ function Outcomes.build(props: Props): Outcomes
 	secret.name.Text = "???"
 	secret.percent.Text = "?"
 	secret.setBar(0)
-	secret.card.Visible = true
 
 	local hint = Ui.label("", 18, {
 		BackgroundColor3 = COLORS.gold:Lerp(COLORS.dark, 0.82),
@@ -255,6 +315,7 @@ function Outcomes.build(props: Props): Outcomes
 	})
 	Ui.corner(10).Parent = hint
 	Ui.padding(6).Parent = hint
+	hint.Visible = false
 
 	local shown = "" -- the pair and the luck it was drawn for
 	return {
@@ -265,7 +326,12 @@ function Outcomes.build(props: Props): Outcomes
 				return
 			end
 			shown = key
-			list.CanvasPosition = Vector2.zero
+			invite.Visible = false
+			secret.card.Visible, hint.Visible = true, true
+			-- Small screens have no room for both, there the creatures matter more now.
+			local top = sizes.AbsoluteSize.Y
+			local small = list.AbsoluteSize.Y < top * 2
+			list.CanvasPosition = Vector2.new(0, if small then top else 0)
 			-- The example has the body of the better parent and everything else from the other one.
 			local body, other = a, b
 			if b.tier > a.tier then
@@ -298,7 +364,10 @@ function Outcomes.build(props: Props): Outcomes
 			shown = ""
 			for _, row in rows do
 				Picture.show(row.picture, nil)
+				row.card.Visible = false
 			end
+			secret.card.Visible, hint.Visible = false, false
+			invite.Visible = true
 		end,
 	}
 end

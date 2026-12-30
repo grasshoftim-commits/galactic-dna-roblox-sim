@@ -9,7 +9,7 @@ local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
 
 type Rng = () -> number
-type Result = { creatureId: string, quality: number, trait: string, ufo: boolean }
+type Result = { creatureId: string, quality: number, trait: string, ufo: boolean, size: string }
 -- From the upgrade tree, see Research.traitBonus: share by which a trait happens more often.
 export type TraitBonus = { [string]: number }
 
@@ -121,42 +121,50 @@ function MutationLogic.ufoChance(parents: number): number
 	return Config.UFO_CHANCES[parents] or 0
 end
 
--- The big number of the reveal. Decoration, not the real chance.
-function MutationLogic.showOdds(tier: number, traitId: string): number
-	local trait = MutationLogic.traitInfo(traitId)
-	return Config.SHOW_ODDS[tier] * (if trait then trait.hype else 1)
-end
-
--- How likely exactly this result was, for the decision whether it is worth the big number.
-function MutationLogic.resultChance(
-	resultId: string,
-	traitId: string,
-	idA: string,
-	idB: string,
-	luck: number?
-): number
-	local trait = MutationLogic.traitInfo(traitId)
-	local chance = if trait then trait.chance else 1
-	local tier = Creatures.get(resultId).tier
-	local a, b = Creatures.get(idA), Creatures.get(idB)
-	local odds = MutationLogic.odds(a.tier, b.tier, luck, MutationLogic.bestTier(a, b))
-	return chance * (odds[tier] or 0)
-end
-
--- Every fusion has a show, but only the really rare ones get the number "1 in N" in it.
-function MutationLogic.deservesShow(
-	resultId: string,
-	traitId: string,
-	idA: string,
-	idB: string,
-	luck: number?
-): boolean
-	local trait = MutationLogic.traitInfo(traitId)
-	if trait and trait.chance <= Config.SHOW_CHANCE then
-		return true
+-- Creatures from before there were sizes have none: they are normal.
+function MutationLogic.sizeInfo(id: string?): Types.Size
+	for _, size in Config.SIZES do
+		if size.id == id then
+			return size
+		end
 	end
-	return Creatures.get(resultId).tier >= Config.SHOW_MIN_TIER
-		and MutationLogic.resultChance(resultId, traitId, idA, idB, luck) <= Config.SHOW_CHANCE
+	return Config.SIZES[1]
+end
+
+function MutationLogic.rollSize(rng: Rng): string
+	local roll = rng()
+	-- The largest one first; what is left over is normal.
+	for index = #Config.SIZES, 2, -1 do
+		local size = Config.SIZES[index]
+		if roll < size.chance then
+			return size.id
+		end
+		roll -= size.chance
+	end
+	return Config.SIZES[1].id
+end
+
+-- Turns a round number into an exact one, always the same for the same key: 1.000.000 becomes
+-- something like 1.100.005. Never smaller than the round one.
+function MutationLogic.exact(round: number, key: string): number
+	local PRIME = 2147483647
+	local hash = 5381
+	for index = 1, #key do
+		hash = (hash * 131 + key:byte(index)) % PRIME
+	end
+	local number = math.floor(round * (1 + Config.SHOW_SPREAD * hash / PRIME))
+	-- A zero at the end would look rounded again.
+	return if number >= 100 and number % 10 == 0 then number + 1 + hash % 9 else number
+end
+
+-- The big number of the reveal, the N of "1 in N". Decoration, not the real chance.
+function MutationLogic.showOdds(creatureId: string, traitId: string, sizeId: string?): number
+	local trait, size = MutationLogic.traitInfo(traitId), MutationLogic.sizeInfo(sizeId)
+	local round = Config.SHOW_ODDS[Creatures.get(creatureId).tier]
+		* (if trait then trait.hype else 1)
+		-- Nobody is proud of the normal size, however rare it is.
+		* (if size.scale > 1 then 1 / size.chance else 1)
+	return MutationLogic.exact(round, `{creatureId}|{traitId}|{size.id}`)
 end
 
 function MutationLogic.traitInfo(id: string): Types.Trait?
@@ -199,10 +207,17 @@ function MutationLogic.mutate(
 	quality = math.round(quality * 100) / 100
 	local trait = MutationLogic.rollTrait(rng, bonus)
 	local ufo = rng() < MutationLogic.ufoChance(ufoParents or 0)
+	local size = MutationLogic.rollSize(rng)
 
 	local recipe = findRecipe(idA, idB)
 	if recipe and rng() < recipe.chance * (1 + (luck or 0)) then
-		return { creatureId = recipe.result, quality = quality, trait = trait, ufo = ufo }
+		return {
+			creatureId = recipe.result,
+			quality = quality,
+			trait = trait,
+			ufo = ufo,
+			size = size,
+		}
 	end
 
 	local tier = MutationLogic.rollTier(a.tier, b.tier, rng, luck, MutationLogic.bestTier(a, b))
@@ -211,7 +226,7 @@ function MutationLogic.mutate(
 		bodyId, otherId = idB, idA
 	end
 	local creatureId = Hybrids.id(bodyId, otherId, tier, MutationLogic.rollParts(rng))
-	return { creatureId = creatureId, quality = quality, trait = trait, ufo = ufo }
+	return { creatureId = creatureId, quality = quality, trait = trait, ufo = ufo, size = size }
 end
 
 return MutationLogic

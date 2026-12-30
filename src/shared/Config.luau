@@ -39,6 +39,58 @@ local TRAITS: { Types.Trait } = {
 	},
 }
 
+-- Every mutant gets exactly one of these, smallest first. Normal has what the others leave over.
+local SIZES: { Types.Size } = {
+	{
+		id = "Normal",
+		name = "Normal",
+		chance = 1 / 32,
+		scale = 1,
+		multiplier = 1,
+		color = Color3.fromRGB(190, 200, 220),
+	},
+	{
+		id = "Big",
+		name = "Groß",
+		chance = 1 / 2,
+		scale = 1.5,
+		multiplier = 1.5,
+		color = Color3.fromRGB(110, 230, 120),
+	},
+	{
+		id = "Huge",
+		name = "Riesig",
+		chance = 1 / 4,
+		scale = 2,
+		multiplier = 3,
+		color = Color3.fromRGB(80, 180, 255),
+	},
+	{
+		id = "Mega",
+		name = "Mega",
+		chance = 1 / 8,
+		scale = 3,
+		multiplier = 5,
+		color = Color3.fromRGB(195, 115, 255),
+	},
+	{
+		id = "Titan",
+		name = "Titan",
+		chance = 1 / 16,
+		scale = 5,
+		multiplier = 8,
+		color = Color3.fromRGB(255, 155, 45),
+	},
+	{
+		id = "Colossus",
+		name = "Koloss",
+		chance = 1 / 32,
+		scale = 8,
+		multiplier = 15,
+		color = Color3.fromRGB(255, 80, 85),
+	},
+}
+
 local SECRET_RECIPES: { Types.Recipe } = {
 	{ a = "ember_scorpion", b = "volcano_turtle", result = "ember_cerberus", chance = 0.05 },
 }
@@ -63,7 +115,7 @@ return table.freeze({
 	LAB_COSTS = prices(10, 400, 4.5),
 	-- Price of rocket level 2, 3, ...; Planets says which level reaches which planet. By far the
 	-- biggest goal of a planet.
-	ROCKET_COSTS = { 7.5e7, 5e10, 5e13 },
+	ROCKET_COSTS = { 7.5e7, 5e10, 5e13, 4e18, 4e22, 4e26, 4e30, 4e34, 4e38 },
 
 	-- A rebirth takes everything but the upgrade tree and gives more income and a title for ever.
 	-- The first ones are quick, the last ones are a goal for weeks.
@@ -74,7 +126,8 @@ return table.freeze({
 	FUSION_COSTS = prices(17, 600, 3.3), -- of level 2, 3, ...
 	FUSION_QUALITY_STEP = 0.1, -- every level adds this to the worst and the best quality
 	-- "1 in N" of the reveal by tier: just for the show and much rarer than the real chances,
-	-- which the menu lists. Extra mutations multiply it by their `hype`.
+	-- which the menu lists. Extra mutations multiply it by their `hype`, sizes by their own chance.
+	-- MutationLogic.showOdds makes an exact number out of it.
 	-- Common tiers stay modest, only the really rare ones are wildly exaggerated.
 	SHOW_ODDS = {
 		2,
@@ -89,9 +142,7 @@ return table.freeze({
 		250000000000,
 		1000000000000,
 	},
-	-- Only a fusion that really had at most this chance gets the number.
-	SHOW_CHANCE = 0.03,
-	SHOW_MIN_TIER = 4, -- unless the extra mutation is that rare
+	SHOW_SPREAD = 0.35, -- the exact number is up to this share above the round one
 
 	DNA_CAPACITY = 12,
 
@@ -125,8 +176,7 @@ return table.freeze({
 	LEADERBOARD_SIZE = 10,
 	LEADERBOARD_SYNC_SECONDS = 60, -- between two looks at the worldwide list
 
-	LAVA_DAMAGE_SHARE = 0.2, -- of the full health, for every second in lava
-
+	-- The other dangers of the planets are in Hazards.
 	-- Lightning on the electric planet
 	LIGHTNING_WARNING_SECONDS = 2, -- the spot is marked for this long before the strike
 	LIGHTNING_DAMAGE_SHARE = 0.25, -- of the full health
@@ -173,5 +223,6 @@ return table.freeze({
 	QUALITY_MIN = 0.8,
 	QUALITY_MAX = 1.5,
 	TRAITS = TRAITS,
+	SIZES = SIZES,
 	SECRET_RECIPES = SECRET_RECIPES,
 })

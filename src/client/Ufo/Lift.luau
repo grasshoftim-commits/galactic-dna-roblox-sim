@@ -6,10 +6,10 @@ local Players = game:GetService("Players")
 local ClientState = require(script.Parent.Parent.ClientState)
 local Swarm = require(script.Parent.Swarm)
 
-local HEIGHT = 9 -- of the middle of the character above the ground
-local FASTEST_UP, FASTEST_DOWN = 7, 5
+local HEIGHT = 17 -- of the middle of the character above the ground
+local FASTEST_UP, FASTEST_DOWN = 10, 6
 local SINK = 11 -- studs per second on the way down
-local SINK_SECONDS = 1.2
+local SINK_SECONDS = 1.8
 local STRENGTH = 400 -- studs per second², a bit more than twice the gravity
 local STATE_PAUSE = 0.3
 

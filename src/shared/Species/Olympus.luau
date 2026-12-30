@@ -1,0 +1,147 @@
+--!strict
+-- The creatures of the olympus planet, sorted by rarity; the shapes are in OlympusBodies.
+
+local Types = require(script.Parent.Parent.Types)
+
+local rgb = Color3.fromRGB
+
+local LIST: { Types.Species } = {
+	{
+		id = "winged_sandal",
+		name = "Flügelsandale",
+		tier = 1,
+		motion = "Hop",
+		main = rgb(216, 72, 58),
+		accent = rgb(255, 226, 122),
+	},
+	{
+		id = "amphora_crab",
+		name = "Amphorenkrabbe",
+		tier = 1,
+		motion = "Walk",
+		main = rgb(200, 88, 58),
+		accent = rgb(127, 216, 255),
+	},
+	{
+		id = "wisdom_owl",
+		name = "Eule der Weisheit",
+		tier = 2,
+		motion = "Hop",
+		main = rgb(169, 118, 74),
+		accent = rgb(127, 216, 255),
+	},
+	{
+		id = "satyr",
+		name = "Satyr",
+		tier = 2,
+		motion = "Hop",
+		main = rgb(140, 90, 52),
+		accent = rgb(157, 255, 122),
+	},
+	{
+		id = "golden_ram",
+		name = "Goldener Widder",
+		tier = 3,
+		motion = "Walk",
+		main = rgb(244, 181, 46),
+		accent = rgb(255, 240, 138),
+	},
+	{
+		id = "harpy",
+		name = "Harpyie",
+		tier = 3,
+		motion = "Hop",
+		main = rgb(122, 63, 176),
+		accent = rgb(255, 154, 224),
+	},
+	{
+		id = "centaur",
+		name = "Zentaur",
+		tier = 4,
+		motion = "Walk",
+		main = rgb(138, 79, 44),
+		accent = rgb(157, 255, 122),
+	},
+	{
+		id = "minotaur",
+		name = "Minotaurus",
+		tier = 4,
+		motion = "Stomp",
+		main = rgb(106, 58, 36),
+		accent = rgb(255, 106, 60),
+	},
+	{
+		id = "medusa",
+		name = "Medusa",
+		tier = 4,
+		motion = "Float",
+		main = rgb(63, 154, 90),
+		accent = rgb(140, 255, 90),
+	},
+	{
+		id = "pegasus",
+		name = "Pegasus",
+		tier = 4,
+		motion = "Walk",
+		main = rgb(246, 241, 230),
+		accent = rgb(159, 228, 255),
+	},
+	{
+		id = "chimera",
+		name = "Chimäre",
+		tier = 5,
+		motion = "Walk",
+		main = rgb(216, 144, 44),
+		accent = rgb(255, 138, 44),
+	},
+	{
+		id = "cyclops",
+		name = "Zyklop",
+		tier = 5,
+		motion = "Stomp",
+		main = rgb(201, 138, 90),
+		accent = rgb(106, 232, 255),
+	},
+	{
+		id = "hippocampus",
+		name = "Hippokamp",
+		tier = 6,
+		motion = "Float",
+		main = rgb(42, 160, 184),
+		accent = rgb(122, 255, 234),
+	},
+	{
+		id = "bronze_talos",
+		name = "Bronzeriese Talos",
+		tier = 6,
+		motion = "Stomp",
+		main = rgb(184, 116, 52),
+		accent = rgb(255, 154, 44),
+	},
+	{
+		id = "ares_warlord",
+		name = "Kriegsgott Ares",
+		tier = 7,
+		motion = "Stomp",
+		main = rgb(176, 31, 44),
+		accent = rgb(255, 90, 58),
+	},
+	{
+		id = "poseidon",
+		name = "Poseidon",
+		tier = 8,
+		motion = "Float",
+		main = rgb(28, 134, 200),
+		accent = rgb(90, 255, 234),
+	},
+	{
+		id = "kronos_titan",
+		name = "Titan Kronos",
+		tier = 9,
+		motion = "Stomp",
+		main = rgb(70, 76, 160),
+		accent = rgb(255, 210, 60),
+	},
+}
+
+return LIST

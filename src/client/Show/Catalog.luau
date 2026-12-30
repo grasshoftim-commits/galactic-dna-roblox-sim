@@ -1,5 +1,5 @@
 --!strict
--- Which scenes a fusion gets. Every planet has three stories in space (see Show.Stories), and every
+-- Which scenes a fusion gets. Every planet has two or three stories in space (see Show.Stories), and every
 -- creature always gets the same one. Common results only see the DNA burst in the machine.
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -12,9 +12,15 @@ local Kit = require(script.Parent.Kit)
 local Realm = require(script.Parent.Realm)
 local Stories = script.Parent.Stories
 local Desert = require(Stories.Desert)
+local Dino = require(Stories.Dino)
 local Electro = require(Stories.Electro)
 local Ice = require(Stories.Ice)
+local Jungle = require(Stories.Jungle)
 local Magma = require(Stories.Magma)
+local Medieval = require(Stories.Medieval)
+local Olympus = require(Stories.Olympus)
+local Shadow = require(Stories.Shadow)
+local Sports = require(Stories.Sports)
 
 type Make = (stage: Kit.Stage, realm: Realm.Realm, seconds: number) -> Director.Story
 
@@ -29,6 +35,12 @@ local STORIES: { [string]: { Make } } = {
 	electro = { Electro.pulsar, Electro.warp, Electro.storm },
 	ice = { Ice.zero, Ice.rings, Ice.crystal },
 	desert = { Desert.hourglass, Desert.eclipse, Desert.gate },
+	jungle = { Jungle.worldTree, Jungle.serpent },
+	sports = { Sports.dunk, Sports.kick },
+	olympus = { Olympus.temple, Olympus.spear },
+	medieval = { Medieval.sword, Medieval.siege },
+	shadow = { Shadow.hands, Shadow.mirror },
+	dino = { Dino.impact, Dino.egg },
 }
 -- By the creature whose body the result has; all others are spread by their name.
 local CHOSEN: { [string]: number } = {

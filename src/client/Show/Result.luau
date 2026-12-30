@@ -1,6 +1,6 @@
 --!strict
 -- The end of every fusion show: the new creature comes out, big, turning and built of bricks,
--- above an LED board with its name, rarity, mutation and income. While the camera must stay where
+-- above a board with its name, rarity, mutation and income. While the camera must stay where
 -- it is, e.g. on the treadmill, a card shows the same.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,7 +32,8 @@ export type Reveal = {
 	def: Types.CreatureDef,
 	trait: Types.Trait?,
 	quality: number,
-	odds: number?, -- the N of "1 in N", only for results that are really rare
+	size: Types.Size,
+	odds: number, -- the N of "1 in N", see MutationLogic.showOdds
 	ufo: boolean?, -- has the UFO trait on top
 	parents: { Types.CreatureDef }, -- two of them
 	quick: boolean, -- without the scenes, e.g. on the treadmill
@@ -45,8 +46,6 @@ local BOARD = Color3.fromRGB(10, 11, 24)
 local CENTER = Enum.TextXAlignment.Center
 local TAU = math.pi * 2
 local COUNT_SECONDS = 0.8
-local LEDS = 22 -- in one row
-local LED_INTERVAL = 0.12
 local RAINBOW_INTERVAL = 0.1
 local RAINBOW_COLORS = 12 -- every colour of a brick is a picture of its own in the memory
 local GREEN = Config.UFO_COLOR
@@ -60,11 +59,26 @@ function Result.colorOf(reveal: Reveal): Color3
 	return if trait then trait.color else Creatures.RARITY_COLORS[reveal.def.tier]
 end
 
+-- "GROSS": upper() only knows plain letters.
+local function shout(size: Types.Size): string
+	return (size.name:gsub("ß", "SS"):upper())
+end
+
+-- "3x größer, 5x Geld"
+local function effectOf(size: Types.Size): string
+	return `{Balance.formatFactor(size.scale)}x größer, {Balance.formatFactor(size.multiplier)}x Geld`
+end
+
+-- How much larger it is shown; at its real size it would not fit on the screen.
+local function growthOf(size: Types.Size): number
+	return 1 + 0.12 * math.log(size.scale, 2)
+end
+
 ---------------------------------------------------------------------------
--- The number "1 in N", a treat for really rare results
+-- The number "1 in N"
 
 local function numberLabel(parent: Instance, color: Color3, maxSize: number): TextLabel
-	local label = Ui.label("1 in 1", maxSize, {
+	local label = Ui.label("1 zu 1", maxSize, {
 		Font = Enum.Font.FredokaOne,
 		Size = UDim2.fromScale(1, 1),
 		TextColor3 = WHITE,
@@ -100,8 +114,9 @@ local function buildNumber(
 	local label = numberLabel(holder, color, 100)
 	local gradient = label:FindFirstChildOfClass("UIGradient")
 	return function(time)
+		holder.Visible = time >= 0
 		local share = math.clamp(time / COUNT_SECONDS, 0, 1)
-		label.Text = `1 in {Ui.dots(Title.between(from, odds, share))}`
+		label.Text = `1 zu {Ui.dots(Title.between(from, odds, share))}`
 		local landed = math.max(time - COUNT_SECONDS, 0)
 		scale.Scale = 0.6 + 0.4 * share + 0.28 * math.exp(-7 * landed) * share ^ 6
 		if colorful and gradient then
@@ -118,11 +133,13 @@ local function buildNumber(
 end
 
 ---------------------------------------------------------------------------
--- The LED board
+-- The board with its name
 
 local function titleOf(reveal: Reveal): string
-	local trait = reveal.trait
-	if reveal.def.ultra then
+	local trait, size = reveal.trait, reveal.size
+	if size.scale > 1 then
+		return `{shout(size)}! {effectOf(size)}`
+	elseif reveal.def.ultra then
 		return "ULTRA-PET!!!"
 	elseif trait then
 		return `{trait.name:upper()}-MUTATION!`
@@ -134,8 +151,8 @@ local function titleOf(reveal: Reveal): string
 	return "Neues Mutanten-Pet!"
 end
 
--- Fills `board` with everything about the creature. Returns what lets the lights run.
-local function fillBoard(board: Frame, reveal: Reveal, color: Color3): (time: number) -> ()
+-- Fills `board` with everything about the creature.
+local function fillBoard(board: Frame, reveal: Reveal, color: Color3)
 	local def, trait = reveal.def, reveal.trait
 	local traitColor = if trait then trait.color else color
 	local function line(
@@ -167,8 +184,13 @@ local function fillBoard(board: Frame, reveal: Reveal, color: Color3): (time: nu
 	if trait then
 		local text = `{trait.name} x{Ui.income(trait.multiplier)}`
 		table.insert(chips, { text = text, color = traitColor })
-	elseif not reveal.ufo then
+	elseif not reveal.ufo and reveal.size.scale == 1 then
 		table.insert(chips, { text = "Keine Extra-Mutation", color = COLORS.muted })
+	end
+	if reveal.size.scale > 1 then
+		local size = reveal.size
+		local text = `{size.name} x{Balance.formatFactor(size.multiplier)}`
+		table.insert(chips, { text = text, color = size.color })
 	end
 	if reveal.ufo then
 		local text = `UFO x{Ui.income(Config.UFO_MULTIPLIER)}`
@@ -193,7 +215,6 @@ local function fillBoard(board: Frame, reveal: Reveal, color: Color3): (time: nu
 		label.BackgroundColor3 = chip.color:Lerp(BLACK, 0.78)
 		label.BackgroundTransparency = 0
 		Ui.corner(8).Parent = label
-		Ui.stroke(chip.color, 1.5, 0.2).Parent = label
 		Ui.new("UIPadding", {
 			PaddingLeft = UDim.new(0, 6),
 			PaddingRight = UDim.new(0, 6),
@@ -202,53 +223,25 @@ local function fillBoard(board: Frame, reveal: Reveal, color: Color3): (time: nu
 			Parent = label,
 		})
 	end
-	local income =
-		Balance.income(def.id, reveal.quality, if trait then trait.id else "None", reveal.ufo)
+	local income = Balance.income(
+		def.id,
+		reveal.quality,
+		if trait then trait.id else "None",
+		reveal.ufo,
+		reveal.size.id
+	)
 	local money = line(`+{Ui.income(income)} pro Sekunde`, 0.05, 0.68, 0.9, 0.15, 30, COLORS.gold)
 	money.Font = Enum.Font.FredokaOne
 	line("Tippen zum Schließen", 0.05, 0.85, 0.9, 0.07, 13, COLORS.muted)
-
-	-- A chain of lights along the upper and the lower edge.
-	local leds: { Frame } = {}
-	for _, y in { 0.035, 0.965 } do
-		for i = 1, LEDS do
-			table.insert(
-				leds,
-				Ui.new("Frame", {
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					BackgroundColor3 = color,
-					Position = UDim2.fromScale((i - 0.5) / LEDS * 0.96 + 0.02, y),
-					Size = UDim2.fromOffset(6, 6),
-					ZIndex = 6,
-					Parent = board,
-				}, { Ui.round() })
-			)
-		end
-	end
-	local nextStep, step = 0, 0
-	return function(time)
-		if time < nextStep then
-			return
-		end
-		nextStep = time + LED_INTERVAL
-		step += 1
-		for index, led in leds do
-			local lit = (index + step) % 4
-			led.BackgroundColor3 = if lit == 0
-				then Kit.dim(WHITE)
-				elseif lit == 1 then Kit.dim(if reveal.ufo then GREEN else color)
-				else traitColor:Lerp(BLACK, 0.7)
-		end
-	end
 end
 
-local function buildBoard(parent: Instance, props: { [string]: any }, color: Color3): Frame
+local function buildBoard(parent: Instance, props: { [string]: any }): Frame
 	local board = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = BOARD,
 		BackgroundTransparency = 0.06,
 		ZIndex = 5,
-	}, { Ui.corner(16), Ui.stroke(color, 4) })
+	}, { Ui.corner(16) })
 	for key, value in props do
 		board[key] = value
 	end
@@ -399,7 +392,6 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 	local full = 1
 	local middle = 0 -- height of its centre above its pivot
 	local moveNumber: ((time: number) -> ())? = nil
-	local moveLeds: ((time: number) -> ())? = nil
 	local halo: Rig
 	local rays: Rig?
 	local shell: Mutation.Shell?
@@ -419,6 +411,11 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 		breathTo = 2.2
 	end
 	local closeFrom, closeTo, told = 0, 0, 0 -- set in begin
+	local growFrom, growTo = 0, 0 -- it takes on its size
+	local growth = growthOf(reveal.size)
+	local grew = 1 -- so much larger it is now
+	local pulses = 0
+	local teaser: (() -> ())? -- takes the number away until the board comes
 	local early: Frame? -- the board without the extra mutation, before anyone knows of it
 	local changedOnce, breathing, finished = false, false, false
 	local feet = 0 -- height of its feet above its pivot
@@ -438,6 +435,20 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 	local function comeOut(time: number)
 		outAt = time
 		Kit.cue(stage, "out", 1)
+		-- The number is there right away, and makes room for whatever is announced next.
+		local holder = Ui.new("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 4,
+			Parent = stage.root,
+		})
+		moveNumber = buildNumber(holder, reveal.odds, first, 1, false)
+		boardAt = time
+		teaser = function()
+			moveNumber = nil
+			teaser = nil
+			holder:Destroy()
+		end
 		if reveal.ufo then
 			ufo = buildUfo(stage.folder)
 		end
@@ -467,9 +478,9 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 		local board = buildBoard(stage.root, {
 			Position = UDim2.fromScale(0.5, 0.79),
 			Size = UDim2.fromScale(0.9, 0.31),
-		}, tint)
+		})
 		Ui.sizeLimit(Vector2.zero, Vector2.new(680, 260)).Parent = board
-		moveLeds = fillBoard(board, what, tint)
+		fillBoard(board, what, tint)
 		Ui.popIn(board, 0.2)
 		return board
 	end
@@ -477,19 +488,56 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 	local function openBoard(time: number)
 		finished = true
 		stage.ready = true
+		if teaser then
+			teaser()
+		end
 		boardAt = time
 		if title then
+			-- The number takes its place once it is gone.
 			title.close()
+			boardAt += 0.25
 		end
-		if reveal.odds then
-			local from = Config.SHOW_ODDS[def.tier]
-			moveNumber = buildNumber(stage.root, reveal.odds, color, from, rank >= 8)
-		end
+		-- Starts close to the end, but never at a round number.
+		local from = math.ceil(reveal.odds * 0.17)
+		moveNumber = buildNumber(stage.root, reveal.odds, color, from, rank >= 8)
 		if early then
 			early:Destroy()
 			early = nil
 		end
 		makeBoard(reveal, color)
+	end
+
+	-- Swells in three jolts to its size, then everybody is told what that means.
+	local function swell(since: number)
+		if growth == 1 or since < growFrom then
+			return
+		end
+		local share = math.clamp((since - growFrom) / (growTo - growFrom), 0, 1)
+		local size = reveal.size
+		if pulses == 0 and teaser then
+			teaser()
+		end
+		local reached = math.min(math.floor(share * 3) + 1, 3)
+		if reached > pulses and not stage.hurry then
+			pulses = reached
+			Score.play("hit", 0.4 + pulses * 0.15, 0.8 + pulses * 0.12)
+			Kit.hit(stage, 0.3 + pulses * 0.25 * growth)
+			if pulses == 1 and title then
+				title.close()
+				title = nil
+			elseif pulses == 3 then
+				local text = Title.new(stage.root)
+				text.set(`{shout(size)}!`, effectOf(size), size.color)
+				title = text
+				Score.play("slam", 0.4 + growth * 0.25)
+				Kit.speedLines(stage.root, size.color)
+				Kit.wave(stage, Elements.CREATURE, size.color, 60 * growth, 0.8)
+			end
+		end
+		-- Every jolt shoots a little over its goal.
+		local step = share * 3 - (reached - 1)
+		local reach = if share >= 1 then 3 else reached - 1 + Kit.overshoot(step * 1.6)
+		grew = 1 + (growth - 1) * reach / 3
 	end
 
 	-- A shell closes around it and bursts: it has changed.
@@ -502,10 +550,12 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 		if not closed then
 			closed = Mutation.new(stage, mutation.look, Elements.CREATURE, 13)
 			shell = closed
+			if teaser then
+				teaser()
+			end
 			if early then
 				early:Destroy()
 				early = nil
-				moveLeds = nil
 			end
 			Score.hush(0.35)
 			Score.rise("riseWild", closeTo - closeFrom)
@@ -552,7 +602,9 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 			local calm = if breathTo > 0 then breathTo + 0.3 else 1.1
 			closeFrom = calm + 2.1
 			closeTo = closeFrom + (if rank >= 6 then 2.4 else 1.6)
-			told = if trait then closeTo + 1.1 else calm
+			growFrom = if trait then closeTo + 1.2 else calm
+			growTo = growFrom + 1.1
+			told = if growth > 1 then growTo + 1.7 elseif trait then closeTo + 1.1 else calm + 0.6
 			act.seconds = 6 + rank * 0.5 + told
 			plain = buildLook(stage, reveal, nil)
 			-- Tall creatures must fit on the screen as well.
@@ -644,8 +696,12 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 				z = -16 - math.sin(math.min(since / 0.9, 1) * math.pi) * 9
 			end
 			local current = if changedOnce and look then look else plain
-			if plain.model.Parent and (since < 1.6 or stage.hurry) then
-				plain.model:ScaleTo(full * math.max(grown, 0.02))
+			if since > 0 then
+				swell(since)
+			end
+			local wanted = full * math.max(grown, 0.02) * grew
+			if current.model.Parent and math.abs(current.model:GetScale() - wanted) > 1e-3 then
+				current.model:ScaleTo(wanted)
 			end
 			-- It looks at you, breathes to the side, and turns when everything is told.
 			local breath = Kit.smooth(0.7, breathFrom, since)
@@ -656,8 +712,8 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 				+ (if finished then math.max(time - boardAt - 1, 0) * 0.9 else 0)
 			local bob = math.sin(time * 1.8) * 0.3
 			local tall = if ground
-				then ground - feet + math.sin(math.min(since / 0.9, 1) * math.pi) * 3
-				else 3.4 - middle * math.min(grown, 1) + bob
+				then ground - feet * grew + math.sin(math.min(since / 0.9, 1) * math.pi) * 3
+				else 3.4 - middle * math.min(grown, 1) * grew + bob
 			local place = BASE
 				* CFrame.new(0, tall, z)
 				* CFrame.Angles(0, turn, math.sin(time * 1.3) * 0.02)
@@ -703,6 +759,7 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 			then
 				local without = table.clone(reveal)
 				without.trait = nil
+				without.size = Config.SIZES[1]
 				early = makeBoard(without, Creatures.RARITY_COLORS[def.tier])
 			end
 			if outAt and not finished and since >= told then
@@ -710,9 +767,6 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 			end
 			if moveNumber then
 				moveNumber(time - boardAt)
-			end
-			if moveLeds then
-				moveLeds(time)
 			end
 			if title then
 				title.step()
@@ -807,13 +861,11 @@ function Result.card(root: Frame, reveal: Reveal, close: () -> ()): () -> ()
 	local board = buildBoard(root, {
 		Position = UDim2.fromScale(0.5, 0.68),
 		Size = UDim2.fromScale(0.9, 0.34),
-	}, color)
+	})
 	Ui.sizeLimit(Vector2.zero, Vector2.new(560, 240)).Parent = board
-	local moveLeds = fillBoard(board, reveal, color)
+	fillBoard(board, reveal, color)
 	Ui.popIn(board, 0.2)
-	local moveNumber = if reveal.odds
-		then buildNumber(root, reveal.odds, color, 1, reveal.def.tier >= 8)
-		else nil
+	local moveNumber = buildNumber(root, reveal.odds, color, 1, reveal.def.tier >= 8)
 
 	local viewport = Ui.new("ViewportFrame", {
 		Ambient = Color3.fromRGB(125, 125, 145),
@@ -859,15 +911,14 @@ function Result.card(root: Frame, reveal: Reveal, close: () -> ()): () -> ()
 			nextRainbow = time + RAINBOW_INTERVAL
 			paintRainbow(sculpts, time)
 		end
-		moveLeds(time)
-		if moveNumber then
-			moveNumber(time)
-		end
+		moveNumber(time)
 		-- The camera goes around it; that is cheaper than turning all parts.
 		local angle = -0.5 + time * 0.9
 		local grown = math.max(Kit.overshoot(time / 0.5), 0.05)
 		local away = Vector3.new(math.sin(angle), 0.3, -math.cos(angle)).Unit
-		local from = middle.Position + away * size.Magnitude * 1.05 / grown
+		-- Larger ones come closer, but never too close.
+		local from = middle.Position
+			+ away * size.Magnitude * 1.05 / grown / (1 + (growthOf(reveal.size) - 1) * 0.3)
 		camera.CFrame = CFrame.lookAt(from, middle.Position)
 		if time > 5 + reveal.def.tier * 0.4 then
 			close()

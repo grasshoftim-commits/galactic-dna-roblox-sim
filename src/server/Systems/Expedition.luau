@@ -350,13 +350,7 @@ function Expedition.start()
 	end)
 
 	for _, lab in World.labs do
-		lab.launchPrompt.Triggered:Connect(function(player)
-			local profile = PlayerState.get(player)
-			-- With a better rocket the client opens a menu instead and answers with "Launch".
-			if profile and profile.rocketLevel == 1 and Plots.labOf(player) == lab then
-				fly(player, Planets.LIST[1])
-			end
-		end)
+		-- The launch prompt opens the travel menu on the client, which answers with "Launch".
 		for _, prompt in lab.returnPrompts do
 			prompt.Triggered:Connect(function(player)
 				if Plots.labOf(player) == lab then

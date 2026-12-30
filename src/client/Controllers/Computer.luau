@@ -44,7 +44,7 @@ type NodeView = {
 	owned: boolean,
 }
 
-type Total = { row: Frame, rim: UIStroke, bar: Frame, value: TextLabel }
+type Total = { row: Frame, bar: Frame, value: TextLabel }
 
 local COLORS = Ui.COLORS
 local WHITE = Color3.new(1, 1, 1)
@@ -304,8 +304,8 @@ local function refresh(snapshot: Types.Snapshot, previous: Types.Snapshot?)
 		local share = Research.total(branch, snapshot.research) / Research.most(branch)
 		total.bar.Size = UDim2.fromScale(share, 1)
 		local isChosen = chosen ~= nil and chosen.branch == branch
-		total.rim.Thickness = if isChosen then 4 else 2
-		total.rim.Transparency = if isChosen then 0 else 0.35
+		total.row.BackgroundColor3 =
+			COLORS.dark:Lerp(LOOKS[branch].color, if isChosen then 0.35 else 0)
 	end
 	local cheapest = Research.cheapest(snapshot.research)
 	recommended = if cheapest and snapshot.money >= cheapest.cost then cheapest.id else nil
@@ -555,8 +555,6 @@ local function buildSide()
 			BackgroundColor3 = COLORS.dark,
 			Parent = benefits,
 		}, { Ui.corner(12) })
-		local rim = Ui.stroke(look.color, 2, 0.35)
-		rim.Parent = row
 		Ui.label(look.icon, 60, {
 			Position = UDim2.fromScale(0.015, 0.1),
 			Size = UDim2.fromScale(0.14, 0.8),
@@ -586,7 +584,7 @@ local function buildSide()
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Parent = row,
 		})
-		totals[branch] = { row = row, rim = rim, bar = bar, value = value }
+		totals[branch] = { row = row, bar = bar, value = value }
 	end
 
 	detail = Ui.panel({ Parent = aside }, COLORS.violet)
@@ -613,11 +611,11 @@ local function buildSide()
 			Position = UDim2.fromScale(x, 0.38),
 			Size = UDim2.fromScale(0.39, 0.27),
 			Parent = detail,
-		}, { Ui.corner(12), Ui.stroke(color, 2, 0.2) })
+		}, { Ui.corner(12) })
 		Ui.label(title, 20, {
 			Position = UDim2.fromScale(0.05, 0.05),
 			Size = UDim2.fromScale(0.9, 0.32),
-			TextColor3 = COLORS.muted,
+			TextColor3 = color,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Parent = frame,
 		})
@@ -734,7 +732,6 @@ local function buildDesktop()
 		Parent = desktop,
 	}, {
 		Ui.corner(18),
-		Ui.stroke(COLORS.cyan, 4),
 		Ui.new("UIGradient", {
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 22, 96)),
@@ -890,7 +887,6 @@ local function buildBoot()
 			Parent = boot,
 		})
 		Ui.corner(14).Parent = codeSlots[index]
-		Ui.stroke(COLORS.cyan, 3, 0.4).Parent = codeSlots[index]
 	end
 	codeHint = line("", 26, 0.7, 0.07, COLORS.muted)
 	local track = Ui.new("Frame", {

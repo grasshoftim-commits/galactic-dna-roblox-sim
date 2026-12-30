@@ -15,6 +15,7 @@ local Types = require(Shared.Types)
 local CreatureModel = require(script.Parent.Parent.CreatureModel)
 local Sfx = require(script.Parent.Parent.Sfx)
 local Ui = require(script.Parent.Parent.Ui)
+local Hud = require(script.Parent.Hud)
 
 local COLORS = Ui.COLORS
 local SECONDS = 7
@@ -41,7 +42,7 @@ local function picture(def: Types.CreatureDef, color: Color3, parent: Instance)
 		Position = UDim2.fromOffset(9, 9),
 		Size = UDim2.fromOffset(HEIGHT - 18, HEIGHT - 18),
 		Parent = parent,
-	}, { Ui.corner(10), Ui.stroke(color, 2, 0.2) })
+	}, { Ui.corner(10) })
 	task.spawn(function()
 		CreatureModel.prepare(def)
 		if not viewport.Parent then
@@ -70,7 +71,6 @@ local function show(news: News)
 		Parent = gui,
 	}, color)
 	Ui.sizeLimit(Vector2.zero, Vector2.new(470, HEIGHT)).Parent = card
-	Ui.leds(card, color)
 	picture(def, color, card)
 	local function line(text: string, y: number, height: number, size: number, tint: Color3)
 		return Ui.label(text, size, {
@@ -95,10 +95,12 @@ local function show(news: News)
 	line(`ist auf dem {place} erschienen – hol es dir!`, 56, 18, 15, COLORS.muted)
 
 	Sfx.play("perfect", 0.75)
+	Hud.makeRoom(HEIGHT)
 	TweenService:Create(card, SLIDE_IN, { Position = SHOWN }):Play()
 	task.wait(SECONDS)
 	local out = TweenService:Create(card, SLIDE_OUT, { Position = HIDDEN })
 	out:Play()
+	Hud.makeRoom(0)
 	out.Completed:Wait()
 	card:Destroy()
 end

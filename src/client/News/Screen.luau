@@ -134,7 +134,6 @@ function Screen.new(part: BasePart, parent: Instance): Screen
 
 	local logo = box(gui, 800, 18, 456, 66, NAVY, 5, BLUE)
 	Ui.corner(12).Parent = logo
-	Ui.stroke(CYAN, 3).Parent = logo
 	local planet = box(logo, 16, 13, 40, 40, CYAN, 6)
 	Ui.round().Parent = planet
 	local orbit = box(logo, 4, 28, 64, 9, GOLD, 7)

@@ -24,7 +24,6 @@ local SpeedRegulator = {}
 
 local track: TextButton
 local knob: Frame
-local knobStroke: UIStroke
 local cells: { Frame } = {}
 local number: TextLabel
 local note: TextLabel
@@ -46,7 +45,6 @@ local function render()
 		cell.BackgroundTransparency = if lit then 0.12 else 0.82
 	end
 	knob.Position = UDim2.fromScale((pace * STEPS - 0.5) / STEPS, 0.5)
-	knobStroke.Color = color
 	number.TextColor3 = color:Lerp(WHITE, 0.25)
 	local snapshot = ClientState.get()
 	if not snapshot then
@@ -90,8 +88,8 @@ function SpeedRegulator.init()
 	-- The music button sits in front of it.
 	local panel = Ui.panel({
 		Active = true, -- taps must not fire the stun gun
-		Position = UDim2.fromOffset(56, 0),
-		Size = UDim2.new(1, -56, 1, 0),
+		Position = UDim2.fromOffset(62, 0),
+		Size = UDim2.new(1, -62, 1, 0),
 		Parent = holder,
 	}, COLORS.green)
 	note = Ui.label("REGLER", 10, {
@@ -120,7 +118,7 @@ function SpeedRegulator.init()
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(1, 0, 0, 20),
 		Parent = track,
-	}, { Ui.corner(7), Ui.stroke(COLORS.raised, 1.5) })
+	}, { Ui.corner(7) })
 	for index = 1, STEPS do
 		-- The cells grow like the bars of an engine display.
 		cells[index] = Ui.new("Frame", {
@@ -130,7 +128,6 @@ function SpeedRegulator.init()
 			Parent = groove,
 		}, { Ui.corner(2) })
 	end
-	knobStroke = Ui.stroke(COLORS.green, 2.5)
 	knob = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = WHITE,
@@ -139,7 +136,6 @@ function SpeedRegulator.init()
 		Parent = track,
 	}, {
 		Ui.corner(5),
-		knobStroke,
 		Ui.new("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new(Color3.fromRGB(250, 252, 255), Color3.fromRGB(120, 128, 165)),

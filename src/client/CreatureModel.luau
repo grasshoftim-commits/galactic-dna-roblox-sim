@@ -28,6 +28,10 @@ export type Limb = {
 	pivot: CFrame,
 	parts: number, -- how many hang on it
 	chain: Chain?, -- how it bends, see Gait
+	-- Only for legs that stand on the ground:
+	foot: Vector3?, -- middle of the sole, seen from the joint
+	rear: boolean?, -- one of the hind legs of something on all fours
+	quad: boolean?, -- it has front and hind legs
 }
 
 -- A piece that has bones along one axis as soon as it is made of bricks.
@@ -706,6 +710,48 @@ function CreatureModel.chunkySoon(def: Types.CreatureDef, sculpts: { Sculpt })
 	end)
 end
 
+local WALKS = { legA = true, legB = true, strideA = true, strideB = true, hind = true }
+local GROUNDED = 0.16 -- of the height; whatever ends higher is an arm
+local HIPS = 0.2 -- of the height; a limb that hangs that much higher than the hips is a long arm
+
+-- Middle of the lower side of a piece.
+local function sole(place: CFrame, size: Vector3): Vector3
+	local x, y, z = place.XVector, place.YVector, place.ZVector
+	local reach = math.abs(x.Y) * size.X + math.abs(y.Y) * size.Y + math.abs(z.Y) * size.Z
+	return place.Position - Vector3.new(0, reach / 2, 0)
+end
+
+-- Tells legs from arms, and front from hind legs.
+local function sortLegs(limbs: { Limb }, size: Vector3)
+	local hips = math.huge
+	for _, limb in limbs do
+		local foot = limb.foot
+		if foot then
+			if limb.pivot.Y + foot.Y > size.Y * (GROUNDED - 0.5) or foot.Y > -size.Y * 0.04 then
+				limb.foot = nil
+			else
+				hips = math.min(hips, limb.pivot.Y)
+			end
+		end
+	end
+	local front, back = math.huge, -math.huge
+	for _, limb in limbs do
+		if limb.foot and limb.pivot.Y > hips + size.Y * HIPS then
+			limb.foot = nil
+		elseif limb.foot then
+			front = math.min(front, limb.pivot.Z)
+			back = math.max(back, limb.pivot.Z)
+		end
+	end
+	local quad = back - front > size.Z * 0.15
+	for _, limb in limbs do
+		if limb.foot then
+			limb.quad = quad
+			limb.rear = quad and limb.pivot.Z > (front + back) / 2
+		end
+	end
+end
+
 function CreatureModel.build(
 	def: Types.CreatureDef,
 	scale: number,
@@ -862,6 +908,12 @@ function CreatureModel.build(
 			end
 			limb.parts += 1
 			local place = pivot:Inverse() * relative
+			if WALKS[motion] then
+				local low = sole(place, part.Size)
+				if not limb.foot or low.Y < limb.foot.Y then
+					limb.foot = low
+				end
+			end
 			addWeld(limb.weld.Part1 :: BasePart, part, place)
 			if bent and axis then
 				local along = AXES[axis]
@@ -893,6 +945,8 @@ function CreatureModel.build(
 			})
 		end
 	end
+
+	sortLegs(limbs, def.size * scale)
 
 	if def.aura then
 		addAura(core, mouth, def.aura, own.accent.color, scale)

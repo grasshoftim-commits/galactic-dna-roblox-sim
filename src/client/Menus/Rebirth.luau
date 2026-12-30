@@ -23,7 +23,6 @@ type TitleCard = {
 type Step = {
 	node: Frame,
 	fill: UIGradient,
-	line: UIStroke,
 	icon: TextLabel,
 	name: TextLabel,
 	bar: Frame, -- from the step before it
@@ -211,13 +210,12 @@ local function buildLadder(parent: Frame): (rebirths: number) -> ()
 			Parent = parent,
 		}, { Ui.round() })
 		local fill: UIGradient = Ui.new("UIGradient", { Rotation = 90 })
-		local line = Ui.stroke(COLORS.raised, 2.5)
 		local node = Ui.new("Frame", {
 			AnchorPoint = MIDDLE,
 			BackgroundColor3 = WHITE,
 			ZIndex = 2,
 			Parent = parent,
-		}, { Ui.round(), fill, line })
+		}, { Ui.round(), fill })
 		local icon = Ui.label("", 34, {
 			AnchorPoint = MIDDLE,
 			Font = Enum.Font.FredokaOne,
@@ -233,8 +231,7 @@ local function buildLadder(parent: Frame): (rebirths: number) -> ()
 			TextXAlignment = CENTER,
 			Parent = parent,
 		})
-		steps[index] =
-			{ node = node, fill = fill, line = line, icon = icon, name = name, bar = bar }
+		steps[index] = { node = node, fill = fill, icon = icon, name = name, bar = bar }
 	end
 
 	-- Narrow screens have no room for the names.
@@ -272,9 +269,8 @@ local function buildLadder(parent: Frame): (rebirths: number) -> ()
 				then first
 				elseif coming then COLORS.text
 				else COLORS.muted:Lerp(COLORS.dark, 0.35)
-			step.line.Color = if done then first elseif coming then COLORS.gold else COLORS.raised
 			-- The later ones only hint at their colour.
-			local dim = if done then 0.15 elseif coming then 0.6 else 0.84
+			local dim = if done then 0.15 elseif coming then 0.5 else 0.8
 			step.fill.Color =
 				ColorSequence.new(first:Lerp(COLORS.dark, dim), last:Lerp(COLORS.dark, dim))
 		end
@@ -358,7 +354,7 @@ function Rebirth.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 		Position = UDim2.new(0.04, 0, 0, 2),
 		Size = UDim2.new(0.92, 0, 0, 27),
 		Parent = bottom,
-	}, { Ui.round(), Ui.stroke(COLORS.gold, 1.5, 0.45) })
+	}, { Ui.round() })
 	local bar = Ui.new("Frame", { BackgroundColor3 = WHITE, Parent = track }, {
 		Ui.round(),
 		Ui.new("UIGradient", { Color = ColorSequence.new(COLORS.orange, COLORS.gold) }),

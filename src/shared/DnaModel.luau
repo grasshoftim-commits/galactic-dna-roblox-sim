@@ -498,6 +498,245 @@ local TOPPERS: { [string]: Topper } = {
 	gem = function(pen)
 		pen.box(V(0.5, 0.5, 0.5), V(0, 0.4, 0), pen.accent, true, 45)
 	end,
+	sneaker = function(pen)
+		pen.box(V(0.95, 0.14, 0.4), V(0.1, 0.07, 0), WHITE)
+		pen.box(V(0.9, 0.24, 0.38), V(0.1, 0.26, 0), pen.main)
+		pen.box(V(0.42, 0.4, 0.38), V(-0.14, 0.52, 0), pen.main)
+		pen.box(V(0.3, 0.1, 0.42), V(0.2, 0.36, 0), pen.accent, true, -35)
+	end,
+	whistle = function(pen)
+		pen.ball(V(0.62, 0.62, 0.4), V(-0.06, 0.4, 0), pen.accent, true)
+		pen.box(V(0.6, 0.22, 0.34), V(0.36, 0.6, 0), pen.accent, true)
+		pen.ball(V(0.24, 0.24, 0.44), V(-0.06, 0.4, 0), DARK)
+		pen.curve({ V(-0.3, 0.55, 0), V(-0.5, 0.9, 0), V(-0.1, 1.05, 0) }, 0.08, 0.05, pen.main)
+	end,
+	board = function(pen)
+		pen.box(V(1, 0.12, 0.36), V(0.05, 0.36, 0), pen.main)
+		pen.box(V(0.3, 0.12, 0.36), V(0.62, 0.45, 0), pen.accent, true, 35)
+		pen.box(V(0.3, 0.12, 0.36), V(-0.52, 0.45, 0), pen.accent, true, -35)
+		for _, x in { -0.28, 0.38 } do
+			pen.ball(V(0.22, 0.22, 0.44), V(x, 0.2, 0), DARK)
+		end
+	end,
+	racket = function(pen)
+		pen.box(V(0.12, 0.5, 0.12), V(0, 0.2, 0), DARK)
+		pen.ball(V(0.72, 0.9, 0.12), V(0, 0.86, 0), pen.main)
+		pen.ball(V(0.54, 0.7, 0.16), V(0, 0.86, 0), STEEL)
+		pen.ball(V(0.3, 0.3, 0.3), V(0.42, 0.4, -0.16), pen.accent, true)
+	end,
+	glove = function(pen)
+		pen.box(V(0.58, 0.5, 0.26), V(0.04, 0.36, 0), pen.main)
+		for i = 0, 3 do
+			pen.box(V(0.13, 0.42, 0.22), V(-0.2 + i * 0.16, 0.78, 0), pen.accent, true)
+		end
+		pen.box(V(0.4, 0.15, 0.22), V(0.42, 0.42, 0), pen.accent, true, 35)
+	end,
+	helmet = function(pen)
+		pen.ball(V(0.92, 0.86, 0.86), V(0.05, 0.42, 0), pen.main)
+		pen.box(V(0.66, 0.24, 0.3), V(0.05, 0.44, -0.34), pen.accent, true)
+		pen.box(V(0.14, 0.3, 0.8), V(0.05, 0.76, 0), WHITE)
+	end,
+	football = function(pen)
+		pen.ball(V(0.84, 0.84, 0.84), V(0.05, 0.44, 0), WHITE)
+		pen.ball(V(0.3, 0.3, 0.12), V(0.05, 0.46, -0.4), DARK)
+		for i = 0, 4 do
+			local angle = i * math.pi * 0.4
+			local at = V(0.05 + math.sin(angle) * 0.34, 0.46 + math.cos(angle) * 0.34, -0.2)
+			pen.ball(V(0.2, 0.2, 0.2), at, if i % 2 == 0 then DARK else pen.main)
+		end
+		pen.box(V(0.9, 0.08, 0.3), V(0.05, 0.02, 0), pen.accent, true)
+	end,
+	basketball = function(pen)
+		pen.ball(V(0.84, 0.84, 0.84), V(0.05, 0.44, 0), pen.accent, true)
+		pen.ball(V(0.88, 0.09, 0.88), V(0.05, 0.44, 0), DARK)
+		pen.ball(V(0.09, 0.88, 0.88), V(0.05, 0.44, 0), DARK)
+		pen.ball(V(0.88, 0.88, 0.09), V(0.05, 0.44, 0), pen.main)
+	end,
+	barbell = function(pen)
+		pen.box(V(1.3, 0.1, 0.1), V(0, 0.4, 0), STEEL)
+		for _, side in { -1, 1 } do
+			pen.box(V(0.14, 0.74, 0.74), V(side * 0.42, 0.4, 0), pen.main)
+			pen.box(V(0.12, 0.5, 0.5), V(side * 0.56, 0.4, 0), pen.accent, true)
+		end
+	end,
+	floodlight = function(pen)
+		pen.box(V(0.13, 0.7, 0.13), V(0, 0.3, 0), pen.main)
+		pen.box(V(0.95, 0.56, 0.12), V(0, 0.84, 0), DARK)
+		for i = 0, 5 do
+			local at = V((i % 3 - 1) * 0.3, 0.71 + i // 3 * 0.26, -0.08)
+			pen.box(V(0.22, 0.2, 0.1), at, pen.accent, true)
+		end
+	end,
+	cup = function(pen)
+		pen.box(V(0.5, 0.14, 0.4), V(0, 0.07, 0), DARK)
+		pen.box(V(0.14, 0.3, 0.14), V(0, 0.28, 0), pen.main)
+		pen.ball(V(0.7, 0.72, 0.6), V(0, 0.66, 0), pen.main)
+		pen.box(V(0.76, 0.14, 0.62), V(0, 0.9, 0), GOLD)
+		pen.ball(V(0.24, 0.24, 0.2), V(0, 0.66, -0.28), pen.accent, true)
+		for _, side in { -1, 1 } do
+			local x = side * 0.3
+			pen.curve({ V(x, 0.84, 0), V(x * 2, 0.74, 0), V(x, 0.46, 0) }, 0.1, 0.08, pen.main)
+		end
+	end,
+	key = function(pen)
+		pen.box(V(0.14, 0.9, 0.14), V(0, 0.4, 0), STEEL)
+		pen.box(V(0.34, 0.13, 0.14), V(0.2, 0.14, 0), STEEL)
+		pen.box(V(0.26, 0.13, 0.14), V(0.16, 0.36, 0), STEEL)
+		pen.box(V(0.56, 0.56, 0.14), V(0, 0.98, 0), pen.accent, true, 45)
+		pen.box(V(0.24, 0.24, 0.18), V(0, 0.98, 0), pen.main, false, 45)
+	end,
+	jesterCap = function(pen)
+		for i = -1, 1 do
+			local tip = V(i * 0.62, if i == 0 then 0.95 else 0.36, 0)
+			local color = if i == 0 then DARK else pen.main
+			pen.curve({ V(i * 0.1, 0, 0), V(i * 0.42, 0.66, 0), tip }, 0.36, 0.1, color)
+			pen.ball(V(0.24, 0.24, 0.24), tip, pen.accent, true)
+		end
+	end,
+	horseshoe = function(pen)
+		pen.curve({
+			V(-0.26, 0.05, 0),
+			V(-0.42, 0.5, 0),
+			V(0, 0.95, 0),
+			V(0.42, 0.5, 0),
+			V(0.26, 0.05, 0),
+		}, 0.22, 0.2, STEEL)
+		pen.ball(V(0.18, 0.18, 0.26), V(0, 0.88, 0), pen.accent, true)
+		pen.ball(V(0.18, 0.18, 0.26), V(-0.34, 0.5, 0), pen.accent, true)
+		pen.ball(V(0.18, 0.18, 0.26), V(0.34, 0.5, 0), pen.accent, true)
+	end,
+	bow = function(pen)
+		pen.curve({ V(-0.2, 0, 0), V(0.4, 0.55, 0), V(-0.2, 1.1, 0) }, 0.14, 0.1, pen.main)
+		pen.box(V(0.05, 1.1, 0.05), V(-0.2, 0.55, 0), WHITE)
+		pen.box(V(0.9, 0.08, 0.08), V(0.1, 0.55, 0), DARK)
+		pen.box(V(0.24, 0.24, 0.12), V(0.6, 0.55, 0), pen.accent, true, 45)
+	end,
+	club = function(pen)
+		pen.box(V(0.16, 0.5, 0.16), V(0, 0.2, 0), DARK)
+		pen.ball(V(0.56, 0.86, 0.56), V(0.05, 0.78, 0), pen.main)
+		for i = 0, 3 do
+			local side = if i % 2 == 0 then -1 else 1
+			local at = V(side * 0.26, 0.6 + i // 2 * 0.3, 0)
+			pen.curve({ at, at + V(side * 0.24, 0.05, 0) }, 0.16, 0.04, pen.accent, true)
+		end
+	end,
+	wizardHat = function(pen)
+		pen.ball(V(1.1, 0.14, 1), V(0, 0.06, 0), pen.main)
+		pen.curve({ V(0, 0.05, 0), V(0.05, 0.7, 0), V(0.5, 1.05, 0) }, 0.6, 0.1, pen.main)
+		pen.ball(V(0.68, 0.13, 0.66), V(0, 0.18, 0), GOLD)
+		pen.box(V(0.2, 0.2, 0.1), V(0.04, 0.5, -0.26), pen.accent, true, 45)
+	end,
+	spiralHorn = function(pen)
+		pen.curve({ V(0, 0, 0), V(0.05, 0.6, 0), V(0.12, 1.25, 0) }, 0.32, 0.04, pen.main)
+		for i = 0, 3 do
+			local wide = 0.42 - i * 0.08
+			pen.ball(V(wide, 0.1, wide), V(i * 0.03, 0.14 + i * 0.24, 0), pen.accent, true, 20)
+		end
+	end,
+	sword = function(pen)
+		pen.box(V(0.12, 0.34, 0.12), V(0, 0.1, 0), DARK)
+		pen.box(V(0.56, 0.12, 0.16), V(0, 0.3, 0), GOLD)
+		pen.box(V(0.2, 0.86, 0.1), V(0, 0.78, 0), pen.main)
+		pen.box(V(0.15, 0.15, 0.1), V(0, 1.2, 0), pen.main, false, 45)
+		pen.box(V(0.07, 0.8, 0.14), V(0, 0.76, 0), pen.accent, true)
+	end,
+	flag = function(pen)
+		pen.box(V(0.1, 1.25, 0.1), V(-0.2, 0.55, 0), STEEL)
+		pen.box(V(0.62, 0.46, 0.08), V(0.14, 0.92, 0), pen.accent, true)
+		pen.box(V(0.22, 0.22, 0.12), V(0.1, 0.92, 0), pen.main, false, 45)
+		pen.ball(V(0.2, 0.2, 0.2), V(-0.2, 1.2, 0), GOLD)
+	end,
+	tower = function(pen)
+		pen.box(V(0.56, 0.7, 0.56), V(0, 0.35, 0), pen.main)
+		pen.box(V(0.72, 0.16, 0.72), V(0, 0.74, 0), STEEL)
+		for i = -1, 1 do
+			pen.box(V(0.16, 0.18, 0.7), V(i * 0.27, 0.9, 0), pen.main)
+		end
+		pen.box(V(0.2, 0.32, 0.1), V(0, 0.36, -0.27), pen.accent, true)
+	end,
+	-- Three feathers of a white wing.
+	wing = function(pen)
+		for i = 0, 2 do
+			local y = 0.3 + i * 0.24
+			local tip = V(0.62 + i * 0.12, y + 0.3, 0.1)
+			pen.curve({ V(-0.1, y, 0), V(0.3, y + 0.04, 0), tip }, 0.22, 0.09, WHITE)
+		end
+		pen.curve({ V(-0.12, 0, 0), V(-0.14, 0.8, 0), V(0.5, 1.2, 0) }, 0.2, 0.08, GOLD)
+	end,
+	amphora = function(pen)
+		pen.ball(V(0.3, 0.2, 0.3), V(0.05, 0.08, 0), GOLD)
+		pen.ball(V(0.66, 0.66, 0.66), V(0.05, 0.42, 0), pen.main)
+		pen.box(V(0.7, 0.1, 0.4), V(0.05, 0.44, 0), GOLD)
+		pen.box(V(0.24, 0.4, 0.24), V(0.05, 0.84, 0), DARK)
+		pen.box(V(0.4, 0.1, 0.4), V(0.05, 1.04, 0), GOLD)
+		for _, side in { -1, 1 } do
+			local x = 0.05 + side * 0.36
+			pen.curve(
+				{ V(x, 0.5, 0), V(x + side * 0.06, 0.86, 0), V(0.05, 0.94, 0) },
+				0.1,
+				0.08,
+				GOLD
+			)
+		end
+	end,
+	heroBow = function(pen)
+		pen.curve({
+			V(-0.1, 0, 0),
+			V(0.36, 0.24, 0),
+			V(0.42, 0.62, 0),
+			V(0.36, 1, 0),
+			V(-0.1, 1.24, 0),
+		}, 0.14, 0.12, GOLD)
+		pen.box(V(0.04, 1.2, 0.04), V(-0.1, 0.62, 0), WHITE)
+		pen.box(V(0.9, 0.08, 0.08), V(0.26, 0.62, 0), pen.main)
+		pen.box(V(0.2, 0.2, 0.1), V(0.76, 0.62, 0), pen.accent, true, 45)
+	end,
+	spartanHelm = function(pen)
+		pen.ball(V(0.7, 0.66, 0.7), V(0.05, 0.5, 0), GOLD)
+		pen.box(V(0.62, 0.3, 0.6), V(0.05, 0.24, 0), GOLD)
+		pen.box(V(0.44, 0.14, 0.1), V(0.05, 0.38, -0.32), DARK)
+		pen.box(V(0.1, 0.4, 0.1), V(0.05, 0.2, -0.33), DARK)
+		pen.curve({
+			V(0.05, 0.66, -0.4),
+			V(0.05, 1.04, -0.1),
+			V(0.05, 0.96, 0.32),
+			V(0.05, 0.5, 0.5),
+		}, 0.24, 0.16, pen.accent, true)
+	end,
+	trident = function(pen)
+		pen.box(V(0.14, 0.7, 0.14), V(0.05, 0.3, 0), GOLD)
+		pen.box(V(0.8, 0.14, 0.14), V(0.05, 0.66, 0), GOLD)
+		for i = -1, 1 do
+			local x = 0.05 + i * 0.35
+			local top = if i == 0 then 1.4 else 1.2
+			pen.curve({ V(x, 0.66, 0), V(x, 0.95, 0), V(x, top, 0) }, 0.16, 0.05, pen.accent, true)
+		end
+	end,
+	hourglass = function(pen)
+		for _, y in { 0.06, 1.08 } do
+			pen.box(V(0.72, 0.13, 0.6), V(0.05, y, 0), GOLD)
+		end
+		for i = 0, 2 do
+			local width = 0.52 - i * 0.18
+			pen.box(V(width, 0.16, width), V(0.05, 0.2 + i * 0.15, 0), pen.accent, true)
+			pen.box(V(width, 0.16, width), V(0.05, 0.94 - i * 0.15, 0), WHITE)
+		end
+		for _, side in { -1, 1 } do
+			pen.box(V(0.09, 1, 0.09), V(0.05 + side * 0.3, 0.57, 0), GOLD)
+		end
+	end,
+	lantern = function(pen)
+		pen.box(V(0.5, 0.1, 0.5), V(0.05, 0.1, 0), DARK)
+		pen.box(V(0.32, 0.46, 0.32), V(0.05, 0.38, 0), pen.accent, true)
+		for _, x in { -1, 1 } do
+			for _, z in { -1, 1 } do
+				pen.box(V(0.08, 0.5, 0.08), V(0.05 + x * 0.2, 0.38, z * 0.2), STEEL)
+			end
+		end
+		pen.box(V(0.54, 0.1, 0.54), V(0.05, 0.66, 0), DARK)
+		pen.box(V(0.3, 0.12, 0.3), V(0.05, 0.77, 0), DARK)
+		pen.curve({ V(-0.1, 0.8, 0), V(0.05, 1.16, 0), V(0.2, 0.8, 0) }, 0.08, 0.08, STEEL)
+	end,
 }
 
 -- By creature id.
@@ -584,6 +823,108 @@ local OF: { [string]: string } = {
 	storm_djinn = "whirl",
 	pharaoh_titan = "crook",
 	sun_god_ra = "sun",
+	poison_frog = "eye",
+	rainbow_toucan = "feather",
+	jungle_chameleon = "curlTail",
+	moss_sloth = "sickle",
+	thorn_boar = "tusk",
+	snap_plant = "fang",
+	jungle_jaguar = "paw",
+	orchid_spider = "spiderLegs",
+	swamp_lurker = "shell",
+	silverback = "fist",
+	giant_anaconda = "coil",
+	paradise_peacock = "horusEye",
+	ancient_treant = "antler",
+	temple_golem = "pyramid",
+	feathered_serpent = "feather",
+	monkey_god = "crown",
+	jungle_titan = "gem",
+	compy = "fang",
+	egg_hatchling = "shell",
+	pachycephalosaurus = "ramHorn",
+	dilophosaurus = "fin",
+	parasaur = "hareEar",
+	pterodactyl = "batWing",
+	ankylosaurus = "shield",
+	stegosaurus = "spikes",
+	raptor = "sickle",
+	triceratops = "noseHorn",
+	brachiosaurus = "hump",
+	spinosaurus = "fin",
+	mosasaurus = "tentacle",
+	t_rex = "fang",
+	bone_rex = "scythe",
+	meteor_dragon = "flame",
+	primeval_god = "demonHorn",
+	sneaker_snail = "sneaker",
+	mascot_chick = "feather",
+	whistle_referee = "whistle",
+	board_skater = "board",
+	wave_swimmer = "whirl",
+	racket_ace = "racket",
+	ring_boxer = "fist",
+	glove_keeper = "glove",
+	turbo_racer = "helmet",
+	bolt_sprinter = "bolt",
+	stripe_dribbler = "football",
+	red_striker = "football",
+	hoop_king = "basketball",
+	iron_lifter = "barbell",
+	helmet_quarterback = "helmet",
+	stadium_golem = "floodlight",
+	golden_cup_titan = "cup",
+	battle_rooster = "feather",
+	squire_pig = "curlTail",
+	dungeon_rat = "key",
+	jester_frog = "jesterCap",
+	armored_warhorse = "horseshoe",
+	goblin_archer = "bow",
+	silver_knight = "shield",
+	club_ogre = "club",
+	stone_gargoyle = "batWing",
+	rune_wizard = "wizardHat",
+	royal_unicorn = "spiralHorn",
+	black_knight = "sword",
+	moss_wyvern = "batWing",
+	siege_bear = "flag",
+	castle_golem = "tower",
+	crown_dragon = "flame",
+	dragon_king = "crown",
+	winged_sandal = "wing",
+	amphora_crab = "amphora",
+	wisdom_owl = "feather",
+	satyr = "ramHorn",
+	golden_ram = "ramHorn",
+	harpy = "wing",
+	centaur = "heroBow",
+	minotaur = "bullHorn",
+	medusa = "coil",
+	pegasus = "wing",
+	chimera = "paw",
+	cyclops = "eye",
+	hippocampus = "fin",
+	bronze_talos = "spartanHelm",
+	ares_warlord = "spartanHelm",
+	poseidon = "trident",
+	kronos_titan = "hourglass",
+	shadow_imp = "demonHorn",
+	eye_bat = "batWing",
+	night_cat = "pointedEar",
+	lantern_ghost = "lantern",
+	plague_crow = "feather",
+	bone_hound = "fang",
+	shade_weaver = "spiderLegs",
+	wraith = "lantern",
+	shadow_stag = "antler",
+	mirror_knight = "shield",
+	void_worm = "wormMaw",
+	nightmare = "flame",
+	shadow_demon = "demonHorn",
+	rune_gargoyle = "rock",
+	soul_reaper = "scythe",
+	void_dragon = "batWing",
+	shadow_king = "crown",
 }
 
 local DnaModel = {}

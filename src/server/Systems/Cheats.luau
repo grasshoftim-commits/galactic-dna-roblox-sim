@@ -54,6 +54,8 @@ function Cheats.start()
 			Mutation.giveUltra(player)
 		elseif command == "Look" then
 			Mutation.giveLook(player)
+		elseif command == "Size" then
+			Mutation.giveSize(player)
 		elseif command == "Tier" then
 			Mutation.giveTier(player)
 		elseif command == "Ufo" then

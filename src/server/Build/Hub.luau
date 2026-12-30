@@ -4,7 +4,6 @@
 
 local Kit = require(script.Parent.Kit)
 local Paving = require(script.Parent.Paving)
-local PlanetRow = require(script.Parent.PlanetRow)
 local SpeedPads = require(script.Parent.SpeedPads)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -235,15 +234,14 @@ local function buildPlanetRing(sky: Model, at: Vector3, radius: number, color: C
 	end
 end
 
--- Planets and asteroids; clients turn them and add stars and comets. The planets of the game stand
--- in a row in the south (PlanetRow), the two behind the DNA tower are only decoration.
+-- Planets and asteroids; clients turn them and add stars and comets. The planets of the
+-- game are drawn by the clients (PlanetRow), the two behind the DNA tower are only decoration.
 local function buildSky(root: Folder)
 	-- Always replicated, no matter how far away, even with StreamingEnabled.
 	local sky = Instance.new("Model")
 	sky.Name = Contract.BACKDROP
 	sky.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	sky.Parent = root
-	PlanetRow.build(sky)
 	local planets = {
 		{ at = Vector3.new(-560, 250, -900), size = 230, color = Color3.fromRGB(80, 65, 130) },
 		{

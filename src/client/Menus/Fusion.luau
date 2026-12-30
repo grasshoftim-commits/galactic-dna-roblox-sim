@@ -10,7 +10,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Util.Balance)
 local ClientState = require(script.Parent.Parent.ClientState)
-local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local MutationLogic = require(Shared.Util.MutationLogic)
 local Net = require(Shared.Net)
@@ -85,7 +84,6 @@ local function buildSample(
 			Parent = button,
 		})
 		Ui.round().Parent = badge
-		Ui.stroke(Config.UFO_COLOR, 1.5).Parent = badge
 	end
 	local mark = Ui.label("", 20, {
 		BackgroundColor3 = COLORS.cyan,
@@ -191,13 +189,7 @@ function Fusion.build(
 
 	-- Results
 	local badges = Outcomes.badges({ Parent = content })
-	local outcomes = Outcomes.build({ Visible = false, Parent = content })
-	local hint =
-		Ui.label("Steck zwei DNA in die Kapseln. Dann siehst du, was entstehen kann!", 24, {
-			TextColor3 = COLORS.muted,
-			TextXAlignment = CENTER,
-			Parent = content,
-		})
+	local outcomes = Outcomes.build({ Parent = content })
 
 	-- The reason why the button is disabled.
 	local bottom = area(content)
@@ -254,8 +246,7 @@ function Fusion.build(
 	local function showAreas()
 		local ready = #selected == 2
 		samples.Visible = not (portrait and ready)
-		outcomes.list.Visible = ready
-		hint.Visible = not ready and not portrait
+		outcomes.list.Visible = ready or not portrait
 	end
 
 	local function place(target: GuiObject, position: UDim2, size: UDim2)
@@ -295,7 +286,6 @@ function Fusion.build(
 			place(bottom, UDim2.new(0.3, 0, 1, -BOTTOM), UDim2.new(0.34, 0, 0, BOTTOM))
 			place(badges.root, UDim2.new(0.64, GAP, 0, 0), UDim2.new(0.36, -GAP, 0, BADGES))
 			place(outcomes.list, UDim2.new(0.64, GAP, 0, BADGES), rest)
-			place(hint, UDim2.new(0.64, GAP + 10, 0, BADGES), rest - UDim2.fromOffset(20, 0))
 		end
 		showAreas()
 	end)

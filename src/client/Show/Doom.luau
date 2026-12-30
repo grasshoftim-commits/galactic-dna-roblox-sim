@@ -17,6 +17,7 @@ local Fx = require(script.Parent.Fx)
 local Gait = require(script.Parent.Parent.Gait)
 local Kit = require(script.Parent.Kit)
 local Metro = require(script.Parent.Metro)
+local Monuments = require(script.Parent.Monuments)
 local Paint = require(script.Parent.Paint)
 local Realm = require(script.Parent.Realm)
 local Score = require(script.Parent.Score)
@@ -79,6 +80,48 @@ local LOOKS: { [string]: Look } = {
 		sky = rgb(50, 29, 15),
 		dust = rgb(206, 156, 88),
 		star = "desert",
+	},
+	jungle = {
+		state = "sand",
+		kinds = 2,
+		sky = rgb(12, 40, 22),
+		dust = rgb(110, 150, 70),
+		star = "jungle",
+	},
+	sports = {
+		state = "dead",
+		kinds = Paint.TOWERS,
+		sky = rgb(22, 26, 62),
+		dust = rgb(190, 150, 110),
+		star = "sports",
+	},
+	olympus = {
+		state = "dead",
+		kinds = Paint.TOWERS,
+		sky = rgb(44, 56, 110),
+		dust = rgb(230, 222, 196),
+		star = "olympus",
+	},
+	medieval = {
+		state = "burnt",
+		kinds = 2,
+		sky = rgb(40, 18, 26),
+		dust = rgb(96, 84, 84),
+		star = "medieval",
+	},
+	shadow = {
+		state = "dead",
+		kinds = Paint.TOWERS,
+		sky = rgb(24, 8, 48),
+		dust = rgb(80, 50, 120),
+		star = "shadow",
+	},
+	dino = {
+		state = "burnt",
+		kinds = 2,
+		sky = rgb(56, 24, 12),
+		dust = rgb(120, 92, 70),
+		star = "dino",
 	},
 }
 
@@ -211,6 +254,7 @@ function Doom.act(
 ): (Kit.Act, () -> ())
 	local realm = Realm.of(def.planet)
 	local planet = if LOOKS[def.planet] then def.planet else "electro"
+	local stormy = planet == "electro" or planet == "olympus" -- lightning all the time
 	local look = LOOKS[planet]
 	local seconds = SECONDS[rank]
 	local random = Random.new()
@@ -561,6 +605,8 @@ function Doom.act(
 					* CFrame.new(0, tall * 0.42, 0)
 				rise(part, at, 260, out * 0.25)
 			end
+		else
+			Monuments.build(planet, realm, home, random, rise)
 		end
 	end
 
@@ -1013,7 +1059,7 @@ function Doom.act(
 				if random:NextNumber() < passed * 7 then
 					splinters(target, 6, 150, 5)
 				end
-				if planet == "electro" and time > nextBolt then
+				if stormy and time > nextBolt then
 					nextBolt = time + 0.06
 					local to = target + V(random:NextNumber(-60, 60), 0, random:NextNumber(-60, 60))
 					Bolt.draw(BASE * mouth, BASE * to, {
@@ -1041,8 +1087,8 @@ function Doom.act(
 					0.2 + fall * 0.3
 				)
 				if time > nextBolt then
-					nextBolt = time + (if planet == "electro" then 0.07 else 0.3)
-					if planet == "electro" then
+					nextBolt = time + (if stormy then 0.07 else 0.3)
+					if stormy then
 						local turn = random:NextNumber(0, TAU)
 						local to = HEART
 							+ V(math.cos(turn), 0, math.sin(turn)) * random:NextNumber(60, 260)
@@ -1096,7 +1142,7 @@ function Doom.act(
 						piece.part.CFrame = piece.from:Lerp(piece.to, t)
 					end
 				end
-				if planet == "electro" then
+				if stormy then
 					vortex.step(
 						CFrame.new(HEART + V(0, 300, 0)) * CFrame.Angles(0.1, time * 1.2, 0),
 						760,

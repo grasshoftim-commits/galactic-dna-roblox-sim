@@ -30,6 +30,47 @@ local RADIUS = 19
 local WORLD, WORLD_SIZE = V(0, -46, 600), 250 -- the planet with the city
 local SECONDS = { 7, 7, 7, 7, 7.5, 8.5, 9.5, 10.5, 11.5 }
 
+-- Rings of light lock the star in on these planets, spikes grow out of it on the others.
+local CAGED: { [string]: true } = { electro = true, desert = true, sports = true, olympus = true }
+type Spike = {
+	color: Color3?, -- else the one of the planet
+	to: Color3,
+	wide: number, -- of its length
+	thin: number,
+	material: Enum.Material,
+}
+local SPIKES: { [string]: Spike } = {
+	ice = { to = WHITE, wide = 0.2, thin = 0.2, material = Enum.Material.Ice },
+	jungle = {
+		color = Color3.fromRGB(88, 60, 34),
+		to = Color3.fromRGB(70, 170, 50),
+		wide = 0.16,
+		thin = 0.16,
+		material = Enum.Material.Wood,
+	},
+	medieval = {
+		color = Color3.fromRGB(150, 158, 172),
+		to = Color3.fromRGB(236, 240, 248),
+		wide = 0.2,
+		thin = 0.05,
+		material = Enum.Material.Metal,
+	},
+	shadow = {
+		color = Color3.fromRGB(14, 6, 26),
+		to = Color3.fromRGB(70, 30, 120),
+		wide = 0.13,
+		thin = 0.13,
+		material = Enum.Material.Basalt,
+	},
+	dino = {
+		color = Color3.fromRGB(190, 170, 130),
+		to = Color3.fromRGB(246, 236, 210),
+		wide = 0.24,
+		thin = 0.18,
+		material = Enum.Material.SmoothPlastic,
+	},
+}
+
 local Birth = {}
 
 local function mix(a: number, b: number, t: number): number
@@ -57,6 +98,36 @@ local DEBRIS: { [string]: { material: Enum.Material, color: Color3, hot: Enum.Ma
 		material = Enum.Material.Sandstone,
 		color = Color3.fromRGB(190, 134, 70),
 		hot = Enum.Material.Neon,
+	},
+	jungle = {
+		material = Enum.Material.Wood,
+		color = Color3.fromRGB(104, 70, 40),
+		hot = Enum.Material.Grass,
+	},
+	sports = {
+		material = Enum.Material.SmoothPlastic,
+		color = Color3.fromRGB(235, 235, 245),
+		hot = Enum.Material.Neon,
+	},
+	olympus = {
+		material = Enum.Material.Marble,
+		color = Color3.fromRGB(238, 234, 224),
+		hot = Enum.Material.Neon,
+	},
+	medieval = {
+		material = Enum.Material.Cobblestone,
+		color = Color3.fromRGB(128, 126, 136),
+		hot = Enum.Material.CrackedLava,
+	},
+	shadow = {
+		material = Enum.Material.Basalt,
+		color = Color3.fromRGB(34, 20, 54),
+		hot = Enum.Material.Neon,
+	},
+	dino = {
+		material = Enum.Material.Slate,
+		color = Color3.fromRGB(222, 206, 170),
+		hot = Enum.Material.CrackedLava,
 	},
 }
 local SHAPES = { Enum.PartType.Wedge, Enum.PartType.CornerWedge, Enum.PartType.Block }
@@ -185,7 +256,7 @@ function Birth.act(stage: Kit.Stage, def: Types.CreatureDef, rank: number): Kit.
 				shocks[index] =
 					Paint.disc(folder, "ring", if index % 2 == 0 then realm.pale else realm.glow, 3)
 			end
-			if kind == "electro" or kind == "desert" then
+			if CAGED[kind] then
 				for index = 1, 3 do
 					cage[index] = Paint.disc(
 						folder,
@@ -194,15 +265,21 @@ function Birth.act(stage: Kit.Stage, def: Types.CreatureDef, rank: number): Kit.
 						2.4
 					)
 				end
-			elseif kind == "ice" then
-				-- Crystals grow out of its surface.
+			end
+			local spike = SPIKES[kind]
+			if spike then
+				-- Crystals, thorns, swords or bones grow out of its surface.
 				local rig = Kit.rig(folder)
 				for _, out in Cosmos.spread(math.round(46 * thrift)) do
 					local long = random:NextNumber(5, 15)
 					local place = CFrame.lookAt(out * (RADIUS * 0.8 + long / 2), out * RADIUS * 3)
 						* CFrame.Angles(0, 0, random:NextNumber(0, TAU))
-					local tint = realm.hot:Lerp(WHITE, random:NextNumber(0.4, 0.95))
-					Kit.solid(rig, V(long * 0.2, long * 0.2, long), place, tint, Enum.Material.Ice)
+					local tint = (spike.color or realm.hot):Lerp(
+						spike.to,
+						random:NextNumber(0.4, 0.95)
+					)
+					local size = V(long * spike.wide, long * spike.thin, long)
+					Kit.solid(rig, size, place, tint, spike.material)
 				end
 				Kit.fade(rig, 1)
 				spikes = rig
@@ -508,7 +585,12 @@ function Birth.act(stage: Kit.Stage, def: Types.CreatureDef, rank: number): Kit.
 				)
 				beam.CurveSize0, beam.CurveSize1 = 8 + wave * 24, -8 - wave * 24
 			end
-			if kind == "electro" and lit and share > 0.3 and time > nextBolt then
+			if
+				(kind == "electro" or kind == "olympus")
+				and lit
+				and share > 0.3
+				and time > nextBolt
+			then
 				nextBolt = time + 0.07
 				local out = random:NextUnitVector()
 				local to = (out + random:NextUnitVector() * 0.5).Unit * size * 2.6

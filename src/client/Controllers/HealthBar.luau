@@ -32,7 +32,6 @@ local function update()
 		elseif share > 0.3 then COLORS.gold
 		else COLORS.red
 	setBar(share, color)
-	Ui.setAccent(panel, color)
 end
 
 local function onCharacter(character: Model)
@@ -46,18 +45,18 @@ end
 
 function HealthBar.init()
 	local gui = Ui.screen("HealthBar", 11)
-	panel = Ui.panel({
+	panel = Ui.new("Frame", {
 		Name = "Health",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -76), -- above the hotbar
 		Size = UDim2.new(0.5, 0, 0, 28),
+		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
-	}, COLORS.green)
+	})
 	Ui.sizeLimit(Vector2.new(160, 28), Vector2.new(320, 28)).Parent = panel
 	setBar = Ui.ledBar(20, COLORS.green, {
-		Position = UDim2.fromOffset(6, 4),
-		Size = UDim2.new(1, -12, 1, -8),
+		Size = UDim2.fromScale(1, 1),
 		Parent = panel,
 	})
 	label = Ui.label("", 16, {

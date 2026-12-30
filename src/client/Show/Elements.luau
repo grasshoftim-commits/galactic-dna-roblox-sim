@@ -886,12 +886,318 @@ STARDUST = {
 	end,
 }
 
+---------------------------------------------------------------------------
+-- The later planets: each has its own air, things that fly through the picture, and a crown
+
+type Piece = { size: Vector3, color: Color3?, material: Enum.Material? } -- else of the planet
+type Nature = {
+	tone: Color3,
+	hot: Color3,
+	texture: string,
+	tints: { Color3 }, -- of the air, from and to
+	air: Vector3, -- where the wind blows
+	grain: number, -- size of the particles
+	spin: number, -- degrees per second
+	pieces: { Piece },
+	gravity: number, -- of the pieces that fly
+	falling: Vector3?, -- they fall slanting instead of flying across
+	bolts: boolean?,
+	crown: { Piece }, -- circles around the creature, by turns
+	crownTurn: CFrame,
+	cue: string, -- when the creature comes out
+	lift: number, -- of the dots in the short version
+}
+
+local function natural(nature: Nature): Element
+	local own: Element
+	local function pick(side: Side, piece: Piece): (Color3, Enum.Material?)
+		return piece.color or side.glow, piece.material
+	end
+	own = {
+		tone = nature.tone,
+		hot = nature.hot,
+		lampHeight = 14,
+		cloudHeight = -23,
+		setUp = function(layer, side)
+			local function air(scale: number): { [string]: any }
+				return {
+					Texture = nature.texture,
+					Color = ColorSequence.new(nature.tints[1], nature.tints[2]),
+					Lifetime = NumberRange.new(1.1, 2.2),
+					Speed = NumberRange.new(2, 7),
+					SpreadAngle = Vector2.new(180, 180),
+					Acceleration = nature.air * scale,
+					Rotation = NumberRange.new(0, 360),
+					RotSpeed = NumberRange.new(-nature.spin, nature.spin),
+					Size = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0),
+						NumberSequenceKeypoint.new(0.25, nature.grain, nature.grain * 0.4),
+						NumberSequenceKeypoint.new(1, 0),
+					}),
+				}
+			end
+			local size = Vector3.new(layer.reach * 2.2, 44, 40)
+			local rate = if nature.grain > 3 then 26 else 110
+			fill(layer, side, Vector3.new(0, 2, 0), size, rate, air(1))
+			surround(layer, side, if nature.grain > 3 then 8 else 34, air(0.2))
+		end,
+		tick = function(layer, side)
+			local piece = nature.pieces[random:NextInteger(1, #nature.pieces)]
+			local color, material = pick(side, piece)
+			local sign = pickSign(side)
+			local depth = random:NextNumber(2, 24)
+			local from = Vector3.new(sign * layer.reach * 1.15, random:NextNumber(-18, 14), depth)
+			local way = Vector3.new(-sign * random:NextNumber(34, 64), random:NextNumber(8, 20), 0)
+			local falling = nature.falling
+			if falling then
+				from = Vector3.new(random:NextNumber(-1, 1) * layer.reach + 14, 32, depth)
+				way = falling * random:NextNumber(0.8, 1.3)
+			end
+			local size = piece.size * random:NextNumber(0.7, 1.4)
+			throw(layer, from, way, nature.gravity, 2, size, color, material)
+			if nature.bolts and random:NextNumber() < layer.level * 0.4 then
+				strike(layer, side, 0.7)
+			end
+			return math.max(0.95 - layer.level * 0.85, 0.13)
+		end,
+		hit = function(layer, side, power)
+			scatter(layer, side, power, 3 + layer.power * 10, function(i)
+				local piece = nature.pieces[i % #nature.pieces + 1]
+				local color, material = pick(side, piece)
+				return piece.size, color, material
+			end)
+			if nature.bolts and power >= 1 then
+				strike(layer, side, power)
+			end
+			if power >= 1.8 and layer.rank >= 5 then
+				crack(layer, nature.hot, if layer.thrift < 1 then 5 else 8, 34 + layer.power * 26)
+			end
+		end,
+		meet = MAGMA.meet,
+		out = function(layer, side)
+			own.hit(layer, side, 2)
+			if layer.rank >= 5 then
+				local rig = Kit.rig(layer.folder)
+				local count = allowed(layer, side, 7 + layer.rank)
+				for i = 1, count do
+					local piece = nature.crown[i % #nature.crown + 1]
+					local color, material = pick(side, piece)
+					local at = CFrame.Angles(0, i / count * TAU, 0)
+						* CFrame.new(0, i % 2 - 0.5, -12.5)
+						* nature.crownTurn
+					if material then
+						Kit.solid(rig, piece.size, at, color, material)
+					else
+						Kit.attach(rig, piece.size, at, color)
+					end
+				end
+				layer.orbiters = rig
+			end
+			if layer.rank >= 4 then
+				Score.play(nature.cue, 0.3 + layer.power * 0.4)
+			end
+		end,
+		splash = function(holder, color, count, unit)
+			splashDots(holder, color:Lerp(nature.hot, 0.4), count * 2, unit, nature.lift)
+		end,
+	}
+	return own
+end
+
+local GOLD, BONE = Color3.fromRGB(255, 200, 60), Color3.fromRGB(236, 222, 190)
+local SLATE, METAL, WOOD, PLASTIC =
+	Enum.Material.Slate, Enum.Material.Metal, Enum.Material.Wood, Enum.Material.SmoothPlastic
+local LEAF = Color3.fromRGB(70, 190, 60)
+
+-- Leaves and blossoms in a warm wind.
+local WILDS = natural({
+	tone = Color3.fromRGB(206, 255, 190),
+	hot = Color3.fromRGB(120, 255, 60),
+	texture = Kit.SPARKLE,
+	tints = { Color3.fromRGB(240, 255, 150), LEAF },
+	air = Vector3.new(9, 4, 0),
+	grain = 0.8,
+	spin = 60,
+	pieces = {
+		{ size = Vector3.new(1.6, 0.2, 0.9), color = LEAF, material = Enum.Material.Grass },
+		{
+			size = Vector3.new(1.3, 0.2, 0.7),
+			color = Color3.fromRGB(160, 230, 70),
+			material = Enum.Material.Grass,
+		},
+		{ size = Vector3.new(0.9, 0.3, 0.9), color = Color3.fromRGB(255, 80, 170) },
+	},
+	gravity = 7,
+	crown = {
+		{ size = Vector3.new(1.8, 0.3, 1), color = LEAF, material = Enum.Material.Grass },
+		{ size = Vector3.new(0.9, 0.9, 0.9), color = Color3.fromRGB(255, 80, 170) },
+	},
+	crownTurn = CFrame.Angles(0.5, 0.3, 0),
+	cue = "roar",
+	lift = 0.02,
+})
+
+-- Confetti and little balls.
+local ARENA = natural({
+	tone = Color3.fromRGB(255, 236, 206),
+	hot = Color3.fromRGB(255, 130, 30),
+	texture = Kit.SPARKLE,
+	tints = { WHITE, Color3.fromRGB(255, 170, 50) },
+	air = Vector3.new(0, -9, 0),
+	grain = 0.7,
+	spin = 30,
+	pieces = {
+		{ size = Vector3.new(1, 0.15, 0.7), color = Color3.fromRGB(255, 60, 80) },
+		{ size = Vector3.new(1, 0.15, 0.7), color = Color3.fromRGB(60, 150, 255) },
+		{ size = Vector3.new(1, 0.15, 0.7), color = GOLD },
+		{
+			size = Vector3.one * 1.3,
+			color = Color3.fromRGB(240, 112, 32),
+			material = PLASTIC,
+		},
+	},
+	gravity = 34,
+	crown = {
+		{ size = Vector3.new(0.6, 1.5, 0.3), color = GOLD, material = METAL },
+		{ size = Vector3.new(0.6, 1, 0.3), color = WHITE },
+	},
+	crownTurn = CFrame.Angles(0, 0, 0.35),
+	cue = "bell",
+	lift = 0.08,
+})
+
+-- Golden light and lightning.
+local HEAVEN = natural({
+	tone = Color3.fromRGB(255, 246, 206),
+	hot = GOLD,
+	texture = Kit.SPARKLE,
+	tints = { WHITE, GOLD },
+	air = Vector3.new(0, 8, 0),
+	grain = 0.9,
+	spin = 20,
+	pieces = {
+		{ size = Vector3.new(0.3, 0.3, 3), color = GOLD },
+		{
+			size = Vector3.new(0.9, 0.9, 1.1),
+			color = Color3.fromRGB(240, 236, 226),
+			material = Enum.Material.Marble,
+		},
+	},
+	gravity = 6,
+	bolts = true,
+	crown = {
+		{ size = Vector3.new(0.5, 1.9, 0.3), color = GOLD },
+		{ size = Vector3.new(0.4, 1.1, 0.3), color = WHITE },
+	},
+	crownTurn = CFrame.Angles(-0.5, 0, 0),
+	cue = "thunder",
+	lift = 0.06,
+})
+
+-- Sparks of the forge, arrows and splinters of shields.
+local FORGE = natural({
+	tone = Color3.fromRGB(255, 220, 190),
+	hot = Color3.fromRGB(255, 120, 35),
+	texture = Kit.SPARKLE,
+	tints = { Color3.fromRGB(255, 240, 180), Color3.fromRGB(255, 80, 10) },
+	air = Vector3.new(4, 11, 0),
+	grain = 0.6,
+	spin = 0,
+	pieces = {
+		{ size = Vector3.new(0.25, 0.25, 4), color = Color3.fromRGB(255, 150, 50) },
+		{
+			size = Vector3.new(0.25, 0.25, 3.4),
+			color = Color3.fromRGB(140, 96, 56),
+			material = WOOD,
+		},
+		{
+			size = Vector3.new(1, 0.25, 1.3),
+			color = Color3.fromRGB(200, 208, 222),
+			material = METAL,
+		},
+	},
+	gravity = 22,
+	crown = {
+		{
+			size = Vector3.new(0.5, 2.6, 0.2),
+			color = Color3.fromRGB(215, 222, 235),
+			material = METAL,
+		},
+		{
+			size = Vector3.new(1, 1.2, 0.3),
+			color = Color3.fromRGB(205, 35, 45),
+			material = PLASTIC,
+		},
+	},
+	crownTurn = CFrame.identity,
+	cue = "clank",
+	lift = 0.05,
+})
+
+-- Violet fog that creeps, with black splinters in it.
+local GLOOM = natural({
+	tone = Color3.fromRGB(222, 190, 255),
+	hot = Color3.fromRGB(140, 40, 255),
+	texture = Kit.SMOKE,
+	tints = { Color3.fromRGB(170, 70, 255), Color3.fromRGB(40, 0, 100) },
+	air = Vector3.new(-5, 3, 0),
+	grain = 7,
+	spin = 50,
+	pieces = {
+		{ size = Vector3.new(0.5, 0.5, 3), color = Color3.fromRGB(24, 12, 40), material = PLASTIC },
+		{ size = Vector3.new(0.3, 0.3, 2), color = Color3.fromRGB(200, 100, 255) },
+	},
+	gravity = -5,
+	crown = {
+		{
+			size = Vector3.new(0.6, 2.4, 0.6),
+			color = Color3.fromRGB(24, 12, 40),
+			material = PLASTIC,
+		},
+		{ size = Vector3.new(0.4, 1.2, 0.4), color = Color3.fromRGB(200, 100, 255) },
+	},
+	crownTurn = CFrame.Angles(0.5, 0.78, 0),
+	cue = "suck",
+	lift = -0.03,
+})
+
+-- Ash, bones and small meteorites that fall slanting.
+local EXTINCTION = natural({
+	tone = Color3.fromRGB(255, 218, 178),
+	hot = Color3.fromRGB(255, 100, 25),
+	texture = Kit.SPARKLE,
+	tints = { Color3.fromRGB(255, 220, 130), Color3.fromRGB(255, 60, 0) },
+	air = Vector3.new(-10, -8, 0),
+	grain = 0.7,
+	spin = 0,
+	pieces = {
+		{ size = Vector3.one * 1.3, color = Color3.fromRGB(255, 120, 30) },
+		{ size = Vector3.one * 1.1, color = Color3.fromRGB(78, 58, 50), material = SLATE },
+		{ size = Vector3.new(0.5, 0.5, 1.8), color = BONE, material = PLASTIC },
+	},
+	gravity = 20,
+	falling = Vector3.new(-34, -36, 0),
+	crown = {
+		{ size = Vector3.new(0.7, 1.8, 0.6), color = BONE, material = PLASTIC },
+		{ size = Vector3.one * 0.9, color = Color3.fromRGB(255, 120, 30) },
+	},
+	crownTurn = CFrame.Angles(0.4, 0, 0.2),
+	cue = "roar",
+	lift = -0.06,
+})
+
 -- By planet id.
 local ELEMENTS: { [string]: Element } = {
 	magma = MAGMA,
 	electro = ELECTRO,
 	ice = FROST,
 	desert = SANDSTORM,
+	jungle = WILDS,
+	sports = ARENA,
+	olympus = HEAVEN,
+	medieval = FORGE,
+	shadow = GLOOM,
+	dino = EXTINCTION,
 }
 
 local function elementOf(planet: string): Element
@@ -1115,6 +1421,8 @@ function Elements.splash(root: Frame, themes: { Kit.Theme }, rank: number)
 			Score.play("thunder", 0.12 + power * 0.12)
 		elseif planet == "magma" then
 			Score.play("lava", 0.12 + power * 0.12)
+		elseif planet == "olympus" then
+			Score.play("thunder", 0.1 + power * 0.1)
 		end
 	end
 	task.delay(0.95, holder.Destroy, holder)

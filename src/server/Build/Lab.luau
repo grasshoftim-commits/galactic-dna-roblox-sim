@@ -1,6 +1,6 @@
 --!strict
 -- One lab on its terrace: sign, mutation machine, treadmill, shelf, rocket pad, and one big
--- enclosure in the rear. Every lab level gives the enclosure a mightier look and room for more
+-- enclosure in the rear, below the open sky. Every lab level gives the enclosure a mightier look and room for more
 -- creatures; the lab itself keeps its size.
 -- Built in local space: the open front looks to -Z, the main avenue lies beyond it.
 
@@ -10,6 +10,7 @@ local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Decor = require(script.Parent.Decor)
 local ControlPanel = require(script.Parent.ControlPanel)
 local Kit = require(script.Parent.Kit)
+local LabCrown = require(script.Parent.LabCrown)
 local LaunchPad = require(script.Parent.LaunchPad)
 local Machine = require(script.Parent.Machine)
 local Paving = require(script.Parent.Paving)
@@ -54,7 +55,6 @@ Lab.FRONT = -42 -- edge of the terrace towards the avenue
 -- The hall with the enclosure starts behind the machine.
 local PENS_START = 13.5
 local END_LENGTH = 8 -- free space between the enclosure and the back wall
-local BEAM_STEP = 16
 local HALF = Reactor.HALF_WIDTH
 local WALL, ROOF = Reactor.WALL_HEIGHT, Reactor.ROOF_HEIGHT
 
@@ -131,8 +131,7 @@ local function buildTerrace(
 	rail(Vector3.new(from, 0, Lab.BACK - 0.5), Vector3.new(-corner, 0, Lab.BACK - 0.5))
 end
 
--- Piece of the room: floor with tiles, both side walls and the roof. It starts at `at` and runs
--- to +Z.
+-- Piece of the room: floor with tiles and both side walls. It starts at `at` and runs to +Z.
 -- `hiddenFrom`: from this distance on the enclosure hides the floor, except along the walls.
 local function buildSegment(
 	parent: Instance,
@@ -159,13 +158,11 @@ local function buildBack(folder: Folder, origin: CFrame, color: Color3)
 	local model = Instance.new("Model")
 	model.Name = "Back"
 	buildSegment(model, origin, END_LENGTH, color)
-	Reactor.roof(model, origin, END_LENGTH, color)
 	Decor.back(model, origin, END_LENGTH, color)
 	local wall = origin * CFrame.new(0, 0, END_LENGTH)
 	local shell = part(model, Vector3.new(HALF * 2, WALL, 1), wall, HULL, STEEL)
 	shell.CFrame = wall * CFrame.new(0, WALL / 2, 0)
 	shell.CastShadow = false
-	Reactor.gable(model, wall)
 	for i = -2, 2 do
 		local at = wall * CFrame.new(i * 10, 7, -0.6)
 		local panel = part(model, Vector3.new(9, 11, 0.4), at, PLATE, Enum.Material.DiamondPlate)
@@ -191,18 +188,14 @@ local function buildBack(folder: Folder, origin: CFrame, color: Color3)
 	model.Parent = folder
 end
 
--- Room around the enclosure.
+-- Room around the enclosure, without a roof: the largest mutants tower above the walls.
 local function buildHall(folder: Folder, origin: CFrame, color: Color3)
 	local model = Instance.new("Model")
 	model.Name = "Hall"
 	local at = origin * CFrame.new(0, 0, PENS_START)
 	local length = HALL_LENGTH
 	buildSegment(model, at, length, color, Pen.FRONT_SPACE)
-	Reactor.roof(model, at, length, color)
-	local beams = math.round(length / BEAM_STEP)
-	for i = 1, beams do
-		Reactor.crossbeam(model, at * CFrame.new(0, 0, length * i / (beams + 0.5)), color)
-	end
+	LabCrown.build(model, at, length + END_LENGTH, Pen.FRONT_SPACE + Pen.LENGTH / 2, color)
 	Reactor.hazard(
 		model,
 		at * CFrame.new(0, 0.4, 1) * CFrame.Angles(0, math.rad(90), 0),
@@ -231,9 +224,8 @@ function Lab.setRocketLevel(lab: Lab, level: number)
 	for _, rocket in lab.planetRockets do
 		Rocket.setLevel(rocket, level)
 	end
-	local choice = level > 1
-	lab.launchPrompt.ActionText = if choice then "Ziel auswählen" else "Zum Magma-Planeten"
-	lab.launchPrompt:SetAttribute("Menu", if choice then "Planets" else nil)
+	lab.launchPrompt.ActionText = "Ziel auswählen"
+	lab.launchPrompt:SetAttribute("Menu", "Planets")
 	UpgradeButton.show(
 		lab.rocketUpgrade,
 		level,

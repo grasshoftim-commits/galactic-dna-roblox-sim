@@ -20,13 +20,13 @@ local Contract = require(Shared.Contract)
 local Net = require(Shared.Net)
 local TrainingLogic = require(Shared.Util.TrainingLogic)
 local Sfx = require(script.Parent.Parent.Sfx)
+local TrainPopups = require(script.Parent.Parent.TrainPopups)
 local Ui = require(script.Parent.Parent.Ui)
 
 local COLORS = Ui.COLORS
 local BELT_HALF = 4.85 -- stripes wrap around at this distance from the middle
 local BELT_SPEED = 14
 local VISIBLE_DISTANCE = 150
-local SHOUT_SECONDS = 3
 local STEP_OFF_SECONDS = 0.25 -- walking this long leaves the treadmill
 local GRACE_SECONDS = 0.6 -- ignores the walking input that brought the player here
 
@@ -46,7 +46,6 @@ local gain = 1 -- of the own treadmill in a second
 
 local context: InputContext
 local gui: ScreenGui
-local shouts: ScreenGui
 local speedLabel: TextLabel
 local feedback: TextLabel
 local bar: Frame
@@ -193,49 +192,17 @@ local function playRun(walkSpeed: number)
 	end
 end
 
--- Big text in the middle of the screen. It bounces in, floats upwards and is gone after 3 seconds.
-local function shout(text: string, color: Color3, at: UDim2, size: UDim2, maxSize: number)
-	local label = Ui.label(text, maxSize, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Font = Enum.Font.FredokaOne,
-		Position = at,
-		Size = size,
-		TextColor3 = color,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = shouts,
-	})
-	local rim = Ui.new("UIStroke", { Color = COLORS.dark, Thickness = 4, Parent = label })
-	Ui.popIn(label, 0.3)
-	local up = at - UDim2.fromScale(0, 0.2)
-	local rise = TweenInfo.new(SHOUT_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-	TweenService:Create(label, rise, { Position = up }):Play()
-	local linear, out = Enum.EasingStyle.Linear, Enum.EasingDirection.Out
-	local fade = TweenInfo.new(0.6, linear, out, 0, false, SHOUT_SECONDS - 0.6)
-	Ui.fadeText(label, fade)
-	TweenService:Create(rim, fade, { Transparency = 1 }):Play()
-	Debris:AddItem(label, SHOUT_SECONDS + 0.1)
-end
-
-local side = 1
 local function onGain(amount: number)
-	-- A little to the left and right in turn, so that the numbers do not cover each other.
-	side = -side
-	local at = UDim2.fromScale(0.5 + side * (0.02 + math.random() * 0.05), 0.5)
-	shout(`+{Ui.money(amount)}`, COLORS.cyan, at, UDim2.fromScale(0.3, 0.11), 64)
+	TrainPopups.gain(`+{Ui.money(amount)}`)
 	Sfx.play("plop", 0.95 + math.random() * 0.15)
 end
 
 local function showVerdict(hit: boolean)
-	for _, old in shouts:GetChildren() do
-		if old.Name == "Verdict" then
-			old:Destroy()
-		end
+	if hit then
+		TrainPopups.perfect(`+{Ui.money(Config.TRAIN_HIT_BONUS * gain)}`)
+	else
+		TrainPopups.miss()
 	end
-	local text = if hit then `PERFEKT!  +{Ui.money(Config.TRAIN_HIT_BONUS * gain)}` else "DANEBEN!"
-	local color = if hit then COLORS.green else COLORS.red
-	shout(text, color, UDim2.fromScale(0.5, 0.33), UDim2.fromScale(0.8, 0.19), 110)
-	local last = shouts:GetChildren()
-	last[#last].Name = "Verdict"
 	Sfx.play(if hit then "perfect" else "fail")
 end
 
@@ -270,6 +237,7 @@ local function setTraining(began: number?, speed: number, boost: number)
 	since = began
 	lastSweep = -1
 	walkingFor = 0
+	TrainPopups.reset()
 	gui.Enabled = began ~= nil
 	context.Enabled = began ~= nil
 	if track then
@@ -313,16 +281,19 @@ end
 local function buildGui()
 	gui = Ui.screen("Training", 18)
 	gui.Enabled = false
-	shouts = Ui.screen("TrainingShouts", 19)
 	local panel = Ui.panel({
 		AnchorPoint = Vector2.new(0.5, 1),
 		Active = true,
 		Position = UDim2.new(0.5, 0, 1, -14),
 		Parent = gui,
 	}, COLORS.green)
-	Ui.sizeLimit(Vector2.new(280, 190), Vector2.new(760, 290)).Parent = panel
+	Ui.sizeLimit(Vector2.new(280, 150), Vector2.new(760, 290)).Parent = panel
 	Ui.onOrientation(gui, function(portrait)
 		panel.Size = if portrait then UDim2.fromScale(0.96, 0.32) else UDim2.fromScale(0.6, 0.4)
+	end)
+
+	TrainPopups.init(function()
+		return panel.AbsolutePosition.Y
 	end)
 
 	speedLabel = Ui.label("", 24, {
@@ -338,7 +309,6 @@ local function buildGui()
 		Size = UDim2.fromScale(0.9, 0.2),
 		Parent = panel,
 	}, { Ui.round() })
-	Ui.neon(bar, COLORS.cyan, 2, 8)
 	target = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = COLORS.green,
@@ -361,7 +331,6 @@ local function buildGui()
 		ZIndex = 2,
 		Parent = bar,
 	}, { Ui.round() })
-	Ui.neon(marker, COLORS.text, 1.5, 10)
 	feedback = Ui.label("", 20, {
 		Position = UDim2.fromScale(0.04, 0.5),
 		Size = UDim2.fromScale(0.92, 0.14),
@@ -371,15 +340,13 @@ local function buildGui()
 	pressButton = Ui.button("JETZT!", COLORS.green, {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0.05, 0.95),
-		Size = UDim2.fromScale(0.58, 0.28),
+		Size = UDim2.fromScale(0.55, 0.28),
 		Parent = panel,
 	})
-	Ui.leds(panel, COLORS.green)
-	Ui.leds(pressButton, COLORS.gold)
 	Ui.button("Absteigen", COLORS.orange, {
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.fromScale(0.95, 0.95),
-		Size = UDim2.fromScale(0.29, 0.28),
+		Size = UDim2.fromScale(0.3, 0.28),
 		Parent = panel,
 	}, function()
 		Net.event("TrainStop"):FireServer()

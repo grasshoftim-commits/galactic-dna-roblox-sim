@@ -1,18 +1,14 @@
 --!strict
 -- Lava on the planet: crust drifts down the rivers, streaks run down the falls, the volcano
--- throws glowing rocks, and the screen glows red while the player stands in lava. Only runs while
--- the player is on the planet.
+-- throws glowing rocks. Only runs while the player is on the planet. HarmFx warns who stands in it.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientState = require(script.Parent.Parent.ClientState)
-local Contract = require(Shared.Contract)
 local PlanetMap = require(Shared.Util.PlanetMap)
-local Ui = require(script.Parent.Parent.Ui)
 
 local FLOW_SPEED = 5
 local FALL_SPEED = 20
@@ -46,9 +42,6 @@ local bombs: { Bomb } = {}
 local parts: { BasePart } = {}
 local frames: { CFrame } = {}
 local folder: Folder
-local overlay: Frame
-local warning: TextLabel
-local glow = 0
 
 local function piece(size: Vector3, color: Color3, material: Enum.Material): Part
 	local part = Instance.new("Part")
@@ -163,47 +156,18 @@ local function flow(time: number)
 	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
-local function buildOverlay()
-	local gui = Ui.screen("LavaWarning", 5)
-	gui.IgnoreGuiInset = true
-	overlay = Ui.new("Frame", {
-		BackgroundColor3 = Color3.fromRGB(255, 60, 10),
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		Parent = gui,
-	})
-	warning = Ui.label("LAVA! Lauf schnell heraus!", 32, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.3),
-		Size = UDim2.new(0.8, 0, 0, 46),
-		TextStrokeTransparency = 0.2,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Visible = false,
-		Parent = gui,
-	})
-end
-
 function LavaFx.start()
 	folder = Instance.new("Folder")
 	folder.Name = "LavaFx"
 	buildFlow()
-	buildOverlay()
 
-	RunService.PreRender:Connect(function(dt)
+	RunService.PreRender:Connect(function()
 		local snapshot = ClientState.get()
 		local onPlanet = snapshot ~= nil and snapshot.planet == "magma"
 		folder.Parent = if onPlanet then Workspace else nil
 		local time = os.clock()
 		if onPlanet then
 			flow(time)
-		end
-
-		local character = Players.LocalPlayer.Character
-		local burning = character ~= nil and character:GetAttribute(Contract.IN_LAVA) == true
-		warning.Visible = burning
-		if burning or glow > 0.001 then
-			glow += ((if burning then 1 else 0) - glow) * (1 - math.exp(-8 * dt))
-			overlay.BackgroundTransparency = 1 - glow * (0.28 + 0.08 * math.sin(time * 9))
 		end
 	end)
 end

@@ -16,6 +16,7 @@ local IcePlanet = {}
 
 local GROUND = Color3.fromRGB(222, 234, 250)
 local SHADE = Color3.fromRGB(176, 204, 240)
+local COLD = Color3.fromRGB(18, 78, 168)
 local WARM = Color3.fromRGB(255, 170, 70)
 local SNOW, PALE, ICE = IceShapes.SNOW, IceShapes.PALE, IceShapes.ICE
 local DEEP, CYAN, VIOLET = IceShapes.DEEP, IceShapes.CYAN, IceShapes.VIOLET
@@ -109,6 +110,22 @@ local function buildLake(root: Instance, lake: IceMap.Circle, rng: Random)
 		local b = a + out * lake.radius * rng:NextNumber(0.35, 0.62)
 		local crack = ghost(Kit.beam(root, a, b, 0.5, SNOW))
 		crack.Size = Vector3.new(0.5, 0.1, crack.Size.Z)
+	end
+end
+
+-- Open water between two banks of ice. It is dark and smooth, so nobody takes it for a lake.
+local function buildRiver(root: Instance, way: PlanetMap.River)
+	local half = IceMap.RIVER_HALF
+	for i = 2, #way.points do
+		local from, to = way.points[i - 1], way.points[i]
+		local length = (to - from).Magnitude
+		local frame = CFrame.lookAt(IceMap.ORIGIN + (from + to) / 2, IceMap.ORIGIN + to)
+		local bank = Vector3.new(half * 2 + 2.6, 0.2, length + 2.4)
+		ghost(part(root, bank, frame * CFrame.new(0, 0.02, 0), PALE, CLEAR))
+		local water = Vector3.new(half * 2, 0.2, length + 1.6)
+		ghost(part(root, water, frame * CFrame.new(0, 0.07, 0), COLD, CLEAR)).Reflectance = 0.15
+		local middle = Vector3.new(half * 0.7, 0.2, length + 0.8)
+		ghost(part(root, middle, frame * CFrame.new(0, 0.1, 0), CYAN, NEON)).Transparency = 0.35
 	end
 end
 
@@ -215,6 +232,9 @@ function IcePlanet.build(parent: Instance)
 	IceFortress.build(root)
 	for _, lake in IceMap.LAKES do
 		buildLake(root, lake, rng)
+	end
+	for _, way in IceMap.RIVERS do
+		buildRiver(root, way)
 	end
 	for index, hill in IceMap.HILLS do
 		buildHill(root, hill, index)

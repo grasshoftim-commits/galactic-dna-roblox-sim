@@ -19,7 +19,6 @@ type Tab = { button: TextButton, count: TextLabel, planet: Planets.Planet }
 type Card = {
 	frame: Frame,
 	stage: Frame,
-	line: UIStroke,
 	picture: Picture.Picture,
 	name: TextLabel,
 	rarity: TextLabel,
@@ -29,7 +28,8 @@ local COLORS = Ui.COLORS
 local CENTER = Enum.TextXAlignment.Center
 local WHITE = Color3.new(1, 1, 1)
 local OUTLINE = Color3.fromRGB(150, 156, 178) -- behind the outlines of unknown creatures
-local TABS, REWARD = 52, 74 -- heights
+local TABS, REWARD = 58, 74 -- heights
+local TAB_WIDTH, TAB_GAP = 92, 16 -- the tabs scroll sideways where they do not all fit
 local CARD = Vector2.new(134, 172)
 local REQUEST_TIMEOUT = 1.5
 
@@ -42,17 +42,20 @@ function Index.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 	local cards: { Card } = {}
 	local pendingUntil = 0
 
-	local bar = Ui.new("Frame", {
+	local bar = Ui.new("ScrollingFrame", {
 		BackgroundTransparency = 1,
+		CanvasSize = UDim2.fromOffset(#Planets.LIST * (TAB_WIDTH + TAB_GAP), 0),
+		ScrollBarImageColor3 = COLORS.pink,
+		ScrollBarThickness = 5,
+		ScrollingDirection = Enum.ScrollingDirection.X,
 		Size = UDim2.new(1, 0, 0, TABS),
 		Parent = content,
 	})
 	for order, planet in Planets.LIST do
-		local count = #Planets.LIST
 		local button = Ui.button("", planet.color, {
 			Name = planet.id,
-			Position = UDim2.new((order - 1) / count, 6, 0, 4),
-			Size = UDim2.new(1 / count, -12, 1, -8),
+			Position = UDim2.fromOffset((order - 1) * (TAB_WIDTH + TAB_GAP) + TAB_GAP / 2, 5),
+			Size = UDim2.fromOffset(TAB_WIDTH, TABS - 16),
 			Parent = bar,
 		}, function()
 			selected = planet
@@ -150,12 +153,9 @@ function Index.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 			Size = UDim2.new(1, -18, 0, 110),
 			Parent = holder,
 		}, { Ui.corner(13) })
-		local line = Ui.stroke(WHITE, 5)
-		line.Parent = stage
 		local made: Card = {
 			frame = holder,
 			stage = stage,
-			line = line,
 			picture = Picture.create({ Size = UDim2.fromScale(1, 1), Parent = stage }, "?"),
 			name = Ui.label("", 15, {
 				Position = UDim2.fromOffset(6, 124),
@@ -177,7 +177,6 @@ function Index.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 	local function show(made: Card, def: Types.CreatureDef, had: boolean)
 		local color = Creatures.RARITY_COLORS[def.tier]
 		made.frame.Visible = true
-		made.line.Color = color
 		made.stage.BackgroundColor3 = if had then color:Lerp(WHITE, 0.4) else OUTLINE
 		-- Black and half transparent on grey is a grey outline.
 		made.picture.view.ImageColor3 = if had then WHITE else Color3.new()

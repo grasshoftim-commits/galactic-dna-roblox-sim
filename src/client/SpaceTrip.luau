@@ -399,8 +399,30 @@ local function buildGlobe(folder: Folder, id: string, radius: number, ringed: bo
 	return planet
 end
 
+-- The later planets: past the one before, in the colours of both.
 local function courseTo(goal: string): Course
-	return COURSES[goal] or COURSES.ice
+	local known = COURSES[goal]
+	if known then
+		return known
+	end
+	local planet = Planets.find(goal)
+	local before = if planet then Planets.LIST[planet.rocketLevel - 1] else nil
+	if not planet or not before then
+		return COURSES.ice
+	end
+	local course: Course = {
+		passes = before.id,
+		eruption = 4.1,
+		rollFrom = 4.75,
+		rollTo = 5.9,
+		lumps = { before.accent, before.accent:Lerp(WHITE, 0.4), before.color },
+		passLight = before.accent,
+		goalLight = planet.accent,
+		streaks = { planet.accent:Lerp(WHITE, 0.55), before.accent },
+		rock = before.color:Lerp(Color3.fromRGB(120, 115, 130), 0.5),
+	}
+	COURSES[goal] = course
+	return course
 end
 
 local function cloneRocket(source: Model, folder: Folder): (Model, CFrame)

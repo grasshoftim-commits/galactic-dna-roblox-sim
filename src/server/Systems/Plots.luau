@@ -11,6 +11,7 @@ local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local Lab = require(script.Parent.Parent.Build.Lab)
 local LabSkins = require(script.Parent.Parent.Build.LabSkins)
 local Machine = require(script.Parent.Parent.Build.Machine)
+local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local PlayerState = require(script.Parent.PlayerState)
 local Pen = require(script.Parent.Parent.Build.Pen)
 local Treadmill = require(script.Parent.Parent.Build.Treadmill)
@@ -93,7 +94,8 @@ function Plots.refresh(player: Player)
 			existing[creature.uid] = nil
 			setArea(known, pen)
 		else
-			local size = Creatures.penSize(Creatures.get(creature.creatureId))
+			local growth = MutationLogic.sizeInfo(creature.size).scale
+			local size = Creatures.penSize(Creatures.get(creature.creatureId), growth)
 			local hitbox = Instance.new("Part")
 			hitbox.Name = creature.uid
 			hitbox.Anchored = true
@@ -103,7 +105,7 @@ function Plots.refresh(player: Player)
 			hitbox.Transparency = 1
 			hitbox.Size = size
 			-- Clients let it roam from here, see PenLife.
-			local room = pen.areaSize / 2 - Vector2.new(6, 6)
+			local room = (pen.areaSize / 2 - Vector2.new(size.X, size.Z) / 2):Max(Vector2.zero)
 			hitbox.CFrame = pen.area
 				* CFrame.new(
 					rng:NextNumber(-room.X, room.X),
@@ -116,6 +118,7 @@ function Plots.refresh(player: Player)
 			hitbox:SetAttribute("State", "Pen")
 			hitbox:SetAttribute("Trait", creature.trait)
 			hitbox:SetAttribute("Ufo", creature.ufo or nil)
+			hitbox:SetAttribute("SizeId", creature.size)
 			hitbox:SetAttribute("Quality", creature.quality)
 			hitbox:SetAttribute("Income", creature.income)
 			CollectionService:AddTag(hitbox, Contract.TAG_CREATURE)

@@ -15,8 +15,14 @@ function Balance.traitMultiplier(trait: string, ufo: boolean?): number
 	return (if info then info.multiplier else 1) * (if ufo then Config.UFO_MULTIPLIER else 1)
 end
 
-function Balance.income(creatureId: string, quality: number, trait: string, ufo: boolean?): number
-	local multiplier = Balance.traitMultiplier(trait, ufo)
+function Balance.income(
+	creatureId: string,
+	quality: number,
+	trait: string,
+	ufo: boolean?,
+	size: string? -- nil is the normal one
+): number
+	local multiplier = Balance.traitMultiplier(trait, ufo) * MutationLogic.sizeInfo(size).multiplier
 	return math.floor(Creatures.get(creatureId).income * quality * multiplier * 10 + 0.5) / 10
 end
 
@@ -151,7 +157,8 @@ function Balance.formatIncome(income: number): string
 end
 
 function Balance.formatMoney(amount: number): string
-	local suffixes = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp" }
+	local suffixes =
+		{ "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Ud", "Dd", "Td", "Qd" }
 	local index = 1
 	while amount >= 1000 and index < #suffixes do
 		amount /= 1000

@@ -19,6 +19,12 @@ Collection.SKINS = table.freeze({
 	electro = "Gewitter-Labor",
 	ice = "Eis-Labor",
 	desert = "Pharaonen-Labor",
+	jungle = "Dschungel-Labor",
+	sports = "Stadion-Labor",
+	olympus = "Olymp-Labor",
+	medieval = "Ritter-Labor",
+	shadow = "Schatten-Labor",
+	dino = "Dino-Labor",
 }) :: { [string]: string }
 
 local byPlanet: { [string]: { Types.CreatureDef } } = {}

@@ -3,6 +3,7 @@
 -- more, and everything from before stays.
 -- `front` is the middle of the front glass on the ground, the cage reaches to +Z. Nothing here can
 -- be bumped into, and large things stand at the edges, because the creatures roam everywhere else.
+-- Nothing may hang above the middle: the largest creatures are much taller than the glass.
 
 local Decor = require(script.Parent.Decor)
 local Kit = require(script.Parent.Kit)
@@ -79,17 +80,18 @@ local function trough(cage: Cage)
 	Kit.text(plate, "🍖 FUTTER", WHITE)
 end
 
--- Chains of lanterns below the roof.
+-- Chains of lanterns along the long sides, outside the glass.
 local function lanterns(cage: Cage)
 	local tints = { cage.color, cage.tones.light, cage.tones.warm, cage.tones.cool }
 	for row = 1, 4 do
-		local z = cage.length * row / 5
+		local side = if row % 2 == 0 then 1 else -1
+		local from = if row > 2 then cage.length / 2 else 0
 		local y = cage.top - cage.floor - 0.5
-		local reach = cage.halfWidth - 1
 		local last: Vector3? = nil
 		for i = 0, 8 do
 			local share = i / 8
-			local spot = at(cage, (share * 2 - 1) * reach, y - 5.2 * share * (1 - share), z)
+			local z = from + share * cage.length / 2
+			local spot = at(cage, side * (cage.halfWidth + 0.9), y - 5.2 * share * (1 - share), z)
 			if last then
 				Kit.beam(cage.model, last, spot.Position, 0.1, Kit.DARK).CanCollide = false
 			end
@@ -167,41 +169,48 @@ local function columns(cage: Cage)
 	end
 end
 
--- Diamonds that fly in a circle below the roof.
+-- Diamonds that fly in a wide circle high around the enclosure.
 local function diamonds(cage: Cage)
-	local centre = at(cage, 0, cage.top - cage.floor - 1.6, cage.length / 2)
-	Decor.spinning(cage.model, "Diamonds", centre, 0.5, function(model)
-		for i = 0, 7 do
-			local spot = centre * CFrame.Angles(0, i * math.pi / 4, 0) * CFrame.new(0, 0, -9)
+	local centre = at(cage, 0, cage.top - cage.floor + 9, cage.length / 2)
+	Decor.spinning(cage.model, "Diamonds", centre, 0.25, function(model)
+		local count = 14
+		for i = 0, count - 1 do
+			local turn = CFrame.Angles(0, i * math.pi * 2 / count, 0)
+			local spot = centre * turn * CFrame.new(0, 0, 0.6 - cage.halfWidth)
 			local turned = spot * CFrame.Angles(math.rad(45), 0, math.rad(45))
 			local tint = if i % 2 == 0 then GOLD else cage.tones.light
-			Kit.trim(model, Vector3.one * 1.1, turned, tint, NEON)
+			Kit.trim(model, Vector3.one * 1.3, turned, tint, NEON)
 		end
 	end)
 end
 
--- Arches of light over the roof.
+-- Arches of light stand on both long sides.
 local function arches(cage: Cage)
 	local pieces = 8
-	for _, share in { 0.2, 0.5, 0.8 } do
-		local last: Vector3? = nil
-		for i = 0, pieces do
-			local angle = math.pi * i / pieces
-			local x = math.cos(angle) * (cage.halfWidth - 1)
-			local y = cage.top - cage.floor + 1 + math.sin(angle) * 3.6
-			local point = at(cage, x, y, cage.length * share).Position
-			if last then
-				local tint = if i % 2 == 0 then cage.color else GOLD
-				Kit.beam(cage.model, last, point, 0.5, tint, NEON)
+	local wide = cage.length / 4
+	for _, side in SIDES do
+		for number = 0, 1 do
+			local last: Vector3? = nil
+			for i = 0, pieces do
+				local angle = math.pi * i / pieces
+				local z = wide * (1 + number * 2) - math.cos(angle) * (wide - 0.6)
+				local y = cage.top - cage.floor + 1 + math.sin(angle) * 6.5
+				local point = at(cage, side * (cage.halfWidth - 0.4), y, z).Position
+				if last then
+					local tint = if i % 2 == 0 then cage.color else GOLD
+					local piece = Kit.beam(cage.model, last, point, 0.5, tint, NEON)
+					piece.CanCollide = false
+					piece.CanQuery = false
+				end
+				last = point
 			end
-			last = point
 		end
 	end
 end
 
--- The last level: a planet with rings shines above the roof, framed by golden towers.
+-- The last level: a planet with rings shines above the entrance, framed by golden towers.
 local function planet(cage: Cage)
-	local centre = at(cage, 0, cage.top - cage.floor + 6.6, cage.length * 0.35)
+	local centre = at(cage, 0, cage.top - cage.floor + 7, -3.2)
 	Decor.spinning(cage.model, "Planet", centre, 0.7, function(model)
 		Kit.ellipsoid(model, Vector3.one * 3.6, centre, cage.tones.deep, NEON)
 		for i = 0, 5 do

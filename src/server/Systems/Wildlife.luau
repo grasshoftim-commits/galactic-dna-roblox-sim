@@ -12,6 +12,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local Planets = require(ReplicatedStorage.Shared.Planets)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Steer = require(ReplicatedStorage.Shared.Util.Steer)
 local PlayerState = require(script.Parent.PlayerState)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UfoEvent = require(script.Parent.UfoEvent)
@@ -29,6 +30,11 @@ export type Wild = {
 	home: Vector3,
 	goal: Vector3,
 	pauseUntil: number,
+	steer: Steer.State,
+	gait: Steer.Gait,
+	lazy: number, -- 0 to 1: how long it rests
+	through: boolean, -- walks on at its goal without a rest
+	stuck: number, -- seconds in front of something
 	state: State,
 	wakeAt: number,
 	shooter: Player?,
@@ -45,6 +51,9 @@ type Handlers = {
 
 local TICK = 1 / 15
 local SPAWN_TRIES = 250
+local CHASE_TURN = 9 -- radians per second
+local ARRIVED = 0.7
+local STUCK_SECONDS = 0.8 -- in front of lava, then it goes somewhere else
 
 local Wildlife = {}
 
@@ -97,11 +106,18 @@ local function pickupRange(def: Types.CreatureDef): number
 	return Config.PICKUP_RANGE + def.size.Magnitude * def.scale * 0.4
 end
 
+-- Clients write under the name when it despawns; whoever is stunned or angry stays.
+local function showTime(wild: Wild)
+	local stays = wild.thief ~= nil or wild.state ~= "Wander"
+	wild.root:SetAttribute(Contract.LEAVES_AT, if stays then nil else wild.leavesAt)
+end
+
 local function setState(wild: Wild, state: State)
 	wild.state = state
 	wild.root:SetAttribute("State", state)
 	wild.root:SetAttribute("WakeAt", if state == "Stunned" then wild.wakeAt else nil)
 	wild.prompt.Enabled = state == "Stunned" and wild.thief == nil
+	showTime(wild)
 end
 
 local function remove(wild: Wild)
@@ -167,6 +183,9 @@ local function pickHome(planet: Planet, def: Types.CreatureDef): Vector3
 		if inRange and isClear(planet, spot, def) then
 			local gap = Config.SPAWN_SPACING
 			for _, other in wilds do
+				if other.planet ~= planet then
+					continue
+				end
 				gap = math.min(gap, flat(other.home - spot).Magnitude)
 			end
 			if gap > bestGap then
@@ -200,7 +219,8 @@ local function spawnOne(planet: Planet, quiet: boolean?, wanted: Types.CreatureD
 	root.CanTouch = false
 	root.Transparency = 1
 	root.Size = def.size * def.scale
-	root.CFrame = CFrame.new(home) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+	local heading = rng:NextNumber(0, math.pi * 2)
+	root.CFrame = CFrame.new(home) * CFrame.Angles(0, heading, 0)
 	root:SetAttribute("CreatureId", def.id)
 	root:SetAttribute("Ufo", ufo or nil)
 
@@ -222,6 +242,11 @@ local function spawnOne(planet: Planet, quiet: boolean?, wanted: Types.CreatureD
 		home = home,
 		goal = home,
 		pauseUntil = 0,
+		steer = Steer.new(heading),
+		gait = Steer.gait(root.Size, rng:NextNumber()),
+		lazy = rng:NextNumber(),
+		through = false,
+		stuck = 0,
 		state = "Wander",
 		wakeAt = 0,
 		priorityUntil = 0,
@@ -240,11 +265,17 @@ local function spawnOne(planet: Planet, quiet: boolean?, wanted: Types.CreatureD
 	return wild
 end
 
-local function moveTowards(wild: Wild, target: Vector3, distance: number): boolean
+local function place(wild: Wild, position: Vector3)
+	local ground = onGround(wild.planet, position, wild.def)
+	wild.root.CFrame = CFrame.new(ground) * CFrame.Angles(0, wild.steer.heading, 0)
+end
+
+-- The hunt: always straight at the thief, whatever the body needs to turn.
+local function moveTowards(wild: Wild, target: Vector3, distance: number, dt: number)
 	local position = wild.root.Position
 	local delta = flat(target - position)
 	if delta.Magnitude < 0.5 then
-		return true
+		return
 	end
 	local step = delta.Unit * math.min(distance, delta.Magnitude)
 	local wanted = position + step
@@ -254,22 +285,79 @@ local function moveTowards(wild: Wild, target: Vector3, distance: number): boole
 		local out = flat(wanted - Planets.safeCentre(wild.planet))
 		wanted += (if out.Magnitude > 0.1 then out.Unit else Vector3.zAxis) * inside
 	end
-	local nextPosition = onGround(wild.planet, wanted, wild.def)
-	wild.root.CFrame = CFrame.lookAt(nextPosition, nextPosition + delta)
-	return false
+	local steer = wild.steer
+	local angle = Steer.angleTo(steer, Vector2.new(delta.X, delta.Z))
+	steer.heading += angle * (1 - math.exp(-CHASE_TURN * dt))
+	place(wild, wanted)
 end
 
--- Next place to wander to. Stays put if the way there would lead through lava or a machine.
+-- Next place to wander to, rather ahead than behind. Stays put if the way there would lead through
+-- lava or a machine.
 local function pickGoal(wild: Wild): Vector3
-	local angle = rng:NextNumber(0, math.pi * 2)
-	local distance = rng:NextNumber(0, Config.WANDER_RADIUS)
-	local goal = wild.home + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
-	for i = 1, 6 do
-		if not isClear(wild.planet, wild.root.Position:Lerp(goal, i / 6), wild.def) then
-			return wild.root.Position
+	local position = wild.root.Position
+	local best, bestAngle = position, math.huge
+	for _ = 1, 4 do
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local reach = Config.WANDER_RADIUS + math.min(radiusOf(wild.def) * 0.5, 6)
+		local distance = reach * math.sqrt(rng:NextNumber())
+		local goal = wild.home
+			+ Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
+		local way = goal - position
+		local turn = math.abs(Steer.angleTo(wild.steer, Vector2.new(way.X, way.Z)))
+		if flat(way).Magnitude > 3 and turn < bestAngle then
+			local clear = true
+			for i = 1, 6 do
+				if not isClear(wild.planet, position:Lerp(goal, i / 6), wild.def) then
+					clear = false
+					break
+				end
+			end
+			if clear then
+				best, bestAngle = goal, turn
+			end
 		end
 	end
-	return goal
+	return best
+end
+
+-- Strolls around its home: rests, turns, walks in a curve and brakes again.
+local function wander(wild: Wild, time: number, dt: number)
+	local steer, gait = wild.steer, wild.gait
+	local position = wild.root.Position
+	local way = flat(wild.goal - position)
+	local resting = time < wild.pauseUntil
+	if
+		not resting
+		and way.Magnitude < (if wild.through then ARRIVED + gait.cruise * 0.4 else ARRIVED)
+	then
+		if not wild.through then
+			wild.pauseUntil = time + rng:NextNumber(1.5, 4 + 4 * wild.lazy)
+			resting = true
+		end
+		wild.goal = pickGoal(wild)
+		wild.through = rng:NextNumber() < 0.35
+		way = flat(wild.goal - position)
+	end
+	if resting and steer.pace == 0 and math.abs(steer.spin) < 0.01 then
+		return -- nothing to send to the clients
+	end
+	local move = if resting or way.Magnitude < ARRIVED
+		then Steer.halt(steer, gait, dt)
+		else Steer.towards(steer, Vector2.new(way.X, way.Z), gait, dt, wild.through)
+	local wanted = position + Vector3.new(move.X, 0, move.Y)
+	if isClear(wild.planet, wanted, wild.def) or not isClear(wild.planet, position, wild.def) then
+		wild.stuck = 0
+	else
+		-- Its curve would touch the lava: it turns on the spot first.
+		wanted = position
+		steer.pace = 0
+		wild.stuck += dt
+		if wild.stuck > STUCK_SECONDS then
+			wild.stuck = 0
+			wild.goal = pickGoal(wild)
+		end
+	end
+	place(wild, wanted)
 end
 
 local function step(wild: Wild, dt: number)
@@ -285,7 +373,7 @@ local function step(wild: Wild, dt: number)
 			remove(wild)
 			return
 		end
-		moveTowards(wild, target.Position, wild.def.chaseSpeed * dt)
+		moveTowards(wild, target.Position, wild.def.chaseSpeed * dt, dt)
 		local radius = math.max(wild.root.Size.X, wild.root.Size.Z) / 2
 		local gap = flat(target.Position - wild.root.Position).Magnitude
 		local safe = Planets.outsideSafeZone(wild.planet, target.Position) <= 0
@@ -293,11 +381,8 @@ local function step(wild: Wild, dt: number)
 			remove(wild)
 			handlers.onCaught(thief, wild.def.id)
 		end
-	elseif time >= wild.pauseUntil then
-		if moveTowards(wild, wild.goal, Config.WANDER_SPEED * dt) then
-			wild.pauseUntil = time + rng:NextNumber(1, 4)
-			wild.goal = pickGoal(wild)
-		end
+	else
+		wander(wild, time, dt)
 	end
 end
 
@@ -338,6 +423,7 @@ function Wildlife.stun(wild: Wild, player: Player, seconds: number): boolean
 	wild.shooter = player
 	wild.priorityUntil = time + Config.PICKUP_PRIORITY_SECONDS
 	wild.wakeAt = time + seconds
+	wild.steer.pace, wild.steer.spin = 0, 0
 	setState(wild, "Stunned")
 	return true
 end
@@ -379,6 +465,7 @@ function Wildlife.start()
 			-- The first ones leave one after the other, not all at once.
 			local wild = spawnOne(planet, true)
 			wild.leavesAt = now() + Config.CREATURE_LIFETIME * index / crowd(planet)
+			showTime(wild)
 			if index % 10 == 0 then
 				task.wait()
 			end

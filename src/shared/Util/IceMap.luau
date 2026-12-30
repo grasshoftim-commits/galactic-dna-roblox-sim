@@ -74,6 +74,55 @@ IceMap.LAKES = {
 	{ at = v(-232, -186), radius = 20 },
 } :: { Circle }
 
+-- Melted ice, so cold that it hurts. They come from below the rim and end in the frozen lakes.
+local river = PlanetMap.river
+IceMap.RIVER_HALF = 3.4 -- half of the width
+IceMap.RIVERS = {
+	river({
+		v(-318, -18),
+		v(-280, -8),
+		v(-246, -30),
+		v(-222, -30),
+		v(-198, -6),
+		v(-174, -6),
+		v(-150, -12),
+		v(-126, -18),
+		v(-102, -24),
+		v(-78, -30),
+		v(-54, -36),
+		v(-30, -42),
+		v(-6, -36),
+		v(0, -36),
+	}),
+	river({
+		v(312, -18),
+		v(288, -18),
+		v(264, -18),
+		v(240, -18),
+		v(216, -18),
+		v(192, -12),
+		v(168, -6),
+		v(144, -18),
+		v(120, -24),
+		v(96, -18),
+		v(72, 6),
+		v(60, 12),
+	}),
+	river({
+		v(-300, 120),
+		v(-276, 138),
+		v(-270, 162),
+		v(-258, 186),
+		v(-234, 186),
+		v(-210, 192),
+		v(-186, 186),
+		v(-180, 186),
+	}),
+	river({ v(240, 198), v(216, 192), v(192, 180), v(168, 168), v(168, 144) }),
+	river({ v(-120, -258), v(-114, -234), v(-90, -210), v(-72, -192), v(-48, -186), v(-30, -168) }),
+	river({ v(288, 60), v(264, 84), v(264, 108), v(240, 126), v(228, 144) }),
+} :: { PlanetMap.River }
+
 IceMap.HILLS = {
 	{ at = v(-62, 122), radius = 22, layers = 5 },
 	{ at = v(64, 106), radius = 22, layers = 5 },
@@ -132,6 +181,20 @@ function IceMap.heightAt(offset: Vector3): number
 	return PlanetMap.hillHeight(IceMap.HILLS, flat(offset))
 end
 
+local function overRiver(point: Vector3, half: number): boolean
+	for _, way in IceMap.RIVERS do
+		if PlanetMap.overRiver(way, point, half) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Do these feet stand in the cold water? Jumping over it is safe.
+function IceMap.touchesRiver(feet: Vector3): boolean
+	return feet.Y < 1 and overRiver(flat(feet), IceMap.RIVER_HALF)
+end
+
 -- In the empty zone around the rockets?
 function IceMap.isSafe(offset: Vector3, margin: number?): boolean
 	local distance = (flat(offset) - IceMap.SAFE_CENTRE).Magnitude
@@ -141,7 +204,11 @@ end
 -- Free of obstacles, lakes, hills and the landing zone, with `margin` studs to spare.
 function IceMap.isFree(offset: Vector3, margin: number): boolean
 	local point = flat(offset)
-	if IceMap.isSafe(point, margin + 6) or IceMap.isBlocked(point, margin) then
+	if
+		IceMap.isSafe(point, margin + 6)
+		or IceMap.isBlocked(point, margin)
+		or overRiver(point, IceMap.RIVER_HALF + margin)
+	then
 		return false
 	end
 	for _, lake in IceMap.LAKES do

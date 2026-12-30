@@ -1,6 +1,7 @@
 --!strict
--- Small UI toolkit in the style of a toy: bright colours, thick white and coloured rims, round corners
--- and large round letters with a dark outline, so that children can read everything. Colours, element factory and the few building blocks every screen shares.
+-- Small UI toolkit in the style of a toy: bright colours, round corners and large round letters with a
+-- dark outline, so that children can read everything. Only buttons have an outline; panels and cards
+-- are plain dark surfaces. Colours, element factory and the building blocks every screen shares.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,7 +10,6 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Util.Balance)
-local LedChain = require(script.Parent.LedChain)
 local Sfx = require(script.Parent.Sfx)
 
 type Props = { [string]: any }
@@ -157,87 +157,74 @@ function Ui.label(text: string, maxSize: number, props: Props): TextLabel
 	return label
 end
 
--- Thick coloured rim around an element with a white one inside and a soft glow outside.
--- The line is the first UIStroke of the element, the glow follows its colour.
-function Ui.neon(target: GuiObject, color: Color3, thickness: number?, glow: number?): UIStroke
-	local width = thickness or 4
-	local line: UIStroke = Ui.new("UIStroke", {
+local OUTLINE = 3 -- pixels
+
+-- Lighter than the fill of the button, so that it stands out from it.
+local function outlineOf(color: Color3): Color3
+	return color:Lerp(WHITE, 0.4)
+end
+
+-- Calm coloured outline of a button. Everything else gets one that is switched off, so that callers
+-- can treat both alike.
+function Ui.neon(target: GuiObject, color: Color3, thickness: number?, _glow: number?): UIStroke
+	return Ui.new("UIStroke", {
 		Name = "Neon",
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		BorderOffset = UDim.new(0, 3),
-		Color = color:Lerp(WHITE, 0.15),
-		Thickness = width,
+		Color = outlineOf(color),
+		Enabled = target:IsA("GuiButton"),
+		Thickness = thickness or OUTLINE,
 		Parent = target,
 	})
-	Ui.new("UIStroke", {
-		Name = "Gap",
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Color = WHITE,
-		Thickness = 3,
-		ZIndex = 2,
-		Parent = target,
-	})
-	local blur = glow or 16
-	if blur > 0 then
-		local shadow = Ui.new("UIShadow", {
-			Name = "Glow",
-			BlurRadius = UDim.new(0, blur),
-			Color = color,
-			Spread = UDim2.fromOffset(6, 6),
-			Transparency = 0.4,
-			Parent = target,
-		})
-		line:GetPropertyChangedSignal("Color"):Connect(function()
-			shadow.Color = line.Color
-		end)
-	end
-	return line
 end
 
--- LEDs with running lights on the neon line; calling it again changes their colour.
-function Ui.leds(target: GuiObject, color: Color3)
-	LedChain.add(target, color)
-end
-
-function Ui.clearLeds(target: GuiObject)
-	LedChain.remove(target)
-end
-
-local function panelFill(accent: Color3): ColorSequence
-	return ColorSequence.new({
-		ColorSequenceKeypoint.new(0, accent:Lerp(COLORS.background, 0.45)),
-		ColorSequenceKeypoint.new(0.35, accent:Lerp(COLORS.background, 0.75)),
-		ColorSequenceKeypoint.new(1, accent:Lerp(COLORS.background, 0.88)),
-	})
+-- Dark with a hint of the accent; cards are a little brighter than the panel they lie on.
+local function panelFill(accent: Color3, card: boolean): ColorSequence
+	local top, bottom = if card then 0.62 else 0.78, if card then 0.74 else 0.9
+	return ColorSequence.new(accent:Lerp(COLORS.dark, top), accent:Lerp(COLORS.dark, bottom))
 end
 
 local function paint(target: GuiObject, color: Color3)
 	local line = target:FindFirstChild("Neon")
 	if line and line:IsA("UIStroke") then
-		line.Color = color:Lerp(WHITE, 0.15)
+		line.Color = outlineOf(color)
 	end
 	local fill = target:FindFirstChild("PanelFill")
 	if fill and fill:IsA("UIGradient") then
-		fill.Color = panelFill(color)
+		fill.Color = panelFill(color, target:GetAttribute("Card") == true)
 	end
 end
 
--- New neon colour for a panel, card or button. Buttons keep it when their fill changes.
+-- New tint for a panel or card, new outline for a button. Buttons keep it when their fill changes.
 function Ui.setAccent(target: GuiObject, color: Color3)
 	target:SetAttribute("Accent", color)
 	paint(target, color)
 end
 
--- Surface with a tint of the accent on top.
+-- Highlight of a button in a calm colour; anything else has no outline to light up.
+function Ui.leds(target: GuiObject, color: Color3)
+	local line = target:FindFirstChild("Neon")
+	if line and line:IsA("UIStroke") then
+		line.Color = outlineOf(color)
+	end
+end
+
+function Ui.clearLeds(target: GuiObject)
+	local accent = target:GetAttribute("Accent")
+	paint(target, if typeof(accent) == "Color3" then accent else target.BackgroundColor3)
+end
+
+-- Plain dark surface with a tint of the accent.
 function Ui.panel(props: Props, accent: Color3): Frame
 	local panel = Ui.new("Frame", {
 		BackgroundColor3 = WHITE,
 		BackgroundTransparency = 0,
 	}, {
 		Ui.corner(20),
-		Ui.new("UIGradient", { Name = "PanelFill", Color = panelFill(accent), Rotation = 90 }),
+		Ui.new(
+			"UIGradient",
+			{ Name = "PanelFill", Color = panelFill(accent, false), Rotation = 90 }
+		),
 	})
-	Ui.neon(panel, accent)
 	for key, value in props do
 		if key ~= "Parent" then
 			panel[key] = value
@@ -247,16 +234,11 @@ function Ui.panel(props: Props, accent: Color3): Frame
 	return panel
 end
 
--- Row in a list: like a panel, but calmer.
+-- Row in a list: like a panel, but brighter.
 function Ui.card(props: Props, accent: Color3): Frame
 	local card = Ui.panel(props, accent)
-	card.BackgroundTransparency = 0
-	local glow: any = card:FindFirstChild("Glow")
-	if glow then
-		glow.BlurRadius = UDim.new(0, 7)
-		glow.Transparency = 0.62
-		glow.Spread = UDim2.fromOffset(4, 4)
-	end
+	card:SetAttribute("Card", true)
+	paint(card, accent)
 	return card
 end
 
@@ -336,8 +318,8 @@ end
 
 local PRESS = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
--- Arcade button: bright fill, gloss on top, neon line and glow in its own colour.
--- Every button clicks, grows and lights up under the mouse and gives way when it is pressed.
+-- Toy button: bright fill with a thick lower edge and a calm outline in its own colour.
+-- Every button clicks, grows under the mouse and gives way when it is pressed.
 -- With AutoButtonColor = false it stays a plain surface, e.g. for cards.
 function Ui.button(text: string, color: Color3, props: Props, onActivated: (() -> ())?): TextButton
 	local plain = props.AutoButtonColor == false
@@ -357,7 +339,7 @@ function Ui.button(text: string, color: Color3, props: Props, onActivated: (() -
 	if plain then
 		Ui.stroke(color:Lerp(BLACK, 0.55), 3).Parent = button
 	else
-		line = Ui.neon(button, color, 3, 8)
+		line = Ui.neon(button, color)
 		Ui.new("UIPadding", {
 			PaddingLeft = UDim.new(0, 5),
 			PaddingRight = UDim.new(0, 5),
@@ -382,26 +364,9 @@ function Ui.button(text: string, color: Color3, props: Props, onActivated: (() -
 			Thickness = 2.4,
 			Parent = button,
 		})
-		Ui.new("Frame", {
-			Name = "Shine",
-			BackgroundColor3 = WHITE,
-			BackgroundTransparency = 0.45,
-			Position = UDim2.fromOffset(1, 0),
-			Size = UDim2.new(1, -2, 0.42, 0),
-			ZIndex = 0,
-			Parent = button,
-		}, {
-			Ui.corner(8),
-			Ui.new("UIGradient", {
-				Rotation = 90,
-				Transparency = NumberSequence.new(0.1, 1),
-			}),
-		})
-		local glow: any = button:FindFirstChild("Glow")
 		button:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
 			local accent = button:GetAttribute("Accent")
 			paint(button, if typeof(accent) == "Color3" then accent else button.BackgroundColor3)
-			glow.Enabled = button.BackgroundColor3 ~= COLORS.disabled
 		end)
 	end
 	for key, value in props do
@@ -419,10 +384,10 @@ function Ui.button(text: string, color: Color3, props: Props, onActivated: (() -
 				end
 			end
 		end
-		button.MouseEnter:Connect(react(1.06, 5))
-		button.MouseLeave:Connect(react(1, 3))
-		button.MouseButton1Down:Connect(react(0.9, 6))
-		button.MouseButton1Up:Connect(react(1, 3))
+		button.MouseEnter:Connect(react(1.05, OUTLINE + 1))
+		button.MouseLeave:Connect(react(1, OUTLINE))
+		button.MouseButton1Down:Connect(react(0.92, OUTLINE + 1))
+		button.MouseButton1Up:Connect(react(1, OUTLINE))
 	end
 	button.Activated:Connect(function()
 		Sfx.play("click")
@@ -455,7 +420,7 @@ function Ui.list(props: Props): ScrollingFrame
 			Padding = UDim.new(0, 14),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
-		-- Leaves room for the neon lines of the rows and the scroll bar.
+		-- Leaves room for the scroll bar.
 		Ui.new("UIPadding", {
 			PaddingTop = UDim.new(0, 8),
 			PaddingBottom = UDim.new(0, 8),
