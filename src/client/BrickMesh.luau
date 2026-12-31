@@ -34,6 +34,7 @@ local MAX_TRIANGLES = 19000 -- of one mesh, the engine allows 20000
 local STUD = 0.5 -- width of a painted stud in the world
 local MOST = 48 -- painted studs along a piece
 local FLAT = 0.94 -- cosine; neighbours that differ less belong to the same plate
+local MOST_FAILURES = 6
 local BUDGET = 0.007 -- seconds of work per frame
 
 local AXES: { [string]: Vector3 } = { x = Vector3.xAxis, y = Vector3.yAxis, z = Vector3.zAxis }
@@ -71,6 +72,7 @@ local queue: { string } = {}
 local queued: { [string]: boolean } = {}
 local working = false
 local frameStart = 0
+local failures = 0 -- in a row, with nothing in the cache
 local broken = false -- the experience or the device does not allow it at all
 
 type Piece = {
@@ -622,12 +624,18 @@ local function work()
 			if ok then
 				cache[name] = result
 				used += result.triangles
+				failures = 0
 			elseif not dropUnwanted() then
 				if before > 0 then
 					limit = math.min(limit, before) * 0.9 -- this device has less room
 				else
-					broken = true
-					warn(`Creatures stay smooth, bricks are not possible here: {result}`)
+					-- The scenery of a planet may take the room for a moment, so it tries again.
+					failures += 1
+					if failures >= MOST_FAILURES then
+						broken = true
+						warn(`Creatures stay smooth, bricks are not possible here: {result}`)
+					end
+					task.wait(0.5)
 				end
 			end
 		end

@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Contract = require(Shared.Contract)
+local Air = require(script.Parent.Parent.Air)
 local Glow = require(script.Parent.Parent.Ufo.Glow)
 
 local WHITE = Color3.new(1, 1, 1)
@@ -70,6 +71,7 @@ local SkyFx = {}
 
 local folder = Instance.new("Folder")
 local stars: { Star } = {}
+local starFolder: Folder
 local flyers: { Flyer } = {}
 local turners: { Turner } = {}
 local domeCentre = Vector3.new(math.huge, 0, 0)
@@ -131,6 +133,7 @@ local function buildStars()
 		table.insert(stars, star)
 	end
 	sky.Parent = folder
+	starFolder = sky
 end
 
 -- Band of glowing clouds around the horizon. It moves with the stars.
@@ -237,6 +240,14 @@ local function twinkle(eye: Vector3, time: number)
 				ray.CFrame = at
 			end
 		end
+	end
+
+	local day = Air.isDay()
+	if day == (starFolder.Parent ~= nil) then
+		starFolder.Parent = if day then nil else folder
+	end
+	if day then
+		return
 	end
 
 	group = (group + 1) % STAR_GROUPS

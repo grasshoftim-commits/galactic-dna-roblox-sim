@@ -29,6 +29,7 @@ export type Limb = {
 	pivot: CFrame,
 	parts: number, -- how many hang on it
 	chain: Chain?, -- how it bends, see Gait
+	on: Limb?, -- sits on this head: ears, horns, a trunk
 	-- Only for legs that stand on the ground:
 	foot: Vector3?, -- middle of the sole, seen from the joint
 	rear: boolean?, -- one of the hind legs of something on all fours
@@ -629,11 +630,27 @@ local BENDING = {
 	hind = "y",
 	wingL = "x",
 	wingR = "x",
+	-- A row of legs: every bone moves one of them.
+	skitterA = "z",
+	skitterB = "z",
+	snout = "y",
 }
+-- What sits on a head and moves on its own; everything else there is stiff like horns.
+local function toppingOf(mesh: string): string
+	if mesh:match("ears?$") or mesh:match("tufts$") or mesh:match("snakes$") then
+		return "tip"
+	elseif mesh:match("trunk$") then
+		return "snout"
+	elseif mesh:match("jaws$") then
+		return "jaw"
+	end
+	return "horn"
+end
+local LONG = { tail = true, sting = true, head = true, clawL = true, clawR = true }
 local function axisFor(size: Vector3, motion: string?, isTrunk: boolean): string?
 	if isTrunk then
 		return if size.Y > size.Z * 1.25 then "y" else "z"
-	elseif motion == "tail" then
+	elseif motion and LONG[motion] then
 		return if size.Y > size.Z * 1.2 then "y" else "z"
 	end
 	return if motion then BENDING[motion] else nil
@@ -648,12 +665,18 @@ function CreatureModel.pieces(
 ): { string }
 	local pale = trait ~= nil and trait.look ~= nil
 	local names: { string } = {}
-	local trunk = false
+	local trunk, head = false, false
 	for _, entry in def.body do
 		local mesh = (entry[1] :: string):match("^Mesh:(.+)$")
 		if mesh and BrickGrid.has(mesh) then
 			local size = entry[2] :: Vector3
 			local motion = entry[6] :: string?
+			if motion == "head" then
+				if head and not mesh:find("head") then
+					motion = toppingOf(mesh)
+				end
+				head = true
+			end
 			local axis = axisFor(size, motion, not motion and not trunk)
 			trunk = trunk or not motion
 			local name = BrickMesh.sized(mesh, size * scale, axis, pale)
@@ -800,6 +823,8 @@ function CreatureModel.build(
 	local mouth = core
 	local hubs: { [string]: Limb } = {}
 	local trunk = false
+	local head: Limb? = nil
+	local skull = 0
 	local neck: Vector3? = nil -- the whole head nods around the same point
 	for _, entry in def.body do
 		local shape = entry[1] :: string
@@ -831,10 +856,30 @@ function CreatureModel.build(
 		part.CanQuery = true
 		part.CastShadow = base == "main" or base == "skin"
 		local surface = part:FindFirstChildOfClass("SurfaceAppearance")
+		local meshName = shape:match("^Mesh:(.+)$")
 		local motion = entry[6] :: string?
+		local joint = entry[7] :: Vector3?
+		local on: Limb? = nil
+		if motion == "head" and meshName and head then
+			if meshName:find("head") then
+				skull += 1 -- another head on the same neck looks around on its own
+			else
+				on = head
+				motion = toppingOf(meshName)
+				joint = offset
+					+ (
+						if motion == "tip"
+							then Vector3.new(0, -size.Y / 2, 0)
+							else Vector3.new(
+								0,
+								size.Y / 2,
+								if motion == "jaw" then size.Z / 2 else 0
+							)
+					)
+			end
+		end
 		local axis: string? = nil
 		local bent: Sculpt? = nil
-		local meshName = shape:match("^Mesh:(.+)$")
 		if meshName and BrickGrid.has(meshName) then
 			axis = axisFor(size, motion, not motion and not trunk)
 			trunk = trunk or not motion
@@ -905,7 +950,6 @@ function CreatureModel.build(
 		part.Parent = model
 
 		if motion then
-			local joint = entry[7] :: Vector3?
 			if not joint and motion == "head" then
 				neck = neck or defaultJoint(motion, size, offset)
 				joint = neck
@@ -913,14 +957,17 @@ function CreatureModel.build(
 			local at = (joint or defaultJoint(motion, size, offset)) * scale
 			local pivot = CFrame.new(at)
 			local key = string.format("%s %.2f %.2f %.2f", motion, at.X, at.Y, at.Z)
+			if motion == "head" and skull > 0 then
+				key ..= ` {skull}`
+			end
 			local limb = hubs[key]
 			if not limb then
 				local created, weld = addJoint(core, pivot)
-				limb = { weld = weld, motion = motion, pivot = pivot, parts = 0 }
+				limb = { weld = weld, motion = motion, pivot = pivot, parts = 0, on = on }
 				hubs[key] = limb
 				table.insert(limbs, limb)
-				if motion == "head" then
-					mouth = created
+				if motion == "head" and not head then
+					mouth, head = created, limb
 				end
 			end
 			limb.parts += 1

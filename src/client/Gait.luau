@@ -608,12 +608,84 @@ local function bendLimb(limb: Limb, chain: Chain, at: { Vector3 }, pose: Pose, l
 					+ math.sin(t * 15 - count * 0.65) * 0.25 * ((pose.act or NOTHING).flap or 0)
 			return Angles(0, side * late * 0.35, side * late * awake)
 		end)
+	elseif motion == "head" then
+		-- The neck leads and the muzzle follows; several heads on one body look around on their own.
+		local act = pose.act or NOTHING
+		local roar = math.max(pose.roar, act.roar or 0)
+		local own = (limb.pivot.X + chain.place.X) * 1.7
+		local fast = pose.fast or 0
+		local turn = math.clamp((pose.turn or 0) + (act.turn or 0), -1.2, 1.2)
+		local nod = (pose.nod or 0) + (act.nod or 0)
+		curl(bend, at, from, to, function(count)
+			-- For a roar the neck goes back and the muzzle up.
+			local open = (if count <= 2 then 0.1 else -0.05) * roar
+			local pitch = math.sin(t * 1.4 - count * 0.7 + own) * 0.022 * awake
+				+ math.sin(pose.phase * 2 - count * 0.8) * 0.035 * moving * (1 - fast * 0.6)
+				+ nod * 0.05
+				+ open
+				- (pose.thrust or 0) * 0.04
+			local yaw = turn * 0.075
+				+ math.sin(t * 0.8 - count * 0.6 + own) * 0.03 * awake
+				+ (pose.lagYaw or 0) * 0.08
+				+ math.sin(t * 26 - count) * 0.06 * (act.shake or 0)
+			return if chain.axis.Y > 0 then Angles(pitch, yaw * 0.6, 0) else Angles(pitch, yaw, 0)
+		end)
+	elseif motion == "snout" then
+		-- A trunk swings below the head and curls up for a roar.
+		local act = pose.act or NOTHING
+		local up = math.max(pose.roar, act.roar or 0) * 0.3 + math.max(math.sin(t * 0.6), 0.8) - 0.8
+		curl(bend, at, BONES, 1, function(count)
+			return Angles(
+				up * 0.7 * awake + math.sin(t * 1.6 - count * 0.7) * 0.05 * awake,
+				0,
+				math.sin(t * 1.1 - count * 0.6) * 0.09 * awake
+					+ math.sin(pose.phase - count * 0.7) * 0.08 * moving
+			)
+		end)
+	elseif motion == "clawL" or motion == "clawR" then
+		-- The arm stretches while the pincer opens, and folds again when it closes.
+		local act = pose.act or NOTHING
+		local side = if motion == "clawL" then 1 else -1
+		local wide = math.max(pose.roar, act.roar or 0) + (pose.rear or 0) + (act.spread or 0)
+		curl(bend, at, from, to, function(count)
+			local grip = math.sin(t * 2.3 - count * 0.55 + side) * 0.07 * awake
+			local lift = math.sin(t * 1.5 - count * 0.5 + side * 0.8) * 0.045 * awake
+				+ math.sin(pose.phase + side * 1.2 - count * 0.4) * 0.05 * moving
+				+ wide * 0.07
+			return Angles(lift, side * (grip + wide * 0.05), 0)
+		end)
+	elseif motion == "sting" then
+		local act = pose.act or NOTHING
+		local strike = math.max(0, math.sin(t * 1.1)) ^ 8 * awake + (act.sting or 0) * 1.5
+		curl(bend, at, from, to, function(count)
+			local wave = math.sin(t * 1.9 - count * 0.7) * 0.07 * awake + (pose.lagYaw or 0) * 0.12
+			local lift = math.sin(t * 1.5 - count * 0.5) * 0.04 * awake - strike * 0.1
+			return if chain.axis.Y > 0 then Angles(lift, 0, wave) else Angles(lift, wave, 0)
+		end)
+	elseif SIDEWAYS[motion] then
+		-- One leg after the other swings forward through the air, like a wave from back to front.
+		local side = if chain.place.X < 0 then -1 else 1
+		local start = if side < 0 then math.pi else 0
+		local duty = pose.duty or 0.5
+		for i = 1, BONES do
+			local way, lift = step(pose.phase + start + i * math.pi * 0.8, duty)
+			local tap = math.max(math.sin(t * 1.3 + i * 1.9 + side), 0.9) - 0.9 -- while it stands
+			local root = Vector3.new(0, at[i].Y, at[i].Z)
+			bend[i] = around(
+				root,
+				Angles(
+					0,
+					side * way * 0.3 * moving,
+					side * (lift * 0.3 * moving + tap * 1.6 * awake * (1 - pose.moving))
+				)
+			)
+		end
 	end
 	return bend
 end
 
--- Legs that stick out to the side, all of one side in one piece.
-local function crawl(limb: Limb, pose: Pose): CFrame
+-- Legs that stick out to the side, all of one side in one piece. If it bends, its bones do the steps.
+local function crawl(limb: Limb, pose: Pose, bends: boolean): CFrame
 	local motion = limb.motion
 	local side = if math.abs(limb.pivot.X) > 0.1
 		then math.sign(limb.pivot.X)
@@ -621,10 +693,29 @@ local function crawl(limb: Limb, pose: Pose): CFrame
 		else 1
 	local second = (motion == "crawlB") ~= (side < 0)
 	local way, lift = step(pose.phase + (if second then math.pi else 0), pose.duty or 0.5)
-	local wide = (if motion:sub(1, 5) == "crawl" then 0.42 else 0.28) * pose.moving
+	local wide = (if motion:sub(1, 5) == "crawl" then 0.42 else 0.28)
+		* (if bends then 0 else pose.moving)
 	local act = pose.act or NOTHING
 	local up = (act.spread or 0) * 0.16 + (act.stamp or 0) * 0.2 - (act.tuck or 0) * 0.3
-	return Angles(0, side * way * wide, side * (lift * 0.14 * pose.moving + up))
+	return Angles(0, side * way * wide, side * (lift * wide * 0.4 + up))
+end
+
+-- Ears flick now and then, and are laid back by whoever runs or roars.
+local function tipTurn(pose: Pose, seed: number): CFrame
+	local act = pose.act or NOTHING
+	local flick = math.max(math.sin(pose.time * 0.9 + seed), 0.93) - 0.93
+	local back = 0.2 * pose.moving
+		+ 0.25 * (pose.fast or 0)
+		+ 0.2 * math.max(pose.roar, act.roar or 0)
+	return Angles(
+		(
+			back
+			+ math.sin(pose.time * 1.4 + seed) * 0.03
+			+ math.sin(pose.phase * 2) * 0.05 * pose.moving
+		) * pose.awake,
+		0,
+		math.sin(pose.time * 24) * flick * 1.8 * pose.awake + (pose.lagYaw or 0) * 0.12
+	)
 end
 
 -- Puts all limbs and bones where they belong. `scale`: what Model:ScaleTo made of the creature.
@@ -655,6 +746,7 @@ function Gait.move(limbs: { Limb }, pose: Pose, scale: number?)
 	end
 	local floor = pose.floor
 	local rear, tuck = act.rear or 0, act.tuck or 0
+	local skull: { place: CFrame, bend: Bend? }? = nil
 	for _, limb in limbs do
 		local motion = limb.motion
 		if motion == "trunk" then
@@ -662,6 +754,33 @@ function Gait.move(limbs: { Limb }, pose: Pose, scale: number?)
 		end
 		local pivot = limb.pivot
 		local place = CFrame.new(pivot.Position * size) * pivot.Rotation
+		local on = limb.on
+		if on and skull then
+			-- Goes with the head that it sits on, which comes before it in the list.
+			local seat = on.pivot:ToObjectSpace(pivot)
+			local moved = CFrame.new(seat.Position * size)
+			if skull.bend and on.chain then
+				moved = follow(on.chain, skull.bend, seat.Position) * moved
+			end
+			place = skull.place * moved
+			if motion == "tip" then
+				place *= tipTurn(pose, pivot.Y * 3)
+			elseif motion == "jaw" then
+				-- Wide open for a roar, a little while it runs, and now and then it snaps.
+				local snap = math.max(math.sin(pose.time * 1.1 + pivot.Y), 0.9) - 0.9
+				local open = math.max(pose.roar, act.roar or 0) * 0.34
+					+ 0.05 * pose.moving * (1 + math.sin(pose.phase * 2))
+					+ snap * math.abs(math.sin(pose.time * 13)) * 2
+				place *= Angles(-open * pose.awake, 0, 0)
+			end
+			limb.weld.C0 = place
+			local row = limb.chain
+			if row and limb.parts == 1 and row.sculpt.bones then
+				local at = spots(row, size)
+				applyBones(row, at, bendLimb(limb, row, at, pose, nil))
+			end
+			continue
+		end
 		if trunk then
 			local carried = follow(trunk, spine, pivot.Position)
 			if LEGS[motion] and (limb.foot or not floor) then
@@ -698,7 +817,11 @@ function Gait.move(limbs: { Limb }, pose: Pose, scale: number?)
 				leg.knee += (0.95 + paddle * 0.35) * up
 			end
 		else
-			local angle = if floor and SIDEWAYS[motion] then crawl(limb, pose) else turns[motion]
+			local row = limb.chain
+			local bends = row ~= nil and limb.parts == 1 and row.sculpt.bones ~= nil
+			local angle = if SIDEWAYS[motion] and (floor or bends)
+				then crawl(limb, pose, bends)
+				else turns[motion]
 			if angle then
 				place *= angle
 			end
@@ -706,11 +829,25 @@ function Gait.move(limbs: { Limb }, pose: Pose, scale: number?)
 				place *= armTurn(limb, act, pose.time)
 			end
 		end
-		limb.weld.C0 = place
 		local chain = limb.chain
+		if motion == "head" and chain and math.abs(chain.place.X) > 0.5 then
+			-- One of several heads.
+			local own = chain.place.X
+			place *= Angles(
+				math.sin(pose.time * 1.1 + own) * 0.07 * pose.awake,
+				math.sin(pose.time * 0.8 + own * 2) * 0.09 * pose.awake,
+				0
+			)
+		end
+		limb.weld.C0 = place
+		local bend: Bend? = nil
 		if chain and limb.parts == 1 and chain.sculpt.bones then
 			local at = spots(chain, size)
-			applyBones(chain, at, bendLimb(limb, chain, at, pose, leg))
+			bend = bendLimb(limb, chain, at, pose, leg)
+			applyBones(chain, at, bend)
+		end
+		if motion == "head" and not skull then
+			skull = { place = place, bend = bend }
 		end
 	end
 end
