@@ -1,17 +1,20 @@
 --!strict
--- Builds creature pieces out of large slanted plates with studs on them, like the parts of a model kit.
+-- Builds creature pieces out of large slanted plates with a painted skin, like the parts of a model kit.
 -- The plates are in Shared.Plates; the workshop made them once from the grids in Shared.Bricks.
 -- Every piece is built once and then cloned.
 -- Needs the setting "Allow Mesh / Image APIs" of the experience; without it there are only blocks.
 -- The engine has little memory for built meshes. So whoever uses them says with BrickMesh.want which
 -- pieces matter now; the others make room when it gets tight.
--- A piece is called "mesh@studs", see BrickMesh.sized; an axis behind it means that there are bones
+-- A piece is called "mesh@", see BrickMesh.named; an axis behind it means that there are bones
 -- along this axis, so that the piece can bend.
 --
 -- A piece in Shared.Plates is one line of text: "numbers!colours!corners!triangles".
---   numbers: size of the smooth mesh, lowest and highest corner, triangles in the end
---   colours: "hex height plates extras", * behind the hex: it shines. The plates of a colour stand out by
---     the height and get a rim all around; the extras (eyes, teeth) are finished already.
+--   numbers: size of the piece, lowest and highest corner, triangles in the end, skin (see BrickPaint),
+--     where the piece begins and ends within the creature (0 at the feet, 1 at the top), and the
+--     width of the picture of the skin
+--   colours: "hex height plates extras rim", * behind the hex: it shines. The plates of a colour stand
+--     out by the height and get a rim all around, in their own colour or in that with the number `rim`;
+--     the extras (eyes, teeth, horns, armour) are finished already.
 --   corners: five characters each, a place in a grid of 1800 steps along every side
 --   triangles: three corners each, counted back from the newest corner; 0 is the next new one
 
@@ -31,8 +34,9 @@ export type Block = {
 }
 
 local MAX_TRIANGLES = 19000 -- of one mesh, the engine allows 20000
-local STUD = 0.5 -- width of a painted stud in the world
-local MOST = 48 -- painted studs along a piece
+local DARK, BRIGHT = 0.66, 1.06 -- shade at the feet and at the top of a creature
+local SHADES = 24 -- steps between black and white
+local BLACK = Color3.new()
 local FLAT = 0.94 -- cosine; neighbours that differ less belong to the same plate
 local MOST_FAILURES = 6
 local BUDGET = 0.007 -- seconds of work per frame
@@ -77,14 +81,22 @@ local broken = false -- the experience or the device does not allow it at all
 
 type Piece = {
 	mesh: string,
-	studs: number, -- painted along the piece
 	axis: Vector3?, -- of the bones
 	pale: boolean, -- nearly white, for a colour on top
 }
 
 local pieces: { [string]: Piece } = {}
 
-type Measures = { size: Vector3, low: Vector3, high: Vector3, triangles: number }
+type Measures = {
+	size: Vector3,
+	low: Vector3,
+	high: Vector3,
+	triangles: number,
+	skin: string,
+	from: number, -- height within the creature
+	to: number,
+	tile: number, -- width of the picture
+}
 
 local texts: { [string]: string }? = nil
 local measured: { [string]: Measures } = {}
@@ -113,15 +125,20 @@ local function measures(mesh: string): Measures
 	end
 	local text = index()[mesh]
 	assert(text, `no plates for {mesh}`)
-	local numbers = {}
-	for word in ((text:match("^[^!]+") or "") :: string):gmatch("%S+") do
-		table.insert(numbers, tonumber(word) or 0)
+	local words = ((text:match("^[^!]+") or "") :: string):split(" ")
+	local numbers: { number } = {}
+	for place, word in words do
+		numbers[place] = tonumber(word) or 0
 	end
 	local result = {
 		size = Vector3.new(numbers[1], numbers[2], numbers[3]),
 		low = Vector3.new(numbers[4], numbers[5], numbers[6]),
 		high = Vector3.new(numbers[7], numbers[8], numbers[9]),
 		triangles = numbers[10],
+		skin = words[11],
+		from = numbers[12],
+		to = numbers[13],
+		tile = numbers[14],
 	}
 	measured[mesh] = result
 	return result
@@ -132,11 +149,10 @@ local function parse(name: string): Piece
 	if known then
 		return known
 	end
-	local mesh, count, axis, pale = name:match("^(.-)@(%d+)([xyz]?)(%+?)$")
-	assert(mesh and count and axis, `no stud size in {name}`)
+	local mesh, axis, pale = name:match("^(.-)@([xyz]?)(%+?)$")
+	assert(mesh and axis, `{name} is no piece`)
 	local piece = {
 		mesh = mesh,
-		studs = tonumber(count) :: number,
 		axis = AXES[axis],
 		pale = pale == "+",
 	}
@@ -144,12 +160,10 @@ local function parse(name: string): Piece
 	return piece
 end
 
--- Name of a piece of this size in studs. `axis`: x, y or z, when it shall bend. `pale`: for
--- a mutation that colours the whole body; on dark skin its colour would be black.
-function BrickMesh.sized(mesh: string, size: Vector3, axis: string?, pale: boolean?): string
-	-- Rounded, so that creatures of nearly the same size share their pieces.
-	local studs = math.round(math.max(size.X, size.Y, size.Z) / STUD / 2) * 2
-	return `{mesh}@{math.clamp(studs, 2, MOST)}{axis or ""}{if pale then "+" else ""}`
+-- Name of a piece. `axis`: x, y or z, when it shall bend. `pale`: for a mutation that colours the
+-- whole body; on dark skin its colour would be black.
+function BrickMesh.named(mesh: string, axis: string?, pale: boolean?): string
+	return `{mesh}@{axis or ""}{if pale then "+" else ""}`
 end
 
 local function isNeeded(name: string): boolean
@@ -175,7 +189,7 @@ type Face = {
 	uv: { Vector2 },
 	normal: Vector3,
 	color: number,
-	shade: number,
+	shades: { number },
 }
 type Sink = {
 	faces: { Face },
@@ -204,12 +218,12 @@ local function face(
 	uv: { Vector2 },
 	normal: Vector3,
 	color: number,
-	shade: number
+	shades: { number }
 )
 	for _, corner in at do
 		sink.low, sink.high = sink.low:Min(corner), sink.high:Max(corner)
 	end
-	table.insert(sink.faces, { at = at, uv = uv, normal = normal, color = color, shade = shade })
+	table.insert(sink.faces, { at = at, uv = uv, normal = normal, color = color, shades = shades })
 	sink.triangles += #at - 2
 end
 
@@ -277,10 +291,13 @@ local function write(
 			end
 			uvs[i] = spot
 		end
-		local color = colorOf(entry.color, entry.shade)
+		local shades: { number } = {}
+		for i, shade in entry.shades do
+			shades[i] = colorOf(entry.color, shade)
+		end
 		for i = 2, #ids - 1 do
 			local triangle = mesh:AddTriangle(ids[1], ids[i], ids[i + 1])
-			mesh:SetFaceColors(triangle, { color, color, color })
+			mesh:SetFaceColors(triangle, { shades[1], shades[i], shades[i + 1] })
 			mesh:SetFaceNormals(triangle, { normal, normal, normal })
 			mesh:SetFaceUVs(triangle, { uvs[1], uvs[i], uvs[i + 1] })
 		end
@@ -295,7 +312,15 @@ local function digit(text: string, at: number): number
 end
 
 type Corner = Vector3
-type Triangle = { a: Corner, b: Corner, c: Corner, color: number, normal: Vector3, plate: number }
+type Triangle = {
+	a: Corner,
+	b: Corner,
+	c: Corner,
+	color: number,
+	normal: Vector3,
+	plate: number,
+	bare: boolean, -- without the picture of the skin
+}
 
 -- The corner itself, moved out to the height of its colour.
 local function raise(at: Vector3, out: Vector3, height: number): Vector3
@@ -306,15 +331,22 @@ local function edgeKey(a: number, b: number): number
 	return math.min(a, b) * 65536 + math.max(a, b)
 end
 
-type Colour = { color: Color3, glows: boolean, height: number, plates: number, extras: number }
+type Colour = {
+	color: Color3,
+	glows: boolean,
+	height: number,
+	plates: number,
+	extras: number,
+	rim: number,
+}
 
--- Studs would vanish on dark skin, so it gets a little lighter; real black, like pupils, stays.
+-- Edges would vanish on dark skin, so it gets a little lighter; real black, like pupils, stays.
 local function visible(color: Color3): Color3
 	local bright = math.max(color.R, color.G, color.B)
-	if bright < 0.13 or bright > 0.36 then
+	if bright < 0.1 or bright > 0.28 then
 		return color
 	end
-	local more = (0.36 - bright) * 0.8
+	local more = (0.28 - bright) * 0.7
 	return Color3.new(color.R + more, color.G + more, color.B + more)
 end
 
@@ -338,11 +370,12 @@ local function read(mesh: string): ({ Triangle }, { Colour })
 		local hex = words[1]:gsub("%*", "")
 		local color, glows = Color3.fromHex(hex), hex ~= words[1]
 		table.insert(colours, {
-			color = if glows then color else visible(color),
+			color = if glows then color:Lerp(BLACK, 0.14) else visible(color),
 			glows = glows,
 			height = tonumber(words[2]) or 0,
 			plates = tonumber(words[3]) or 0,
 			extras = tonumber(words[4]) or 0,
+			rim = tonumber(words[5]) or 0,
 		})
 	end
 	local corners: { Vector3 } = table.create(#fields[3] // 5)
@@ -373,12 +406,12 @@ local function read(mesh: string): ({ Triangle }, { Colour })
 	end
 
 	local triangles: { Triangle } = {}
-	local function add(a: Vector3, b: Vector3, c: Vector3, color: number)
+	local function add(a: Vector3, b: Vector3, c: Vector3, color: number, bare: boolean)
 		local normal = (b - a):Cross(c - a)
 		if normal.Magnitude > 1e-9 then
 			table.insert(
 				triangles,
-				{ a = a, b = b, c = c, color = color, normal = normal, plate = 0 }
+				{ a = a, b = b, c = c, color = color, normal = normal, plate = 0, bare = bare }
 			)
 		end
 	end
@@ -390,7 +423,7 @@ local function read(mesh: string): ({ Triangle }, { Colour })
 			if i <= colour.plates then
 				table.insert(flat, { a, b, c, number })
 			else
-				add(corners[a], corners[b], corners[c], number)
+				add(corners[a], corners[b], corners[c], number, true)
 			end
 		end
 	end
@@ -426,7 +459,7 @@ local function read(mesh: string): ({ Triangle }, { Colour })
 		for i = 1, 3 do
 			up[i] = raise(corners[entry[i]], outward[entry[i]], height)
 		end
-		add(up[1], up[2], up[3], entry[4])
+		add(up[1], up[2], up[3], entry[4], false)
 		-- The rim, down to a lower neighbour.
 		for i = 1, 3 do
 			local j = i % 3 + 1
@@ -436,15 +469,17 @@ local function read(mesh: string): ({ Triangle }, { Colour })
 			if low < height then
 				local a = raise(corners[entry[i]], outward[entry[i]], low)
 				local b = raise(corners[entry[j]], outward[entry[j]], low)
-				add(up[j], up[i], a, entry[4])
-				add(up[j], a, b, entry[4])
+				local rim = colours[entry[4]].rim
+				local color = if rim > 0 then rim else entry[4]
+				add(up[j], up[i], a, color, rim > 0)
+				add(up[j], a, b, color, rim > 0)
 			end
 		end
 	end
 	return triangles, colours
 end
 
--- Puts neighbours that look nearly the same way on one plate, so that the studs run on across them.
+-- Puts neighbours that look nearly the same way on one plate, so that the picture runs on across them.
 local function findPlates(triangles: { Triangle }): { Vector3 }
 	local around: { [Vector3]: { Triangle } } = {}
 	for _, triangle in triangles do
@@ -478,7 +513,11 @@ local function findPlates(triangles: { Triangle }): { Vector3 }
 			local triangle = table.remove(open) :: Triangle
 			for _, corner in { triangle.a, triangle.b, triangle.c } do
 				for _, other in around[corner] do
-					if other.plate == 0 and other.color == triangle.color then
+					if
+						other.plate == 0
+						and other.color == triangle.color
+						and other.bare == triangle.bare
+					then
 						local way = other.normal.Unit
 						if way:Dot(own) > FLAT and way:Dot(sum.Unit) > FLAT then
 							other.plate = plate
@@ -502,7 +541,9 @@ local function build(piece: Piece): Entry
 	pause()
 	local size = own.size
 	local bend = if piece.axis then piece.axis * size else nil
-	local tile = math.max(size.X, size.Y, size.Z) / piece.studs * BrickPaint.STUDS
+	local tile = own.tile
+	local spot = BrickPaint.bare(own.skin)
+	local bare = { spot, spot, spot }
 	local palette: { Color3 } = {}
 	for i, colour in colours do
 		palette[i] = if piece.pale and not colour.glows then faded(colour.color) else colour.color
@@ -523,7 +564,7 @@ local function build(piece: Piece): Entry
 			CollisionFidelity = Enum.CollisionFidelity.Box,
 		})
 		if not sink.glowing then
-			part.TextureContent = BrickPaint.get(Color3.new(1, 1, 1))
+			part.TextureContent = BrickPaint.get(own.skin, Color3.new(1, 1, 1))
 		end
 		frameStart = os.clock()
 		table.insert(entry.blocks, {
@@ -560,8 +601,16 @@ local function build(piece: Piece): Entry
 			return Vector2.new(at:Dot(right), -at:Dot(up)) / tile
 		end
 		local at = { triangle.a, triangle.b, triangle.c }
-		local uv = { paint(at[1]), paint(at[2]), paint(at[3]) }
-		face(sink, at, uv, normal, color, if normal.Y < -0.5 then 0.8 else 1)
+		local uv = if triangle.bare then bare else { paint(at[1]), paint(at[2]), paint(at[3]) }
+		-- Dark at the feet and below, bright at the top.
+		local under = if normal.Y < -0.5 then 0.8 else 1
+		local shades: { number } = {}
+		for i, corner in at do
+			local height = own.from + (own.to - own.from) * (corner.Y / size.Y + 0.5)
+			local shade = (DARK + (BRIGHT - DARK) * math.clamp(height, 0, 1)) * under
+			shades[i] = if glowing then 1 else math.min(math.round(shade * SHADES) / SHADES, 1)
+		end
+		face(sink, at, uv, normal, color, shades)
 	end
 	for _, sink in open do
 		finish(sink)
@@ -656,6 +705,11 @@ end
 -- The axis of the bones of a piece.
 function BrickMesh.axisOf(name: string): Vector3?
 	return parse(name).axis
+end
+
+-- The picture on a piece, see BrickPaint.
+function BrickMesh.skinOf(name: string): string
+	return measures(parse(name).mesh).skin
 end
 
 function BrickMesh.limit(): number

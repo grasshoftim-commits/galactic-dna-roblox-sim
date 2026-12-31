@@ -150,11 +150,11 @@ function CreatureModel.isLava(slot: string): boolean
 end
 
 -- Painted bricks have no colour of their own, their picture comes in the wanted one.
-local function paintBrick(brick: MeshPart, own: Color3?, color: Color3)
+local function paintBrick(sculpt: Sculpt, brick: MeshPart, own: Color3?, color: Color3)
 	if own then
 		brick.Color = color
 	else
-		brick.TextureContent = BrickPaint.get(color)
+		brick.TextureContent = BrickPaint.get(BrickMesh.skinOf(sculpt.mesh), color)
 	end
 end
 
@@ -224,7 +224,7 @@ function CreatureModel.setBricks(sculpt: Sculpt, wanted: boolean, coarse: boolea
 			brick.Size = block.size * part.Size
 			brick.Material = if block.color then NEON else SMOOTH
 			brick.Reflectance = if block.color then 0 else sculpt.reflectance
-			paintBrick(brick, block.color, CreatureModel.brickColor(sculpt, block.color))
+			paintBrick(sculpt, brick, block.color, CreatureModel.brickColor(sculpt, block.color))
 			brick:SetAttribute("Own", block.color)
 			brick.Massless = true
 			brick.Anchored = false
@@ -285,7 +285,7 @@ function CreatureModel.tintBricks(sculpt: Sculpt, tint: Color3?)
 	for _, brick in sculpt.bricks or {} do
 		local own = brick:GetAttribute("Own") :: Color3?
 		local color = CreatureModel.brickColor(sculpt, own)
-		paintBrick(brick, own, if tint then color:Lerp(tint, 0.5) else color)
+		paintBrick(sculpt, brick, own, if tint then color:Lerp(tint, 0.5) else color)
 	end
 	for _, block in sculpt.blocks or {} do
 		local own = block:GetAttribute("Own") :: Color3
@@ -646,6 +646,13 @@ local function toppingOf(mesh: string): string
 	end
 	return "horn"
 end
+-- Creatures with several heads have a neck for each; it comes right after its head and turns with it.
+local function isOwnNeck(mesh: string): boolean
+	return mesh:match("_left_neck$") ~= nil
+		or mesh:match("_middle_neck$") ~= nil
+		or mesh:match("_right_neck$") ~= nil
+end
+
 local LONG = { tail = true, sting = true, head = true, clawL = true, clawR = true }
 local function axisFor(size: Vector3, motion: string?, isTrunk: boolean): string?
 	if isTrunk then
@@ -657,12 +664,8 @@ local function axisFor(size: Vector3, motion: string?, isTrunk: boolean): string
 end
 local AXES: { [string]: Vector3 } = { x = Vector3.xAxis, y = Vector3.yAxis, z = Vector3.zAxis }
 
--- Names of the brick pieces of a creature that is built with this scale, for BrickMesh.pin.
-function CreatureModel.pieces(
-	def: Types.CreatureDef,
-	scale: number,
-	trait: Types.Trait?
-): { string }
+-- Names of the brick pieces of a creature, for BrickMesh.pin.
+function CreatureModel.pieces(def: Types.CreatureDef, trait: Types.Trait?): { string }
 	local pale = trait ~= nil and trait.look ~= nil
 	local names: { string } = {}
 	local trunk, head = false, false
@@ -672,14 +675,16 @@ function CreatureModel.pieces(
 			local size = entry[2] :: Vector3
 			local motion = entry[6] :: string?
 			if motion == "head" then
-				if head and not mesh:find("head") then
+				if head and not mesh:find("head") and not isOwnNeck(mesh) then
 					motion = toppingOf(mesh)
 				end
 				head = true
 			end
-			local axis = axisFor(size, motion, not motion and not trunk)
+			local axis = if isOwnNeck(mesh)
+				then nil
+				else axisFor(size, motion, not motion and not trunk)
 			trunk = trunk or not motion
-			local name = BrickMesh.sized(mesh, size * scale, axis, pale)
+			local name = BrickMesh.named(mesh, axis, pale)
 			if not table.find(names, name) then
 				table.insert(names, name)
 			end
@@ -860,7 +865,7 @@ function CreatureModel.build(
 		local motion = entry[6] :: string?
 		local joint = entry[7] :: Vector3?
 		local on: Limb? = nil
-		if motion == "head" and meshName and head then
+		if motion == "head" and meshName and head and not isOwnNeck(meshName) then
 			if meshName:find("head") then
 				skull += 1 -- another head on the same neck looks around on its own
 			else
@@ -881,18 +886,15 @@ function CreatureModel.build(
 		local axis: string? = nil
 		local bent: Sculpt? = nil
 		if meshName and BrickGrid.has(meshName) then
-			axis = axisFor(size, motion, not motion and not trunk)
+			axis = if isOwnNeck(meshName)
+				then nil
+				else axisFor(size, motion, not motion and not trunk)
 			trunk = trunk or not motion
 			local gold = trait ~= nil and trait.look == "Gold"
 			local toxic = if base ~= slot and second then second.tint else nil
 			local sculpt: Sculpt = {
 				part = part,
-				mesh = BrickMesh.sized(
-					meshName,
-					part.Size,
-					axis,
-					trait ~= nil and trait.look ~= nil
-				),
+				mesh = BrickMesh.named(meshName, axis, trait ~= nil and trait.look ~= nil),
 				tint = if gold
 					then GOLD
 					elseif trait and trait.look == "Rainbow" then color

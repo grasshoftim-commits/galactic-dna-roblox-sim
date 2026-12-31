@@ -9,10 +9,9 @@ local DesertBodies = require(script.Parent.DesertBodies)
 local ElectroBodies = require(script.Parent.ElectroBodies)
 local Hybrids = require(script.Parent.Hybrids)
 local IceBodies = require(script.Parent.IceBodies)
-local LavaBodies = require(script.Parent.LavaBodies)
+local MagmaBodies = require(script.Parent.MagmaBodies)
 local Planets = require(script.Parent.Planets)
 local Types = require(script.Parent.Types)
-local WildBodies = require(script.Parent.WildBodies)
 local JungleBodies = require(script.Parent.JungleBodies)
 local HorrorBodies = require(script.Parent.HorrorBodies)
 local OlympusBodies = require(script.Parent.OlympusBodies)
@@ -955,22 +954,6 @@ for tier, rarity in RARITIES do
 	Creatures.RARITY_COLORS[tier] = rarity.color
 end
 
--- Hitboxes of the older creatures: as large as the body without wings and tail.
-local SIZES: { [string]: Vector3 } = {
-	spark_hedgehog = V(4.5, 4, 5),
-	volcano_turtle = V(7, 6, 8),
-	ember_scorpion = V(7, 4, 8),
-	inferno_shark = V(6, 6, 11),
-	comet_lion = V(7, 8, 9),
-	volcano_dragon = V(9, 9, 12),
-	ember_cerberus = V(8, 7, 9),
-	spark_mouse = V(4, 3.2, 6),
-	shock_eel = V(4, 3.5, 9),
-	thunder_ram = V(5, 5.5, 8),
-	tesla_colossus = V(8, 10, 6),
-	storm_dragon = V(10, 6, 10),
-}
-
 local function longest(size: Vector3): number
 	return math.max(size.X, size.Y, size.Z)
 end
@@ -986,9 +969,10 @@ local function auraOf(rarity: number, planet: string): Types.Aura
 	}
 end
 
--- Those that only exist as bricks.
+-- The bodies of all planets.
 local SCULPTED: { { [string]: Sculpted } } = {
-	WildBodies,
+	MagmaBodies,
+	ElectroBodies,
 	IceBodies,
 	DesertBodies,
 	JungleBodies,
@@ -1024,12 +1008,8 @@ for _, planet in Planets.LIST do
 		local index = (seen[tier] or 0) + 1
 		seen[tier] = index
 		local grade = 1 + (index - (counts[tier] + 1) / 2) * GRADE_STEP
-		local body = LavaBodies[species.id] or ElectroBodies[species.id]
-		local size = SIZES[species.id]
-		if not body then
-			local wild = sculpted(species.id)
-			body, size = wild.body, wild.size
-		end
+		local wild = sculpted(species.id)
+		local body, size = wild.body, wild.size
 		local def: CreatureDef = {
 			id = species.id,
 			name = species.name,
