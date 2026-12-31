@@ -1,12 +1,14 @@
 --!strict
 -- How the creatures of the later planets wreck the city in Show.Rampage: the jungle grows over it,
--- balls roll through it, lightning, burning arrows, shadows and meteorites. Rampage lends its tools.
+-- ghosts and pumpkins haunt it, lightning, burning arrows, shadows and meteorites. Rampage lends
+-- its tools.
 
 local TweenService = game:GetService("TweenService")
 
 local Bolt = require(script.Parent.Parent.Bolt)
 local City = require(script.Parent.City)
 local Kit = require(script.Parent.Kit)
+local Realm = require(script.Parent.Realm)
 local Score = require(script.Parent.Score)
 
 export type Scene = {
@@ -54,7 +56,7 @@ type Look = {
 }
 
 local V = Vector3.new
-local BASE, WHITE, BLACK = Kit.BASE, Kit.WHITE, Kit.BLACK
+local BASE, BLACK = Kit.BASE, Kit.BLACK
 local TAU = math.pi * 2
 local GROUND, FAR = City.GROUND, City.FAR
 local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
@@ -235,80 +237,189 @@ local function jungle(tools: Tools): Element
 end
 
 ---------------------------------------------------------------------------
--- Giant balls: the houses fall like skittles
+-- A haunted night: giant ghost hands pull the houses into the ground, and it rains pumpkins
 
-local function sports(tools: Tools): Element
-	local ORANGE = rgb(240, 112, 32)
-	local own = base(tools, {
-		sky = rgb(26, 32, 82),
-		dust = rgb(210, 170, 130),
-		wall = rgb(150, 140, 150),
-		window = rgb(40, 42, 60),
-		road = rgb(58, 142, 70),
-		roadMaterial = Enum.Material.Grass,
+local function horror(tools: Tools): Element
+	local GREEN, RIND = rgb(166, 255, 58), rgb(236, 112, 24)
+	local nextDrop, wrecked = 0, 0
+	local look: Look = {
+		sky = rgb(26, 44, 38),
+		dust = rgb(120, 146, 100),
+		wall = rgb(54, 56, 58),
+		wallMaterial = Enum.Material.WoodPlanks,
+		window = rgb(196, 92, 24),
+		road = rgb(44, 48, 36),
+		roadMaterial = Enum.Material.Cobblestone,
 		drops = {
-			from = rgb(255, 230, 90),
-			to = rgb(255, 90, 60),
-			texture = Kit.SPARKLE,
-			rate = 110,
-			speed = 24,
-			size = 1,
+			from = rgb(170, 225, 110),
+			to = rgb(40, 80, 50),
+			texture = Kit.SMOKE,
+			rate = 22,
+			speed = 8,
+			size = 10,
 		},
-	})
-	local function ball(scene: Scene, to: Vector3, size: number, land: () -> ())
+		wet = rgb(120, 230, 60),
+	}
+	local own = base(tools, look)
+
+	-- A carved pumpkin with a green tail of fire that bursts where it lands.
+	local function pumpkin(scene: Scene, to: Vector3, size: number, land: (() -> ())?)
 		local random = scene.random
-		local basket = random:NextNumber() < 0.5
-		local from = V(random:NextNumber(-10, 10), 30 + random:NextNumber(0, 20), scene.runner - 40)
-		local part = missile(
-			scene,
-			Vector3.one * size,
-			if basket then ORANGE else WHITE,
-			SMOOTH,
-			from,
-			to,
-			0.3,
-			land
-		)
-		part.Shape = Enum.PartType.Ball
-		-- Stripes or patches as thin discs around the ball.
-		for i = 0, 2 do
-			local disc = Kit.part(part, V(size * 0.05, size * 1.02, size * 1.02), BLACK)
-			disc.Material, disc.Shape = SMOOTH, Enum.PartType.Cylinder
-			disc.Color = rgb(24, 22, 28)
-			local weld = Instance.new("Weld")
-			weld.Part0, weld.Part1 = part, disc
-			weld.C0 = CFrame.Angles(
-				0,
-				if i == 1 then math.pi / 2 else 0,
-				if i == 2 then math.pi / 2 else 0
-			)
-			weld.Parent = disc
-			disc.Anchored = false
-		end
-	end
-	local wreck = own.wreck
-	own.wreck = function(scene, block)
-		local at = middleOf(block)
-		ball(scene, at, 17, function()
-			wreck(scene, block)
-			Kit.wave(scene.stage, at, ORANGE, 46, 0.4)
-			Score.play("hit", 0.8)
+		local rig = Kit.rig(scene.city.folder)
+		Realm.carve(rig, CFrame.identity, size / 2, 5, GREEN)
+		local from = to + V(random:NextNumber(-30, 30), 105, random:NextNumber(-34, 10))
+		local spin = CFrame.Angles(random:NextNumber(-0.7, 0.7), 0, random:NextNumber(-1.4, 1.4))
+		rig.hub.CFrame = BASE * CFrame.new(from) * spin
+		TweenService:Create(
+			rig.hub,
+			TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ CFrame = BASE * CFrame.new(to) }
+		):Play()
+		Kit.emitter(rig.hub, {
+			Texture = Kit.FIRE,
+			Color = ColorSequence.new(rgb(244, 255, 190), rgb(70, 210, 30)),
+			Rate = 60 * scene.thrift,
+			Lifetime = NumberRange.new(0.25, 0.5),
+			Speed = NumberRange.new(2, 8),
+			Rotation = NumberRange.new(0, 360),
+			Size = NumberSequence.new(size * 1.2, 0),
+		})
+		scene.later(0.42, function()
+			rig.hub:Destroy()
+			Kit.wave(scene.stage, to, GREEN, size * 4.4, 0.45)
+			Kit.burst(scene.stage, to, math.round(size * scene.thrift), 30 + size * 2.4, function(i)
+				local thick = size * (0.08 + i % 3 * 0.05)
+				if i % 3 == 0 then
+					return V(thick * 0.5, thick * 0.5, thick * 2.4), GREEN, nil
+				end
+				return V(thick, thick * 0.7, thick * 1.6), RIND, SMOOTH
+			end)
+			if land then
+				land()
+			end
 		end)
 	end
+
+	-- Shoots out of the ground, closes and drags down what it holds.
+	local function hand(scene: Scene, place: CFrame, tall: number, hold: number)
+		local rig = Kit.rig(scene.city.folder)
+		Realm.hand(rig, tall, GREEN)
+		local below = place * CFrame.new(0, -tall * 1.1, 0)
+		rig.hub.CFrame = BASE * below
+		TweenService:Create(
+			rig.hub,
+			TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ CFrame = BASE * place }
+		):Play()
+		scene.later(hold, function()
+			TweenService:Create(
+				rig.hub,
+				TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ CFrame = BASE * below }
+			):Play()
+		end)
+		scene.later(hold + 1.05, function()
+			rig.hub:Destroy()
+		end)
+	end
+
+	local function grave(scene: Scene, at: Vector3, tall: number)
+		local random = scene.random
+		local tint = rgb(112, 120, 116):Lerp(BLACK, random:NextNumber(0, 0.3))
+		local lean = CFrame.new(at)
+			* CFrame.Angles(
+				random:NextNumber(-0.16, 0.16),
+				random:NextNumber(-0.4, 0.4),
+				random:NextNumber(-0.2, 0.2)
+			)
+		local slab, slate = V(tall * 0.8, tall, tall * 0.24), Enum.Material.Slate
+		tools.grow(scene, slab, lean * CFrame.new(0, tall / 2, 0), tint, slate)
+		local top = lean * CFrame.new(0, tall, 0) * CFrame.Angles(0, math.pi / 2, 0)
+		local round = V(tall * 0.24, tall * 0.8, tall * 0.8)
+		tools.grow(scene, round, top, tint, slate).Shape = Enum.PartType.Cylinder
+	end
+
+	local wreck, step = own.wreck, own.step
+	own.wreck = function(scene, block)
+		wrecked += 1
+		local random = scene.random
+		if wrecked % 2 == 0 then
+			local at = middleOf(block)
+			pumpkin(scene, at, 19, function()
+				wreck(scene, block)
+				Score.play("hit", 0.8, 0.85)
+				Score.play("pop", 0.7, 0.5)
+			end)
+			return
+		end
+		recolor(look, block)
+		local foot = V(block.foot.X, GROUND, block.foot.Z)
+		local tall = math.clamp(block.height * 0.9, 24, 48)
+		for _, side in { -1, 1 } do
+			local spot = foot + V(-block.side * 9, 0, side * 13)
+			hand(scene, CFrame.lookAt(spot, V(foot.X, GROUND, foot.Z)), tall, 0.42)
+		end
+		Score.play("whip", 0.6, 0.6)
+		scene.later(0.42, function()
+			for i, chunk in block.chunks do
+				local lean = V(
+					random:NextNumber(-0.4, 0.4),
+					random:NextNumber(-0.6, 0.6),
+					block.side * random:NextNumber(0.1, 0.4)
+				)
+				local path = City.sinking(chunk, GROUND - 18, lean, 0.8 + i * 0.08)
+				scene.city.launch(chunk, path, i * 0.02)
+			end
+			scene.puff(middleOf(block), 22, 5)
+			Kit.wave(scene.stage, foot, GREEN, 48, 0.5)
+			Score.play("slam", 0.5, 0.7)
+			Score.play("suck", 0.3)
+		end)
+		scene.later(1.3, function()
+			scene.puff(foot + V(0, 4, 0), 18, 3)
+			for i = 1, 2 do
+				local at = foot + V(-block.side * random:NextNumber(0, 8), 0, (i - 1.5) * 14)
+				grave(scene, at, random:NextNumber(6, 11))
+			end
+		end)
+	end
+	own.step = function(scene)
+		step(scene)
+		if scene.time > nextDrop then
+			local random = scene.random
+			nextDrop = scene.time + random:NextNumber(0.35, 0.65)
+			local x = random:NextNumber(14, 50) * (if random:NextNumber() < 0.5 then -1 else 1)
+			local at = V(x, GROUND + 3, scene.runner + random:NextNumber(10, 80))
+			pumpkin(scene, at, random:NextNumber(7, 11), function()
+				scene.puff(at, 13, 2)
+			end)
+		end
+	end
+	own.scorch = function(scene, at, ahead)
+		scene.puff(at + V(0, 2, 0), 10, 1)
+		if scene.random:NextNumber() < 0.14 then
+			grave(scene, V(at.X, GROUND, at.Z) + ahead * 4, scene.random:NextNumber(3, 6))
+		end
+	end
 	own.final = function(scene)
-		for i = 1, 9 do
-			scene.later(i * 0.05, function()
-				local at = V((i - 5) * 12, GROUND + 4, scene.random:NextNumber(12, 50))
-				ball(scene, at, 12, function()
-					scene.puff(at, 18, 4)
+		local centre = V(0, GROUND, 34)
+		for i = 1, 8 do
+			local angle = (i - 0.5) / 8 * TAU
+			local spot = centre + V(math.cos(angle) * 44, 0, math.sin(angle) * 34)
+			scene.later(i * 0.03, function()
+				hand(scene, CFrame.lookAt(spot, centre), 42, 1.6)
+			end)
+		end
+		for i = 1, 7 do
+			scene.later(0.1 + i * 0.06, function()
+				local at = V((i - 4) * 15, GROUND + 4, scene.random:NextNumber(18, 56))
+				pumpkin(scene, at, 13, function()
+					scene.puff(at, 20, 3)
 				end)
 			end)
 		end
-		Kit.burst(scene.stage, V(0, 20, 30), math.round(60 * scene.thrift), 70, function(i)
-			local tints = { rgb(255, 60, 80), rgb(255, 210, 50), rgb(70, 160, 255), WHITE }
-			return V(1.6, 0.2, 1), tints[i % 4 + 1], nil
-		end)
-		Score.play("bell")
+		Score.play("bell", 1, 0.45)
+		Score.play("roar", 1, 0.6)
 	end
 	return own
 end
@@ -619,7 +730,7 @@ end
 -- By planet id.
 Havoc.MAKE = {
 	jungle = jungle,
-	sports = sports,
+	horror = horror,
 	olympus = olympus,
 	medieval = medieval,
 	shadow = shadow,

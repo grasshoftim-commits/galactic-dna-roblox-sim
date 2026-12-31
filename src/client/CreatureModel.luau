@@ -195,7 +195,7 @@ end
 -- false while the bricks are being built.
 function CreatureModel.setBricks(sculpt: Sculpt, wanted: boolean, coarse: boolean?): boolean
 	local part = sculpt.part
-	local name = if coarse then BrickMesh.far(sculpt.mesh) else sculpt.mesh
+	local name = sculpt.mesh
 	if sculpt.step and BrickMesh.isMissing(name) then
 		addBlocks(sculpt) -- there is nothing smooth to go back to
 		return true
@@ -634,7 +634,12 @@ end
 local AXES: { [string]: Vector3 } = { x = Vector3.xAxis, y = Vector3.yAxis, z = Vector3.zAxis }
 
 -- Names of the brick pieces of a creature that is built with this scale, for BrickMesh.pin.
-function CreatureModel.pieces(def: Types.CreatureDef, scale: number): { string }
+function CreatureModel.pieces(
+	def: Types.CreatureDef,
+	scale: number,
+	trait: Types.Trait?
+): { string }
+	local pale = trait ~= nil and trait.look ~= nil
 	local names: { string } = {}
 	local trunk = false
 	for _, entry in def.body do
@@ -644,7 +649,7 @@ function CreatureModel.pieces(def: Types.CreatureDef, scale: number): { string }
 			local motion = entry[6] :: string?
 			local axis = axisFor(size, motion, not motion and not trunk)
 			trunk = trunk or not motion
-			local name = BrickMesh.sized(mesh, size * scale, axis)
+			local name = BrickMesh.sized(mesh, size * scale, axis, pale)
 			if not table.find(names, name) then
 				table.insert(names, name)
 			end
@@ -830,7 +835,12 @@ function CreatureModel.build(
 			local toxic = if base ~= slot and second then second.tint else nil
 			local sculpt: Sculpt = {
 				part = part,
-				mesh = BrickMesh.sized(meshName, part.Size, axis),
+				mesh = BrickMesh.sized(
+					meshName,
+					part.Size,
+					axis,
+					trait ~= nil and trait.look ~= nil
+				),
 				tint = if gold
 					then GOLD
 					elseif trait and trait.look == "Rainbow" then color

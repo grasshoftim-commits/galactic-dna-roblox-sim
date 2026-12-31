@@ -579,7 +579,7 @@ local function animate(visual: Visual, frameTime: number, time: number, camera: 
 	end
 end
 
--- detail 0: smooth, 1: large bricks, 2: many small ones
+-- detail 0: smooth, 1: plates that stay stiff, 2: plates that bend
 local function showBricks(visual: Visual, detail: number)
 	visual.detail = detail
 	for _, sculpt in visual.sculpts do
@@ -592,11 +592,7 @@ local function showBricks(visual: Visual, detail: number)
 	end
 end
 
-local function pieceName(sculpt: CreatureModel.Sculpt, detail: number): string
-	return if detail == 1 then BrickMesh.far(sculpt.mesh) else sculpt.mesh
-end
-
--- All creatures are built from bricks: from large ones far away, from many small ones nearby.
+-- All creatures are built from plates; only the ones nearby bend.
 local function updateBricks(camera: CFrame)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local reach = if touch then BRICK_DISTANCE_TOUCH else BRICK_DISTANCE
@@ -625,14 +621,13 @@ local function updateBricks(camera: CFrame)
 		return a.distance < b.distance
 	end)
 
-	-- Everybody gets the large bricks, the nearest ones the rest of the memory for small ones. A
-	-- second creature of the same kind costs nothing.
+	-- A second creature of the same kind costs nothing, and neither does bending.
 	local wanted: { [string]: boolean } = {}
 	local spent = BrickMesh.pinnedTriangles()
-	local function reserve(visual: Visual, detail: number): boolean
+	local function reserve(visual: Visual): boolean
 		local cost = 0
 		for _, sculpt in visual.sculpts do
-			local name = pieceName(sculpt, detail)
+			local name = sculpt.mesh
 			if not wanted[name] then
 				cost += BrickMesh.triangles(name)
 			end
@@ -642,15 +637,15 @@ local function updateBricks(camera: CFrame)
 		end
 		spent += cost
 		for _, sculpt in visual.sculpts do
-			wanted[pieceName(sculpt, detail)] = true
+			wanted[sculpt.mesh] = true
 		end
 		return true
 	end
 	-- All pieces at once, so that no creature is half smooth and half brick.
-	local function isReady(visual: Visual, detail: number): boolean
+	local function isReady(visual: Visual): boolean
 		local ready = true
 		for _, sculpt in visual.sculpts do
-			local name = pieceName(sculpt, detail)
+			local name = sculpt.mesh
 			if not BrickMesh.get(name) and not BrickMesh.isMissing(name) then
 				ready = false
 			end
@@ -660,12 +655,12 @@ local function updateBricks(camera: CFrame)
 
 	local far: { [Visual]: boolean } = {}
 	for _, entry in all do
-		far[entry.visual] = reserve(entry.visual, 1)
+		far[entry.visual] = reserve(entry.visual)
 	end
 	local near: { [Visual]: boolean } = {}
 	local count = 0
 	for _, entry in all do
-		if entry.distance < reach and count < most and reserve(entry.visual, 2) then
+		if entry.distance < reach and count < most and reserve(entry.visual) then
 			count += 1
 			near[entry.visual] = true
 		end
@@ -676,7 +671,7 @@ local function updateBricks(camera: CFrame)
 	end)
 	local prepared: { Visual } = {}
 	for _, entry in later do
-		if reserve(entry.visual, 1) then
+		if reserve(entry.visual) then
 			table.insert(prepared, entry.visual)
 		end
 	end
@@ -686,7 +681,7 @@ local function updateBricks(camera: CFrame)
 			(visual.detail == 2 and not near[visual]) or (visual.detail == 1 and not far[visual])
 		then
 			-- The memory of the small ones goes to somebody else.
-			showBricks(visual, if far[visual] and isReady(visual, 1) then 1 else 0)
+			showBricks(visual, if far[visual] and isReady(visual) then 1 else 0)
 		end
 	end
 	BrickMesh.want(wanted)
@@ -695,7 +690,7 @@ local function updateBricks(camera: CFrame)
 	for _, entry in all do
 		local visual = entry.visual
 		if visual.detail == 0 and far[visual] then
-			if isReady(visual, 1) then
+			if isReady(visual) then
 				showBricks(visual, 1)
 			else
 				waiting = true
@@ -708,7 +703,7 @@ local function updateBricks(camera: CFrame)
 	for _, entry in all do
 		-- The small ones take longer; first of all nobody should be smooth any more.
 		if near[entry.visual] and entry.visual.detail ~= 2 and not waiting then
-			if isReady(entry.visual, 2) then
+			if isReady(entry.visual) then
 				showBricks(entry.visual, 2)
 			else
 				waiting = true
@@ -717,7 +712,7 @@ local function updateBricks(camera: CFrame)
 	end
 	if not waiting then
 		for _, visual in prepared do
-			if not isReady(visual, 1) then
+			if not isReady(visual) then
 				break
 			end
 		end

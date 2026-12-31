@@ -1,82 +1,53 @@
 --!strict
--- The picture on the bricks of the creatures: joints and studs, drawn once per colour. The left half
--- shows bricks from the side, the right half from above. Up and down it repeats without a seam.
+-- The picture on the plates of the creatures: large flat studs, drawn once per colour. It repeats
+-- without a seam in both directions.
 
 local AssetService = game:GetService("AssetService")
 
-local PIXELS = 24 -- per brick
-local STUD = 7.6
-local HALF_PIXEL = 0.4
+local PIXELS = 64 -- per stud
+local HALF = 0.29 -- of the raised square, in studs
+local ROUND = 0.07 -- radius of its corners
+local EDGE = 0.055 -- its slanted border
 
 local BrickPaint = {}
 
-BrickPaint.WIDTH = 12 -- bricks in one half, so that cells of 1, 2, 3, 4 and 6 bricks fit
-BrickPaint.ROWS = 8
+BrickPaint.STUDS = 4 -- along both sides of the picture
 
-local WIDTH, ROWS = BrickPaint.WIDTH, BrickPaint.ROWS
-
--- Place in the picture, in bricks from the corner of a half.
-function BrickPaint.at(above: boolean, u: number, v: number): Vector2
-	-- A little inside, otherwise the other half shines through at the edge.
-	local inside = math.clamp(u * PIXELS, HALF_PIXEL, WIDTH * PIXELS - HALF_PIXEL)
-	local x = inside / (WIDTH * PIXELS)
-	return Vector2.new((if above then x + 1 else x) / 2, v / ROWS)
-end
-
--- A spot of plain colour, the middle of a stud.
-BrickPaint.PLAIN = BrickPaint.at(true, 0.5, 0.5)
-
--- Lengths of the bricks in every row, always twelve studs together.
-local BONDS = {
-	{ 4, 3, 2, 3 },
-	{ 2, 4, 4, 2 },
-	{ 3, 2, 4, 3 },
-	{ 1, 4, 2, 4, 1 },
-	{ 4, 2, 3, 3 },
-	{ 2, 3, 4, 3 },
-	{ 3, 4, 3, 2 },
-	{ 1, 3, 4, 3, 1 },
-}
+local STUDS = BrickPaint.STUDS
 
 local template: { number }? = nil -- brightness of every pixel, 0 to 1
+
+-- Distance to the raised square, negative inside.
+local function distance(x: number, y: number): number
+	local dx, dy = math.abs(x) - HALF + ROUND, math.abs(y) - HALF + ROUND
+	return math.sqrt(math.max(dx, 0) ^ 2 + math.max(dy, 0) ^ 2)
+		+ math.min(math.max(dx, dy), 0)
+		- ROUND
+end
 
 local function draw(): { number }
 	local known = template
 	if known then
 		return known
 	end
-	local wide = WIDTH * PIXELS * 2
-	local pixels = table.create(wide * ROWS * PIXELS, 1)
-	for row, bond in BONDS do
-		local start = 0
-		for index, length in bond do
-			-- Neighbouring bricks differ a little.
-			local tone = 0.88 + (row * 5 + index * 7) % 4 * 0.04
-			for y = 0, PIXELS - 1 do
-				for x = 0, length * PIXELS - 1 do
-					local value = tone
-					if x == 0 or y == 0 then
-						value *= 0.5
-					elseif x == 1 or y == 1 then
-						value *= 0.78
-					elseif x == length * PIXELS - 1 or y == PIXELS - 1 then
-						value = math.min(value * 1.12, 1)
-					end
-					local line = ((row - 1) * PIXELS + y) * wide
-					local at = line + start * PIXELS + x + 1
-					pixels[at] = value
-					-- From above there is a stud on every unit.
-					local dx, dy = x % PIXELS - PIXELS / 2 + 0.5, y - PIXELS / 2 + 0.5
-					local distance = math.sqrt(dx * dx + dy * dy)
-					if distance < STUD then
-						value = 1
-					elseif distance < STUD + 2.2 then
-						value *= if dx + dy > 0 then 0.6 else 0.82
-					end
-					pixels[at + WIDTH * PIXELS] = value
-				end
+	local wide = STUDS * PIXELS
+	local pixels = table.create(wide * wide, 1)
+	for y = 0, wide - 1 do
+		for x = 0, wide - 1 do
+			local u, v = (x % PIXELS + 0.5) / PIXELS - 0.5, (y % PIXELS + 0.5) / PIXELS - 0.5
+			local far = distance(u, v)
+			local value = 0.84
+			if far < -EDGE then
+				value = 0.9
+			elseif far < 0 then
+				-- Light comes from the upper left.
+				value = if u + v < 0 then 1 else 0.68
+			else
+				-- A soft shadow at the lower right of the stud.
+				local shadow = distance(u - 0.05, v - 0.05)
+				value -= 0.2 * math.clamp(1 - shadow / 0.07, 0, 1)
 			end
-			start += length
+			pixels[y * wide + x + 1] = value
 		end
 	end
 	template = pixels
@@ -95,7 +66,7 @@ function BrickPaint.get(color: Color3): Content
 	if known then
 		return known
 	end
-	local size = Vector2.new(WIDTH * PIXELS * 2, ROWS * PIXELS)
+	local size = Vector2.one * STUDS * PIXELS
 	local pixels = draw()
 	local data = buffer.create(#pixels * 4)
 	for index, value in pixels do

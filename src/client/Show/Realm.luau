@@ -14,6 +14,14 @@ export type Breath = {
 	bolts: boolean?, -- lightning in it
 	sound: string,
 }
+-- One part of a carved pumpkin, seen from its middle.
+export type Piece = {
+	size: Vector3,
+	at: CFrame,
+	color: Color3,
+	shape: Enum.PartType?,
+	face: boolean, -- it shines when there is a candle inside
+}
 export type Realm = {
 	hot: Color3, -- strong and dark, for floods of light
 	glow: Color3, -- bright, for lines and sparks
@@ -296,49 +304,200 @@ local JUNGLE: Realm = {
 	},
 }
 
--- Floodlights, and hoops in between.
-local SPORTS: Realm = {
-	hot = rgb(255, 90, 20),
-	glow = rgb(255, 180, 50),
-	pale = rgb(255, 250, 225),
-	ground = rgb(38, 104, 52),
-	sky = rgb(12, 26, 66),
-	material = Enum.Material.Grass,
+---------------------------------------------------------------------------
+-- What haunts the village; the stories, the city and its ruins use the same shapes
+
+-- A pumpkin with thick ribs. It looks to -Z, `radius` is a bit less than half of its width.
+local function pumpkin(radius: number, ribs: number): { Piece }
+	local list: { Piece } = {}
+	local function add(
+		size: Vector3,
+		at: CFrame,
+		color: Color3,
+		shape: Enum.PartType?,
+		face: boolean?
+	)
+		table.insert(list, {
+			size = size * radius,
+			at = CFrame.new(at.Position * radius) * at.Rotation,
+			color = color,
+			shape = shape,
+			face = face == true,
+		})
+	end
+	for i = 0, ribs - 1 do
+		local at = CFrame.Angles(0, i / ribs * math.pi * 2, 0) * CFrame.new(0, 0, -0.5)
+		local tint = if i % 2 == 0 then rgb(238, 116, 24) else rgb(208, 86, 20)
+		add(Vector3.one * 1.24, at, tint, Enum.PartType.Ball)
+	end
+	local stem = CFrame.new(0.05, 0.72, 0) * CFrame.Angles(0.12, 0.4, -0.35)
+	add(V(0.24, 0.5, 0.24), stem, rgb(74, 88, 40))
+	-- Slanted eyes out of two wedges each, and a crooked grin.
+	for _, side in { -1, 1 } do
+		local eye = CFrame.new(side * 0.4, 0.24, -0.92) * CFrame.Angles(0, 0, side * 0.32)
+		for _, half in { -1, 1 } do
+			local at = eye
+				* CFrame.new(half * 0.12, 0, 0)
+				* CFrame.Angles(0, -half * math.pi / 2, 0)
+			add(V(0.46, 0.36, 0.24), at, WHITE, WEDGE, true)
+		end
+	end
+	for i = -2, 2 do
+		local at = CFrame.new(i * 0.21, -0.28 + math.abs(i) * 0.08, -0.92)
+			* CFrame.Angles(0, 0, (if i % 2 == 0 then 0.55 else -0.55))
+		add(V(0.26, 0.15, 0.46), at, WHITE, nil, true)
+	end
+	return list
+end
+
+-- Puts one on a rig; `light` is the colour of its candle. Returns the parts that shine.
+local function carve(rig: Rig, place: CFrame, radius: number, ribs: number, light: Color3): { Part }
+	local face: { Part } = {}
+	for _, piece in pumpkin(radius, ribs) do
+		if piece.face then
+			local part = Kit.attach(rig, piece.size, place * piece.at, light)
+			if piece.shape then
+				part.Shape = piece.shape
+			end
+			table.insert(face, part)
+		else
+			local at = place * piece.at
+			Kit.solid(rig, piece.size, at, piece.color, Enum.Material.SmoothPlastic, piece.shape)
+		end
+	end
+	return face
+end
+
+-- Ghostly hand that reaches up from the origin and closes towards -Z.
+local function hand(rig: Rig, tall: number, light: Color3)
+	local function piece(size: Vector3, at: CFrame, shade: number)
+		local place = CFrame.new(at.Position * tall) * at.Rotation
+		Kit.attach(rig, size * tall, place, light:Lerp(BLACK, shade))
+	end
+	piece(V(0.16, 0.34, 0.13), CFrame.new(0, 0.15, 0.03) * CFrame.Angles(0.12, 0, 0), 0.45)
+	piece(V(0.2, 0.26, 0.15), CFrame.new(0, 0.4, 0.01), 0.3)
+	piece(V(0.36, 0.25, 0.15), CFrame.new(0, 0.6, 0) * CFrame.Angles(-0.1, 0, 0), 0.15)
+	for i = 0, 3 do
+		local side = i - 1.5
+		local knuckle = CFrame.new(side * 0.095, 0.7, -0.01) * CFrame.Angles(-0.35, 0, -side * 0.16)
+		piece(V(0.075, 0.2, 0.09), knuckle * CFrame.new(0, 0.09, 0), 0.1)
+		local tip = knuckle * CFrame.new(0, 0.18, 0) * CFrame.Angles(-0.75, 0, 0)
+		piece(V(0.06, 0.19, 0.07), tip * CFrame.new(0, 0.08, 0), 0)
+	end
+	local thumb = CFrame.new(0.15, 0.54, -0.02) * CFrame.Angles(-0.45, 0, -0.85)
+	piece(V(0.08, 0.24, 0.09), thumb * CFrame.new(0, 0.1, 0), 0.05)
+	Kit.fade(rig, 0.2)
+end
+
+-- Crooked houses with pointed roofs and lit windows, and dead trees with a pumpkin below them.
+local HORROR: Realm = {
+	hot = rgb(255, 104, 16),
+	glow = rgb(166, 255, 58),
+	pale = rgb(246, 255, 196),
+	ground = rgb(36, 38, 28),
+	sky = rgb(14, 40, 38),
+	material = Enum.Material.Mud,
 	build = function(rig, place, height, random)
-		local steel = rgb(70, 76, 96)
-		local wide = height * 0.08
-		Kit.solid(rig, V(wide, height, wide), place * CFrame.new(0, height / 2, 0), steel, METAL)
-		if random:NextNumber() < 0.4 then
-			local board = place * CFrame.new(0, height * 0.98, -wide)
-			Kit.solid(rig, V(height * 0.5, height * 0.34, 1), board, WHITE)
-			Kit.attach(
-				rig,
-				V(height * 0.18, height * 0.13, 0.4),
-				board * CFrame.new(0, -height * 0.05, -0.6),
-				rgb(255, 60, 40)
-			)
-			local hoop = place * CFrame.new(0, height * 0.86, -wide - height * 0.12)
-			Kit.ring(rig, hoop, height * 0.1, 0.9, { rgb(255, 100, 20), rgb(255, 60, 10) }, 14)
+		local wood = Enum.Material.WoodPlanks
+		local candle = rgb(255, 172, 48)
+		if random:NextNumber() < 0.35 then
+			local bark = rgb(50, 40, 40)
+			local at = place
+			for i = 1, 4 do
+				local thick = height * (0.17 - i * 0.026)
+				local long = height * 0.22
+				at *= CFrame.Angles(
+					random:NextNumber(-0.16, 0.16),
+					0.5,
+					random:NextNumber(-0.24, 0.24)
+				)
+				local middle = at * CFrame.new(0, long / 2, 0)
+				Kit.solid(rig, V(thick, long * 1.15, thick), middle, bark, Enum.Material.Wood)
+				at *= CFrame.new(0, long, 0)
+				if i > 1 then
+					for _, side in { -1, 1 } do
+						local arm = at * CFrame.Angles(0, 0, side * random:NextNumber(0.7, 1.2))
+						local reach = height * (0.44 - i * 0.05)
+						local size = V(thick * 0.4, reach, thick * 0.4)
+						Kit.solid(rig, size, arm * CFrame.new(0, reach / 2, 0), bark)
+						local twig = arm
+							* CFrame.new(0, reach, 0)
+							* CFrame.Angles(0, 0, -side * 0.9)
+						local thin = V(thick * 0.24, reach * 0.5, thick * 0.24)
+						Kit.solid(rig, thin, twig * CFrame.new(0, reach * 0.2, 0), bark)
+					end
+				end
+			end
+			local size = height * 0.15
+			local spot = place * CFrame.new(height * 0.16, size * 0.6, -height * 0.2)
+			carve(rig, spot * CFrame.Angles(0, 0, 0.12), size, 5, rgb(166, 255, 58))
 			return
 		end
-		local head = place * CFrame.new(0, height, 0) * CFrame.Angles(0.2, 0, 0)
-		Kit.solid(rig, V(height * 0.46, height * 0.3, 2), head, steel, METAL)
-		for x = -1, 1 do
-			for y = -1, 1, 2 do
-				local lamp = head * CFrame.new(x * height * 0.14, y * height * 0.07, -1.2)
-				Kit.attach(rig, V(height * 0.1, height * 0.1, 0.5), lamp, rgb(255, 250, 225))
+		local plank = rgb(78, 72, 84):Lerp(BLACK, random:NextNumber(0, 0.35))
+		local wide = height * random:NextNumber(0.36, 0.46)
+		local lean = random:NextNumber(0.05, 0.11) * (if random:NextNumber() < 0.5 then -1 else 1)
+		local storey = height * 0.23
+		local at = place
+		-- Every floor leans the other way and is wider than the one below.
+		for i = 1, 3 do
+			at *= CFrame.Angles(
+				0,
+				random:NextNumber(-0.07, 0.07),
+				if i == 2 then -lean * 1.7 else lean
+			)
+			local size = wide * (0.8 + i * 0.12)
+			local tint = plank:Lerp(BLACK, i % 2 * 0.16)
+			local middle = at * CFrame.new(0, storey / 2, 0)
+			Kit.solid(rig, V(size, storey * 1.1, size * 0.9), middle, tint, wood)
+			for _, side in { -1, 1 } do
+				local pane = middle
+					* CFrame.new(side * size * 0.24, 0, -size * 0.45)
+					* CFrame.Angles(0, 0, random:NextNumber(-0.14, 0.14))
+				if i > 1 or side > 0 then
+					local tall = V(size * 0.17, storey * 0.52, 0.8)
+					local glow = if random:NextNumber() < 0.25 then rgb(166, 255, 58) else candle
+					Kit.attach(rig, tall, pane, glow)
+				else
+					local door = V(size * 0.26, storey * 0.76, 0.8)
+					Kit.solid(
+						rig,
+						door,
+						pane * CFrame.new(0, -storey * 0.12, 0),
+						rgb(44, 28, 22),
+						wood
+					)
+				end
 			end
+			at *= CFrame.new(0, storey, 0)
 		end
+		local span, high, tiles = wide * 1.5, height * 0.4, rgb(52, 40, 62)
+		for _, side in { -1, 1 } do
+			local half = at
+				* CFrame.new(side * span / 4, high / 2, 0)
+				* CFrame.Angles(0, -side * math.pi / 2, 0)
+			Kit.solid(rig, V(wide * 1.3, high, span / 2), half, tiles, SLATE, WEDGE)
+		end
+		local attic = at * CFrame.new(0, high * 0.32, -wide * 0.66) * CFrame.Angles(0, 0, 0.78)
+		Kit.attach(rig, V(wide * 0.18, wide * 0.18, 0.8), attic, candle)
+		local stack = at
+			* CFrame.new(span * 0.26, high * 0.62, wide * 0.2)
+			* CFrame.Angles(0, 0, lean * 2)
+		Kit.solid(rig, V(wide * 0.16, high * 0.7, wide * 0.16), stack, rgb(92, 58, 50), SLATE)
 	end,
-	voice = "bell",
-	rise = "riseWild",
-	sting = "stingDesert",
+	voice = "roar",
+	rise = "riseHuge",
+	sting = "stingElectro",
 	breath = {
 		kind = "fire",
 		texture = Kit.FIRE,
-		color = ColorSequence.new(rgb(255, 255, 230), rgb(255, 100, 10)),
-		size = fades(3, 14),
-		sound = "launch",
+		color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, rgb(250, 255, 200)),
+			ColorSequenceKeypoint.new(0.3, rgb(166, 255, 58)),
+			ColorSequenceKeypoint.new(0.75, rgb(40, 190, 40)),
+			ColorSequenceKeypoint.new(1, rgb(255, 104, 16)),
+		}),
+		size = fades(3, 16),
+		sound = "lava",
 	},
 }
 
@@ -534,7 +693,7 @@ local REALMS: { [string]: Realm } = {
 	ice = FROST,
 	desert = DESERT,
 	jungle = JUNGLE,
-	sports = SPORTS,
+	horror = HORROR,
 	olympus = OLYMPUS,
 	medieval = MEDIEVAL,
 	shadow = SHADOW,
@@ -542,6 +701,10 @@ local REALMS: { [string]: Realm } = {
 }
 
 local Realm = {}
+
+Realm.pumpkin = pumpkin
+Realm.carve = carve
+Realm.hand = hand
 
 -- Some rarities are almost white; then the planet lends its colour, or nothing would stand out.
 function Realm.vivid(color: Color3, realm: Realm): Color3

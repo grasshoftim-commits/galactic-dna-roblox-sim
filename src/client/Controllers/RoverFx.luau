@@ -1,5 +1,5 @@
 --!strict
--- Rolling balls and sand tornados. Everybody sees them at the place that RoverPaths gives for the
+-- Rolling pumpkins and sand tornados. Everybody sees them at the place that RoverPaths gives for the
 -- server time; the server uses the same places to see who gets hit. Also throws the own character
 -- when the server says so.
 
@@ -22,18 +22,18 @@ local PIECES = 46 -- of a tornado
 local HEIGHT = 30
 local DAZED_SECONDS = 0.8
 local UP = Vector3.new(0, 1, 0)
-local WHITE, BLACK = Color3.new(1, 1, 1), Color3.fromRGB(24, 22, 28)
+local WHITE = Color3.new(1, 1, 1)
 local SAND, DUST = Color3.fromRGB(244, 200, 124), Color3.fromRGB(200, 142, 78)
-local ORANGE = Color3.fromRGB(236, 118, 40)
+local STEM = Color3.fromRGB(92, 128, 54)
 local SMOOTH = Enum.Material.SmoothPlastic
 
 type Rover = {
 	kind: string,
 	radius: number,
 	parts: { BasePart },
-	rests: { CFrame }, -- relative to the middle of a ball
+	rests: { CFrame }, -- relative to the middle of a pumpkin
 	dust: { ParticleEmitter },
-	turn: CFrame, -- how far a ball has rolled
+	turn: CFrame, -- how far a pumpkin has rolled
 	last: Vector3?,
 	shown: boolean,
 }
@@ -116,53 +116,43 @@ local function buildTornado(parent: Instance, radius: number): Rover
 	}
 end
 
--- Thin discs through the middle show up as lines on the skin.
-local function buildBasketball(parent: Instance, radius: number, add: (Part, CFrame) -> ())
-	local ball = newPart(parent, Vector3.one * radius * 2, ORANGE, Enum.Material.Pebble)
-	ball.Shape = Enum.PartType.Ball
-	add(ball, CFrame.identity)
-	local function line(at: CFrame, wide: number)
-		local size = Vector3.new(radius * 0.07, wide * 2, wide * 2)
-		local disc = newPart(parent, size, BLACK, SMOOTH)
-		disc.Shape = Enum.PartType.Cylinder
-		add(disc, at)
-	end
-	line(CFrame.identity, radius * 1.012)
-	line(CFrame.Angles(0, 0, math.rad(90)), radius * 1.012)
-	for _, side in { -1, 1 } do
-		local out = 0.62 * radius
-		local wide = math.sqrt(radius * radius - out * out) * 1.02
-		line(CFrame.Angles(0, math.rad(90), 0) * CFrame.new(side * out, 0, 0), wide)
-	end
-end
+-- By kind: two colours of the ribs, and the glow of the face.
+local PUMPKINS: { [string]: { Color3 } } = {
+	pumpkin = {
+		Color3.fromRGB(255, 126, 26),
+		Color3.fromRGB(222, 92, 16),
+		Color3.fromRGB(230, 130, 30),
+	},
+	cursed = {
+		Color3.fromRGB(62, 104, 98),
+		Color3.fromRGB(42, 74, 78),
+		Color3.fromRGB(90, 200, 40),
+	},
+}
 
--- Twelve slightly smaller balls stick out of the skin as round black patches.
-local function buildFootball(parent: Instance, radius: number, add: (Part, CFrame) -> ())
-	local ball = newPart(parent, Vector3.one * radius * 2, WHITE, SMOOTH)
-	ball.Shape = Enum.PartType.Ball
-	add(ball, CFrame.identity)
-	local golden = (1 + math.sqrt(5)) / 2
-	for _, a in { -1, 1 } do
-		for _, b in { -golden, golden } do
-			for _, way in { Vector3.new(0, a, b), Vector3.new(a, b, 0), Vector3.new(b, 0, a) } do
-				local patch = newPart(parent, Vector3.one * radius * 1.6, BLACK, SMOOTH)
-				patch.Shape = Enum.PartType.Ball
-				add(patch, CFrame.new(way.Unit * radius * 0.222))
-			end
-		end
-	end
-end
-
-local function buildBall(parent: Instance, kind: string, radius: number): Rover
+-- Ribs of three sizes make it round enough to roll; a face glows on both sides.
+local function buildPumpkin(parent: Instance, kind: string, radius: number): Rover
 	local parts: { BasePart }, rests: { CFrame } = {}, {}
-	local function add(part: Part, at: CFrame)
-		table.insert(parts, part)
-		table.insert(rests, at)
+	local colors = PUMPKINS[kind] or PUMPKINS.pumpkin
+	local neon = Enum.Material.Neon
+	local function add(size: Vector3, at: Vector3, turn: number, tint: Color3, glows: boolean?)
+		local rest = CFrame.Angles(0, turn, 0) * CFrame.new(at * radius)
+		table.insert(parts, newPart(parent, size * radius, tint, if glows then neon else SMOOTH))
+		table.insert(rests, rest)
 	end
-	if kind == "basketball" then
-		buildBasketball(parent, radius, add)
-	else
-		buildFootball(parent, radius, add)
+	for i = 0, 3 do
+		local turn = i * math.pi / 4
+		add(Vector3.new(0.8, 1.1, 1.96), Vector3.zero, turn, colors[i % 2 + 1])
+		local inner = Vector3.new(0.66, 1.7 + i * 0.02, 1.4)
+		add(inner, Vector3.zero, turn + math.pi / 8, colors[(i + 1) % 2 + 1])
+	end
+	add(Vector3.new(0.26, 0.4, 0.26), Vector3.new(0.04, 0.96, 0), 0, STEM)
+	for side = 0, 1 do
+		local turn = side * math.pi
+		for _, x in { -0.22, 0.22 } do
+			add(Vector3.new(0.26, 0.24, 0.1), Vector3.new(x, 0.24, -0.97), turn, colors[3], true)
+		end
+		add(Vector3.new(0.66, 0.18, 0.1), Vector3.new(0, -0.2, -0.97), turn, colors[3], true)
 	end
 	parts[1].CastShadow = true
 	return {
@@ -195,7 +185,7 @@ local function sceneOf(id: string): Scene?
 			rovers,
 			if kind == "tornado"
 				then buildTornado(folder, spec.radius)
-				else buildBall(folder, kind, spec.radius)
+				else buildPumpkin(folder, kind, spec.radius)
 		)
 	end
 	local scene: Scene = { id = id, origin = planet.origin, folder = folder, rovers = rovers }
@@ -222,7 +212,7 @@ local function placeTornado(rover: Rover, foot: Vector3, time: number, add: (CFr
 	end
 end
 
-local function placeBall(rover: Rover, foot: Vector3, add: (CFrame) -> ())
+local function placePumpkin(rover: Rover, foot: Vector3, add: (CFrame) -> ())
 	local centre = foot + Vector3.new(0, rover.radius, 0)
 	local last = rover.last
 	if last then
@@ -262,7 +252,7 @@ local function animate(scene: Scene, eye: Vector3)
 				rover.last = foot
 				placeTornado(rover, foot, time, add)
 			else
-				placeBall(rover, foot, add)
+				placePumpkin(rover, foot, add)
 			end
 		end
 	end

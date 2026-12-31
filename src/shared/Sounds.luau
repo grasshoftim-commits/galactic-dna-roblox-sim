@@ -23,7 +23,8 @@ local MUSIC: { [string]: Track } = {
 	ice = { asset = "rbxassetid://9038460626", volume = 0.6 },
 	desert = { asset = "rbxassetid://91467503192880", volume = 0.55 }, -- Desert Throne
 	jungle = { asset = "rbxassetid://1840382472", volume = 0.5 }, -- African Drums
-	sports = { asset = "rbxassetid://1837328500", volume = 0.5 }, -- Call to Glory
+	-- Dark Magic: tense yet comedic mallets and plucked strings for Halloween
+	horror = { asset = "rbxassetid://1837467285", volume = 0.5 },
 	olympus = { asset = "rbxassetid://1841702120", volume = 0.5 }, -- War of the Gods
 	medieval = { asset = "rbxassetid://84333425304607", volume = 0.5 }, -- Medieval Drinking Song
 	-- She Was a Great Leader: pensive choir over low drones

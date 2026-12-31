@@ -12,7 +12,7 @@ local Net = require(Shared.Net)
 local Planets = require(Shared.Planets)
 local Types = require(Shared.Types)
 
-local CreatureModel = require(script.Parent.Parent.CreatureModel)
+local Picture = require(script.Parent.Parent.Menus.Picture)
 local Sfx = require(script.Parent.Parent.Sfx)
 local Ui = require(script.Parent.Parent.Ui)
 local Hud = require(script.Parent.Hud)
@@ -34,30 +34,15 @@ local waiting: { News } = {}
 local busy = false
 
 local function picture(def: Types.CreatureDef, color: Color3, parent: Instance)
-	local viewport = Ui.new("ViewportFrame", {
-		Ambient = Color3.fromRGB(175, 175, 205),
+	local created = Picture.create({
 		BackgroundColor3 = color:Lerp(COLORS.dark, 0.75),
-		LightColor = Color3.new(1, 1, 1),
-		LightDirection = Vector3.new(-0.6, -1, 0.8),
+		BackgroundTransparency = 0,
 		Position = UDim2.fromOffset(9, 9),
 		Size = UDim2.fromOffset(HEIGHT - 18, HEIGHT - 18),
 		Parent = parent,
-	}, { Ui.corner(10) })
-	task.spawn(function()
-		CreatureModel.prepare(def)
-		if not viewport.Parent then
-			return -- the news are over already
-		end
-		local model, _, _, sculpts = CreatureModel.build(def, 1)
-		CreatureModel.chunky(sculpts)
-		model.Parent = viewport
-		local size = model:GetExtentsSize().Magnitude
-		local camera = Instance.new("Camera")
-		camera.FieldOfView = 35
-		camera.CFrame = CFrame.lookAt(Vector3.new(0.55, 0.3, -1).Unit * size * 1.35, Vector3.zero)
-		camera.Parent = viewport
-		viewport.CurrentCamera = camera
-	end)
+	})
+	Ui.corner(10).Parent = created.view
+	Picture.show(created, def)
 end
 
 local function show(news: News)

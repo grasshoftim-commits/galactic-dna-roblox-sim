@@ -63,8 +63,13 @@ local GOLD =
 
 local LEAVES =
 	{ V(0.01, 0.1, 0.02), V(0.05, 0.36, 0.08), V(0.24, 0.72, 0.14), V(0.75, 1, 0.35), V(1, 1, 0.8) }
-local BALL =
-	{ V(0.12, 0.04, 0.01), V(0.75, 0.24, 0.04), V(1, 0.46, 0.1), V(1, 0.75, 0.35), V(1, 1, 0.85) }
+local RIND = {
+	V(0.14, 0.02, 0.01),
+	V(0.5, 0.11, 0.02),
+	V(0.92, 0.32, 0.04),
+	V(1, 0.56, 0.12),
+	V(1, 0.85, 0.4),
+}
 local HEAVEN = {
 	V(0.5, 0.32, 0.06),
 	V(0.95, 0.68, 0.2),
@@ -78,6 +83,24 @@ local VOID =
 	{ V(0.02, 0, 0.05), V(0.12, 0.02, 0.28), V(0.42, 0.08, 0.85), V(0.8, 0.45, 1), V(1, 0.92, 1) }
 local FOSSIL =
 	{ V(0.12, 0.05, 0.02), V(0.4, 0.2, 0.08), V(0.85, 0.42, 0.1), V(1, 0.75, 0.3), V(1, 1, 0.85) }
+
+-- The face that is cut into the haunted moon. `x`, `y`: angles from its middle, `rim` makes it
+-- larger.
+local function isCut(x: number, y: number, rim: number): boolean
+	local side = math.abs(x)
+	local eye = (y - 0.12 - side * 0.2 + rim) / (0.46 + rim * 2)
+	if eye > 0 and eye < 1 and math.abs(side - 0.42) < (0.27 + rim) * (1 - eye) then
+		return true
+	end
+	local nose = (y + 0.1 + rim) / (0.2 + rim * 2)
+	if nose > 0 and nose < 1 and side < (0.1 + rim) * (1 - nose) then
+		return true
+	end
+	-- A wide grin with pointed teeth from above and below.
+	local curve = -0.5 + x * x * 0.62
+	local tooth = math.abs(x * 4.4 % 1 - 0.5) * 0.24
+	return side < 0.74 + rim and y < curve + 0.17 - tooth + rim and y > curve - 0.21 + tooth - rim
+end
 
 local STARS: { [string]: Painter } = {
 	-- Glowing veins that meander over dark rock.
@@ -125,12 +148,19 @@ local STARS: { [string]: Painter } = {
 		local r, g, b = ramp(LEAVES, 0.15 + leaf * 0.5 + vein ^ 3 * 0.55)
 		return r, g, b, 1
 	end,
-	-- The skin of a glowing basketball with its black lines.
-	sports = function(u, v)
+	-- A blood-orange moon with ribs like a pumpkin; a carved face glows on three sides.
+	horror = function(u, v)
+		local across, up = (u * 3 % 1 - 0.5) * 2.1, (0.5 - v) * math.pi
+		if isCut(across, up, 0) then
+			local flicker = noise(u * 20, v * 14) * 0.25
+			return 0.78 + flicker, 1, 0.26 + flicker, 1
+		elseif isCut(across, up, 0.045) then
+			return 0.12, 0.03, 0, 1
+		end
 		local x, y, z = onBall(u, v)
-		local grain = noise(x * 30, y * 30, z * 30) * 0.3
-		local line = math.min(math.abs(x), math.abs(y), math.abs(math.abs(z) - 0.62 - y * y * 0.2))
-		local r, g, b = ramp(BALL, if line < 0.035 then 0.02 else 0.55 + grain)
+		local rib = math.abs(math.sin(u * TAU * 7.5)) ^ 0.5
+		local spots = noise(x * 5, y * 5, z * 5) * 0.32 + noise(x * 13, y * 13, z * 13) * 0.14
+		local r, g, b = ramp(RIND, 0.12 + rib * 0.44 + spots)
 		return r, g, b, 1
 	end,
 	-- Soft golden clouds.
@@ -196,7 +226,10 @@ local BODY = {
 local LINES =
 	{ V(0.1, 0.8, 1), V(1, 0.2, 0.85), V(0.55, 0.35, 1), V(1, 0.25, 0.5), V(0.2, 0.55, 1) }
 local COLUMNS, ROWS = 8, 16
-local function front(kind: number, state: "lit" | "dead" | "burnt" | "frozen" | "sand"): Painter
+local function front(
+	kind: number,
+	state: "lit" | "dead" | "burnt" | "frozen" | "sand" | "haunted"
+): Painter
 	local body, line = BODY[kind], LINES[kind]
 	return function(u, v)
 		local cx, cy = math.floor(u * COLUMNS), math.floor(v * ROWS)
@@ -226,6 +259,26 @@ local function front(kind: number, state: "lit" | "dead" | "burnt" | "frozen" | 
 			local dark = if pane then 0.55 else 1
 			local tone = (0.5 + grime * 0.35) * mix(dark, 1, drift)
 			return tone * 0.85, tone * 0.58, tone * 0.3, 1
+		elseif state == "haunted" then
+			-- Pointed windows, green or like candles, and slime that runs down the walls.
+			if
+				fy > 0.1
+				and fy < 0.84
+				and math.abs(fx - 0.52) < 0.36 * clamp(fy * 2.2 - 0.2, 0, 1)
+			then
+				if luck < 0.44 then
+					return 0.01, 0.015, 0.02, 1
+				end
+				local power = 0.6 + luck * 0.4
+				if noise(cx * 5.3 + 0.7, cy * 3.1 + kind) > 0 then
+					return power * 0.6, power, power * 0.16, 1
+				end
+				return power, power * 0.46, power * 0.06, 1
+			end
+			local slime = clamp(1 - math.abs(noise(u * 9 + kind, v * 2.4)) * 7, 0, 1) ^ 2
+			slime *= clamp(1.1 - v + noise(u * 7, kind + 0.5) * 0.7, 0, 1)
+			local wall = 0.03 + grime * 0.05
+			return wall + slime * 0.22, wall * 1.1 + slime * 0.6, wall * 1.2 + slime * 0.06, 1
 		end
 		if u < 0.02 or u > 0.98 or (kind % 2 == 1 and math.abs(u - 0.5) < 0.022) then
 			local power = if state == "dead" then 0.1 else 1
@@ -330,6 +383,7 @@ for kind = 1, 2 do
 	define(`burnt {kind}`, 64, 128, front(kind, "burnt"))
 	define(`frozen {kind}`, 64, 128, front(kind, "frozen"))
 	define(`sand {kind}`, 64, 128, front(kind, "sand"))
+	define(`haunted {kind}`, 64, 128, front(kind, "haunted"))
 end
 
 local function put(target: Dress, content: Content)
@@ -532,7 +586,7 @@ function Paint.start()
 		for kind = 1, Paint.TOWERS do
 			table.insert(keys, `lit {kind}`)
 		end
-		for _, state in { "burnt", "frozen", "sand" } do
+		for _, state in { "burnt", "frozen", "sand", "haunted" } do
 			table.insert(keys, `{state} 1`)
 			table.insert(keys, `{state} 2`)
 		end

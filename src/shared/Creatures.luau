@@ -14,7 +14,7 @@ local Planets = require(script.Parent.Planets)
 local Types = require(script.Parent.Types)
 local WildBodies = require(script.Parent.WildBodies)
 local JungleBodies = require(script.Parent.JungleBodies)
-local SportsBodies = require(script.Parent.SportsBodies)
+local HorrorBodies = require(script.Parent.HorrorBodies)
 local OlympusBodies = require(script.Parent.OlympusBodies)
 local MedievalBodies = require(script.Parent.MedievalBodies)
 local ShadowBodies = require(script.Parent.ShadowBodies)
@@ -163,7 +163,7 @@ local PLANET_SPEED: { [string]: { base: number, factor: number } } = {
 	ice = { base = 44, factor = 0.66 },
 	desert = { base = 52, factor = 0.58 },
 	jungle = { base = 56, factor = 0.54 },
-	sports = { base = 60, factor = 0.5 },
+	horror = { base = 60, factor = 0.5 },
 	olympus = { base = 63, factor = 0.47 },
 	medieval = { base = 66, factor = 0.44 },
 	shadow = { base = 69, factor = 0.41 },
@@ -176,7 +176,7 @@ local PLANET_STUN: { [string]: number } = {
 	ice = 0.64,
 	desert = 0.56,
 	jungle = 0.5,
-	sports = 0.46,
+	horror = 0.46,
 	olympus = 0.42,
 	medieval = 0.39,
 	shadow = 0.36,
@@ -199,7 +199,7 @@ local PLANET_INCOME: { [string]: { number } } = {
 	ice = { 3.5e4, 9e4, 2.5e5, 9e5, 6e6, 5e7, 5e8, 6e9, 5e10, 3e8, 0 },
 	desert = { 2.5e8, 6e8, 1.7e9, 6e9, 4e10, 3.5e11, 3.5e12, 4e13, 5e14, 3e12, 0 },
 	jungle = later(5e14),
-	sports = later(5e18),
+	horror = later(5e18),
 	olympus = later(5e22),
 	medieval = later(5e26),
 	shadow = later(5e30),
@@ -212,7 +212,7 @@ local PLANET_RARE: { [string]: number } = {
 	ice = 1.35,
 	desert = 1.5,
 	jungle = 1.55,
-	sports = 1.6,
+	horror = 1.6,
 	olympus = 1.65,
 	medieval = 1.7,
 	shadow = 1.75,
@@ -902,7 +902,7 @@ local SPECIES: { [string]: { Species } } = {
 		},
 	},
 	jungle = require(Kinds.Jungle),
-	sports = require(Kinds.Sports),
+	horror = require(Kinds.Horror),
 	olympus = require(Kinds.Olympus),
 	medieval = require(Kinds.Medieval),
 	shadow = require(Kinds.Shadow),
@@ -953,7 +953,7 @@ local SCULPTED: { { [string]: Sculpted } } = {
 	IceBodies,
 	DesertBodies,
 	JungleBodies,
-	SportsBodies,
+	HorrorBodies,
 	OlympusBodies,
 	MedievalBodies,
 	ShadowBodies,

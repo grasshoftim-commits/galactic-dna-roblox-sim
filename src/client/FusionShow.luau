@@ -406,6 +406,12 @@ end
 -- The bricks of the result are built during the show, so that they are ready at its end.
 local function orderBricks(reveal: Reveal)
 	local order = Kit.pieces(reveal.def, Kit.RESULT_SIZE)
+	if reveal.trait and reveal.trait.look then
+		-- It is born in its own colours and gets those of the mutation at the end.
+		for _, name in Kit.pieces(reveal.def, Kit.RESULT_SIZE, reveal.trait) do
+			table.insert(order, name)
+		end
+	end
 	local names: { [string]: boolean } = {}
 	for _, name in order do
 		names[name] = true

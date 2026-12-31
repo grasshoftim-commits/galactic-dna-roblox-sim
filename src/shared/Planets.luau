@@ -8,7 +8,7 @@ local ElectroMap = require(script.Parent.Util.ElectroMap)
 local IceMap = require(script.Parent.Util.IceMap)
 local PlanetMap = require(script.Parent.Util.PlanetMap)
 local JungleMap = require(script.Parent.Util.JungleMap)
-local SportsMap = require(script.Parent.Util.SportsMap)
+local HorrorMap = require(script.Parent.Util.HorrorMap)
 local OlympusMap = require(script.Parent.Util.OlympusMap)
 local MedievalMap = require(script.Parent.Util.MedievalMap)
 local ShadowMap = require(script.Parent.Util.ShadowMap)
@@ -122,21 +122,21 @@ local LIST: { Planet } = {
 		throwers = JungleMap.THROWERS,
 	},
 	{
-		id = "sports",
-		name = "Sportler-Planet",
-		short = "SPORTLER",
-		description = "Ein Stadion voller Sport-Legenden",
-		danger = "Gefahr: Rollende Bälle schleudern dich weg",
-		color = Color3.fromRGB(40, 120, 215),
-		accent = Color3.fromRGB(255, 150, 40),
+		id = "horror",
+		name = "Horror-Planet",
+		short = "HORROR",
+		description = "Ein Spukdorf voller Gruselgestalten",
+		danger = "Gefahr: Rollende Riesen-Kürbisse schleudern dich weg",
+		color = Color3.fromRGB(40, 104, 92),
+		accent = Color3.fromRGB(255, 128, 36),
 		rocketLevel = 6,
 		bestTier = 9,
 		tripSeconds = 10,
-		origin = SportsMap.ORIGIN,
-		landing = SportsMap.LANDING,
-		radius = SportsMap.RADIUS,
-		isBlocked = SportsMap.isBlocked,
-		heightAt = SportsMap.heightAt,
+		origin = HorrorMap.ORIGIN,
+		landing = HorrorMap.LANDING,
+		radius = HorrorMap.RADIUS,
+		isBlocked = HorrorMap.isBlocked,
+		heightAt = HorrorMap.heightAt,
 	},
 	{
 		id = "olympus",

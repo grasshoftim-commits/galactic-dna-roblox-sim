@@ -868,7 +868,7 @@ function Result.card(root: Frame, reveal: Reveal, close: () -> ()): () -> ()
 	local moveNumber = buildNumber(root, reveal.odds, color, 1, reveal.def.tier >= 8)
 
 	local viewport = Ui.new("ViewportFrame", {
-		Ambient = Color3.fromRGB(125, 125, 145),
+		Ambient = Color3.fromRGB(88, 88, 104),
 		AnchorPoint = Vector2.new(0.5, 1),
 		BackgroundTransparency = 1,
 		LightColor = WHITE,

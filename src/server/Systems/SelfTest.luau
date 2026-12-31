@@ -805,12 +805,19 @@ local tests: { [string]: () -> () } = {
 	end,
 
 	["every creature has its bricks"] = function()
+		local plates: { [string]: string } = {}
+		for _, module in ReplicatedStorage.Shared.Plates:GetChildren() do
+			for name, text in (require :: any)(module) :: { [string]: string } do
+				plates[name] = text
+			end
+		end
 		for _, def in Creatures.LIST do
 			breathe()
 			for _, part in def.body do
 				local mesh = (part[1] :: string):match("^Mesh:(.+)$")
 				if mesh then
 					assert(BrickGrid.get(mesh), `no bricks for {mesh}`)
+					assert(plates[mesh], `no plates for {mesh}`)
 				end
 			end
 		end

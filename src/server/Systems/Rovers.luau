@@ -1,5 +1,5 @@
 --!strict
--- Rolling balls and sand tornados: whoever they touch loses health and is thrown away.
+-- rolling pumpkins and sand tornados: whoever they touch loses health and is thrown away.
 -- RoverPaths knows where they are, the clients draw them (RoverFx).
 
 local Players = game:GetService("Players")

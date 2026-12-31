@@ -31,7 +31,7 @@ local WORLD, WORLD_SIZE = V(0, -46, 600), 250 -- the planet with the city
 local SECONDS = { 7, 7, 7, 7, 7.5, 8.5, 9.5, 10.5, 11.5 }
 
 -- Rings of light lock the star in on these planets, spikes grow out of it on the others.
-local CAGED: { [string]: true } = { electro = true, desert = true, sports = true, olympus = true }
+local CAGED: { [string]: true } = { electro = true, desert = true, olympus = true }
 type Spike = {
 	color: Color3?, -- else the one of the planet
 	to: Color3,
@@ -61,6 +61,14 @@ local SPIKES: { [string]: Spike } = {
 		wide = 0.13,
 		thin = 0.13,
 		material = Enum.Material.Basalt,
+	},
+	-- Claws, dark at the root and glowing like embers at the tip.
+	horror = {
+		color = Color3.fromRGB(34, 28, 34),
+		to = Color3.fromRGB(255, 128, 28),
+		wide = 0.22,
+		thin = 0.1,
+		material = Enum.Material.Slate,
 	},
 	dino = {
 		color = Color3.fromRGB(190, 170, 130),
@@ -104,9 +112,9 @@ local DEBRIS: { [string]: { material: Enum.Material, color: Color3, hot: Enum.Ma
 		color = Color3.fromRGB(104, 70, 40),
 		hot = Enum.Material.Grass,
 	},
-	sports = {
+	horror = {
 		material = Enum.Material.SmoothPlastic,
-		color = Color3.fromRGB(235, 235, 245),
+		color = Color3.fromRGB(232, 108, 24),
 		hot = Enum.Material.Neon,
 	},
 	olympus = {

@@ -1,5 +1,5 @@
 --!strict
--- The ways of the rolling balls and the sand tornados. Every way is a closed loop between the
+-- The ways of the rolling pumpkins and the sand tornados. Every way is a closed loop between the
 -- solid things of a planet, and where something is depends on the server time alone: the server
 -- asks who gets hit, every client draws it smoothly, and nothing has to be sent.
 

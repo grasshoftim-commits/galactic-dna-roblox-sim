@@ -14,13 +14,13 @@ local Stories = script.Parent.Stories
 local Desert = require(Stories.Desert)
 local Dino = require(Stories.Dino)
 local Electro = require(Stories.Electro)
+local Horror = require(Stories.Horror)
 local Ice = require(Stories.Ice)
 local Jungle = require(Stories.Jungle)
 local Magma = require(Stories.Magma)
 local Medieval = require(Stories.Medieval)
 local Olympus = require(Stories.Olympus)
 local Shadow = require(Stories.Shadow)
-local Sports = require(Stories.Sports)
 
 type Make = (stage: Kit.Stage, realm: Realm.Realm, seconds: number) -> Director.Story
 
@@ -36,7 +36,7 @@ local STORIES: { [string]: { Make } } = {
 	ice = { Ice.zero, Ice.rings, Ice.crystal },
 	desert = { Desert.hourglass, Desert.eclipse, Desert.gate },
 	jungle = { Jungle.worldTree, Jungle.serpent },
-	sports = { Sports.dunk, Sports.kick },
+	horror = { Horror.gate, Horror.whistler },
 	olympus = { Olympus.temple, Olympus.spear },
 	medieval = { Medieval.sword, Medieval.siege },
 	shadow = { Shadow.hands, Shadow.mirror },
@@ -74,6 +74,13 @@ local CHOSEN: { [string]: number } = {
 	storm_djinn = 1,
 	pharaoh_titan = 3,
 	sun_god_ra = 2,
+	pumpkin_imp = 1,
+	pumpkin_rider = 1,
+	mothman = 1,
+	werewolf = 1,
+	bogeyman = 2,
+	el_silbon = 2, -- the whistler himself
+	krampus = 2,
 }
 
 local Catalog = {}

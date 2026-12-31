@@ -1037,33 +1037,40 @@ local WILDS = natural({
 	lift = 0.02,
 })
 
--- Confetti and little balls.
-local ARENA = natural({
-	tone = Color3.fromRGB(255, 236, 206),
-	hot = Color3.fromRGB(255, 130, 30),
-	texture = Kit.SPARKLE,
-	tints = { WHITE, Color3.fromRGB(255, 170, 50) },
-	air = Vector3.new(0, -9, 0),
-	grain = 0.7,
-	spin = 30,
+-- Green fog, bats and splinters of pumpkins with will-o'-the-wisps between them.
+local HAUNT = natural({
+	tone = Color3.fromRGB(226, 255, 200),
+	hot = Color3.fromRGB(255, 112, 20),
+	texture = Kit.SMOKE,
+	tints = { Color3.fromRGB(150, 230, 80), Color3.fromRGB(34, 74, 44) },
+	air = Vector3.new(7, 1, 0),
+	grain = 6,
+	spin = 24,
 	pieces = {
-		{ size = Vector3.new(1, 0.15, 0.7), color = Color3.fromRGB(255, 60, 80) },
-		{ size = Vector3.new(1, 0.15, 0.7), color = Color3.fromRGB(60, 150, 255) },
-		{ size = Vector3.new(1, 0.15, 0.7), color = GOLD },
 		{
-			size = Vector3.one * 1.3,
-			color = Color3.fromRGB(240, 112, 32),
+			size = Vector3.new(2.8, 0.25, 1.1),
+			color = Color3.fromRGB(20, 16, 22),
+			material = PLASTIC,
+		},
+		{ size = Vector3.new(0.5, 0.5, 2.2), color = Color3.fromRGB(166, 255, 58) },
+		{
+			size = Vector3.new(1.3, 0.8, 1.5),
+			color = Color3.fromRGB(236, 112, 24),
 			material = PLASTIC,
 		},
 	},
-	gravity = 34,
+	gravity = 5,
 	crown = {
-		{ size = Vector3.new(0.6, 1.5, 0.3), color = GOLD, material = METAL },
-		{ size = Vector3.new(0.6, 1, 0.3), color = WHITE },
+		{
+			size = Vector3.new(1.5, 1.2, 1.5),
+			color = Color3.fromRGB(236, 112, 24),
+			material = PLASTIC,
+		},
+		{ size = Vector3.new(0.5, 1.8, 0.5), color = Color3.fromRGB(166, 255, 58) },
 	},
-	crownTurn = CFrame.Angles(0, 0, 0.35),
+	crownTurn = CFrame.Angles(0.2, 0.4, 0.3),
 	cue = "bell",
-	lift = 0.08,
+	lift = 0.03,
 })
 
 -- Golden light and lightning.
@@ -1193,7 +1200,7 @@ local ELEMENTS: { [string]: Element } = {
 	ice = FROST,
 	desert = SANDSTORM,
 	jungle = WILDS,
-	sports = ARENA,
+	horror = HAUNT,
 	olympus = HEAVEN,
 	medieval = FORGE,
 	shadow = GLOOM,

@@ -45,7 +45,7 @@ local Globe = {}
 
 local LATER: { [string]: GlobeKit.Look } = {
 	jungle = require(Looks.Jungle),
-	sports = require(Looks.Sports),
+	horror = require(Looks.Horror),
 	olympus = require(Looks.Olympus),
 	medieval = require(Looks.Medieval),
 	shadow = require(Looks.Shadow),

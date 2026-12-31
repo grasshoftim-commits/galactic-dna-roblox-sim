@@ -176,31 +176,36 @@ local STYLES: { [string]: Style } = {
 			{ "Block", V(0.6, 0.6, 1.5), V(0.3, 0.6, 1.5), "lava2", turned(-20, 10, 0) },
 		},
 	},
-	-- Stand of a stadium: golden pillars that carry rows of floodlights, trophies hover beside it.
-	sports = {
-		spokes = 6,
-		grow = 1.25,
+	-- Haunted fence: crooked bones with green candle flames, carved pumpkins hover beside it.
+	horror = {
+		spokes = 7,
+		grow = 1.2,
 		spoke = function(index)
-			local parts: { BodyPart } = {
-				{ "Block", V(0.8, 0.8, 0.8), V(0, 0, 0), "metal", turned(0, 45, 0) },
-				{ "Block", V(0.45, 2.6, 0.45), V(0, 1.3, 0), "steel" },
-				{ "Block", V(1.9, 1.25, 0.35), V(0, 3, 0), "dark" },
+			local bend = if index % 2 == 0 then 22 else -22
+			local tip = CFrame.new(0, 1.7, 0) * turned(0, 0, bend)
+			return {
+				{ "Block", V(1.1, 0.7, 0.9), V(0, 0, 0), "dark", turned(0, 0, 45) },
+				{ "Block", V(0.6, 1.8, 0.55), V(0, 0.9, 0), "bone" },
+				{ "Block", V(1.2, 0.4, 0.6), V(0, 1.75, 0), "bone", turned(0, 0, bend) },
+				{ "Block", V(0.7, 1.2, 0.65), tip * V(0, 0.7, 0), "bone", tip.Rotation },
+				{
+					"Block",
+					V(0.6, 0.6, 0.6),
+					tip * V(0, 1.55, 0),
+					"flame",
+					tip.Rotation * turned(0, 0, 45),
+				},
+				{ "Block", V(0.3, 1, 0.3), tip * V(0, 2, 0), "flame", tip.Rotation },
 			}
-			for i = 0, 3 do
-				local at = V((i % 2 - 0.5) * 0.85, 2.72 + i // 2 * 0.56, -0.2)
-				local slot = if index % 2 == 1 then "accent" else "flame"
-				table.insert(parts, { "Block", V(0.65, 0.42, 0.25), at, slot })
-			end
-			return parts
 		end,
-		link = { slot = "metal", width = 0.55, depth = 0.55 },
+		link = { slot = "dark", width = 0.45, depth = 0.45 },
 		floater = {
-			{ "Block", V(1.3, 0.5, 1.3), V(0, -1.5, 0), "dark2" },
-			{ "Block", V(0.4, 0.8, 0.4), V(0, -0.9, 0), "metal" },
-			{ "Block", V(1.5, 1.3, 1.5), V(0, 0.1, 0), "metal" },
-			{ "Block", V(1.9, 0.35, 1.9), V(0, 0.9, 0), "metal" },
-			{ "Block", V(0.8, 0.8, 1.65), V(0, 0.1, 0), "accent2", turned(0, 0, 45) },
-			{ "Block", V(2.7, 0.3, 0.3), V(0, 0.5, 0), "metal" },
+			{ "Block", V(1.9, 1.4, 1.5), V(0, 0, 0), "main2" },
+			{ "Block", V(1.4, 1.6, 1.9), V(0, 0, 0), "dark2" },
+			{ "Block", V(0.4, 0.7, 0.4), V(0.1, 1, 0), "dark2", turned(0, 0, -20) },
+			{ "Block", V(0.4, 0.4, 0.2), V(-0.42, 0.25, -0.95), "accent2", turned(0, 0, 45) },
+			{ "Block", V(0.4, 0.4, 0.2), V(0.42, 0.25, -0.95), "accent2", turned(0, 0, 45) },
+			{ "Block", V(1, 0.25, 0.2), V(0, -0.4, -0.95), "accent2" },
 		},
 	},
 	-- Fan of swords with glowing blades, shields hover beside it.

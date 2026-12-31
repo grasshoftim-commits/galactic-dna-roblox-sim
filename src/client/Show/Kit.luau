@@ -294,9 +294,9 @@ function Kit.fit(model: Model): (number, number, number)
 end
 
 -- Names of the brick pieces of a creature that is `size` studs long.
-function Kit.pieces(def: Types.CreatureDef, size: number): { string }
+function Kit.pieces(def: Types.CreatureDef, size: number, trait: Types.Trait?): { string }
 	local names: { string } = {}
-	for _, name in CreatureModel.pieces(def, scaleFor(def, size)) do
+	for _, name in CreatureModel.pieces(def, scaleFor(def, size), trait) do
 		if not BrickMesh.isMissing(name) then
 			table.insert(names, name)
 		end

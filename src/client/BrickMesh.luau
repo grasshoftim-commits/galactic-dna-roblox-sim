@@ -1,20 +1,25 @@
 --!strict
--- Builds creature pieces out of many small bricks, like a set of building bricks: about the same
--- size on every creature, a huge one simply consists of more of them.
--- The grids are in Shared.Bricks, see BrickGrid there. Every piece is built once and then cloned.
--- The joints and the studs are painted, see BrickPaint; a cell of the grid can be several bricks wide.
--- Needs the setting "Allow Mesh / Image APIs" of the experience; without it the smooth meshes stay.
--- The engine has little memory for built meshes, enough for a handful of creatures. So whoever uses
--- them says with BrickMesh.want which pieces matter now; the others make room when it gets tight.
--- A piece is called "mesh@bricks", see BrickMesh.sized; an axis behind it means that there are bones
--- along this axis, so that the piece can bend. With FAR in front it means the same piece
--- out of cells that are twice as large, for creatures far away.
+-- Builds creature pieces out of large slanted plates with studs on them, like the parts of a model kit.
+-- The plates are in Shared.Plates; the workshop made them once from the grids in Shared.Bricks.
+-- Every piece is built once and then cloned.
+-- Needs the setting "Allow Mesh / Image APIs" of the experience; without it there are only blocks.
+-- The engine has little memory for built meshes. So whoever uses them says with BrickMesh.want which
+-- pieces matter now; the others make room when it gets tight.
+-- A piece is called "mesh@studs", see BrickMesh.sized; an axis behind it means that there are bones
+-- along this axis, so that the piece can bend.
+--
+-- A piece in Shared.Plates is one line of text: "numbers!colours!corners!triangles".
+--   numbers: size of the smooth mesh, lowest and highest corner, triangles in the end
+--   colours: "hex height plates extras", * behind the hex: it shines. The plates of a colour stand out by
+--     the height and get a rim all around; the extras (eyes, teeth) are finished already.
+--   corners: five characters each, a place in a grid of 1800 steps along every side
+--   triangles: three corners each, counted back from the newest corner; 0 is the next new one
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local BrickGrid = require(Shared.BrickGrid)
+local Plates = Shared:WaitForChild("Plates")
 local BrickPaint = require(script.Parent.BrickPaint)
 
 -- One mesh of a piece; size and offset are shares of the size of the smooth mesh.
@@ -26,11 +31,11 @@ export type Block = {
 }
 
 local MAX_TRIANGLES = 19000 -- of one mesh, the engine allows 20000
-local BRICK = 0.22 -- studs, about, everywhere in the world
-local MOST = 6 -- bricks along a cell
+local STUD = 0.5 -- width of a painted stud in the world
+local MOST = 48 -- painted studs along a piece
+local FLAT = 0.94 -- cosine; neighbours that differ less belong to the same plate
 local BUDGET = 0.007 -- seconds of work per frame
 
-local FAR = "~"
 local AXES: { [string]: Vector3 } = { x = Vector3.xAxis, y = Vector3.yAxis, z = Vector3.zAxis }
 
 local BrickMesh = {}
@@ -52,7 +57,7 @@ end
 -- Triangles that fit; shrinks when a device has less room. In Studio 138000 fit, and the unfinished
 -- mesh takes the room of 20000.
 local limit = 108000
-local GUESS = 1.8 -- triangles for every cell on the sides of the box around a piece
+local PICTURES = 0.65 -- share of it that pictures in the menus may use
 
 type Entry = { blocks: { Block }, meshes: { EditableMesh }, triangles: number }
 
@@ -61,7 +66,7 @@ local used = 0 -- triangles in the cache
 local made: { EditableMesh } = {} -- by the current build, to clean up after a failure
 local wanted: { [string]: boolean } = {}
 local pinned: { [string]: boolean } = {}
-local guesses: { [string]: number } = {}
+local pictured: { [string]: number } = {} -- how many pictures in the menus show a piece
 local queue: { string } = {}
 local queued: { [string]: boolean } = {}
 local working = false
@@ -70,42 +75,83 @@ local broken = false -- the experience or the device does not allow it at all
 
 type Piece = {
 	mesh: string,
-	cell: number, -- width of the cells in units of the smooth mesh
-	bricks: number, -- along the width of a cell
-	far: boolean,
+	studs: number, -- painted along the piece
 	axis: Vector3?, -- of the bones
+	pale: boolean, -- nearly white, for a colour on top
 }
 
 local pieces: { [string]: Piece } = {}
+
+type Measures = { size: Vector3, low: Vector3, high: Vector3, triangles: number }
+
+local texts: { [string]: string }? = nil
+local measured: { [string]: Measures } = {}
+
+local function index(): { [string]: string }
+	local known = texts
+	if known then
+		return known
+	end
+	local map: { [string]: string } = {}
+	for _, module in Plates:GetChildren() do
+		if module:IsA("ModuleScript") then
+			for name, text in (require :: any)(module) :: { [string]: string } do
+				map[name] = text
+			end
+		end
+	end
+	texts = map
+	return map
+end
+
+local function measures(mesh: string): Measures
+	local known = measured[mesh]
+	if known then
+		return known
+	end
+	local text = index()[mesh]
+	assert(text, `no plates for {mesh}`)
+	local numbers = {}
+	for word in ((text:match("^[^!]+") or "") :: string):gmatch("%S+") do
+		table.insert(numbers, tonumber(word) or 0)
+	end
+	local result = {
+		size = Vector3.new(numbers[1], numbers[2], numbers[3]),
+		low = Vector3.new(numbers[4], numbers[5], numbers[6]),
+		high = Vector3.new(numbers[7], numbers[8], numbers[9]),
+		triangles = numbers[10],
+	}
+	measured[mesh] = result
+	return result
+end
 
 local function parse(name: string): Piece
 	local known = pieces[name]
 	if known then
 		return known
 	end
-	local far = name:sub(1, 1) == FAR
-	local mesh, count, axis = (if far then name:sub(2) else name):match("^(.-)@(%d+)([xyz]?)$")
-	assert(mesh and count and axis, `no brick size in {name}`)
-	local bricks = tonumber(count) :: number
-	local cell = BrickGrid.measures(mesh)
-	if far then
-		cell *= 2
-		bricks *= 2
-	end
-	local piece = { mesh = mesh, cell = cell, bricks = bricks, far = far, axis = AXES[axis] }
+	local mesh, count, axis, pale = name:match("^(.-)@(%d+)([xyz]?)(%+?)$")
+	assert(mesh and count and axis, `no stud size in {name}`)
+	local piece = {
+		mesh = mesh,
+		studs = tonumber(count) :: number,
+		axis = AXES[axis],
+		pale = pale == "+",
+	}
 	pieces[name] = piece
 	return piece
 end
 
--- Name of a piece of this size in studs. `axis`: x, y or z, when it shall bend.
-function BrickMesh.sized(mesh: string, size: Vector3, axis: string?): string
-	local width, own = BrickGrid.measures(mesh)
-	local scale = (size.X * size.Y * size.Z / (own.X * own.Y * own.Z)) ^ (1 / 3)
-	return `{mesh}@{math.clamp(math.round(width * scale / BRICK), 1, MOST)}{axis or ""}`
+-- Name of a piece of this size in studs. `axis`: x, y or z, when it shall bend. `pale`: for
+-- a mutation that colours the whole body; on dark skin its colour would be black.
+function BrickMesh.sized(mesh: string, size: Vector3, axis: string?, pale: boolean?): string
+	-- Rounded, so that creatures of nearly the same size share their pieces.
+	local studs = math.round(math.max(size.X, size.Y, size.Z) / STUD / 2) * 2
+	return `{mesh}@{math.clamp(studs, 2, MOST)}{axis or ""}{if pale then "+" else ""}`
 end
 
 local function isNeeded(name: string): boolean
-	return wanted[name] or pinned[name] or false
+	return wanted[name] or pinned[name] or pictured[name] ~= nil
 end
 
 local function pause()
@@ -240,70 +286,231 @@ local function write(
 	return mesh
 end
 
--- `bricks`: along the width of a cell.
-local function build(grid: BrickGrid.Grid, bricks: number, along: Vector3?): Entry
-	-- One free layer all around, so that everything outside is connected.
-	local nx, ny, nz = grid.x + 2, grid.y + 2, grid.z + 2
-	local stepY, stepZ = nx, nx * ny
-	local total = nx * ny * nz
-	local cells = table.create(total, 0)
-	for z = 1, grid.z do
-		pause()
-		for y = 1, grid.y do
-			for x = 1, grid.x do
-				local color = grid.cells[(z - 1) * grid.y * grid.x + (y - 1) * grid.x + x]
-				if color > 0 then
-					local at = 1 + x + y * stepY + z * stepZ
-					cells[at] = color
+-- What Shared.Plates says about a character.
+local function digit(text: string, at: number): number
+	local code = string.byte(text, at)
+	return if code > 92 then code - 36 else code - 35
+end
+
+type Corner = Vector3
+type Triangle = { a: Corner, b: Corner, c: Corner, color: number, normal: Vector3, plate: number }
+
+-- The corner itself, moved out to the height of its colour.
+local function raise(at: Vector3, out: Vector3, height: number): Vector3
+	return if height == 0 or out.Magnitude < 1e-6 then at else at + out.Unit * height
+end
+
+local function edgeKey(a: number, b: number): number
+	return math.min(a, b) * 65536 + math.max(a, b)
+end
+
+type Colour = { color: Color3, glows: boolean, height: number, plates: number, extras: number }
+
+-- Studs would vanish on dark skin, so it gets a little lighter; real black, like pupils, stays.
+local function visible(color: Color3): Color3
+	local bright = math.max(color.R, color.G, color.B)
+	if bright < 0.13 or bright > 0.36 then
+		return color
+	end
+	local more = (0.36 - bright) * 0.8
+	return Color3.new(color.R + more, color.G + more, color.B + more)
+end
+
+-- Only the shades are left, real black stays.
+local function faded(color: Color3): Color3
+	if math.max(color.R, color.G, color.B) < 0.13 then
+		return color
+	end
+	local light = color.R * 0.3 + color.G * 0.59 + color.B * 0.11
+	local value = 0.5 + 0.5 * light ^ 0.7
+	return Color3.new(value, value, value):Lerp(color, 0.12)
+end
+
+-- Reads the text and gives every colour its height.
+local function read(mesh: string): ({ Triangle }, { Colour })
+	local own = measures(mesh)
+	local fields = index()[mesh]:split("!")
+	local colours: { Colour } = {}
+	for _, entry in fields[2]:split(",") do
+		local words = entry:split(" ")
+		local hex = words[1]:gsub("%*", "")
+		local color, glows = Color3.fromHex(hex), hex ~= words[1]
+		table.insert(colours, {
+			color = if glows then color else visible(color),
+			glows = glows,
+			height = tonumber(words[2]) or 0,
+			plates = tonumber(words[3]) or 0,
+			extras = tonumber(words[4]) or 0,
+		})
+	end
+	local corners: { Vector3 } = table.create(#fields[3] // 5)
+	local step = (own.high - own.low) / 1799
+	for at = 1, #fields[3], 5 do
+		local value = 0
+		for i = at, at + 4 do
+			value = value * 90 + digit(fields[3], i)
+		end
+		local place = Vector3.new(value // 3240000, value // 1800 % 1800, value % 1800)
+		table.insert(corners, own.low + place * step)
+	end
+	pause()
+
+	local text, spot, newest = fields[4], 1, 0
+	local function nextCorner(): number
+		local back = digit(text, spot)
+		spot += 1
+		if back == 90 then
+			back = digit(text, spot) * 90 + digit(text, spot + 1)
+			spot += 2
+		end
+		if back == 0 then
+			newest += 1
+			return newest
+		end
+		return newest + 1 - back
+	end
+
+	local triangles: { Triangle } = {}
+	local function add(a: Vector3, b: Vector3, c: Vector3, color: number)
+		local normal = (b - a):Cross(c - a)
+		if normal.Magnitude > 1e-9 then
+			table.insert(
+				triangles,
+				{ a = a, b = b, c = c, color = color, normal = normal, plate = 0 }
+			)
+		end
+	end
+	-- The plates first need all their neighbours.
+	local flat: { { number } } = {} -- three corners and the colour
+	for number, colour in colours do
+		for i = 1, colour.plates + colour.extras do
+			local a, b, c = nextCorner(), nextCorner(), nextCorner()
+			if i <= colour.plates then
+				table.insert(flat, { a, b, c, number })
+			else
+				add(corners[a], corners[b], corners[c], number)
+			end
+		end
+	end
+	pause()
+	local outward = table.create(#corners, Vector3.zero)
+	local edges: { [number]: { { number } } } = {}
+	for _, entry in flat do
+		local a, b, c = corners[entry[1]], corners[entry[2]], corners[entry[3]]
+		local normal = (b - a):Cross(c - a)
+		if normal.Magnitude > 1e-9 then
+			normal = normal.Unit
+			outward[entry[1]] += normal * (b - a):Angle(c - a)
+			outward[entry[2]] += normal * (c - b):Angle(a - b)
+			outward[entry[3]] += normal * (a - c):Angle(b - c)
+		end
+		for i = 1, 3 do
+			local key = edgeKey(entry[i], entry[i % 3 + 1])
+			local list = edges[key]
+			if list then
+				table.insert(list, entry)
+			else
+				edges[key] = { entry }
+			end
+		end
+	end
+	pause()
+	for number, entry in flat do
+		if number % 100 == 0 then
+			pause()
+		end
+		local height = colours[entry[4]].height
+		local up = {}
+		for i = 1, 3 do
+			up[i] = raise(corners[entry[i]], outward[entry[i]], height)
+		end
+		add(up[1], up[2], up[3], entry[4])
+		-- The rim, down to a lower neighbour.
+		for i = 1, 3 do
+			local j = i % 3 + 1
+			local pair = edges[edgeKey(entry[i], entry[j])]
+			local other = if pair[1] == entry then pair[2] else pair[1]
+			local low = if other and #pair == 2 then colours[other[4]].height else height
+			if low < height then
+				local a = raise(corners[entry[i]], outward[entry[i]], low)
+				local b = raise(corners[entry[j]], outward[entry[j]], low)
+				add(up[j], up[i], a, entry[4])
+				add(up[j], a, b, entry[4])
+			end
+		end
+	end
+	return triangles, colours
+end
+
+-- Puts neighbours that look nearly the same way on one plate, so that the studs run on across them.
+local function findPlates(triangles: { Triangle }): { Vector3 }
+	local around: { [Vector3]: { Triangle } } = {}
+	for _, triangle in triangles do
+		for _, corner in { triangle.a, triangle.b, triangle.c } do
+			local list = around[corner]
+			if list then
+				table.insert(list, triangle)
+			else
+				around[corner] = { triangle }
+			end
+		end
+	end
+	pause()
+	local order = table.clone(triangles)
+	table.sort(order, function(a, b)
+		return a.normal.Magnitude > b.normal.Magnitude
+	end)
+	local normals: { Vector3 } = {}
+	for number, first in order do
+		if number % 60 == 0 then
+			pause()
+		end
+		if first.plate > 0 then
+			continue
+		end
+		local plate = #normals + 1
+		local sum, own = first.normal, first.normal.Unit
+		first.plate = plate
+		local open = { first }
+		while #open > 0 do
+			local triangle = table.remove(open) :: Triangle
+			for _, corner in { triangle.a, triangle.b, triangle.c } do
+				for _, other in around[corner] do
+					if other.plate == 0 and other.color == triangle.color then
+						local way = other.normal.Unit
+						if way:Dot(own) > FLAT and way:Dot(sum.Unit) > FLAT then
+							other.plate = plate
+							sum += other.normal
+							table.insert(open, other)
+						end
+					end
 				end
 			end
 		end
+		normals[plate] = sum.Unit
 	end
+	return normals
+end
+
+local function build(piece: Piece): Entry
+	local own = measures(piece.mesh)
+	local triangles, colours = read(piece.mesh)
 	pause()
-
-	local outside = table.create(total, false)
-	local stack = { 1 }
-	local visited = 0
-	outside[1] = true
-	while #stack > 0 do
-		visited += 1
-		if visited % 1000 == 0 then
-			pause()
-		end
-		local at = table.remove(stack) :: number
-		local index = at - 1
-		local x, y, z = index % nx, index // stepY % ny, index // stepZ
-		local function visit(free: boolean, to: number)
-			if free and not outside[to] and cells[to] == 0 then
-				outside[to] = true
-				table.insert(stack, to)
-			end
-		end
-		visit(x > 0, at - 1)
-		visit(x < nx - 1, at + 1)
-		visit(y > 0, at - stepY)
-		visit(y < ny - 1, at + stepY)
-		visit(z > 0, at - stepZ)
-		visit(z < nz - 1, at + stepZ)
-	end
+	local normals = findPlates(triangles)
 	pause()
-
-	local width, height = grid.width, grid.height
-	local scale = Vector3.new(width, height, width)
-	local first = grid.corner - Vector3.one -- cell of index 1
-	local bend = if along then along * grid.size else nil
-	local function place(x: number, y: number, z: number): Vector3
-		return (first + Vector3.new(x, y, z)) * scale
+	local size = own.size
+	local bend = if piece.axis then piece.axis * size else nil
+	local tile = math.max(size.X, size.Y, size.Z) / piece.studs * BrickPaint.STUDS
+	local palette: { Color3 } = {}
+	for i, colour in colours do
+		palette[i] = if piece.pale and not colour.glows then faded(colour.color) else colour.color
 	end
 
-	local entry: Entry = { blocks = {}, meshes = {}, triangles = 0 }
+	local entry: Entry = { blocks = {}, meshes = {}, triangles = own.triangles }
 	-- The finished copy cannot grow any more and needs much less memory.
 	local function finish(sink: Sink)
-		if sink.triangles == 0 then
-			return -- bricks inside the body, nobody sees them
-		end
 		local middle = (sink.high + sink.low) / 2
-		local mesh = write(sink, grid.palette, middle, bend)
+		local mesh = write(sink, palette, middle, bend)
 		local ok, compact =
 			pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh))
 		mesh:Destroy()
@@ -317,140 +524,42 @@ local function build(grid: BrickGrid.Grid, bricks: number, along: Vector3?): Ent
 			part.TextureContent = BrickPaint.get(Color3.new(1, 1, 1))
 		end
 		frameStart = os.clock()
-		entry.triangles += sink.triangles
 		table.insert(entry.blocks, {
 			part = part,
-			size = (sink.high - sink.low) / grid.size,
-			offset = middle / grid.size,
-			color = if sink.glowing then grid.palette[sink.hue] else nil,
+			size = (sink.high - sink.low) / size,
+			offset = middle / size,
+			color = if sink.glowing then palette[sink.hue] else nil,
 		})
 	end
 
-	-- All plain bricks share a mesh, every shining colour has its own.
+	-- All plain plates share a mesh, every shining colour has its own.
 	local open: { [number]: Sink } = {}
-	local function sinkFor(color: number): Sink
-		local glowing = grid.glow[color] == true
+	for number, triangle in triangles do
+		if number % 200 == 0 then
+			pause()
+		end
+		local color = triangle.color
+		local glowing = colours[color].glows
 		local key = if glowing then color else 0
 		local sink = open[key]
-		if not sink or sink.triangles > MAX_TRIANGLES - 100 then
+		if not sink or sink.triangles > MAX_TRIANGLES then
 			if sink then
-				open[key] = nil
 				finish(sink)
 			end
 			sink = newSink(glowing, color)
 			open[key] = sink
 		end
-		return sink
-	end
-
-	-- The visible sides, as large as possible; the paint shows the bricks in them. A rectangle must
-	-- not be wider than the picture, but as long as it likes.
-	local widest = BrickPaint.WIDTH // bricks
-	local sizes = { nx, ny, nz }
-	local steps = { 1, stepY, stepZ }
-	local units = { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis }
-	-- Large sides end where a bone is, else they could not bend.
-	local function borders(axis: number): { boolean }?
-		if not bend or bend:Dot(units[axis]) == 0 then
-			return nil
+		local normal = normals[triangle.plate]
+		local right = if math.abs(normal.Y) > 0.93
+			then Vector3.xAxis
+			else Vector3.new(normal.Z, 0, -normal.X).Unit
+		local up = normal:Cross(right)
+		local function paint(at: Vector3): Vector2
+			return Vector2.new(at:Dot(right), -at:Dot(up)) / tile
 		end
-		local list: { boolean } = {}
-		local last = 0
-		for i = 0, sizes[axis] - 1 do
-			local at = place(i, i, i):Dot(units[axis])
-			local part = math.floor((at / bend.Magnitude + 0.5) * BrickMesh.BONES * 2)
-			list[i + 1] = part ~= last
-			last = part
-		end
-		return list
-	end
-	local function sideOf(axis: number, sign: number)
-		-- `a` runs along the joints between the layers, `b` across them.
-		local a = if axis == 1 then 3 else 1
-		local b = if axis == 2 then 3 else 2
-		local endsA, endsB = borders(a), borders(b)
-		local toward = steps[axis] * sign
-		local normal = units[axis] * sign
-		local flip = units[a]:Cross(units[b]):Dot(normal) < 0
-		local lit = 1
-		if axis == 2 and sign < 0 then
-			lit = 0.8
-		end
-		local mask: { number } = {}
-		for layer = 1, sizes[axis] - 2 do
-			pause()
-			local na, nb = sizes[a], sizes[b]
-			local any = false
-			for j = 0, nb - 1 do
-				for i = 0, na - 1 do
-					local at = 1 + layer * steps[axis] + i * steps[a] + j * steps[b]
-					local color = cells[at]
-					local seen = color > 0 and outside[at + toward]
-					mask[j * na + i + 1] = if seen then color else 0
-					any = any or seen
-				end
-			end
-			if not any then
-				continue
-			end
-			for j = 0, nb - 1 do
-				for i = 0, na - 1 do
-					local color = mask[j * na + i + 1]
-					if color == 0 then
-						continue
-					end
-					local long, tall = 1, 1
-					while
-						long < widest
-						and i + long < na
-						and not (endsA and endsA[i + long + 1])
-						and mask[j * na + i + long + 1] == color
-					do
-						long += 1
-					end
-					while j + tall < nb and not (endsB and endsB[j + tall + 1]) do
-						local same = true
-						for k = 0, long - 1 do
-							same = same and mask[(j + tall) * na + i + k + 1] == color
-						end
-						if not same then
-							break
-						end
-						tall += 1
-					end
-					for l = 0, tall - 1 do
-						for k = 0, long - 1 do
-							mask[(j + l) * na + i + k + 1] = 0
-						end
-					end
-
-					local corner = units[axis] * (layer + sign / 2)
-						+ units[a] * (i - 0.5)
-						+ units[b] * (j - 0.5)
-					local function point(k: number, l: number): Vector3
-						local spot = corner + units[a] * k + units[b] * l
-						return place(spot.X, spot.Y, spot.Z)
-					end
-					local free = BrickPaint.WIDTH - long * bricks
-					local u0 = if free > 0 then (i * bricks + j) % (free + 1) else 0
-					local v0 = j * bricks % BrickPaint.ROWS
-					local function paint(k: number, l: number): Vector2
-						return BrickPaint.at(axis == 2, u0 + k * bricks, v0 + l * bricks)
-					end
-					local at = { point(0, 0), point(long, 0), point(long, tall), point(0, tall) }
-					local uv = { paint(0, 0), paint(long, 0), paint(long, tall), paint(0, tall) }
-					if flip then
-						at[2], at[4] = at[4], at[2]
-						uv[2], uv[4] = uv[4], uv[2]
-					end
-					face(sinkFor(color), at, uv, normal, color, lit)
-				end
-			end
-		end
-	end
-	for axis = 1, 3 do
-		sideOf(axis, 1)
-		sideOf(axis, -1)
+		local at = { triangle.a, triangle.b, triangle.c }
+		local uv = { paint(at[1]), paint(at[2]), paint(at[3]) }
+		face(sink, at, uv, normal, color, if normal.Y < -0.5 then 0.8 else 1)
 	end
 	for _, sink in open do
 		finish(sink)
@@ -495,26 +604,16 @@ local function dropUnwanted(): boolean
 	return any
 end
 
--- Cells on three sides of the box around the piece.
-local function sidesOf(piece: Piece): number
-	return BrickGrid.sides(piece.mesh) * (BrickGrid.measures(piece.mesh) / piece.cell) ^ 2
-end
-
 local function work()
 	working = true
 	frameStart = os.clock()
 	while #queue > 0 do
 		local name = table.remove(queue, 1) :: string
 		local piece = parse(name)
-		local needed = isNeeded(name) and not broken
-		local grid = if needed
-			then BrickGrid.get(piece.mesh, if piece.far then piece.cell else nil, pause)
-			else nil
-		if grid and makeRoom(BrickMesh.triangles(name)) then
+		if isNeeded(name) and not broken and makeRoom(BrickMesh.triangles(name)) then
 			local before = used
 			table.clear(made)
-			local ok, result =
-				pcall(build, grid, piece.bricks, if piece.far then nil else piece.axis)
+			local ok, result = pcall(build, piece)
 			if not ok then
 				for _, unfinished in made do
 					unfinished:Destroy()
@@ -538,24 +637,17 @@ local function work()
 	working = false
 end
 
--- Triangles of a piece, a guess until it was built once.
+-- Triangles of a piece, none if there will never be one.
 function BrickMesh.triangles(name: string): number
-	local entry = cache[name]
-	if entry then
-		guesses[name] = entry.triangles
-	elseif not guesses[name] then
-		guesses[name] = sidesOf(parse(name)) * GUESS
+	if BrickMesh.isMissing(name) then
+		return 0
 	end
-	return guesses[name]
+	return measures(parse(name).mesh).triangles
 end
 
 -- The axis of the bones of a piece.
 function BrickMesh.axisOf(name: string): Vector3?
 	return parse(name).axis
-end
-
-function BrickMesh.far(name: string): string
-	return FAR .. name
 end
 
 function BrickMesh.limit(): number
@@ -573,13 +665,49 @@ function BrickMesh.pin(names: { [string]: boolean }?)
 	pinned = names or {}
 end
 
--- Room that the pinned pieces take up.
-function BrickMesh.pinnedTriangles(): number
+local function picturedTriangles(): number
 	local sum = 0
-	for name in pinned do
+	for name in pictured do
 		sum += BrickMesh.triangles(name)
 	end
 	return sum
+end
+
+-- Room that the pinned pieces and those in the menus take up.
+function BrickMesh.pinnedTriangles(): number
+	local sum = picturedTriangles()
+	for name in pinned do
+		if not pictured[name] then
+			sum += BrickMesh.triangles(name)
+		end
+	end
+	return sum
+end
+
+-- Keeps pieces for a picture in a menu until they are released. Returns false when the pictures
+-- take up enough room already; the world needs some, too.
+function BrickMesh.keep(names: { string }): boolean
+	local cost = picturedTriangles()
+	for _, name in names do
+		if not pictured[name] then
+			cost += BrickMesh.triangles(name)
+		end
+	end
+	if cost > limit * PICTURES then
+		return false
+	end
+	for _, name in names do
+		pictured[name] = (pictured[name] or 0) + 1
+	end
+	return true
+end
+
+-- Nothing may show a clone of these pieces any more.
+function BrickMesh.release(names: { string })
+	for _, name in names do
+		local count = (pictured[name] or 1) - 1
+		pictured[name] = if count > 0 then count else nil
+	end
 end
 
 -- The bricks of a wanted piece, or nil until they are ready; asking for them starts the work.
@@ -600,7 +728,7 @@ end
 
 -- Will there never be bricks for this mesh?
 function BrickMesh.isMissing(name: string): boolean
-	return broken or not BrickGrid.has(parse(name).mesh)
+	return broken or index()[parse(name).mesh] == nil
 end
 
 return BrickMesh

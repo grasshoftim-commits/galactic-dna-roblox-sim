@@ -84,15 +84,15 @@ local ROVERS: { [string]: Rover } = {
 		lift = 55,
 		hit = "Ein Sand-Tornado hat dich erwischt! Du verlierst 20 % Leben.",
 	},
-	sports = {
-		kinds = { "basketball", "football" },
+	horror = {
+		kinds = { "pumpkin", "cursed" },
 		count = 12,
 		speed = 30,
 		radius = 5,
 		damage = 0.2,
 		push = 48,
 		lift = 30,
-		hit = "Ein Ball hat dich umgehauen! Du verlierst 20 % Leben.",
+		hit = "Ein Riesen-Kürbis hat dich überrollt! Du verlierst 20 % Leben.",
 	},
 }
 

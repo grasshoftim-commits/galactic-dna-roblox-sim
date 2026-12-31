@@ -39,6 +39,7 @@ local STREET = -16 -- and where Show.Result needs it
 local JET_SPEED = 330
 local REACH = 660 -- studs that the last shock wave travels
 local WAVE = 2.1 -- seconds it takes
+local MAX_GRIPS = 12 -- towers that hands from below pull into the ground
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
@@ -88,12 +89,12 @@ local LOOKS: { [string]: Look } = {
 		dust = rgb(110, 150, 70),
 		star = "jungle",
 	},
-	sports = {
-		state = "dead",
-		kinds = Paint.TOWERS,
-		sky = rgb(22, 26, 62),
-		dust = rgb(190, 150, 110),
-		star = "sports",
+	horror = {
+		state = "haunted",
+		kinds = 2,
+		sky = rgb(24, 42, 34),
+		dust = rgb(116, 140, 98),
+		star = "horror",
 	},
 	olympus = {
 		state = "dead",
@@ -314,6 +315,8 @@ function Doom.act(
 	local monument: { { part: BasePart, from: CFrame, to: CFrame, wait: number, size: Vector3 } } =
 		{}
 	local spikes: { { part: Part, foot: CFrame, tall: number, born: number } } = {}
+	local hands: { { rig: Kit.Rig, foot: CFrame, tall: number, born: number } } = {}
+	local grips = 0
 	local queue: { { at: number, run: () -> () } } = {}
 	local nextBolt, nextCrash, lastTime = 0, 0, 0
 	local blastAt: number? = nil
@@ -381,6 +384,31 @@ function Doom.act(
 		})
 	end
 
+	-- Two ghostly hands grab a tower and drag it down; the floors stay together on the way.
+	local function grab(tower: Metro.Tower, side: Vector3)
+		grips += 1
+		local foot = V(tower.foot.X, GROUND, tower.foot.Z)
+		local tall = math.clamp(tower.height * 0.85, 60, 150)
+		for _, way in { -1, 1 } do
+			local rig = Kit.rig(home)
+			Realm.hand(rig, tall, realm.glow)
+			local spot = foot + side * way * (tower.wide * 0.6 + tall * 0.14)
+			table.insert(hands, {
+				rig = rig,
+				foot = BASE * CFrame.lookAt(spot, foot),
+				tall = tall,
+				born = os.clock(),
+			})
+		end
+		for _, floor in tower.floors do
+			metro.fly(floor, 0.55, Metro.sink(floor, tower.height * 0.8, Vector3.zero, 2))
+		end
+		later(0.55, function()
+			puff(foot + V(0, 10, 0), 70, 4)
+			crash(0.5)
+		end)
+	end
+
 	local function dress(tower: Metro.Tower)
 		for index, floor in tower.floors do
 			for i, part in floor.parts do
@@ -408,7 +436,9 @@ function Doom.act(
 		splinters(top.middle.Position, 5, 110, 5)
 		puff(tower.foot + V(0, tower.height * 0.6, 0), 62, 3)
 		crash(0.4)
-		if planet == "ice" then
+		if planet == "horror" and grips < MAX_GRIPS * thrift and random:NextNumber() < 0.5 then
+			grab(tower, side)
+		elseif planet == "ice" then
 			for _ = 1, 2 do
 				local turn = random:NextNumber(0, TAU)
 				local way = V(math.cos(turn), 0, math.sin(turn))
@@ -1189,6 +1219,17 @@ function Doom.act(
 					local tall = math.max(thorn.tall * t, 0.1)
 					thorn.part.Size = V(thorn.tall * 0.2, tall, thorn.tall * 0.2)
 					thorn.part.CFrame = thorn.foot * CFrame.new(0, tall * 0.45, 0)
+				end
+			end
+			for index = #hands, 1, -1 do
+				local hand = hands[index]
+				local age = now - hand.born
+				if age > 2.8 then
+					hand.rig.hub:Destroy()
+					table.remove(hands, index)
+				else
+					local up = Kit.overshoot(age / 0.45) - smooth(0.55, 2.7, age) - 1
+					hand.rig.hub.CFrame = hand.foot * CFrame.new(0, up * hand.tall * 1.1, 0)
 				end
 			end
 			if stage.backdrop then
