@@ -18,11 +18,16 @@ local Timeline = require(Ufo.Timeline)
 
 local LOBBY_RANGE = 1100 -- further away nothing is drawn
 local LATEST_CUE = 1.5 -- a sound that was missed by more than this stays silent
+local LATEST_CALL = 4
 
 -- Seconds since the beginning of a visit.
 local CUES = {
 	{ at = 0.1, sound = "ufoArrive" },
-	{ at = Timeline.GOES - 0.5, sound = "ufoLeave" },
+	{ at = Timeline.POP, sound = "ufoStop" },
+	{ at = Timeline.ARRIVED, sound = "ufoHum" },
+	{ at = Timeline.OPENS + 0.3, sound = "ufoHatch" },
+	{ at = Timeline.TURNS - 0.2, sound = "ufoCharge" },
+	{ at = Timeline.GOES, sound = "ufoLeave" },
 }
 
 local UfoFx = {}
@@ -103,8 +108,13 @@ local function update(dt: number)
 end
 
 local function check()
-	if ClientState.ufoEvent() and not connection then
+	local started = ClientState.ufoEvent()
+	if started and not connection then
 		connection = RunService.PreRender:Connect(update)
+		-- Everybody hears that it begins, but not who joins in the middle of it.
+		if Workspace:GetServerTimeNow() - started < LATEST_CALL then
+			Sfx.play("ufoCall")
+		end
 	end
 end
 

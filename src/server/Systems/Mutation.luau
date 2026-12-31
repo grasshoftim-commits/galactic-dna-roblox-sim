@@ -149,7 +149,7 @@ local SHOW_PARENTS: { Parents } = {
 	{ a = "spark_hedgehog", b = "volcano_turtle" },
 }
 -- Mutants never have the tier Secret, only the creatures of the secret recipes have it.
-local SECRET_TIER, SECRET_ID = 10, "ember_cerberus"
+local SECRET_TIER, SECRET_ID = Hybrids.SECRET_TIER, "ember_cerberus"
 local nextTier = 0
 function Mutation.giveTier(player: Player)
 	local profile = PlayerState.get(player)

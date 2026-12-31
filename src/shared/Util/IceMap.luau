@@ -7,7 +7,17 @@ local PlanetMap = require(script.Parent.PlanetMap)
 
 local IceMap = {}
 
-export type Kind = "spikes" | "grove" | "skeleton" | "frozen" | "igloo" | "brazier"
+export type Kind =
+	"spikes"
+	| "grove"
+	| "skeleton"
+	| "frozen"
+	| "igloo"
+	| "brazier"
+	| "geyser"
+	| "camp"
+	| "sledge"
+	| "totem"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- `span` lies between the middles of its two feet, `radius` is the size of a foot.
@@ -30,7 +40,7 @@ IceMap.FORTRESS = { at = v(0, -388), radius = 136 } :: Circle
 IceMap.CAVE = { front = -262, back = -324, half = 30, height = 52 } -- along Z, and half its width
 
 IceMap.OBSTACLES = {
-	{ kind = "spikes", at = v(-118, 150), radius = 14, height = 58, turn = 10 },
+	{ kind = "spikes", at = v(-134, 158), radius = 14, height = 58, turn = 10 },
 	{ kind = "spikes", at = v(126, 142), radius = 15, height = 64, turn = 40 },
 	{ kind = "spikes", at = v(-228, 112), radius = 16, height = 74, turn = 70 },
 	{ kind = "spikes", at = v(236, 96), radius = 15, height = 66, turn = 20 },
@@ -56,7 +66,16 @@ IceMap.OBSTACLES = {
 	{ kind = "igloo", at = v(-118, 228), radius = 10, height = 8, turn = 130 },
 	{ kind = "brazier", at = v(-48, -226), radius = 4, height = 14, turn = 0 },
 	{ kind = "brazier", at = v(48, -226), radius = 4, height = 14, turn = 0 },
+	{ kind = "geyser", at = v(-22, -104), radius = 8, height = 30, turn = 0 },
+	{ kind = "geyser", at = v(180, -156), radius = 8, height = 34, turn = 320 },
+	{ kind = "camp", at = v(74, 238), radius = 12, height = 12, turn = 140 },
+	{ kind = "sledge", at = v(-56, 232), radius = 7, height = 6, turn = 230 },
+	{ kind = "totem", at = v(38, 140), radius = 5, height = 26, turn = 170 },
+	{ kind = "totem", at = v(258, 54), radius = 5, height = 26, turn = 120 },
 } :: { Thing }
+
+-- An old longship that the ice has caught. `half` is half of its length.
+IceMap.SHIP = { at = v(-124, 98), half = 31, radius = 11, turn = -68 }
 
 -- The first one frames the view from the rockets to the fortress.
 IceMap.ARCHES = {
@@ -159,6 +178,14 @@ for _, arch in IceMap.ARCHES do
 	local left, right = IceMap.archFeet(arch)
 	table.insert(solids, { at = left, radius = arch.radius })
 	table.insert(solids, { at = right, radius = arch.radius })
+end
+do
+	local ship = IceMap.SHIP
+	local ahead = CFrame.Angles(0, math.rad(ship.turn), 0).LookVector
+	for i = -1, 1 do
+		local out = ahead * i * (ship.half - ship.radius + 2)
+		table.insert(solids, { at = ship.at + out, radius = ship.radius })
+	end
 end
 IceMap.SOLIDS = solids
 

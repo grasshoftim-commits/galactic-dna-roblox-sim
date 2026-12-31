@@ -10,6 +10,7 @@ local Config = require(Shared.Config)
 local BrickBlocks = require(script.Parent.BrickBlocks)
 local BrickMesh = require(script.Parent.BrickMesh)
 local BrickPaint = require(script.Parent.BrickPaint)
+local Hybrids = require(Shared.Hybrids)
 local Types = require(Shared.Types)
 
 local Meshes = Shared:WaitForChild("CreatureMeshes")
@@ -538,8 +539,14 @@ local HALOS: { [number]: Halo } = {
 	[7] = { colors = { rgb(225, 255, 255), rgb(90, 220, 255) }, glow = 7, rays = 7, stars = 24 },
 	[8] = { colors = { rgb(215, 150, 255), rgb(90, 40, 255) }, glow = 8, rays = 9, stars = 34 },
 	[9] = { colors = { rgb(255, 255, 255), rgb(255, 220, 120) }, glow = 9, rays = 12, stars = 44 },
-	[10] = { colors = { rgb(170, 255, 225), rgb(40, 235, 160) }, glow = 8, rays = 8, stars = 26 },
-	[11] = { colors = {}, glow = 8, rays = 8, stars = 24 }, -- ultra, in its own colours
+	[10] = { colors = { rgb(235, 255, 130), rgb(120, 240, 30) }, glow = 9, rays = 12, stars = 44 },
+	[11] = { colors = { rgb(255, 190, 90), rgb(255, 80, 15) }, glow = 9, rays = 12, stars = 44 },
+	[12] = { colors = { rgb(255, 250, 205), rgb(255, 215, 90) }, glow = 9, rays = 12, stars = 44 },
+	[13] = { colors = { rgb(255, 165, 200), rgb(225, 35, 105) }, glow = 9, rays = 12, stars = 44 },
+	[14] = { colors = { rgb(150, 255, 235), rgb(20, 190, 185) }, glow = 9, rays = 12, stars = 44 },
+	[15] = { colors = { rgb(255, 220, 150), rgb(235, 125, 40) }, glow = 9, rays = 12, stars = 44 },
+	[16] = { colors = { rgb(170, 255, 225), rgb(40, 235, 160) }, glow = 8, rays = 8, stars = 26 }, -- secret
+	[Hybrids.ULTRA_TIER] = { colors = {}, glow = 8, rays = 8, stars = 24 }, -- in its own colours
 }
 local FADE_IN_OUT = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 1),

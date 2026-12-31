@@ -75,15 +75,18 @@ function JungleShapes.pad(
 		p.CanQuery = false
 		p.CanTouch = false
 		p.CastShadow = i == 1
+		CollectionService:AddTag(p, Contract.TAG_CROWN)
 		y += thick * 0.86
 	end
 end
 
 -- Sits on a branch and lifts a coconut; `frame` is the middle of its seat. The tag lets the clients
--- swing the model "Arm", see StrikeFx.
+-- turn it, swing the model "Arm" and move the parts "Jaw" and "LeftArm" around their pivots, see
+-- ThrowerMotion.
 function JungleShapes.monkey(root: Instance, frame: CFrame)
 	local model = Instance.new("Model")
 	model.Name = "Monkey"
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local function box(size: Vector3, at: CFrame, tint: Color3, parent: Instance?): Part
 		local p = part(parent or model, size, frame * at, tint)
 		ghost(p)
@@ -101,8 +104,20 @@ function JungleShapes.monkey(root: Instance, frame: CFrame)
 		-- The legs hang over the branch.
 		box(V(1.2, 2.6, 1.4), CFrame.new(side * 1.3, -1.1, -3.1), FUR_DARK)
 	end
+	-- Its mouth is closed until it screams.
+	box(V(1.9, 0.9, 1), CFrame.new(0, 3.95, -1.7), rgb(120, 22, 40))
+	box(V(1.7, 0.22, 0.16), CFrame.new(0, 3.9, -2.44), rgb(255, 250, 235))
+	local function joint(p: Part, at: Vector3)
+		p.PivotOffset = p.CFrame:ToObjectSpace(frame * CFrame.new(at))
+	end
+	local jaw = box(V(2.2, 0.6, 1.3), CFrame.new(0, 3.75, -1.9), SKIN)
+	jaw.Name = "Jaw"
+	joint(jaw, V(0, 3.9, -1.2))
 	-- The left hand holds on to the branch.
-	box(V(1.1, 3.9, 1.1), CFrame.new(-2.5, 1.9, -0.1) * CFrame.Angles(0, 0, -0.24), FUR)
+	local left =
+		box(V(1.1, 3.9, 1.1), CFrame.new(-2.5, 1.9, -0.1) * CFrame.Angles(0, 0, -0.24), FUR)
+	left.Name = "LeftArm"
+	joint(left, V(-2, 3.6, -0.1))
 	box(V(0.9, 0.9, 5.4), CFrame.new(0, -1, 3.2) * CFrame.Angles(-0.7, 0, 0), FUR_DARK)
 
 	-- Its pivot is the shoulder, -Z is the direction in which it throws.
@@ -133,13 +148,19 @@ function JungleShapes.tree(root: Instance, tree: JungleThings.Tree, index: numbe
 	local wide = if tree.style == "palm" then 3 else 4
 	disc(root, wide, height * 0.55, up(foot, height * 0.275), bark, WOOD)
 	disc(root, wide * 0.78, height * 0.5, up(foot, height * 0.75), bark, WOOD)
+	-- Roots like walls, steep at the trunk and flat at their end.
 	local roots = if tree.style == "palm" then 3 else 4
 	for i = 1, roots do
-		local high = height * (0.2 + i % 2 * 0.1)
-		local at = CFrame.new(foot)
-			* CFrame.Angles(0, i / roots * math.pi * 2 + index, 0)
-			* CFrame.new(0, high / 2 - 0.4, -wide * 0.7 - 3.4)
-		Kit.wedge(root, V(1.8, high, 7), at, bark:Lerp(BARK_DARK, i % 2 * 0.6), WOOD)
+		local high = height * (0.24 + i % 2 * 0.1)
+		local out = CFrame.new(foot) * CFrame.Angles(0, i / roots * math.pi * 2 + index, 0)
+		local tint = bark:Lerp(BARK_DARK, i % 2 * 0.6)
+		local steep = out * CFrame.new(0, high / 2 - 0.4, -wide * 0.7 - 2.2)
+		Kit.wedge(root, V(1.8, high, 4.6), steep, tint, WOOD)
+		if tree.style == "palm" then
+			continue
+		end
+		local flat = out * CFrame.new(0, high * 0.16 - 0.4, -wide * 0.7 - 4.6)
+		Kit.wedge(root, V(1.6, high * 0.32, 5), flat, tint, WOOD)
 	end
 
 	local top = up(foot, height)
@@ -156,9 +177,16 @@ function JungleShapes.tree(root: Instance, tree: JungleThings.Tree, index: numbe
 			local far = rng:NextNumber(15, 20)
 			local at = up(foot + out * far, height + rng:NextNumber(-7, 3))
 			ghost(Kit.beam(root, up(foot, height * 0.72), at, 2.4, bark, WOOD))
-			JungleShapes.pad(root, at, rng:NextNumber(14, 17), 2, low, light:Lerp(LEAF, 0.35))
+			JungleShapes.pad(
+				root,
+				at,
+				rng:NextNumber(17, 21),
+				i % 2 + 1,
+				low,
+				light:Lerp(LEAF, 0.35)
+			)
 		end
-		JungleShapes.pad(root, up(top, 4), 18, 2, low, light)
+		JungleShapes.pad(root, up(top, 4), 22, 2, low, light)
 		-- Lianas; at the fig tree they reach the ground.
 		for i = 1, 2 do
 			local angle = i * math.pi + index + 0.6
@@ -176,12 +204,23 @@ function JungleShapes.tree(root: Instance, tree: JungleThings.Tree, index: numbe
 	Kit.beam(root, from, under, 2, bark, WOOD)
 	Kit.beam(root, under - out, under + out * 6, 1.7, bark, WOOD)
 	ghost(disc(root, 3.6, 1.6, under + out * 7.4, LIME, GRASS))
+	-- Moss creeps up the trunk.
+	local shag = CFrame.new(foot) * CFrame.Angles(0, index * 2, 0)
+	ghost(
+		part(
+			root,
+			V(4.6, height * 0.36, 1.2),
+			shag * CFrame.new(0, height * 0.34, -wide),
+			MOSS,
+			GRASS
+		)
+	)
 	JungleShapes.monkey(root, seat)
 end
 
 -- Two curtains of lianas grow together over the way to the temple.
 function JungleShapes.gate(root: Instance, a: Vector3, b: Vector3, sag: number)
-	local pieces = 8
+	local pieces = 6
 	for strand = 0, 1 do
 		local last = a
 		for i = 1, pieces do
@@ -263,6 +302,26 @@ function JungleShapes.ruin(root: Instance, frame: CFrame, height: number, index:
 	ghost(part(root, V(17, 1, 5.6), lintel * CFrame.new(-1, 2.1, 0), MOSS, GRASS))
 	ghost(part(root, V(6, 0.7, 0.4), lintel * CFrame.new(0, 0, -2.6), GLOW, NEON))
 	ghost(part(root, V(0.7, 2.4, 0.4), lintel * CFrame.new(0, 0, -2.6), GLOW, NEON))
+	-- Leaves pour over the edge, a small tree breaks the wall.
+	ghost(
+		part(
+			root,
+			V(8, height * 0.34, 1),
+			lintel * CFrame.new(4.6, -height * 0.1, -2.8),
+			LEAF,
+			GRASS
+		)
+	)
+	ghost(
+		part(
+			root,
+			V(4.8, height * 0.5, 4.8),
+			frame * CFrame.new(-7, height * 0.66, 1.2),
+			MOSS,
+			GRASS
+		)
+	)
+	WildShapes.fern(root, lintel * V(-3, 2.4, 0), 8, index, 5, { LIME, LEAF, TEAL })
 	-- What has fallen down.
 	local block = frame * CFrame.new(9, 1.6, -6) * CFrame.Angles(0.2, 0.7, 0.4)
 	part(root, V(4.6, 4, 4), block, STONE, COBBLE)
@@ -362,17 +421,19 @@ function JungleShapes.bamboo(
 	height: number,
 	rng: Random
 )
-	for i = 1, 5 do
+	for i = 1, 6 do
 		local angle = i * 2.4
-		local out = V(math.sin(angle), 0, math.cos(angle)) * radius * (0.25 + i / 5 * 0.6)
+		local out = V(math.sin(angle), 0, math.cos(angle)) * radius * (0.2 + i / 6 * 0.7)
 		local tall = height * rng:NextNumber(0.65, 1)
 		local tint = if i % 3 == 0 then rgb(206, 196, 84) else rgb(104, 184, 74)
 		local lean = CFrame.new(foot + out) * CFrame.Angles(out.Z * 0.008, 0, -out.X * 0.008)
 		local pole = lean * CFrame.new(0, tall / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
 		tube(root, tall, 0.75, pole, tint)
-		local tip = lean * V(0, tall * 0.9, 0)
-		local leaf = tip + CFrame.Angles(0, i, 0).LookVector * 5.4 + V(0, 1.6, 0)
-		blade(root, tip, leaf, 1.9, 0.3, if i % 2 == 0 then LIME else LEAF)
+		if i % 2 == 0 then
+			local tip = lean * V(0, tall * 0.9, 0)
+			local leaf = tip + CFrame.Angles(0, i, 0).LookVector * 6.5 + V(0, 1.6, 0)
+			blade(root, tip, leaf, 2.4, 0.3, if i % 4 == 0 then LIME else LEAF)
+		end
 	end
 end
 

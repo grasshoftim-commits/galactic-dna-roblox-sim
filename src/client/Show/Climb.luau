@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
+local Hybrids = require(Shared.Hybrids)
 local MutationLogic = require(Shared.Util.MutationLogic)
 local Types = require(Shared.Types)
 
@@ -112,24 +113,40 @@ local function crackScreen(root: Frame)
 	return holder
 end
 
--- What the number passes at the end of each rarity, as exact as the result.
-local function rung(step: number): number
-	return if step < 1 then 1 else MutationLogic.exact(Config.SHOW_ODDS[step], `rung {step}`)
+-- The rarities on the way: those that every planet has, then the one that is only found where this
+-- creature comes from.
+local function ladder(tier: number): { number }
+	local rungs: { number } = {}
+	for step = 1, math.min(tier, Hybrids.COMMON_TIERS) do
+		rungs[step] = step
+	end
+	if tier > Hybrids.COMMON_TIERS then
+		table.insert(rungs, tier)
+	end
+	return rungs
+end
+
+-- What the number passes at the end of a rarity, as exact as the result.
+local function goal(tier: number?): number
+	return if tier then MutationLogic.exact(Config.SHOW_ODDS[tier], `rung {tier}`) else 1
 end
 
 -- `target`: the N of "1 in N" where the number ends.
 function Climb.act(stage: Stage, tier: number, target: number): Kit.Act
 	local random = Random.new()
 	local thrift = if UserInputService.TouchEnabled then 0.6 else 1
-	local climbing = FIRST + (tier - 1) * STEP
-	local hold, dark = HOLD[tier], DARK[tier]
+	local rungs = ladder(tier)
+	local last = #rungs
+	local climbing = FIRST + (last - 1) * STEP
+	local might = if tier == Hybrids.ULTRA_TIER then #HOLD else last -- how wild it gets
+	local hold, dark = HOLD[might], DARK[might]
 	local seconds = climbing + hold + dark
 	-- One shape for each rarity, from all planets, never one of the parents.
 	local shapes: { Types.CreatureDef } = {}
-	for step = 1, tier do
+	for step, rarity in rungs do
 		local choice: { Types.CreatureDef } = {}
 		for _, def in Creatures.LIST do
-			if def.tier == math.min(step, 10) then
+			if def.tier == math.min(rarity, Hybrids.SECRET_TIER) then
 				table.insert(choice, def)
 			end
 		end
@@ -166,7 +183,7 @@ function Climb.act(stage: Stage, tier: number, target: number): Kit.Act
 
 	local function nextStep(time: number)
 		step += 1
-		color = Creatures.RARITY_COLORS[step]
+		color = Creatures.RARITY_COLORS[rungs[step]]
 		if shape then
 			shape:Destroy()
 		end
@@ -192,13 +209,13 @@ function Climb.act(stage: Stage, tier: number, target: number): Kit.Act
 		local mark = buildMark(stage.folder)
 		outline(mark)
 		shape = mark
-		kick(time, tier / 11)
-		Score.play("slam", 0.4 + tier * 0.05)
-		if tier >= RAIN_FROM + 1 then
-			Score.play("nova", 0.3 + tier * 0.05)
+		kick(time, might / 11)
+		Score.play("slam", 0.4 + might * 0.05)
+		if might >= RAIN_FROM + 1 then
+			Score.play("nova", 0.3 + might * 0.05)
 			Kit.wave(stage, Vector3.zero, color, 110, 0.7)
 		end
-		if tier >= CRACKS_FROM then
+		if might >= CRACKS_FROM then
 			cracks = crackScreen(stage.root)
 			Score.play("glass")
 		end
@@ -219,7 +236,7 @@ function Climb.act(stage: Stage, tier: number, target: number): Kit.Act
 			Parent = stage.root,
 		})
 		cover = black
-		if tier >= 4 then
+		if might >= 4 then
 			-- One small ring of light that opens: something is coming.
 			local circle = Ui.new("Frame", {
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -246,7 +263,7 @@ function Climb.act(stage: Stage, tier: number, target: number): Kit.Act
 			stage.glow = 0.7
 			stage.tone.TintColor = WHITE
 			Score.bed("space")
-			Score.rise(if tier >= 6 then "riseHuge" else "riseWild", climbing + hold, 0.9)
+			Score.rise(if might >= 6 then "riseHuge" else "riseWild", climbing + hold, 0.9)
 			wall = Kit.part(stage.folder, V(900, 700, 1), BLACK)
 			wall.CFrame = BASE * CFrame.new(0, 0, 90)
 			local heart = Kit.part(stage.folder, V(10, 10, 1), BLACK)
@@ -318,7 +335,7 @@ function Climb.act(stage: Stage, tier: number, target: number): Kit.Act
 			stage.lens, stage.look = 60, Vector3.zero
 		end,
 		update = function(_, time)
-			while step < tier and time >= (if step == 0 then 0 else FIRST + (step - 1) * STEP) do
+			while step < last and time >= (if step == 0 then 0 else FIRST + (step - 1) * STEP) do
 				nextStep(time)
 			end
 			if not asked and time >= climbing then
@@ -331,7 +348,7 @@ function Climb.act(stage: Stage, tier: number, target: number): Kit.Act
 			if cover then
 				-- A heart beats in the dark.
 				local left = time - climbing - hold
-				if tier >= 4 and beats < 2 and left >= 0.12 + beats * 0.42 then
+				if might >= 4 and beats < 2 and left >= 0.12 + beats * 0.42 then
 					beats += 1
 					Score.play("beat", 2, 0.8)
 				end
@@ -339,13 +356,14 @@ function Climb.act(stage: Stage, tier: number, target: number): Kit.Act
 			end
 
 			local build = math.clamp(time / (climbing + hold), 0, 1)
-			local power = build * tier / 11
+			local power = build * might / 11
 			-- The whole screen in the colour of the rarity, then black again.
 			local lit = math.exp(-5.5 * since) * 0.85 + (if asked then 0.1 else 0)
 			wall.Color = BLACK:Lerp(Kit.dim(color), lit)
 
 			-- The number climbs through every rarity to its goal and swells at the end.
-			local from, to = rung(step - 1), if step == tier then target else rung(step)
+			local from, to =
+				goal(rungs[step - 1]), if step == last then target else goal(rungs[step])
 			local long = if step == 1 then FIRST else STEP
 			local value = if asked
 				then target
@@ -353,13 +371,13 @@ function Climb.act(stage: Stage, tier: number, target: number): Kit.Act
 			label.Text = `1 zu {Ui.dots(value)}`
 			label.TextColor3 = color:Lerp(WHITE, 0.35 + 0.65 * math.exp(-4 * since))
 			local final = if asked then smooth(0, 0.25, time - climbing) else 0
-			local wide = 0.3 + build * 0.3 + final * (0.12 + tier * 0.022)
+			local wide = 0.3 + build * 0.3 + final * (0.12 + might * 0.022)
 			-- Letters cannot be larger than 100 pixels, the scale makes them really big.
 			local big = 1 + final * 0.8
-			local high = 0.08 + build * 0.07 + final * (0.03 + tier * 0.012)
+			local high = 0.08 + build * 0.07 + final * (0.03 + might * 0.012)
 			holder.Size = UDim2.fromScale(wide / big, high / big)
 			scale.Scale = big * (1 + 0.45 * math.exp(-9 * since))
-			local rattle = power * 14 + final * tier
+			local rattle = power * 14 + final * might
 			holder.Position = UDim2.new(
 				0.5,
 				math.noise(time * 23, 1) * rattle,
@@ -410,7 +428,7 @@ function Climb.act(stage: Stage, tier: number, target: number): Kit.Act
 			stage.eye = nil
 			stage.tremble, stage.roll, stage.zoom = 0, 0, 0
 			stage.push, stage.orbit, stage.lift = 0, 0, 0
-			if tier >= 4 then
+			if might >= 4 then
 				Kit.flash(stage, color, 0.4)
 			end
 		end,

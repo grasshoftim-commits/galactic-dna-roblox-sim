@@ -10,6 +10,7 @@ local Hazards = require(ReplicatedStorage.Shared.Hazards)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Planets = require(ReplicatedStorage.Shared.Planets)
 local PlayerState = require(script.Parent.PlayerState)
+local Throwers = require(ReplicatedStorage.Shared.Util.Throwers)
 local Victims = require(script.Parent.Parent.Victims)
 
 local EDGE = 22 -- no strikes on the rim
@@ -22,6 +23,7 @@ local Strikes = {}
 
 local rng = Random.new()
 local pausedUntil: { [Player]: number } = {}
+local busyUntil: { [Vector3]: number } = {} -- throwers that still aim at another spot
 
 local function around(centre: Vector3, distance: number): Vector3
 	local angle = rng:NextNumber(0, math.pi * 2)
@@ -32,15 +34,17 @@ local function flat(offset: Vector3): Vector3
 	return Vector3.new(offset.X, 0, offset.Z)
 end
 
--- One of the throwers close enough to the spot, chosen at random.
+-- One of the throwers close enough to the spot, see Throwers; if possible one with free hands.
 local function pickThrower(planet: Planets.Planet, spot: Vector3, reach: number): Vector3?
-	local close: { Vector3 } = {}
-	for _, thrower in planet.throwers or {} do
-		if (flat(thrower) - spot).Magnitude <= reach then
-			table.insert(close, thrower)
+	local all = planet.throwers or {}
+	local idle: { Vector3 } = {}
+	for _, thrower in all do
+		if os.clock() >= (busyUntil[thrower] or 0) then
+			table.insert(idle, thrower)
 		end
 	end
-	return if #close > 0 then close[rng:NextInteger(1, #close)] else nil
+	return Throwers.pick(planet.id, idle, spot, reach, rng)
+		or Throwers.pick(planet.id, all, spot, reach, rng)
 end
 
 local function pickSpot(
@@ -95,6 +99,9 @@ local function run(planet: Planets.Planet, strike: Hazards.Strike)
 		if spot and from then
 			local ground = planet.origin + spot + Vector3.new(0, planet.heightAt(spot), 0)
 			local strikeAt = Workspace:GetServerTimeNow() + strike.warning
+			if not strike.slant then
+				busyUntil[from] = os.clock() + strike.warning
+			end
 			for _, victim in victims do
 				Net.event("Strike")
 					:FireClient(victim.player, planet.id, ground, planet.origin + from, strikeAt)

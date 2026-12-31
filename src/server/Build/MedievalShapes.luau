@@ -243,31 +243,37 @@ function MedievalShapes.archer(root: Instance, frame: CFrame, index: number)
 	figure.WorldPivot = frame
 end
 
+-- Wooden tower of the archers: four long posts with braces, a cabin below and a roof on top. Only
+-- its foot is stone.
 function MedievalShapes.watchTower(root: Instance, frame: CFrame, height: number, color: Color3)
-	-- Stone below, a wooden platform on top.
-	local low = height * 0.42
-	disc(root, 6.6, low, frame * V(0, low / 2, 0), STONE, COBBLE)
-	disc(root, 7.8, 3, frame * V(0, 1.5, 0), STONE_DARK, COBBLE)
+	local cabin = height * 0.34
+	part(root, V(13, 2.4, 13), frame * CFrame.new(0, 1.2, 0), STONE_DARK, COBBLE)
+	part(root, V(9.6, cabin, 9.6), frame * CFrame.new(0, cabin / 2 + 2, 0), WOOD, PLANKS)
+	trim(root, V(11.6, 1, 11.6), frame * CFrame.new(0, cabin + 2, 0), WOOD_DARK, TIMBER)
+	trim(root, V(3.6, 6, 0.6), frame * CFrame.new(0, 5.4, -4.8), WOOD_DARK, PLANKS)
+	trim(root, V(2, 2.4, 0.6), frame * CFrame.new(0, cabin - 1, -4.8), WARM, NEON)
+	local top = height + 12.8
 	for _, x in { -1, 1 } do
 		for _, z in { -1, 1 } do
-			local a, b = frame * V(x * 4.4, low - 1, z * 4.4), frame * V(x * 6, height, z * 6)
-			Kit.beam(root, a, b, 1.5, WOOD_DARK, TIMBER)
-			local post = frame * CFrame.new(x * 6.6, height + 6.4, z * 6.6)
-			part(root, V(1.1, 13, 1.1), post, WOOD_DARK, TIMBER)
+			local foot = frame * V(x * 5.4, 0, z * 5.4)
+			Kit.beam(root, foot, frame * V(x * 7, top, z * 7), 1.5, WOOD_DARK, TIMBER)
 		end
 	end
 	part(root, V(16, 1.4, 16), frame * CFrame.new(0, height - 0.7, 0), WOOD, PLANKS)
 	for i = 0, 3 do
-		local rail = frame
-			* CFrame.Angles(0, i * math.pi / 2, 0)
-			* CFrame.new(0, height + 1.5, -7.4)
+		local face = frame * CFrame.Angles(0, i * math.pi / 2, 0)
+		local rail = face * CFrame.new(0, height + 1.5, -7.4)
 		part(root, V(15, 2.8, 0.8), rail, if i % 2 == 0 then WOOD else WOOD_DARK, PLANKS)
+		local low, high = face * V(-5.8, cabin + 3, -6), face * V(6.2, height - 2, -6.6)
+		ghost(Kit.beam(root, low, high, 1, WOOD_DARK, TIMBER))
 	end
 	MedievalShapes.spire(root, frame * CFrame.new(0, height + 12.6, 0), 19, 13, color)
-	MedievalShapes.banner(root, frame * CFrame.new(0, height - 7, -7.6), 6, 12, color)
-	for i = 0, 3 do
-		trim(root, V(4, 0.8, 0.6), frame * CFrame.new(0, 3 + i * 4, -7.1), WOOD, TIMBER)
-	end
+	local cloth = frame * CFrame.new(0, height - 7, -7.8)
+	trim(root, V(6, 12, 0.4), cloth, color, CLOTH)
+	trim(root, V(3.4, 3.4, 0.6), cloth * CFrame.Angles(0, 0, math.pi / 4), GOLD)
+	-- The ladder leans at the back.
+	local ladder = frame * CFrame.new(3, height / 2, 7.6) * CFrame.Angles(-0.05, 0, 0)
+	trim(root, V(2.6, height, 0.5), ladder, WOOD, PLANKS)
 end
 
 -- Half-timbered house with a steep roof.

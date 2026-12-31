@@ -11,6 +11,7 @@ local HorrorMansion = require(script.Parent.HorrorMansion)
 local HorrorMap = require(ReplicatedStorage.Shared.Util.HorrorMap)
 local HorrorShapes = require(script.Parent.HorrorShapes)
 local HorrorVillage = require(script.Parent.HorrorVillage)
+local HorrorWonders = require(script.Parent.HorrorWonders)
 local Kit = require(script.Parent.Kit)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 
@@ -400,6 +401,7 @@ function HorrorPlanet.build(parent: Instance)
 	for index, thing in HorrorMap.THINGS do
 		buildThing(root, thing, index)
 	end
+	HorrorWonders.build(root)
 	buildSmallThings(root, rng)
 	local fogs = {
 		V(-172, 0, 62),

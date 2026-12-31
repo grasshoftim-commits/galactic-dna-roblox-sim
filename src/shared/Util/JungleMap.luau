@@ -21,7 +21,16 @@ for _, log in JungleThings.LOGS do
 	table.insert(solids, { at = right, radius = log.radius })
 end
 
-local JungleMap = MapKit.new({
+for _, tree in JungleThings.RIM_TREES do
+	table.insert(solids, { at = tree.at, radius = 4 })
+end
+-- Creatures know better than to walk into them, players do not.
+local PONDS: { MapKit.Circle } = JungleThings.PONDS
+for _, pond in PONDS do
+	table.insert(solids, { at = pond.at, radius = pond.radius + 2 })
+end
+
+local base = MapKit.new({
 	origin = Vector3.new(-6000, 0, 0),
 	radius = 330,
 	landmark = { at = v(0, -388), radius = 136 }, -- the temple
@@ -41,15 +50,46 @@ local JungleMap = MapKit.new({
 		{ at = v(-262, -86), radius = 16, layers = 4 },
 		{ at = v(158, 250), radius = 18, layers = 4 },
 	},
-	-- Ponds.
+	-- Harmless ponds.
 	soft = {
 		{ at = v(0, -226), radius = 26 },
 		{ at = v(-10, 52), radius = 26 },
 		{ at = v(156, 154), radius = 24 },
-		{ at = v(-160, -178), radius = 22 },
-		{ at = v(-236, 180), radius = 14 },
 	},
 	throwers = throwers,
 })
 
-return JungleMap
+local SAFE_FEET = 1 -- feet above this height are in the air
+
+-- Do these feet, as an offset from the planet, stand in the water of the piranhas?
+local function touchesPond(feet: Vector3): boolean
+	if feet.Y >= SAFE_FEET then
+		return false
+	end
+	local point = v(feet.X, feet.Z)
+	for _, pond in PONDS do
+		if (point - pond.at).Magnitude <= pond.radius then
+			return true
+		end
+	end
+	return false
+end
+
+return table.freeze({
+	ORIGIN = base.ORIGIN,
+	RADIUS = base.RADIUS,
+	LANDING = base.LANDING,
+	SAFE_CENTRE = base.SAFE_CENTRE,
+	SAFE_RADIUS = base.SAFE_RADIUS,
+	LANDMARK = base.LANDMARK,
+	SOLIDS = base.SOLIDS,
+	HILLS = base.HILLS,
+	SOFT = base.SOFT,
+	THROWERS = base.THROWERS,
+	isBlocked = base.isBlocked,
+	heightAt = base.heightAt,
+	isSafe = base.isSafe,
+	isFree = base.isFree,
+	PONDS = PONDS,
+	touchesPond = touchesPond,
+})

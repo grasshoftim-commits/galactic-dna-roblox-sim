@@ -6,6 +6,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ElectroGadgets = require(script.Parent.ElectroGadgets)
 local ElectroGiant = require(script.Parent.ElectroGiant)
 local ElectroMap = require(ReplicatedStorage.Shared.Util.ElectroMap)
 local Kit = require(script.Parent.Kit)
@@ -305,7 +306,7 @@ function ElectroPlanet.build(parent: Instance)
 
 	disc(root, radius, 6, origin - Vector3.new(0, 3, 0), GROUND, SLATE)
 	-- Steel plates break up the rock.
-	for i = 1, 70 do
+	for i = 1, 56 do
 		local at = spot(8)
 		if at then
 			local size = Vector3.new(rng:NextNumber(7, 15), 0.16, rng:NextNumber(7, 15))
@@ -338,6 +339,7 @@ function ElectroPlanet.build(parent: Instance)
 	buildCircuits(root, rng, ElectroMap.GIANT, 12, 11)
 	buildTower(root)
 	ElectroGiant.build(root)
+	ElectroGadgets.build(root)
 	for index, coil in ElectroMap.COILS do
 		local glow = if index % 3 == 0 then VIOLET else ARC
 		TeslaCoil.build(root, origin + coil.at, coil.radius, coil.height, glow)

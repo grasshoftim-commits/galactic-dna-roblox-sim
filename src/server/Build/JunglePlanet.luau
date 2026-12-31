@@ -1,16 +1,17 @@
 --!strict
--- The jungle planet: giant trees full of monkeys, ponds, ruins, mushrooms and flowers between
--- overgrown cliffs. JungleThings and JungleMap decide where the large things are, small ones are
--- scattered around them; JungleTemple adds the landmark.
+-- The jungle planet: giant trees full of monkeys, ruins, mushrooms and flowers between overgrown
+-- cliffs. JungleThings and JungleMap decide where the large things are, small ones are scattered
+-- around them. JungleGreens makes it dense, JunglePonds adds the water, JungleTemple the landmark.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local JungleGreens = require(script.Parent.JungleGreens)
 local JungleMap = require(ReplicatedStorage.Shared.Util.JungleMap)
+local JunglePonds = require(script.Parent.JunglePonds)
 local JungleShapes = require(script.Parent.JungleShapes)
 local JungleTemple = require(script.Parent.JungleTemple)
 local JungleThings = require(ReplicatedStorage.Shared.Util.JungleThings)
 local Kit = require(script.Parent.Kit)
-local MapKit = require(ReplicatedStorage.Shared.Util.MapKit)
 local WildShapes = require(script.Parent.WildShapes)
 
 local JunglePlanet = {}
@@ -18,9 +19,9 @@ local JunglePlanet = {}
 local rgb = Color3.fromRGB
 local V = Vector3.new
 
-local GROUND, MEADOW, SHADE = rgb(92, 158, 66), rgb(142, 196, 74), rgb(38, 98, 62)
+local GROUND, MEADOW, SHADE = rgb(66, 128, 54), rgb(112, 170, 62), rgb(30, 84, 54)
 local EARTH, PATH = rgb(124, 86, 56), rgb(170, 160, 128)
-local WATER, SAND = rgb(24, 120, 150), rgb(206, 180, 116)
+local WATER, FLOOR = rgb(24, 120, 150), rgb(58, 104, 44)
 local CLIFF, CLIFF_DARK, CLIFF_WARM = rgb(112, 112, 106), rgb(72, 78, 88), rgb(150, 112, 80)
 local EMERALD, LEAF, LIME = JungleShapes.EMERALD, JungleShapes.LEAF, JungleShapes.LIME
 local TEAL, PINK, CYAN = JungleShapes.TEAL, JungleShapes.PINK, JungleShapes.CYAN
@@ -55,12 +56,20 @@ local function buildRim(root: Instance, rng: Random)
 			local tall = rng:NextNumber(48, 70)
 			local wall = turn * CFrame.new(0, tall / 2 - 6, -(radius + 15))
 			part(root, V(width, tall, 22), wall, SHADE:Lerp(TEAL, rng:NextNumber(0, 0.7)), LEAFY)
-			if i % 2 == 0 then
+			if i % 4 ~= 1 then
 				-- A crown looks over the wall.
 				local crown = turn * V(rng:NextNumber(-8, 8), tall - 6, -(radius + 12))
 				local high = if i % 6 == 0 then PINK elseif i % 4 == 0 then LIME else LEAF
-				JungleShapes.pad(root, crown, rng:NextNumber(24, 32), 2, EMERALD, high)
-			elseif i % 6 == 1 then
+				JungleShapes.pad(
+					root,
+					crown,
+					rng:NextNumber(24, 32),
+					2,
+					if i % 3 == 0 then TEAL else EMERALD,
+					high
+				)
+			end
+			if i % 6 == 1 then
 				local fall = cliff * CFrame.new(0, -0.5, 8.4)
 				local sheet = ghost(part(root, V(9, height, 1), fall, CYAN, Enum.Material.Glass))
 				sheet.Transparency = 0.2
@@ -75,39 +84,10 @@ local function buildRim(root: Instance, rng: Random)
 						Enum.Material.Glass
 					)
 				)
-			else
+			elseif i % 2 == 1 then
 				local carpet = cliff * CFrame.new(rng:NextNumber(-9, 9), height * 0.2, 8.4)
 				ghost(part(root, V(rng:NextNumber(8, 15), height * 0.62, 1.4), carpet, LEAF, LEAFY))
 			end
-		end
-	end
-end
-
-local function buildPond(root: Instance, pond: MapKit.Circle, index: number)
-	local at = JungleMap.ORIGIN + pond.at
-	ghost(disc(root, pond.radius, 0.2, up(at, 0.04), SAND, Enum.Material.Sand))
-	local water =
-		ghost(disc(root, pond.radius * 0.88, 0.2, up(at, 0.09), WATER, Enum.Material.Glass))
-	water.Reflectance = 0.15
-	local core = ghost(disc(root, pond.radius * 0.5, 0.2, up(at, 0.12), CYAN, NEON))
-	core.Transparency = 0.7
-	for i = 1, 4 do
-		local angle = i * 1.9 + index
-		local place = at + V(math.sin(angle), 0, math.cos(angle)) * pond.radius * (0.35 + i * 0.1)
-		ghost(
-			disc(root, 2 + i * 0.6, 0.3, up(place, 0.3), if i % 2 == 0 then LIME else LEAF, GRASS)
-		)
-		if i % 2 == 0 then
-			local bloom = CFrame.new(up(place, 1)) * CFrame.Angles(0.6, angle, 0.6)
-			ghost(
-				part(
-					root,
-					V(1.7, 1.7, 1.7),
-					bloom,
-					if i == 2 then PINK else rgb(255, 236, 250),
-					NEON
-				)
-			)
 		end
 	end
 end
@@ -128,6 +108,12 @@ local function buildThing(root: Instance, thing: JungleThings.Thing, index: numb
 		JungleShapes.rocks(root, foot, thing.radius, thing.height, turn)
 	elseif thing.kind == "trap" then
 		JungleShapes.trap(root, frame, thing.height)
+	elseif thing.kind == "slim" then
+		JungleGreens.slimTree(root, foot, thing.height, index, 3)
+		JungleGreens.bush(root, foot + frame.RightVector * 5, 8, index, TEAL)
+	elseif thing.kind == "banana" then
+		JungleGreens.banana(root, foot, thing.height, turn)
+		JungleGreens.bush(root, foot + frame.RightVector * 4, 7, index, EMERALD)
 	else
 		JungleShapes.bamboo(root, foot, thing.radius, thing.height, rng)
 	end
@@ -135,15 +121,7 @@ end
 
 -- Old slabs lead from the rockets around the ponds to the temple.
 local function buildPath(root: Instance, rng: Random)
-	local corners = {
-		V(0, 0, 232),
-		V(6, 0, 150),
-		V(24, 0, 100),
-		V(22, 0, 24),
-		V(-4, 0, -60),
-		V(4, 0, -140),
-		V(0, 0, -198),
-	}
+	local corners = JungleThings.PATH
 	for i = 2, #corners do
 		local from, to = corners[i - 1], corners[i]
 		local count = math.floor((to - from).Magnitude / 16)
@@ -166,16 +144,15 @@ function JunglePlanet.build(parent: Instance)
 	local rng = Random.new(52)
 
 	disc(root, radius, 6, origin - V(0, 3, 0), GROUND, GRASS)
-	WildShapes.patches(root, JungleMap, rng, 20, {
+	WildShapes.patches(root, JungleMap, rng, 26, {
 		{ tint = MEADOW, material = GRASS },
+		{ tint = FLOOR, material = LEAFY },
 		{ tint = SHADE, material = GRASS },
 		{ tint = EARTH, material = Enum.Material.Ground },
 	})
 	buildRim(root, rng)
 	JungleTemple.build(root)
-	for index, pond in JungleMap.SOFT do
-		buildPond(root, pond, index)
-	end
+	JunglePonds.build(root)
 	buildPath(root, rng)
 	for index, hill in JungleMap.HILLS do
 		local top = if index % 3 == 0 then TEAL else LIME
@@ -198,17 +175,24 @@ function JunglePlanet.build(parent: Instance)
 	end
 	local left, right = JungleThings.TREES[1], JungleThings.TREES[2]
 	JungleShapes.gate(root, up(origin + left.at, 52), up(origin + right.at, 55), 9)
+	JungleGreens.build(root, rng)
 
 	-- Small things.
 	local spot = WildShapes.scatter(JungleMap, rng)
-	for i = 1, 12 do
-		local at = spot(20)
+	for i = 1, 20 do
+		local at = spot(18)
 		if at then
 			local tints = if i % 3 == 0 then { TEAL, LEAF } else { LIME, LEAF }
-			WildShapes.fern(root, at, rng:NextNumber(5, 9), i, 4, tints)
+			if i % 2 == 0 then
+				JungleGreens.bush(root, at, rng:NextNumber(7, 11), i, tints[2])
+			elseif i % 3 == 1 then
+				JungleGreens.bigLeaf(root, at, rng:NextNumber(8, 11), i, 3, tints)
+			else
+				WildShapes.fern(root, at, rng:NextNumber(7, 12), i, 4, tints)
+			end
 		end
 	end
-	for i = 1, 7 do
+	for i = 1, 5 do
 		local at = spot(18)
 		if at then
 			-- Flowers without a stem.
@@ -217,7 +201,7 @@ function JunglePlanet.build(parent: Instance)
 			ghost(disc(root, 0.9, 1, up(at, 0.8), GOLD, NEON))
 		end
 	end
-	for i = 1, 9 do
+	for i = 1, 7 do
 		local at = spot(16)
 		if at then
 			local high = rng:NextNumber(2.4, 5)
@@ -234,7 +218,7 @@ function JunglePlanet.build(parent: Instance)
 			)
 		end
 	end
-	for i = 1, 9 do
+	for i = 1, 7 do
 		local at = spot(16)
 		if at then
 			local size = rng:NextNumber(3, 7)
@@ -255,6 +239,12 @@ function JunglePlanet.build(parent: Instance)
 					LEAFY
 				)
 			)
+		end
+	end
+	for i = 1, 4 do
+		local at = spot(22)
+		if at then
+			JungleGreens.deadLog(root, at, rng:NextNumber(9, 14), i * 1.4)
 		end
 	end
 	-- Fireflies.

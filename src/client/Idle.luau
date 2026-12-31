@@ -14,7 +14,9 @@ export type Show = {
 	forms: { [string]: number }, -- how often this kind of body does it
 	mood: string?, -- temper that likes it
 	wings: boolean?, -- needs some
-	play: (t: number, share: number) -> Act,
+	play: (act: Act, t: number, share: number) -> (), -- fills an empty act
+	sound: string?, -- in Sounds.GESTURES
+	soundAt: number?, -- share of the time
 }
 
 local Idle = {}
@@ -33,8 +35,9 @@ local LIST: { Show } = {
 		seconds = 3.4,
 		forms = { quad = 2, biped = 3, crawl = 1, snake = 2, float = 2, hop = 2 },
 		mood = "curious",
-		play = function(_, share)
-			return { turn = both(share) * 0.85, nod = 0.15 + sin(share * pi) * 0.15 }
+		play = function(act, _, share)
+			act.turn = both(share) * 0.85
+			act.nod = 0.15 + sin(share * pi) * 0.15
 		end,
 	},
 	{
@@ -42,8 +45,10 @@ local LIST: { Show } = {
 		seconds = 2.8,
 		forms = { quad = 3, biped = 0.5, crawl = 1, snake = 2, hop = 3 },
 		mood = "curious",
-		play = function(t)
-			return { nod = -0.85 + sin(t * 15) * 0.1, turn = sin(t * 2.1) * 0.4, bow = 0.2 }
+		play = function(act, t)
+			act.nod = -0.85 + sin(t * 15) * 0.1
+			act.turn = sin(t * 2.1) * 0.4
+			act.bow = 0.2
 		end,
 	},
 	{
@@ -51,28 +56,24 @@ local LIST: { Show } = {
 		seconds = 4.6,
 		forms = { quad = 3, hop = 2 },
 		mood = "lazy",
-		play = function(t)
-			return {
-				nod = -1.35 + sin(t * 3.1) * 0.12,
-				tilt = sin(t * 8) * 0.14,
-				turn = sin(t * 0.9) * 0.3,
-				bow = 0.35,
-				wag = 0.4,
-			}
+		play = function(act, t)
+			act.nod = -1.35 + sin(t * 3.1) * 0.12
+			act.tilt = sin(t * 8) * 0.14
+			act.turn = sin(t * 0.9) * 0.3
+			act.bow = 0.35
+			act.wag = 0.4
 		end,
 	},
 	{
 		name = "Scratch",
 		seconds = 2.6,
 		forms = { quad = 2.5 },
-		play = function(t)
-			return {
-				scratch = 1,
-				sit = 0.65,
-				tilt = 0.75 + sin(t * 24) * 0.08,
-				turn = -0.4,
-				nod = -0.25,
-			}
+		play = function(act, t)
+			act.scratch = 1
+			act.sit = 0.65
+			act.tilt = 0.75 + sin(t * 24) * 0.08
+			act.turn = -0.4
+			act.nod = -0.25
 		end,
 	},
 	{
@@ -80,8 +81,11 @@ local LIST: { Show } = {
 		seconds = 1.3,
 		forms = { quad = 2, biped = 0.8, hop = 2, crawl = 0.6, snake = 0.5 },
 		mood = "lively",
-		play = function(t)
-			return { shake = 1, tilt = sin(t * 24) * 0.45, wag = 1, spread = 0.3 }
+		play = function(act, t)
+			act.shake = 1
+			act.tilt = sin(t * 24) * 0.45
+			act.wag = 1
+			act.spread = 0.3
 		end,
 	},
 	{
@@ -89,14 +93,18 @@ local LIST: { Show } = {
 		seconds = 3,
 		forms = { quad = 2, hop = 1 },
 		mood = "lazy",
-		play = function(_, share)
+		play = function(act, _, share)
 			-- First the front goes down like a cat's, then the back makes a hump.
 			if share < 0.62 then
 				local deep = sin(share / 0.62 * pi) ^ 0.7
-				return { bow = deep, arch = -0.8 * deep, nod = 0.6 * deep, wag = 0.5 * deep }
+				act.bow = deep
+				act.arch = -0.8 * deep
+				act.nod = 0.6 * deep
+				act.wag = 0.5 * deep
 			end
 			local high = sin((share - 0.62) / 0.38 * pi)
-			return { arch = high, nod = -0.5 * high }
+			act.arch = high
+			act.nod = -0.5 * high
 		end,
 	},
 	{
@@ -104,9 +112,12 @@ local LIST: { Show } = {
 		seconds = 2.8,
 		forms = { biped = 2 },
 		mood = "lazy",
-		play = function(_, share)
+		play = function(act, _, share)
 			local high = sin(share * pi)
-			return { arch = -1.6 * high, nod = 0.7 * high, spread = high, crouch = -0.15 * high }
+			act.arch = -1.6 * high
+			act.nod = 0.7 * high
+			act.spread = high
+			act.crouch = -0.15 * high
 		end,
 	},
 	{
@@ -114,8 +125,11 @@ local LIST: { Show } = {
 		seconds = 6.5,
 		forms = { quad = 2, hop = 1.5 },
 		mood = "lazy",
-		play = function(t)
-			return { sit = 1, nod = 0.12, turn = sin(t * 0.8) * 0.45, wag = 0.6 }
+		play = function(act, t)
+			act.sit = 1
+			act.nod = 0.12
+			act.turn = sin(t * 0.8) * 0.45
+			act.wag = 0.6
 		end,
 	},
 	{
@@ -123,8 +137,10 @@ local LIST: { Show } = {
 		seconds = 5,
 		forms = { biped = 1, crawl = 1.5, snake = 1.5 },
 		mood = "lazy",
-		play = function(t)
-			return { crouch = 0.75, nod = -0.35, turn = sin(t * 0.7) * 0.3 }
+		play = function(act, t)
+			act.crouch = 0.75
+			act.nod = -0.35
+			act.turn = sin(t * 0.7) * 0.3
 		end,
 	},
 	{
@@ -132,9 +148,12 @@ local LIST: { Show } = {
 		seconds = 2.6,
 		forms = { quad = 1.2, biped = 1, float = 0.6, hop = 0.8 },
 		mood = "lazy",
-		play = function(_, share)
+		play = function(act, _, share)
 			local wide = sin(share * pi) ^ 1.5
-			return { nod = 1.1 * wide, tilt = 0.3 * wide, arch = -0.7 * wide, spread = 0.3 * wide }
+			act.nod = 1.1 * wide
+			act.tilt = 0.3 * wide
+			act.arch = -0.7 * wide
+			act.spread = 0.3 * wide
 		end,
 	},
 	{
@@ -142,8 +161,10 @@ local LIST: { Show } = {
 		seconds = 2.4,
 		forms = { quad = 1.6 },
 		mood = "lively",
-		play = function(t)
-			return { paw = 1, nod = -0.7 + sin(t * 7) * 0.08, bow = 0.15 }
+		play = function(act, t)
+			act.paw = 1
+			act.nod = -0.7 + sin(t * 7) * 0.08
+			act.bow = 0.15
 		end,
 	},
 	{
@@ -152,8 +173,10 @@ local LIST: { Show } = {
 		forms = { quad = 1, biped = 2, float = 0.7 },
 		mood = "lively",
 		wings = true,
-		play = function(t)
-			return { spread = 0.5 + sin(t * 20) * 0.5, arch = -0.5, nod = 0.3 }
+		play = function(act, t)
+			act.spread = 0.5 + sin(t * 20) * 0.5
+			act.arch = -0.5
+			act.nod = 0.3
 		end,
 	},
 	{
@@ -161,16 +184,20 @@ local LIST: { Show } = {
 		seconds = 1.8,
 		forms = { crawl = 3 },
 		mood = "lively",
-		play = function(t)
-			return { spread = abs(sin(t * 8)), crouch = 0.3 + sin(t * 8) * 0.25, nod = 0.4 }
+		play = function(act, t)
+			act.spread = abs(sin(t * 8))
+			act.crouch = 0.3 + sin(t * 8) * 0.25
+			act.nod = 0.4
 		end,
 	},
 	{
 		name = "Rise",
 		seconds = 3.2,
 		forms = { snake = 3 },
-		play = function(t)
-			return { nod = 0.8, arch = -1, turn = sin(t * 2.4) * 0.5 }
+		play = function(act, t)
+			act.nod = 0.8
+			act.arch = -1
+			act.turn = sin(t * 2.4) * 0.5
 		end,
 	},
 	{
@@ -178,8 +205,10 @@ local LIST: { Show } = {
 		seconds = 2.8,
 		forms = { float = 2 },
 		mood = "curious",
-		play = function(t, share)
-			return { nod = -0.7, tilt = both(share) * 0.7, turn = sin(t * 1.6) * 0.4 }
+		play = function(act, t, share)
+			act.nod = -0.7
+			act.tilt = both(share) * 0.7
+			act.turn = sin(t * 1.6) * 0.4
 		end,
 	},
 }

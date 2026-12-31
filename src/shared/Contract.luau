@@ -33,6 +33,7 @@
 --                Gun: string = its id; clients blacken what cannot be bought yet, see GunShow.
 -- LEAVES_AT      attribute on a wild creature: server time when it despawns; nil while it is stunned
 --                with stolen DNA or angry.
+-- TAG_CROWN      BasePart, disc inside of the crown of a jungle tree; clients put leaves around it.
 -- TAG_THROWER    Model on a planet that throws something: a monkey, an archer, Zeus. Inside is a
 --                model "Arm" whose pivot is the shoulder; clients swing it, see StrikeFx.
 -- PEN_AREA, PEN_SIZE   attributes on a creature in a pen: middle of the floor (CFrame) and its
@@ -97,6 +98,7 @@ return table.freeze({
 	TAG_GUN = "GunExhibit",
 	LEAVES_AT = "LeavesAt",
 	TAG_THROWER = "Thrower",
+	TAG_CROWN = "JungleCrown",
 	HARM = "Harm",
 	UFO_STARTED = "UfoStarted",
 	UFO_CHANGES_AT = "UfoChangesAt",

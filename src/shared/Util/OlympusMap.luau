@@ -21,6 +21,11 @@ export type Kind =
 	| "cloud"
 	| "column"
 	| "brazier"
+	| "theatre"
+	| "oracle"
+	| "owl"
+	| "sundial"
+	| "altar"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- `span` lies between the middles of its two pillars, `radius` is the size of a pillar.
@@ -56,6 +61,14 @@ local THINGS: { Thing } = {
 	{ kind = "cloud", at = v(-128, -32), radius = 13, height = 24, turn = 40 },
 	{ kind = "brazier", at = v(-46, -224), radius = 4, height = 17, turn = 0 },
 	{ kind = "brazier", at = v(46, -224), radius = 4, height = 17, turn = 0 },
+	{ kind = "theatre", at = v(86, 204), radius = 18, height = 9, turn = 130 },
+	{ kind = "oracle", at = v(112, -44), radius = 7, height = 15, turn = 200 },
+	{ kind = "oracle", at = v(-180, 136), radius = 7, height = 15, turn = 140 },
+	{ kind = "owl", at = v(-74, 258), radius = 4, height = 24, turn = 200 },
+	{ kind = "owl", at = v(74, 256), radius = 4, height = 24, turn = 160 },
+	{ kind = "owl", at = v(-180, -28), radius = 4, height = 28, turn = 150 },
+	{ kind = "sundial", at = v(-84, 12), radius = 11, height = 9, turn = 0 },
+	{ kind = "altar", at = v(228, 28), radius = 7, height = 9, turn = 240 },
 }
 -- Rows of columns lead to the mountain; most of them are broken.
 for index, z in { 134, 106, -34, -70, -106, -142, -178 } do

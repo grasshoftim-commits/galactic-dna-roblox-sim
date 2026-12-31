@@ -81,6 +81,15 @@ local CHOSEN: { [string]: number } = {
 	bogeyman = 2,
 	el_silbon = 2, -- the whistler himself
 	krampus = 2,
+	teke_teke = 1,
+	skinwalker = 1,
+	tall_stranger = 2,
+	nachtmahr = 1,
+	jungle_god = 1,
+	abyss_lord = 1,
+	zeus = 2, -- he throws the golden bolt
+	high_king = 1,
+	pangaea_titan = 2,
 }
 
 local Catalog = {}

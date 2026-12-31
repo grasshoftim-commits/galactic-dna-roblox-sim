@@ -44,10 +44,6 @@ end
 
 -- Is a creature awake and after the player?
 local function isHunted(): boolean
-	local snapshot = ClientState.get()
-	if not snapshot or not snapshot.carrying then
-		return false
-	end
 	for _, creature in CollectionService:GetTagged(Contract.TAG_CREATURE) do
 		if
 			creature:GetAttribute(Contract.THIEF) == Players.LocalPlayer.UserId
@@ -60,17 +56,27 @@ local function isHunted(): boolean
 end
 
 local function update()
-	local hunted = isHunted()
+	local snapshot = ClientState.get()
+	-- From the theft on until the DNA is safe; the creature wakes up a moment later.
+	local stolen = snapshot ~= nil and snapshot.carrying ~= nil
+	local hunted = stolen and isHunted()
 	local flying = Players.LocalPlayer:GetAttribute("Flying") == true
 	local shown = Players.LocalPlayer:GetAttribute("ShowOn") -- the fusion show has its own sound
-	local wanted = if shown then nil elseif flying then "Flight" elseif hunted then "Chase" else place
+	local wanted: string? = place
+	if shown then
+		wanted = nil
+	elseif flying then
+		wanted = "Flight"
+	elseif stolen then
+		wanted = if hunted then "Chase" else "Heist"
+	end
 	if wanted == current then
 		return
 	end
-	local chaseEnds = current == "Chase"
+	local chaseEnds = current == "Chase" or current == "Heist"
 	current = wanted
 	-- Action starts at once and always from its beginning.
-	local action = wanted == "Chase" or wanted == "Flight"
+	local action = wanted == "Chase" or wanted == "Heist" or wanted == "Flight"
 	if wanted and action then
 		players[wanted].TimePosition = 0
 	end

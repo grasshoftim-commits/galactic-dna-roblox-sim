@@ -144,6 +144,15 @@ local LIST: { Types.Species } = {
 		accent = rgb(74, 255, 234),
 		aura = { light = 32, embers = 40, flames = 10 },
 	},
+	{
+		id = "high_king",
+		name = "Hochkönig Artus",
+		tier = 13,
+		motion = "Stomp",
+		main = rgb(245, 189, 56),
+		accent = rgb(255, 74, 154),
+		aura = { light = 42, embers = 64, flames = 0 },
+	},
 }
 
 return LIST

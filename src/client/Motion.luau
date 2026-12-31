@@ -5,6 +5,8 @@
 
 local CreatureModel = require(script.Parent.CreatureModel)
 local Gait = require(script.Parent.Gait)
+local Gestures = require(script.Parent.Gestures)
+local Hunt = require(script.Parent.Hunt)
 local Idle = require(script.Parent.Idle)
 
 export type Senses = {
@@ -15,6 +17,7 @@ export type Senses = {
 	heightAt: ((position: Vector3) -> number)?, -- of the ground; nil where it is flat
 	-- Something interesting close to it, asked now and then.
 	interest: () -> BasePart?,
+	prey: BasePart?, -- whom it hunts
 }
 
 type Spring = { at: number, speed: number }
@@ -67,7 +70,20 @@ export type Motion = {
 	showTime: number,
 	hold: number, -- how much of the act is visible
 	nextShow: number,
-	act: Gait.Act,
+	act: Gait.Act, -- always the same table, like `pose`
+	gestures: { Idle.Show }, -- what only its kind does
+	nextGesture: number,
+	cry: string?, -- sound that starts now; whoever plays it sets it back to nil
+	-- Hunting:
+	hunt: Hunt.Hunt,
+	small: number, -- 1 is tiny and scurries
+	lean: Spring, -- into the curve
+	pitch: number, -- of the body right now, the head makes up for it
+	after: number, -- phase since the last foot came down
+	landing: number, -- how hard feet hit the ground just now, or 0; set back by whoever shows it
+	landedAt: Vector3,
+	nextSkid: number,
+	pose: Gait.Pose,
 	-- States:
 	state: string?,
 	since: number, -- seconds in this state
@@ -84,6 +100,10 @@ local FOLLOW, FOLLOW_CHASE = 20, 28 -- stiffness; the lag is 2 / FOLLOW seconds
 local FURY = 0.8 -- seconds of roaring before the chase
 local STARTLE = 0.3
 local MAX_STEPS = 4.6 -- cycles per second, more only flickers
+local SCURRY_STEPS = 6.8 -- of small ones that hunt
+local START_SNAP = 70 -- like SNAP, while it gathers itself and stays behind
+local SKID_DUST = 0.07 -- seconds
+local GESTURE_PAUSE, GESTURE_SPREAD = 13, 24 -- seconds between two signature gestures
 
 local Angles = CFrame.Angles
 local clamp, sin, cos, rad = math.clamp, math.sin, math.cos, math.rad
@@ -119,12 +139,13 @@ local function wrap(angle: number): number
 	return (angle + math.pi) % TURN - math.pi
 end
 
--- `size`: of the body in studs, `halfWidth`: with everything that sticks out.
+-- `size`: of the body in studs, `halfWidth`: with everything that sticks out, `id`: of the creature.
 function Motion.new(
 	limbs: { CreatureModel.Limb },
 	kind: string,
 	size: Vector3,
-	halfWidth: number
+	halfWidth: number,
+	id: string
 ): Motion
 	local legs, long, lead = 0, 0, -1
 	local quad, wings, orbit, crawls = false, false, false, false
@@ -199,6 +220,18 @@ function Motion.new(
 		hold = 0,
 		nextShow = 0,
 		act = {},
+		gestures = Gestures.of(id, form, wings),
+		nextGesture = os.clock() + 2 + math.random() * GESTURE_SPREAD,
+		cry = nil,
+		hunt = Hunt.new(),
+		small = clamp((7.5 - bulk) / 3.5, 0, 1),
+		lean = spring(),
+		pitch = 0,
+		after = 0,
+		landing = 0,
+		landedAt = Vector3.zero,
+		nextSkid = 0,
+		pose = { phase = 0, time = 0, moving = 0, awake = 1, roar = 0, floats = kind == "Float" },
 		state = nil,
 		since = 100,
 		tip = spring(),
@@ -212,7 +245,8 @@ local function travel(m: Motion, target: CFrame, dt: number, chasing: boolean): 
 	local goal = target.Position
 	local look = target.LookVector
 	local heading = math.atan2(-look.X, -look.Z)
-	if not m.placed or (goal - m.position).Magnitude > SNAP + m.length * 0.5 then
+	local limit = if chasing and m.since < 1.5 then START_SNAP else SNAP
+	if not m.placed or (goal - m.position).Magnitude > limit + m.length * 0.5 then
 		m.placed = true
 		m.position, m.velocity = goal, Vector3.zero
 		m.yaw = spring(heading)
@@ -220,7 +254,7 @@ local function travel(m: Motion, target: CFrame, dt: number, chasing: boolean): 
 		return 0
 	end
 	local last = m.position
-	local stiff = if chasing then FOLLOW_CHASE else FOLLOW
+	local stiff = if chasing then FOLLOW_CHASE * Hunt.grip(m.hunt, m.since) else FOLLOW
 	local gap = last - goal
 	local change = (m.velocity + gap * stiff) * dt
 	local fade = math.exp(-stiff * dt)
@@ -262,11 +296,15 @@ local function walk(m: Motion, way: number, dt: number)
 	way = math.sqrt(way * way + (spin * dt) ^ 2)
 	local stroll = reach / 0.62 * 1.35 * m.tempo
 	m.run = blend(m.run, clamp((pace - stroll * 1.25) / (stroll * 1.8), 0, 1), 5, dt)
-	m.stride = reach * (0.6 + 0.4 * math.min(pace / stroll, 1)) * (1 + 0.45 * m.run)
-	m.duty = 0.62 - 0.3 * m.run
+	-- Hunters throw their legs far out, the heavy ones less.
+	local hunt = m.hunt.amount * m.run
+	local longer = (if m.form == "quad" then 0.5 else 0.22) * (1 - m.weight * 0.6) * hunt
+	m.stride = reach * (0.6 + 0.4 * math.min(pace / stroll, 1)) * (1 + 0.45 * m.run + longer)
+	m.duty = 0.62 - 0.3 * m.run - 0.06 * hunt * (1 - m.weight)
 	local moves = clamp((pace - 0.12) / (stroll * 0.2), 0, 1)
 	m.moving = blend(m.moving, moves, if moves > m.moving then 14 else 6, dt)
-	local cycles = math.min(way * m.duty / m.stride, MAX_STEPS * dt)
+	local most = MAX_STEPS + (SCURRY_STEPS - MAX_STEPS) * m.small * hunt - 1.4 * m.weight * hunt
+	local cycles = math.min(way * m.duty / m.stride, most * dt) * (1 - 0.8 * m.hunt.skid)
 	m.phase = (m.phase + cycles * TURN) % (TURN * 20)
 	-- The body turns above a planted foot, so the foot has to turn back below it.
 	local rate = math.max(cycles / dt, 0.3)
@@ -278,7 +316,8 @@ local LAND = 0.42 -- share of a hop that is spent on the ground
 
 -- Leaps instead of steps. Returns height, pitch and how far it is ahead of the hitbox.
 local function hopAlong(m: Motion, way: number, dt: number): (number, number, number)
-	local far = math.max(m.length * 0.75, m.leg * 1.6, m.pace / 2.8)
+	local hunt = m.hunt.amount
+	local far = math.max(m.length * 0.75, m.leg * 1.6, m.pace / (2.8 - 0.3 * hunt))
 	local share = (m.phase / TURN) % 1
 	if m.pace > 0.35 then
 		share += way / far
@@ -292,6 +331,9 @@ local function hopAlong(m: Motion, way: number, dt: number): (number, number, nu
 	end
 	-- Hops on the spot while it turns.
 	share += math.abs(m.yaw.speed) * dt * 0.22
+	if share >= 1 then
+		m.landing, m.landedAt = 0.5 + 0.5 * hunt, m.position
+	end
 	share %= 1
 	m.phase = share * TURN
 	m.moving = blend(m.moving, if m.pace > 0.35 then 1 else 0, 10, dt)
@@ -299,15 +341,15 @@ local function hopAlong(m: Motion, way: number, dt: number): (number, number, nu
 	if share < LAND then
 		m.hop = -1
 		local press = sin(share / LAND * math.pi)
-		return -press * 0.34 * math.max(m.leg, m.half * 0.4),
+		return -press * (0.34 + 0.12 * hunt) * math.max(m.leg, m.half * 0.4),
 			-0.08 * press,
 			far * (ahead - share) * m.moving
 	end
 	local air = (share - LAND) / (1 - LAND)
 	m.hop = air
-	local high = math.min(far * 0.3, m.half * 1.3 + 1)
+	local high = math.min(far * (0.3 + 0.08 * hunt), (m.half * 1.3 + 1) * (1 + 0.5 * hunt))
 	return 4 * air * (1 - air) * high,
-		cos(air * math.pi) * 0.34,
+		cos(air * math.pi) * (0.34 + 0.14 * hunt),
 		far * (ahead + air - share) * m.moving
 end
 
@@ -321,7 +363,10 @@ local function look(m: Motion, senses: Senses, time: number, dt: number)
 		m.nextLook = time + (1.2 + math.random() * 3.5) / m.tempo
 	end
 	local turn, nod = m.glance * (if busy then 0.4 else 1), 0
-	local focus = m.focus
+	-- A hunter never lets its prey out of its eyes.
+	local prey = senses.prey
+	local fixed = m.state == "Chase" and prey ~= nil
+	local focus = if fixed then prey else m.focus
 	if focus and focus.Parent then
 		local eye = CFrame.new(m.position + Vector3.new(0, m.half * 1.4, 0))
 			* Angles(0, m.yaw.at, 0)
@@ -332,9 +377,11 @@ local function look(m: Motion, senses: Senses, time: number, dt: number)
 			nod = clamp(math.atan2(at.Y, Vector2.new(at.X, at.Z).Magnitude) / 0.6, -0.9, 0.9)
 		end
 	end
-	turn = clamp(turn + m.yaw.speed * 0.4, -1, 1)
-	glide(m.turn, turn, 7 * m.tempo, dt)
-	glide(m.nod, nod, 6 * m.tempo, dt)
+	if not fixed then
+		turn = clamp(turn + m.yaw.speed * 0.4, -1, 1)
+	end
+	glide(m.turn, turn, if fixed then 16 else 7 * m.tempo, dt)
+	glide(m.nod, nod, if fixed then 14 else 6 * m.tempo, dt)
 end
 
 -- Starts, plays and ends the little acts.
@@ -345,15 +392,27 @@ local function rest(m: Motion, calm: boolean, time: number, dt: number)
 	end
 	local show = m.show
 	if still and not show and time >= m.nextShow then
-		show = Idle.pick(m.form, m.wings, m.temper, m.lastShow)
+		if time >= m.nextGesture and #m.gestures > 0 then
+			-- The first one is the most typical.
+			local index = if math.random() < 0.65 then 1 else math.random(#m.gestures)
+			show = m.gestures[index]
+			m.nextGesture = time + GESTURE_PAUSE + math.random() * GESTURE_SPREAD
+		else
+			show = Idle.pick(m.form, m.wings, m.temper, m.lastShow)
+		end
 		m.show, m.lastShow, m.showTime = show, show, 0
 	end
 	if not show then
 		table.clear(m.act :: any)
 		return
 	end
+	local before = m.showTime / show.seconds
 	m.showTime += dt * (0.55 + 0.45 * m.tempo)
 	local share = m.showTime / show.seconds
+	local soundAt = show.soundAt
+	if show.sound and soundAt and before < soundAt and share >= soundAt and still then
+		m.cry = show.sound
+	end
 	local wanted = if still then clamp(math.min(share / 0.14, (1 - share) / 0.16), 0, 1) else 0
 	m.hold = blend(m.hold, wanted, if still then 12 else 7, dt)
 	if share >= 1 or (not still and m.hold < 0.03) then
@@ -362,12 +421,13 @@ local function rest(m: Motion, calm: boolean, time: number, dt: number)
 		table.clear(m.act :: any)
 		return
 	end
-	local act = show.play(m.showTime, math.min(share, 1)) :: any
+	local act = m.act :: any
+	table.clear(act)
+	show.play(m.act, m.showTime, math.min(share, 1))
 	local eased = m.hold * m.hold * (3 - 2 * m.hold)
 	for key, value in act do
 		act[key] = value * eased
 	end
-	m.act = act
 end
 
 -- Moves the creature on. Returns the place of its core and how high its middle is above the ground.
@@ -390,6 +450,15 @@ function Motion.update(
 	local tempo, weight, leg = m.tempo, m.weight, m.leg
 	local t = (time + m.seed) * tempo
 	local way = travel(m, target, dt, chasing)
+	local gap: number? = nil
+	local prey = senses.prey
+	if chasing and prey then
+		local apart = (prey.Position - m.position) * Vector3.new(1, 0, 1)
+		gap = math.max(apart.Magnitude - m.length / 2, 0)
+	end
+	local hunt = m.hunt
+	Hunt.update(hunt, m, chasing, m.since, gap, m.yaw.speed, m.pace, dt)
+	local hunting, small = hunt.amount, m.small
 	local lift, side, ahead = 0, 0, 0
 	local pitch, yaw, roll = 0, 0, 0
 	m.hop = -1
@@ -399,24 +468,36 @@ function Motion.update(
 		m.phase += dt * 2 * tempo
 		-- Strokes get stronger when it speeds up or rises, and it glides while it slows down.
 		local effort = clamp(0.75 + m.push * 0.07 + m.moving * 0.35, 0.35, 1.7)
+		local dive = sin(t * 2.1)
 		if chasing then
-			effort = 1.6
+			-- Beats hard while it climbs and shoots down with stiff wings.
+			effort = 1.2 + 0.5 * cos(t * 2.1) + 0.6 * hunt.windup
 		end
 		m.flap = (m.flap + dt * (3.4 + effort * 3.6) * tempo) % (TURN * 20)
 		lift = 1.4
 			+ sin(t * 1.1) * 0.45
 			+ cos(m.flap) * (if m.wings then 0.22 else 0.08) * effort * (1 + weight)
 		side = sin(t * 0.7) * 0.35
-		roll = clamp(m.yaw.speed * (0.28 + m.pace * 0.03), -0.55, 0.55) + sin(t * 0.8) * 0.05
+		local most = 0.55 + 0.4 * hunting * (1 - weight * 0.5)
+		swing(m.lean, clamp(m.yaw.speed * (0.28 + m.pace * 0.03), -most, most), 9, 0.7, dt)
+		roll = m.lean.at + sin(t * 0.8) * 0.05
 		pitch = -0.13 * m.moving - clamp(m.push * 0.035, -0.3, 0.3)
+		-- Swoops, and comes down to the thief when it snaps.
+		local swoop = (1 + math.min(m.half * 0.25, 2.5)) * hunting
+		lift += swoop * (dive * 0.55 + 0.35 + hunt.windup * 0.7 - hunt.lunge * 0.9)
+		lift = math.max(lift, 0.3)
+		pitch += cos(t * 2.1) * 0.16 * hunting + (hunt.windup - hunt.lunge) * 0.22
 	elseif m.kind == "Hop" then
 		lift, pitch, ahead = hopAlong(m, way, dt)
-		roll = clamp(m.yaw.speed * 0.06, -0.15, 0.15)
+		local most = 0.15 + 0.2 * hunting
+		swing(m.lean, clamp(m.yaw.speed * (0.06 + 0.06 * hunting), -most, most), 11, 0.6, dt)
+		roll = m.lean.at
 	else
 		walk(m, way, dt)
 		local moving, run = m.moving, m.run
 		local phase = m.phase
-		local heavy = if m.kind == "Stomp" then 0.4 + weight * 0.6 else weight * 0.6
+		local heavy = (if m.kind == "Stomp" then 0.4 + weight * 0.6 else weight * 0.6)
+			* (1 + 0.5 * hunting)
 		if leg > 0 then
 			-- Legs that are spread wide do not reach as far down.
 			local spread = math.min(m.stride * moving / 2 / leg, 0.8)
@@ -424,18 +505,25 @@ function Motion.update(
 			lift = -drop * (0.5 - 0.5 * cos(phase * 2)) - leg * (0.02 + 0.05 * run * moving)
 			-- Every foot that comes down shakes the whole body.
 			local after = (phase - math.pi * (1 - m.duty)) % math.pi
+			if after < m.after - 1 and moving > 0.5 then
+				m.landing, m.landedAt = 0.35 + 0.65 * math.max(weight, run * hunting), m.position
+			end
+			m.after = after
+			-- Behind the blow of a giant the whole mountain of flesh trembles.
+			roll += sin(time * 47) * math.exp(-after * 3.5) * 0.028 * weight * hunting * moving
 			lift -= sin(math.min(after * 2.2, math.pi)) * math.exp(-after * 1.5) * leg * 0.13 * heavy * moving
 			local gallop = clamp((run - 0.35) / 0.4, 0, 1)
 			if m.form == "quad" then
-				lift += math.max(sin(phase + 0.4), 0) * leg * 0.22 * gallop
-				pitch = cos(phase - 0.3) * 0.1 * gallop * moving
+				local wild = hunting * (1 - weight * 0.6)
+				lift += math.max(sin(phase + 0.4), 0) * leg * (0.22 + 0.14 * wild) * gallop
+				pitch = cos(phase - 0.3) * (0.1 + 0.07 * wild) * gallop * moving
 			else
 				lift += math.abs(sin(phase)) * leg * 0.12 * run
 				pitch = -0.1 * run
 			end
 			-- The weight goes over the leg that carries it.
 			local sway = m.lead * cos(phase) * moving
-			roll = sway * (0.03 + 0.085 * heavy) * (if m.form == "quad" then 0.6 else 1)
+			roll += sway * (0.03 + 0.085 * heavy) * (if m.form == "quad" then 0.6 else 1)
 			side = -sway * m.halfWidth * (0.03 + 0.06 * heavy)
 			yaw = sin(phase) * 0.05 * (1 + heavy) * moving
 		elseif m.form == "crawl" then
@@ -443,12 +531,34 @@ function Motion.update(
 			roll = sin(phase) * 0.035 * moving
 			yaw = cos(phase) * 0.04 * moving
 		else
-			yaw = sin(phase) * 0.1 * moving
+			-- Snakes and worms throw their whole body from side to side.
+			yaw = sin(phase) * (0.1 + 0.12 * hunting) * moving
+			side = cos(phase) * m.halfWidth * 0.5 * hunting * moving
 		end
-		roll += clamp(m.yaw.speed * m.pace * 0.012, -0.2, 0.2)
+		if small > 0 and hunting > 0.01 and m.form ~= "snake" then
+			-- Little ones scurry in a zigzag.
+			local dart = small * hunting * moving
+			side += sin(time * 8.5 + m.seed) * m.halfWidth * 0.4 * dart
+			yaw -= cos(time * 8.5 + m.seed) * 0.16 * dart
+			lift -= leg * 0.08 * dart
+		end
+		local most = 0.2 + 0.24 * hunting * (1 - weight * 0.5)
+		local curve = clamp(m.yaw.speed * m.pace * 0.012, -most, most)
+		swing(m.lean, curve, 11 - 4 * weight, 0.55, dt)
+		roll += m.lean.at
+		-- Skids with the hindquarters outwards.
+		yaw += clamp(m.yaw.speed * 0.1, -0.45, 0.45) * hunt.skid
+		pitch += (0.1 * hunt.skid + 0.13 * hunt.burst - 0.06 * hunt.coil) * (1 - weight * 0.4)
+		lift -= leg * 0.1 * hunt.skid
+		if hunt.skid > 0.35 and time >= m.nextSkid then
+			m.nextSkid = time + SKID_DUST
+			m.landing, m.landedAt = 0.5 + 0.5 * hunt.skid, m.position
+		end
 		-- Squats when it starts and dips its head when it brakes.
 		pitch += clamp(m.push * 0.006, -0.1, 0.1) * (1 - weight * 0.5)
 	end
+
+	ahead += (hunt.lunge * math.min(m.length * 0.16, 3) - hunt.coil * m.length * 0.05) * hunting
 
 	-- Shot: a jump of fright, then it staggers and tips over with a bounce.
 	local tip = m.tip
@@ -478,9 +588,10 @@ function Motion.update(
 	local upright = 1 - over
 	if chasing then
 		pitch -= if m.kind == "Float" then 0.12 else 0.07
-		yaw += sin(time * 25) * 0.025
+		yaw += sin(time * 25) * 0.025 * math.max(1 - m.since / 2, 0)
 	end
 	pitch += senses.roar * 0.12
+	m.pitch = pitch * upright
 
 	if senses.near then
 		feelGround(m, senses.heightAt, time)
@@ -488,11 +599,13 @@ function Motion.update(
 		rest(m, not stunned and not chasing, time, dt)
 		-- Whatever hangs on the body comes later and swings on.
 		local climb = clamp((lift - m.rise) / dt, -20, 20)
-		swing(m.lagYaw, clamp(-m.yaw.speed * 0.42, -0.9, 0.9), 7 * tempo, 0.32, dt)
+		local whip = 0.9 + 0.4 * hunting
+		swing(m.lagYaw, clamp(-m.yaw.speed * 0.42, -whip, whip), 7 * tempo, 0.32, dt)
 		local pull = clamp(climb * 0.035 + m.push * 0.012, -0.5, 0.5)
 		swing(m.lagPitch, pull, 9 * tempo, 0.4, dt)
 	else
-		m.act, m.show, m.hold = {}, nil, 0
+		table.clear(m.act :: any)
+		m.show, m.hold = nil, 0
 	end
 	m.rise = lift
 
@@ -526,10 +639,13 @@ function Motion.pose(m: Motion, core: CFrame, time: number, senses: Senses): Gai
 	local fury = if chasing then math.max(1 - m.since / FURY, 0) else 0
 	local fright = if m.state == "Stunned" then math.max(1 - m.since / (STARTLE * 1.6), 0) else 0
 	local act = m.act
+	local hunt = m.hunt
 	if fright > 0 then
-		act = { spread = fright, nod = fright * 0.8, arch = -fright, wag = 0 }
+		act.spread, act.nod, act.arch = fright, fright * 0.8, -fright
 	elseif m.state == "Stunned" and senses.wakeIn < 1.2 then
-		act = { shake = 1 - senses.wakeIn / 1.2 }
+		act.shake = 1 - senses.wakeIn / 1.2
+	elseif chasing then
+		act = Hunt.pose(hunt, m)
 	end
 	local ahead = 0
 	if m.kind == "Hop" and m.hop < 0 then
@@ -538,31 +654,35 @@ function Motion.pose(m: Motion, core: CFrame, time: number, senses: Senses): Gai
 	end
 	local ground = CFrame.new(m.position) * Angles(0, m.yaw.at, 0) * m.slope
 	local gallop = clamp((m.run - 0.35) / 0.4, 0, 1) * (1 - m.weight * 0.4)
-	return {
-		phase = m.phase,
-		time = (time + m.seed) * m.tempo,
-		moving = if m.kind == "Hop" then 0 else m.moving,
-		awake = 1 - clamp(m.tip.at, 0, 1),
-		roar = math.max(senses.roar, math.min(fury * 1.5, 1)),
-		floats = m.kind == "Float",
-		thrust = if chasing then 0.35 * (1 - fury) else nil,
-		turn = m.turn.at,
-		nod = m.nod.at,
-		act = act,
-		floor = core:Inverse() * ground * CFrame.new(0, m.half, ahead),
-		stride = m.stride,
-		duty = m.duty,
-		along = m.along,
-		twist = m.twist * m.moving,
-		gallop = gallop,
-		walk = clamp(1 - m.run * 4, 0, 1),
-		hop = if m.kind == "Hop" then m.hop else nil,
-		flap = m.flap,
-		stroke = clamp(0.8 + m.push * 0.06 + (if chasing then 0.4 else 0), 0.35, 1.5),
-		lagYaw = m.lagYaw.at,
-		lagPitch = m.lagPitch.at,
-		slither = if m.form == "snake" then m.moving else 0,
-	}
+	local pose = m.pose
+	local hunting = hunt.amount
+	pose.phase = m.phase
+	pose.time = (time + m.seed) * m.tempo
+	pose.moving = if m.kind == "Hop" then 0 else m.moving
+	pose.awake = 1 - clamp(m.tip.at, 0, 1)
+	pose.roar = math.max(senses.roar, math.min(fury * 1.5, 1))
+	pose.thrust = if chasing then 0.35 * (1 - fury) else nil
+	pose.turn = m.turn.at
+	pose.nod = m.nod.at
+	pose.act = act
+	pose.floor = core:Inverse() * ground * CFrame.new(0, m.half, ahead)
+	pose.stride = m.stride
+	pose.duty = m.duty
+	pose.along = m.along
+	pose.twist = m.twist * m.moving
+	pose.gallop = gallop
+	pose.walk = clamp(1 - m.run * 4, 0, 1)
+	pose.hop = if m.kind == "Hop" then m.hop else nil
+	pose.flap = m.flap
+	pose.stroke = clamp(0.8 + m.push * 0.06 + (if chasing then 0.4 else 0), 0.35, 1.5)
+	pose.lagYaw = m.lagYaw.at
+	pose.lagPitch = m.lagPitch.at
+	pose.slither = if m.form == "snake" then m.moving * (1 + 0.45 * hunting) else 0
+	pose.fast = hunting * clamp(m.pace / 12, 0, 1)
+	pose.bound = if m.form == "quad" then hunting * m.run * (1 - m.weight * 0.65) else nil
+	pose.level = -m.pitch * 0.85 * hunting
+	pose.brace = hunt.skid
+	return pose
 end
 
 return Motion

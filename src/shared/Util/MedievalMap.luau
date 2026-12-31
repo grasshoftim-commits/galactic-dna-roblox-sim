@@ -25,8 +25,20 @@ export type Kind =
 	| "sword"
 	| "skeleton"
 	| "hay"
+	| "table"
+	| "camp"
+	| "targets"
+	| "rack"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
-export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
+-- `crew` is the number of archers on a wooden tower, one if it is missing.
+export type Thing = {
+	kind: Kind,
+	at: Vector3,
+	radius: number,
+	height: number,
+	turn: number,
+	crew: number?,
+}
 -- `foot` is an offset with height.
 export type Archer = { foot: Vector3, turn: number }
 export type Area = { at: Vector3, width: number, length: number }
@@ -67,6 +79,20 @@ local THINGS: { Thing } = {
 	{ kind = "watch", at = v(-108, -94), radius = 9, height = 44, turn = 195 },
 	{ kind = "watch", at = v(168, -104), radius = 9, height = 44, turn = 165 },
 	{ kind = "watch", at = v(242, -2), radius = 9, height = 44, turn = 150 },
+	-- So many that one of them is near everywhere: most arrows come from here, see Throwers.
+	{ kind = "watch", at = v(50, 168), radius = 9, height = 40, turn = 170, crew = 2 },
+	{ kind = "watch", at = v(-42, 104), radius = 9, height = 44, turn = 185, crew = 2 },
+	{ kind = "watch", at = v(-204, 162), radius = 9, height = 46, turn = 210 },
+	{ kind = "watch", at = v(174, 212), radius = 9, height = 42, turn = 150 },
+	{ kind = "watch", at = v(-72, 222), radius = 9, height = 42, turn = 190 },
+	{ kind = "watch", at = v(-46, -74), radius = 9, height = 48, turn = 185, crew = 2 },
+	{ kind = "watch", at = v(-114, -154), radius = 9, height = 46, turn = 200 },
+	{ kind = "watch", at = v(84, -232), radius = 9, height = 46, turn = 170 },
+	{ kind = "watch", at = v(262, -76), radius = 9, height = 42, turn = 140 },
+	{ kind = "table", at = v(102, 14), radius = 12, height = 6, turn = 0 },
+	{ kind = "camp", at = v(-204, 10), radius = 6, height = 10, turn = 30 },
+	{ kind = "targets", at = v(-168, -116), radius = 12, height = 9, turn = 200 },
+	{ kind = "rack", at = v(152, 144), radius = 7, height = 9, turn = 160 },
 	{ kind = "statue", at = v(0, 72), radius = 14, height = 40, turn = 180 },
 	{ kind = "oak", at = v(74, 86), radius = 7, height = 46, turn = 20 },
 	{ kind = "oak", at = v(-282, 12), radius = 7, height = 42, turn = 70 },
@@ -125,9 +151,20 @@ for _, thing in THINGS do
 	solid(thing.at, thing.radius)
 	if thing.kind == "watch" then
 		local foot = thing.at + Vector3.new(0, thing.height, 0)
-		table.insert(archers, { foot = foot, turn = thing.turn })
+		if thing.crew == 2 then
+			-- Back to back.
+			local frame = CFrame.new(foot) * CFrame.Angles(0, math.rad(thing.turn), 0)
+			table.insert(archers, { foot = frame * Vector3.new(-3.4, 0, -2.4), turn = thing.turn })
+			table.insert(
+				archers,
+				{ foot = frame * Vector3.new(3.4, 0, 2.4), turn = thing.turn + 180 }
+			)
+		else
+			table.insert(archers, { foot = foot, turn = thing.turn })
+		end
 	end
 end
+local onTowers = #archers -- the rest of them stands on the castle
 for _, side in { -1, 1 } do
 	solid(GATE.at + v(side * GATE.half, 0), GATE.radius)
 	for _, bridge in BRIDGES do
@@ -174,11 +211,9 @@ for _, tower in TOWERS do
 end
 -- The walls are straight between their towers, so their middle is closer to the castle.
 for _, side in { -1, 1 } do
-	for _, share in { 0.24, 0.5, 0.76 } do
-		local from = castleSpot(side * 16, WALL.radius, WALL.height)
-		local to = castleSpot(side * 46, WALL.radius, WALL.height)
-		table.insert(archers, { foot = from:Lerp(to, share), turn = 180 + side * 20 })
-	end
+	local from = castleSpot(side * 16, WALL.radius, WALL.height)
+	local to = castleSpot(side * 46, WALL.radius, WALL.height)
+	table.insert(archers, { foot = from:Lerp(to, 0.5), turn = 180 + side * 20 })
 	local gate = castleSpot(0, WALL.radius * math.cos(math.rad(16)), WALL.height + 14)
 	table.insert(archers, { foot = gate + v(side * 9, 0), turn = 180 })
 end
@@ -187,9 +222,11 @@ end
 local SHOULDER = Vector3.new(1.9, 5.6, 0)
 local BOW = Vector3.new(1.9, 5.6, -3.6)
 local throwers: { Vector3 } = {}
-for _, archer in archers do
+local towerThrowers: { Vector3 }, castleThrowers: { Vector3 } = {}, {}
+for index, archer in archers do
 	local frame = CFrame.new(archer.foot) * CFrame.Angles(0, math.rad(archer.turn), 0)
 	table.insert(throwers, frame * BOW)
+	table.insert(if index <= onTowers then towerThrowers else castleThrowers, frame * BOW)
 end
 
 local base = MapKit.new({
@@ -221,6 +258,8 @@ return table.freeze({
 	LANDING = base.LANDING,
 	HILLS = base.HILLS,
 	THROWERS = base.THROWERS,
+	TOWER_THROWERS = towerThrowers,
+	CASTLE_THROWERS = castleThrowers,
 	isBlocked = base.isBlocked,
 	heightAt = base.heightAt,
 	isSafe = base.isSafe,

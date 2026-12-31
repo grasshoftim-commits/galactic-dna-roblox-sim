@@ -142,8 +142,14 @@ return table.freeze({
 		10000000,
 		500000000,
 		10000000000,
-		250000000000,
-		1000000000000,
+		18000000000, -- the own rarities of the later planets
+		30000000000,
+		50000000000,
+		80000000000,
+		130000000000,
+		220000000000,
+		450000000000, -- Secret
+		1000000000000, -- Ultra
 	},
 	SHOW_SPREAD = 0.35, -- the exact number is up to this share above the round one
 
@@ -216,6 +222,7 @@ return table.freeze({
 	-- Mutation
 	MUTATION_SECONDS = 4,
 	MUTATION_UPGRADE_CHANCE = { 0, 0.22, 0.17, 0.13, 0.07, 0.03, 0.015, 0.01, 0.01 }, -- chance to reach tier N
+	MUTATION_SIGNATURE_CHANCE = 0.007, -- the same for the own rarity of a later planet
 	MUTATION_MIXED_UPGRADE_FACTOR = 0.5, -- applied when the two tiers differ
 	MUTATION_KEEP_HIGH_CHANCE = 0.35, -- mixed tiers: chance to get the better one
 	-- Chance of an ultra creature of two commons, and its growth with every tier of a parent.

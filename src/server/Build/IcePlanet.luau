@@ -6,6 +6,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local IceCamp = require(script.Parent.IceCamp)
 local IceFortress = require(script.Parent.IceFortress)
 local IceMap = require(ReplicatedStorage.Shared.Util.IceMap)
 local IceShapes = require(script.Parent.IceShapes)
@@ -148,7 +149,9 @@ local function buildThing(root: Instance, thing: IceMap.Thing, index: number, rn
 	local foot = IceMap.ORIGIN + thing.at
 	local turn = math.rad(thing.turn)
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
-	if thing.kind == "spikes" then
+	if IceCamp.thing(root, frame, thing) then
+		return
+	elseif thing.kind == "spikes" then
 		local glow = if index % 2 == 0 then VIOLET else CYAN
 		IceShapes.spikes(root, foot, thing.radius, thing.height, turn, glow)
 	elseif thing.kind == "grove" then
@@ -230,6 +233,7 @@ function IcePlanet.build(parent: Instance)
 
 	buildRim(root, rng)
 	IceFortress.build(root)
+	IceCamp.build(root)
 	for _, lake in IceMap.LAKES do
 		buildLake(root, lake, rng)
 	end

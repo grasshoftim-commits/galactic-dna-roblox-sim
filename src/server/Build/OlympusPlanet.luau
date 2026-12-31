@@ -12,6 +12,7 @@ local OlympusFigures = require(script.Parent.OlympusFigures)
 local OlympusMap = require(ReplicatedStorage.Shared.Util.OlympusMap)
 local OlympusMount = require(script.Parent.OlympusMount)
 local OlympusShapes = require(script.Parent.OlympusShapes)
+local OlympusWonders = require(script.Parent.OlympusWonders)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 
 local OlympusPlanet = {}
@@ -29,6 +30,7 @@ local NEON = Enum.Material.Neon
 local SMOOTH = Enum.Material.SmoothPlastic
 
 local RIM_SEGMENTS = 34
+local WATERFALLS = { [6] = true, [30] = true } -- pieces with columns, left and right of the mountain
 
 local part, disc = Kit.part, Kit.disc
 local ghost, up = DesertShapes.ghost, DesertShapes.up
@@ -60,6 +62,13 @@ local function buildRim(root: Instance, rng: Random)
 				local beam = ledge * CFrame.new(shift, tall + 2.4, 0)
 				part(root, Vector3.new(long, 4, 7), beam, WHITE, STONE)
 				ghost(part(root, Vector3.new(long + 0.4, 1.2, 7.6), beam, ROYAL, SMOOTH))
+				OlympusWonders.banner(root, ledge * CFrame.new(-width / 6, tall - 9, 0), i)
+				if i % 5 == 0 then
+					OlympusWonders.banner(root, ledge * CFrame.new(width / 6, tall - 9, 0), i + 1)
+				end
+				if WATERFALLS[i] then
+					OlympusWonders.waterfall(root, turn * CFrame.new(0, 0, -(radius - 7)))
+				end
 			else
 				local tint = if i % 4 == 0 then ROSE elseif i % 4 == 1 then CREAM else WHITE
 				local size = Vector3.new(width * 1.5, rng:NextNumber(30, 46), 30)
@@ -199,6 +208,16 @@ local function buildThing(root: Instance, thing: OlympusMap.Thing, index: number
 		end
 	elseif kind == "column" then
 		OlympusShapes.column(root, foot, height, 2.4, height < 28, height < 28)
+	elseif kind == "theatre" then
+		OlympusWonders.theatre(root, frame)
+	elseif kind == "oracle" then
+		OlympusWonders.oracle(root, frame)
+	elseif kind == "owl" then
+		OlympusWonders.owl(root, frame, height)
+	elseif kind == "sundial" then
+		OlympusWonders.sundial(root, frame)
+	elseif kind == "altar" then
+		OlympusWonders.altar(root, frame)
 	else
 		OlympusShapes.brazier(root, foot, height)
 	end
@@ -242,6 +261,7 @@ function OlympusPlanet.build(parent: Instance)
 
 	buildRim(root, rng)
 	OlympusMount.build(root)
+	OlympusWonders.build(root, rng)
 	buildPath(root, rng)
 	for _, pool in OlympusMap.POOLS do
 		buildPool(root, pool, rng)

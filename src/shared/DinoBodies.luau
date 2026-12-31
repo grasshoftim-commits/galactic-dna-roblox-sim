@@ -941,4 +941,75 @@ DinoBodies.primeval_god = {
 	},
 }
 
+DinoBodies.pangaea_titan = {
+	size = V(10.2, 10.37, 16.4),
+	body = {
+		mesh("pangaea_titan_body", V(6.6, 4.93, 8.6), V(0, -0.85, -0.5)),
+		mesh("pangaea_titan_continent", V(5.835, 6.67, 6.64), V(0, 1.542, 0.89)),
+		mesh(
+			"pangaea_titan_snout",
+			V(7.084, 5.677, 5.87),
+			V(0, 2.404, -5.32),
+			"head",
+			V(0, 0.66, -3.444)
+		),
+		mesh(
+			"pangaea_titan_head",
+			V(2.647, 2.596, 2.647),
+			V(0, 1.906, -4.53),
+			"head",
+			V(0, 0.66, -3.444)
+		),
+		mesh(
+			"pangaea_titan_jaws",
+			V(2.253, 1.915, 3.072),
+			V(0, -0.632, -5.54),
+			"head",
+			V(0, 0.516, -4.164)
+		),
+		mesh(
+			"pangaea_titan_left_front_leg",
+			V(2.266, 4.378, 3.09),
+			V(-1.8, -3, -1.55),
+			"strideA",
+			V(-1.512, -1.932, -1.14)
+		),
+		mesh(
+			"pangaea_titan_right_front_leg",
+			V(2.279, 4.403, 3.108),
+			V(2, -2.988, -1.56),
+			"strideB",
+			V(1.512, -1.932, -1.14)
+		),
+		mesh(
+			"pangaea_titan_left_back_leg",
+			V(2.292, 4.429, 3.126),
+			V(-1.8, -2.976, 2.43),
+			"strideB",
+			V(-1.512, -1.932, 2.748)
+		),
+		mesh(
+			"pangaea_titan_right_back_leg",
+			V(2.306, 4.454, 3.144),
+			V(1.8, -2.964, 2.42),
+			"strideA",
+			V(1.512, -1.932, 2.748)
+		),
+		mesh(
+			"pangaea_titan_tail",
+			V(6.956, 5.196, 6.956),
+			V(1.8, -0.742, 4.81),
+			"tail",
+			V(0, -1.5, 3.324)
+		),
+		mesh(
+			"pangaea_titan_fossils",
+			V(8.268, 3.063, 7.844),
+			V(0, -2.09, 0.2),
+			"orbit",
+			V(0, -2.22, 0.3)
+		),
+	},
+}
+
 return DinoBodies

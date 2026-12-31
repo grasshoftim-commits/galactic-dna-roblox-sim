@@ -103,6 +103,14 @@ local LIST: { Types.Species } = {
 		accent = rgb(255, 181, 46),
 	},
 	{
+		id = "teke_teke",
+		name = "Teke Teke",
+		tier = 5,
+		motion = "Walk",
+		main = rgb(47, 68, 136),
+		accent = rgb(168, 132, 255),
+	},
+	{
 		id = "pumpkin_rider",
 		name = "Kopfloser Reiter",
 		tier = 6,
@@ -119,12 +127,28 @@ local LIST: { Types.Species } = {
 		accent = rgb(255, 226, 90),
 	},
 	{
+		id = "skinwalker",
+		name = "Skinwalker",
+		tier = 6,
+		motion = "Walk",
+		main = rgb(176, 148, 120),
+		accent = rgb(255, 74, 42),
+	},
+	{
 		id = "bogeyman",
 		name = "Der Schwarze Mann",
 		tier = 7,
 		motion = "Stomp",
 		main = rgb(44, 58, 62),
 		accent = rgb(168, 255, 60),
+	},
+	{
+		id = "tall_stranger",
+		name = "Der Lange Fremde",
+		tier = 7,
+		motion = "Walk",
+		main = rgb(118, 128, 143),
+		accent = rgb(255, 185, 58),
 	},
 	{
 		id = "el_silbon",
@@ -143,6 +167,15 @@ local LIST: { Types.Species } = {
 		main = rgb(92, 64, 52),
 		accent = rgb(255, 122, 26),
 		aura = { light = 32, embers = 40, flames = 10 },
+	},
+	{
+		id = "nachtmahr",
+		name = "Der Nachtmahr",
+		tier = 11,
+		motion = "Stomp",
+		main = rgb(61, 44, 106),
+		accent = rgb(178, 60, 255),
+		aura = { light = 38, embers = 56, flames = 14 },
 	},
 }
 

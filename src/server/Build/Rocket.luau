@@ -2,7 +2,10 @@
 -- The rocket: body, hatch and ladder are always the same, everything else belongs to the level and
 -- comes from RocketSkins. Emitters named "Flame" stay off until a client shows the launch.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Kit = require(script.Parent.Kit)
+local RocketFire = require(ReplicatedStorage.Shared.RocketFire)
 local RocketSkins = require(script.Parent.RocketSkins)
 
 local Rocket = {}
@@ -21,13 +24,13 @@ function Rocket.nameOf(level: number): string?
 	return if skin then skin.name else nil
 end
 
--- Gives a rocket the look of a level.
-function Rocket.setLevel(rocket: Model, level: number)
-	level = math.clamp(level, 1, #RocketSkins.LIST)
-	if rocket:GetAttribute("Look") == level then
+-- Builds the look that the attribute "Look" asks for.
+local function dress(rocket: Model)
+	local level = rocket:GetAttribute("Look") :: number
+	if rocket:GetAttribute("Built") == level then
 		return
 	end
-	rocket:SetAttribute("Look", level)
+	rocket:SetAttribute("Built", level)
 	local old = rocket:FindFirstChild("Look")
 	if old then
 		old:Destroy()
@@ -36,6 +39,7 @@ function Rocket.setLevel(rocket: Model, level: number)
 	local body = rocket.PrimaryPart :: BasePart
 	body.Color = skin.hull
 	body.Reflectance = skin.shine
+	body.Material = skin.stuff or METAL
 
 	local model = Instance.new("Model")
 	model.Name = "Look"
@@ -44,6 +48,7 @@ function Rocket.setLevel(rocket: Model, level: number)
 		model = model,
 		frame = CFrame.lookAlong(base, rocket:GetAttribute("Facing") :: Vector3),
 		color = rocket:GetAttribute("Tint") :: Color3,
+		fire = RocketFire.of(level),
 	})
 	for _, piece in model:GetDescendants() do
 		if piece:IsA("BasePart") then
@@ -55,6 +60,15 @@ function Rocket.setLevel(rocket: Model, level: number)
 		end
 	end
 	model.Parent = rocket
+end
+
+-- Gives a rocket the look of a level. The rockets on the planets are not in the world most of the
+-- time; they are built when they are needed.
+function Rocket.setLevel(rocket: Model, level: number)
+	rocket:SetAttribute("Look", math.clamp(level, 1, #RocketSkins.LIST))
+	if rocket.Parent then
+		dress(rocket)
+	end
 end
 
 -- `base` is the centre of the launch pad. The hatch faces its -Z side.
@@ -101,6 +115,11 @@ function Rocket.build(base: CFrame, color: Color3, action: string): (Model, Prox
 	model:SetAttribute("Facing", base.LookVector)
 	model:SetAttribute("Tint", color)
 	Rocket.setLevel(model, 1)
+	model:GetPropertyChangedSignal("Parent"):Connect(function()
+		if model.Parent then
+			dress(model)
+		end
+	end)
 	return model, Kit.ownedPrompt(hatch, action, "Rakete")
 end
 

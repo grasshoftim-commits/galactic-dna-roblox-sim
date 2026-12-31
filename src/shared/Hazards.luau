@@ -86,7 +86,7 @@ local ROVERS: { [string]: Rover } = {
 	},
 	horror = {
 		kinds = { "pumpkin", "cursed" },
-		count = 12,
+		count = 7,
 		speed = 30,
 		radius = 5,
 		damage = 0.2,
@@ -100,6 +100,17 @@ local ROVERS: { [string]: Rover } = {
 local ZONES: { [string]: Zone } = {
 	magma = { damage = 0.2, alarm = "LAVA! Lauf schnell heraus!", color = rgb(255, 60, 10) },
 	ice = { damage = 0.15, alarm = "EISKALT! Raus aus dem Fluss!", color = rgb(90, 200, 255) },
+	-- In the ghost hour outside of the light, see GhostHour.
+	horror = {
+		damage = 0.13,
+		alarm = "SCHATTENHÄNDE! Lauf ins Licht!",
+		color = rgb(90, 30, 160),
+	},
+	jungle = {
+		damage = 0.2,
+		alarm = "PIRANHAS! Raus aus dem Teich!",
+		color = rgb(255, 70, 40),
+	},
 	shadow = {
 		damage = 0.18,
 		alarm = "SCHATTEN-ENERGIE! Raus aus dem Nebel!",

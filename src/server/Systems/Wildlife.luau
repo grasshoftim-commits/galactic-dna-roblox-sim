@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
 local Planets = require(ReplicatedStorage.Shared.Planets)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Steer = require(ReplicatedStorage.Shared.Util.Steer)
@@ -51,7 +52,9 @@ type Handlers = {
 
 local TICK = 1 / 15
 local SPAWN_TRIES = 250
-local CHASE_TURN = 9 -- radians per second
+local CHASE_TURN = 9 -- how eagerly it turns to the thief
+local CHASE_SPIN, CHASE_SPIN_GIANT = 9, 5.5 -- radians per second at most, for small ones and giants
+local CHASE_DRIFT = 0.45 -- share of its speed that carries it sideways while it still turns
 local ARRIVED = 0.7
 local STUCK_SECONDS = 0.8 -- in front of lava, then it goes somewhere else
 
@@ -199,10 +202,13 @@ local function pickHome(planet: Planet, def: Types.CreatureDef): Vector3
 	return onGround(planet, best, def)
 end
 
--- The best of a planet are so rare that everybody hears about them.
+-- The best of a planet are so rare that everybody hears about them, wherever they are; on the later
+-- planets that is Eternal and the rarity which only they have.
 local function isSensation(def: Types.CreatureDef): boolean
 	local planet = Planets.find(def.planet)
-	return planet ~= nil and def.spawnWeight > 0 and def.tier >= planet.bestTier
+	return planet ~= nil
+		and def.spawnWeight > 0
+		and def.tier >= math.min(planet.bestTier, Hybrids.COMMON_TIERS)
 end
 
 -- `quiet`: without the news for everybody, `wanted`: a certain creature for tests.
@@ -270,24 +276,50 @@ local function place(wild: Wild, position: Vector3)
 	wild.root.CFrame = CFrame.new(ground) * CFrame.Angles(0, wild.steer.heading, 0)
 end
 
--- The hunt: always straight at the thief, whatever the body needs to turn.
+-- Turns to the thief as fast as a body of this size can.
+local function turnTo(wild: Wild, way: Vector3, dt: number)
+	local steer = wild.steer
+	local angle = Steer.angleTo(steer, Vector2.new(way.X, way.Z))
+	local share = math.clamp((radiusOf(wild.def) - 4) / 24, 0, 1)
+	local most = CHASE_SPIN + (CHASE_SPIN_GIANT - CHASE_SPIN) * share
+	local spin = math.clamp(angle * CHASE_TURN, -most, most)
+	steer.spin += (spin - steer.spin) * (1 - math.exp(-14 * dt))
+	-- Never past the thief, however long the step is.
+	local limit = math.abs(angle) / dt
+	steer.spin = math.clamp(steer.spin, -limit, limit)
+	steer.heading = (steer.heading + steer.spin * dt) % (math.pi * 2)
+end
+
+-- The hunt. Every step brings it nearer by exactly `distance`, like a straight way would; the swing
+-- out of its last direction only carries it around the thief, so a curve never helps or harms anybody.
 local function moveTowards(wild: Wild, target: Vector3, distance: number, dt: number)
 	local position = wild.root.Position
 	local delta = flat(target - position)
-	if delta.Magnitude < 0.5 then
+	local gap = delta.Magnitude
+	if gap < 0.5 then
 		return
 	end
-	local step = delta.Unit * math.min(distance, delta.Magnitude)
-	local wanted = position + step
-	local inside = radiusOf(wild.def) - Planets.outsideSafeZone(wild.planet, wanted)
+	turnTo(wild, delta, dt)
+	local ahead = delta.Unit
+	local left = gap - math.min(distance, gap)
+	local wanted = position + ahead * (gap - left)
+	-- Close to the thief there is no room for it any more.
+	local radius = radiusOf(wild.def)
+	local room = math.clamp((left - radius - 6) / (radius + 12), 0, 1)
+	if room > 0 then
+		local facing = Steer.forward(wild.steer)
+		local forward = Vector3.new(facing.X, 0, facing.Y)
+		local aside = forward - ahead * forward:Dot(ahead)
+		local from = flat(wanted + aside * (distance * CHASE_DRIFT * room) - target)
+		local around = target + from.Unit * left
+		wanted = Vector3.new(around.X, position.Y, around.Z)
+	end
+	local inside = radius - Planets.outsideSafeZone(wild.planet, wanted)
 	if inside > 0 then
 		-- An angry creature paces along the edge of the zone.
 		local out = flat(wanted - Planets.safeCentre(wild.planet))
 		wanted += (if out.Magnitude > 0.1 then out.Unit else Vector3.zAxis) * inside
 	end
-	local steer = wild.steer
-	local angle = Steer.angleTo(steer, Vector2.new(delta.X, delta.Z))
-	steer.heading += angle * (1 - math.exp(-CHASE_TURN * dt))
 	place(wild, wanted)
 end
 

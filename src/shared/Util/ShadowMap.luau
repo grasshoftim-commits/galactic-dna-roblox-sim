@@ -19,6 +19,12 @@ export type Kind =
 	| "clock"
 	| "lantern"
 	| "brazier"
+	| "tentacle"
+	| "stairs"
+	| "books"
+	| "chess"
+	| "mask"
+	| "cage"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- `span` lies between the middles of its two feet, `radius` is the size of a foot.
@@ -85,6 +91,15 @@ local THINGS: { Thing } = {
 	{ kind = "tree", at = v(272, 82), radius = 6, height = 34, turn = 10 },
 	{ kind = "brazier", at = v(-46, -226), radius = 4, height = 17, turn = 0 },
 	{ kind = "brazier", at = v(46, -226), radius = 4, height = 17, turn = 0 },
+	{ kind = "tentacle", at = v(-50, 104), radius = 8, height = 46, turn = 160 },
+	{ kind = "tentacle", at = v(142, -62), radius = 9, height = 58, turn = 320 },
+	{ kind = "stairs", at = v(120, 128), radius = 10, height = 34, turn = 160 },
+	{ kind = "books", at = v(76, 150), radius = 8, height = 16, turn = 155 },
+	{ kind = "books", at = v(-90, -18), radius = 8, height = 16, turn = 200 },
+	{ kind = "chess", at = v(64, 230), radius = 12, height = 18, turn = 160 },
+	{ kind = "mask", at = v(-64, 236), radius = 8, height = 17, turn = 200 },
+	{ kind = "cage", at = v(-30, 6), radius = 4, height = 20, turn = 270 },
+	{ kind = "cage", at = v(168, 164), radius = 4, height = 20, turn = 140 },
 }
 -- Crooked lanterns along the way to the citadel.
 for index, z in { 124, 74, -30, -78, -146, -192 } do

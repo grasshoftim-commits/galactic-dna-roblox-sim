@@ -11,6 +11,7 @@ local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local ShadowCitadel = require(script.Parent.ShadowCitadel)
 local ShadowMap = require(ReplicatedStorage.Shared.Util.ShadowMap)
 local ShadowShapes = require(script.Parent.ShadowShapes)
+local ShadowWonders = require(script.Parent.ShadowWonders)
 
 local ShadowPlanet = {}
 
@@ -65,6 +66,15 @@ local function buildRim(root: Instance, rng: Random)
 				ShadowShapes.thorn(root, bend, 21, tall * 0.75, ROCK)
 			else
 				DesertShapes.pyramid(root, claw, 34, tall, ROCK:Lerp(NIGHT, 0.4), BASALT)
+			end
+			if i % 5 == 0 then
+				-- Something looks out of the cliff.
+				for _, side in { -1, 1 } do
+					local eye = cliff
+						* CFrame.new(side * 3.6, height * 0.24, 8.3)
+						* CFrame.Angles(0, 0, side * 0.35)
+					ghost(part(root, V(4.2, 1.5, 0.5), eye, ShadowShapes.AMBER, NEON))
+				end
 			end
 		end
 	end
@@ -144,7 +154,9 @@ local function buildThing(root: Instance, thing: ShadowMap.Thing, index: number)
 	local foot = map.ORIGIN + thing.at
 	local frame = CFrame.new(foot) * CFrame.Angles(0, math.rad(thing.turn), 0)
 	local kind, radius, height = thing.kind, thing.radius, thing.height
-	if kind == "obelisk" then
+	if ShadowWonders.thing(root, frame, thing, index) then
+		return
+	elseif kind == "obelisk" then
 		ShadowShapes.obelisk(root, frame, height, if index % 2 == 0 then MAGENTA else VIOLET)
 	elseif kind == "tree" then
 		ShadowShapes.tree(root, foot, height, math.rad(thing.turn), index % 2 == 0)
@@ -209,6 +221,7 @@ function ShadowPlanet.build(parent: Instance)
 
 	buildRim(root, rng)
 	ShadowCitadel.build(root)
+	ShadowWonders.build(root)
 	buildCracks(root, rng)
 	buildPath(root, rng)
 	for index, fog in ShadowMap.FOGS do

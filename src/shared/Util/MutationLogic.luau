@@ -15,12 +15,28 @@ export type TraitBonus = { [string]: number }
 
 local MAX_REGULAR_TIER = Hybrids.MAX_REGULAR_TIER
 local ULTRA_TIER = Hybrids.ULTRA_TIER
+local COMMON_TIERS = Hybrids.COMMON_TIERS
+local SIGNATURE_STEP = 0.2
 
 local MutationLogic = {}
 
+-- The rarity after this one on the way to `best`: Eternal is followed by the own one of the planet.
+local function nextTier(tier: number, best: number): number?
+	if tier >= best then
+		return nil
+	end
+	return if tier < COMMON_TIERS then tier + 1 else best
+end
+
+-- For the chance of an ultra creature the own rarities of the planets are only small steps.
+local function strength(tier: number): number
+	return math.min(tier, COMMON_TIERS) + math.max(tier - COMMON_TIERS, 0) * SIGNATURE_STEP
+end
+
 -- Better parents, better chance. `luck` is the bonus of the upgrade tree: 0.05 = 5 % more.
 function MutationLogic.ultraChance(tierA: number, tierB: number, luck: number?): number
-	local grown = Config.MUTATION_ULTRA_CHANCE * Config.MUTATION_ULTRA_GROWTH ^ (tierA + tierB - 2)
+	local grown = Config.MUTATION_ULTRA_CHANCE
+		* Config.MUTATION_ULTRA_GROWTH ^ (strength(tierA) + strength(tierB) - 2)
 	return grown * (1 + (luck or 0))
 end
 
@@ -50,12 +66,14 @@ function MutationLogic.odds(
 	odds[ULTRA_TIER] = ultra
 
 	local upgrade = 0
-	if high < (best or MAX_REGULAR_TIER) then
-		upgrade = Config.MUTATION_UPGRADE_CHANCE[high + 1] * factor
+	local above = nextTier(high, best or MAX_REGULAR_TIER)
+	if above then
+		upgrade = (Config.MUTATION_UPGRADE_CHANCE[above] or Config.MUTATION_SIGNATURE_CHANCE)
+			* factor
 		if low ~= high then
 			upgrade *= Config.MUTATION_MIXED_UPGRADE_FACTOR
 		end
-		odds[high + 1] = regular * upgrade
+		odds[above] = regular * upgrade
 	end
 
 	if low == high then
@@ -66,8 +84,10 @@ function MutationLogic.odds(
 	local keep = Config.MUTATION_KEEP_HIGH_CHANCE * factor
 	odds[high] = regular * (1 - upgrade) * keep
 	local rest = regular * (1 - upgrade) * (1 - keep)
-	for tier = low, high - 1 do
-		odds[tier] = rest / (high - low)
+	-- Everything below the better one, without the own rarities of other planets.
+	local last = math.max(math.min(high - 1, COMMON_TIERS), low)
+	for tier = low, last do
+		odds[tier] = rest / (last - low + 1)
 	end
 	return odds
 end

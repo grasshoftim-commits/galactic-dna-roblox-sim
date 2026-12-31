@@ -843,4 +843,103 @@ MedievalBodies.dragon_king = {
 	},
 }
 
+MedievalBodies.high_king = {
+	size = V(12.2, 12.75, 8.2),
+	body = {
+		mesh("high_king_body", V(6.6, 9.01, 6.2), V(0, 0.68, -1)),
+		mesh(
+			"high_king_head",
+			V(1.811, 1.881, 1.811),
+			V(0, 2.732, -1.21),
+			"head",
+			V(0, 1.662, -0.992)
+		),
+		mesh(
+			"high_king_chin",
+			V(1.822, 1.204, 1.822),
+			V(0, 2.234, -1.02),
+			"head",
+			V(0, 1.662, -0.992)
+		),
+		mesh(
+			"high_king_beard",
+			V(3.461, 4.673, 3.054),
+			V(0, 1.566, -1.23),
+			"head",
+			V(0, 1.796, -0.896)
+		),
+		mesh(
+			"high_king_crown",
+			V(3.482, 2.611, 3.482),
+			V(0, 4.638, -1.04),
+			"head",
+			V(0, 1.796, -0.896)
+		),
+		mesh(
+			"high_king_right_arm",
+			V(5.15, 6.829, 3.09),
+			V(3.6, 3.12, -1.45),
+			"strideA",
+			V(1.728, 0.932, -0.8)
+		),
+		mesh(
+			"high_king_left_arm",
+			V(3.108, 7.573, 3.937),
+			V(-2.4, 1.772, -1.66),
+			"strideB",
+			V(-1.728, 0.932, -0.8)
+		),
+		mesh(
+			"high_king_cape",
+			V(6.46, 8.326, 2.709),
+			V(0, -1.446, 2.73),
+			"tail",
+			V(0, 1.988, 1.888)
+		),
+		mesh("high_king_swords", V(11.528, 6.236, 0.629), V(0, 3.326, 2.12)),
+		mesh(
+			"high_king_left_banner",
+			V(2.74, 8.78, 0.632),
+			V(-4.6, 0.278, 0.91),
+			"wingL",
+			V(-3.456, 3.14, 1.12)
+		),
+		mesh(
+			"high_king_right_banner",
+			V(2.756, 8.83, 0.636),
+			V(4.6, 0.29, 0.9),
+			"wingR",
+			V(3.456, 3.14, 1.12)
+		),
+		mesh(
+			"high_king_left_front_leg",
+			V(1.919, 4.531, 3.198),
+			V(-2.4, -4.118, -2.51),
+			"strideA",
+			V(-2.208, -2.812, -1.952)
+		),
+		mesh(
+			"high_king_right_front_leg",
+			V(1.93, 4.556, 3.216),
+			V(2.4, -4.106, -2.52),
+			"strideB",
+			V(2.208, -2.812, -1.952)
+		),
+		mesh(
+			"high_king_left_back_leg",
+			V(1.94, 4.582, 3.234),
+			V(-2.4, -4.094, 0.47),
+			"strideB",
+			V(-2.208, -2.812, 1.12)
+		),
+		mesh(
+			"high_king_right_back_leg",
+			V(1.951, 4.607, 3.252),
+			V(2.4, -4.082, 0.46),
+			"strideA",
+			V(2.208, -2.812, 1.12)
+		),
+	},
+}
+
 return MedievalBodies

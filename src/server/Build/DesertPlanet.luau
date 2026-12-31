@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DesertMap = require(ReplicatedStorage.Shared.Util.DesertMap)
 local DesertPyramid = require(script.Parent.DesertPyramid)
+local DesertRelics = require(script.Parent.DesertRelics)
 local DesertShapes = require(script.Parent.DesertShapes)
 local DesertStatues = require(script.Parent.DesertStatues)
 local Kit = require(script.Parent.Kit)
@@ -59,6 +60,23 @@ local function buildRim(root: Instance, rng: Random)
 			band(-6, low, 17, CANYON_DARK:Lerp(CANYON, rng:NextNumber(0, 0.6)))
 			band(low, middle, 14, TERRACOTTA:Lerp(SAND_DEEP, rng:NextNumber(0, 0.5)))
 			band(middle, top, 11, CANYON:Lerp(SAND, rng:NextNumber(0.1, 0.5)))
+			if i % 4 == 0 then
+				-- Old carvings: an eye above a band of paint.
+				local face = turn * CFrame.new(0, low * 0.55, -(radius - 12.4))
+				local lid = face * CFrame.Angles(0, 0, math.rad(45))
+				ghost(part(root, Vector3.new(5, 5, 1.6), lid, DesertShapes.GOLD, STONE))
+				ghost(part(root, Vector3.new(2, 2, 2.2), lid, DesertShapes.TURQUOISE, NEON))
+				local line = face * CFrame.new(0, -5, 0)
+				ghost(
+					part(
+						root,
+						Vector3.new(width * 0.6, 1, 1.6),
+						line,
+						DesertShapes.TURQUOISE,
+						STONE
+					)
+				)
+			end
 			-- Table mountains behind.
 			local tall = rng:NextNumber(52, 96)
 			local mesa = turn * CFrame.new(rng:NextNumber(-8, 8), 0, -(radius + 24))
@@ -157,7 +175,9 @@ local function buildThing(root: Instance, thing: DesertMap.Thing, index: number,
 	local foot = DesertMap.ORIGIN + thing.at
 	local turn = math.rad(thing.turn)
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
-	if thing.kind == "obelisk" then
+	if DesertRelics.thing(root, frame, thing, index) then
+		return
+	elseif thing.kind == "obelisk" then
 		DesertShapes.obelisk(root, foot, thing.height, index % 4 < 2)
 	elseif thing.kind == "pyramid" then
 		local side = if thing.at.X > 0 then -1 else 1
@@ -226,6 +246,7 @@ function DesertPlanet.build(parent: Instance)
 	buildRim(root, rng)
 	buildAvenue(root)
 	DesertPyramid.build(root)
+	DesertRelics.build(root)
 	for index, hill in DesertMap.HILLS do
 		buildDune(root, hill, index)
 	end

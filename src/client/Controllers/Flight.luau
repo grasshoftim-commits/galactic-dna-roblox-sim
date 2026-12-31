@@ -28,7 +28,14 @@ local ARRIVAL_TIMEOUT = 4 -- give up waiting for the server after this
 local CAMERA_BLEND = 0.6
 -- In front of the hatch: the only side free of walls at both ends of the trip.
 local CAMERA_OFFSET = Vector3.new(16, -5, -44)
-local SHAKE = 0.7
+local SHAKE = 0.75
+local FIELD_OF_VIEW = 70
+local BOOST_AT = 0.5 -- of the way up: the second stage fires
+local FIRE_LIFT = 1200 -- nobody sees the engines above this height
+local WATCH_RANGE = 700 -- farther launches of others have no effects
+local LANDING_SECONDS = 1.4 -- of the last burn after an arrival
+local LANDING_WAIT = 3 -- the rocket at the goal may arrive late
+local LANDING_RANGE = 40
 local ARRIVAL_ZOOM = 16
 local NEAREST_ZOOM = 0.5
 local MAX_PROGRESS = 2.6
@@ -45,7 +52,11 @@ type Flight = {
 	launch: number, -- until the rocket has left; the rest is the trip through space
 	trip: SpaceTrip.Trip?, -- only for the traveller
 	-- Rocket
-	parts: { [BasePart]: CFrame }, -- start position of every part
+	rocket: Model?,
+	home: Instance?, -- holds the rockets of the lab
+	parts: { BasePart },
+	starts: { CFrame }, -- where they were
+	moving: { CFrame }, -- where they are
 	flames: { ParticleEmitter },
 	origin: Vector3?,
 	facing: Vector3,
@@ -62,11 +73,23 @@ type Flight = {
 	cameraStart: CFrame?,
 }
 
+-- A rocket that has just arrived: the engines burn for a moment.
+type Landing = {
+	home: Instance,
+	root: BasePart, -- of the traveller
+	born: number,
+	rocket: Model?,
+	burning: number, -- when the burn began
+	flames: { ParticleEmitter },
+	effects: LaunchFx.LaunchFx?,
+}
+
 local Flight = {}
 
 local FLYING = "Flying"
 
 local flights: { [number]: Flight } = {} -- by user id
+local landings: { Landing } = {}
 local fade = 0 -- 0 clear, 1 black
 local fadeGui: ScreenGui
 local fadeFrame: Frame
@@ -101,6 +124,7 @@ local function restoreCamera(resetView: boolean)
 	if humanoid then
 		camera.CameraSubject = humanoid
 	end
+	camera.FieldOfView = FIELD_OF_VIEW
 end
 
 local function hide(flight: Flight, instance: Instance)
@@ -115,6 +139,89 @@ local function applyHidden(flight: Flight, amount: number)
 	end
 end
 
+local function switchFlames(flames: { ParticleEmitter }, on: boolean)
+	for _, flame in flames do
+		flame.Enabled = on
+	end
+end
+
+local function flamesOf(rocket: Model): { ParticleEmitter }
+	local flames: { ParticleEmitter } = {}
+	for _, descendant in rocket:GetDescendants() do
+		if descendant:IsA("ParticleEmitter") and descendant.Name == "Flame" then
+			table.insert(flames, descendant)
+		end
+	end
+	return flames
+end
+
+local function isWatched(position: Vector3): boolean
+	local camera = Workspace.CurrentCamera
+	return camera ~= nil and (camera.CFrame.Position - position).Magnitude < WATCH_RANGE
+end
+
+local function padBelow(rocket: Model): Vector3?
+	local height = rocket:GetAttribute("PadOffset")
+	if typeof(height) ~= "number" then
+		return nil
+	end
+	return rocket:GetPivot().Position - Vector3.new(0, height, 0)
+end
+
+-- The fire of the start is over: too high, already in space, or the flight has ended.
+local function stopFire(flight: Flight)
+	switchFlames(flight.flames, false)
+	if flight.effects then
+		LaunchFx.stop(flight.effects)
+		flight.effects = nil
+	end
+end
+
+local function dropLanding(index: number)
+	local landing = landings[index]
+	switchFlames(landing.flames, false)
+	if landing.effects then
+		LaunchFx.stop(landing.effects)
+	end
+	table.remove(landings, index)
+end
+
+local function updateLandings(now: number)
+	for index = #landings, 1, -1 do
+		local landing = landings[index]
+		local effects = landing.effects
+		if effects then
+			local share = (now - landing.burning) / LANDING_SECONDS
+			if share >= 1 or not landing.rocket or not landing.rocket.Parent then
+				dropLanding(index)
+			else
+				if share > 0.5 then
+					switchFlames(landing.flames, false)
+				end
+				LaunchFx.land(effects, share)
+			end
+			continue
+		end
+		if now - landing.born > LANDING_WAIT or not landing.root.Parent then
+			dropLanding(index)
+			continue
+		end
+		local rocket = landing.home:FindFirstChild("Rocket")
+		if not rocket or not rocket:IsA("Model") or not rocket:FindFirstChild("Look") then
+			continue
+		end
+		local pad = padBelow(rocket)
+		-- The old rocket may still be there; only the one beside the traveller counts.
+		if pad and (landing.root.Position - pad).Magnitude < LANDING_RANGE then
+			landing.rocket = rocket
+			landing.burning = now
+			landing.flames = flamesOf(rocket)
+			switchFlames(landing.flames, true)
+			landing.effects = LaunchFx.create(rocket, pad)
+		end
+	end
+end
+
 local function finish(flight: Flight)
 	if flights[flight.userId] ~= flight then
 		return
@@ -125,16 +232,10 @@ local function finish(flight: Flight)
 	end
 	Sfx.stop(flight.sounds, 1.2)
 
-	for part, cframe in flight.parts do
-		part.CFrame = cframe
+	for index, part in flight.parts do
+		part.CFrame = flight.starts[index]
 	end
-	for _, flame in flight.flames do
-		flame.Enabled = false
-	end
-	if flight.effects then
-		LaunchFx.stop(flight.effects)
-		flight.effects = nil
-	end
+	stopFire(flight)
 	if flight.trip then
 		SpaceTrip.destroy(flight.trip)
 		flight.trip = nil
@@ -156,6 +257,21 @@ local function finish(flight: Flight)
 	if flight.userId == localPlayer.UserId then
 		restoreCamera(flight.cameraStart ~= nil)
 	end
+
+	-- Arrived in one piece: the rocket at the goal burns off.
+	local root = if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
+	local own = flight.userId == localPlayer.UserId
+	if flight.home and root and root.Parent and (own or isWatched(root.Position)) then
+		table.insert(landings, {
+			home = flight.home,
+			root = root,
+			born = os.clock(),
+			rocket = nil,
+			burning = 0,
+			flames = {},
+			effects = nil,
+		})
+	end
 end
 
 -- `planetId` is the planet ahead, nil on the way home.
@@ -165,13 +281,23 @@ local function onFlight(userId: number, rocket: Model?, seconds: number, planetI
 		finish(previous)
 	end
 
+	for index = #landings, 1, -1 do
+		if landings[index].home == (rocket and rocket.Parent) then
+			dropLanding(index)
+		end
+	end
+
 	local flight: Flight = {
 		userId = userId,
 		started = os.clock(),
 		seconds = math.max(seconds, 0.1),
 		launch = math.clamp(seconds, 0.1, Config.FLIGHT_SECONDS),
 		trip = nil,
+		rocket = rocket,
+		home = if rocket then rocket.Parent else nil,
 		parts = {},
+		starts = {},
+		moving = {},
 		flames = {},
 		origin = nil,
 		facing = Vector3.new(0, 0, -1),
@@ -198,22 +324,21 @@ local function onFlight(userId: number, rocket: Model?, seconds: number, planetI
 	if rocket then
 		for _, descendant in rocket:GetDescendants() do
 			if descendant:IsA("BasePart") then
-				flight.parts[descendant] = descendant.CFrame
-			elseif descendant:IsA("ParticleEmitter") and descendant.Name == "Flame" then
-				descendant.Enabled = true
-				table.insert(flight.flames, descendant)
+				table.insert(flight.parts, descendant)
+				table.insert(flight.starts, descendant.CFrame)
 			end
 		end
-		if next(flight.parts) then
+		if #flight.parts > 0 then
 			local origin = rocket:GetPivot().Position
-			local padOffset = rocket:GetAttribute("PadOffset")
 			local facing = rocket:GetAttribute("Facing")
 			if typeof(facing) == "Vector3" then
 				flight.facing = facing
 			end
 			flight.origin = origin
-			if typeof(padOffset) == "number" then
-				flight.effects = LaunchFx.create(origin - Vector3.new(0, padOffset, 0))
+			local pad = padBelow(rocket)
+			if pad and (userId == localPlayer.UserId or isWatched(origin)) then
+				flight.effects = LaunchFx.create(rocket, pad)
+				flight.flames = flamesOf(rocket)
 			end
 		end
 	end
@@ -280,7 +405,13 @@ local function isOver(flight: Flight, elapsed: number): boolean
 	return elapsed >= flight.seconds
 end
 
-local function moveCamera(flight: Flight, origin: Vector3, lift: number, elapsed: number)
+local function moveCamera(
+	flight: Flight,
+	origin: Vector3,
+	lift: number,
+	power: number,
+	elapsed: number
+)
 	local start = flight.cameraStart
 	local camera = Workspace.CurrentCamera
 	if not start or not camera then
@@ -288,13 +419,20 @@ local function moveCamera(flight: Flight, origin: Vector3, lift: number, elapsed
 	end
 	-- The camera trails a little behind, so the rocket visibly pulls away.
 	local turn = CFrame.lookAt(Vector3.zero, flight.facing)
-	local eye = origin + turn * CAMERA_OFFSET + Vector3.new(0, lift * 0.85, 0)
-	-- Strongest at the moment of lift-off.
-	local shake = SHAKE
-		* math.clamp(elapsed / Config.IGNITION_SECONDS, 0, 1)
-		/ (1 + math.max(0, elapsed - Config.IGNITION_SECONDS))
-	local wobble = Vector3.new(math.noise(elapsed * 12, 1), math.noise(elapsed * 12, 2), 0) * shake
-	local goal = CFrame.lookAt(eye + wobble, origin + Vector3.new(0, lift + 2, 0))
+	-- Higher up it steps back and shows the whole jet.
+	local away = math.clamp(lift / 60, 0, 1)
+	local eye = origin + turn * (CAMERA_OFFSET * (1 + away * 0.4)) + Vector3.new(0, lift * 0.85, 0)
+	-- Follows the thrust, weaker with the distance to the ground; every pulse gives a kick.
+	local pulse = if flight.effects then LaunchFx.pulse(flight.effects) else 0
+	local shake = SHAKE * (power / (1 + lift / 45) + pulse * 0.9)
+	local wobble = Vector3.new(
+		math.noise(elapsed * 12, 1) + math.noise(elapsed * 31, 4) * 0.4,
+		math.noise(elapsed * 12, 2) + math.noise(elapsed * 31, 5) * 0.4,
+		0
+	) * shake
+	local goal = CFrame.lookAt(eye + wobble, origin + Vector3.new(0, lift + 2 - away * 10, 0))
+		* CFrame.Angles(0, 0, math.noise(elapsed * 9, 7) * shake * 0.03)
+	camera.FieldOfView = FIELD_OF_VIEW + pulse * 7
 	local blend = math.clamp(elapsed / CAMERA_BLEND, 0, 1)
 	blend = blend * blend * (3 - 2 * blend)
 	camera.CameraType = Enum.CameraType.Scriptable
@@ -335,7 +473,7 @@ local function update(dt: number)
 		end
 		-- Engines burn first, then the rocket rises.
 		local ignition = math.min(Config.IGNITION_SECONDS, flight.launch * 0.5)
-		local power = math.clamp(elapsed / ignition, 0, 1)
+		local power = LaunchFx.thrust(elapsed, ignition)
 		-- On long flights it goes on rising, so that the others lose sight of it.
 		local farthest = if flight.seconds > flight.launch then MAX_PROGRESS else 1
 		local progress = math.clamp((elapsed - ignition) / (flight.launch - ignition), 0, farthest)
@@ -346,11 +484,24 @@ local function update(dt: number)
 			lift,
 			math.noise(elapsed * 20, 8) * rattle
 		)
-		if flight.effects then
-			LaunchFx.update(flight.effects, lift, power)
+		local inSpace = flight.trip ~= nil and elapsed >= flight.launch
+		if inSpace or lift > FIRE_LIFT then
+			stopFire(flight)
 		end
-		for part, cframe in flight.parts do
-			part.CFrame = cframe + offset
+		local effects = flight.effects
+		if effects then
+			local lit = effects.lit
+			LaunchFx.update(effects, offset, power, progress >= BOOST_AT)
+			if effects.lit and not lit then
+				switchFlames(flight.flames, true)
+			end
+		end
+		-- The server takes the rocket away at the end.
+		if not inSpace and flight.rocket and flight.rocket:IsDescendantOf(Workspace) then
+			for index, start in flight.starts do
+				flight.moving[index] = start + offset
+			end
+			Workspace:BulkMoveTo(flight.parts, flight.moving, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 		applyHidden(flight, 1)
 		if flight.trip and elapsed >= flight.launch then
@@ -361,9 +512,11 @@ local function update(dt: number)
 			local time = math.min(elapsed - flight.launch, length)
 			SpaceTrip.update(flight.trip, time, length, Workspace.CurrentCamera)
 		elseif flight.origin then
-			moveCamera(flight, flight.origin, lift, elapsed)
+			moveCamera(flight, flight.origin, lift, power, elapsed)
 		end
 	end
+
+	updateLandings(now)
 
 	local own = flights[localPlayer.UserId]
 	SkipHint.show(canSkip(own))

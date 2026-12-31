@@ -1,14 +1,17 @@
 --!strict
--- Ground that hurts: lava, freezing rivers and shadow energy. Every second on it costs a fixed
--- share of the health. The time is counted continuously, so running through quickly hurts less
--- than standing still.
+-- Ground that hurts: lava, freezing rivers, ponds full of piranhas and shadow energy. Every second
+-- on it costs a fixed share of the health. The time is counted continuously, so running through
+-- quickly hurts less than standing still.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local GhostHour = require(ReplicatedStorage.Shared.Util.GhostHour)
 local Hazards = require(ReplicatedStorage.Shared.Hazards)
 local IceMap = require(ReplicatedStorage.Shared.Util.IceMap)
+local JungleMap = require(ReplicatedStorage.Shared.Util.JungleMap)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local Planets = require(ReplicatedStorage.Shared.Planets)
 local PlayerState = require(script.Parent.PlayerState)
@@ -22,7 +25,11 @@ local FLAMES = "LavaFlames"
 local TOUCHES: { [string]: (feet: Vector3) -> boolean } = {
 	magma = PlanetMap.touchesLava,
 	ice = IceMap.touchesRiver,
+	jungle = JungleMap.touchesPond,
 	shadow = ShadowMap.touchesFog,
+	horror = function(feet)
+		return GhostHour.hurts(feet, Workspace:GetServerTimeNow())
+	end,
 }
 
 local Harm = {}

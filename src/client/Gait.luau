@@ -23,6 +23,22 @@ export type Act = {
 	spread: number?, -- of the wings and pincers
 	arch: number?, -- of the back: 1 is a hump
 	wag: number?, -- of the tail
+	roar: number?, -- like in the pose, on top of it
+	rear: number?, -- up on the hind legs, the front ones are folded and paddle
+	thrust: number?, -- head and chest forward
+	raise: number?, -- right arm with the weapon up
+	arms: number?, -- both arms up
+	reach: number?, -- both arms forward
+	drum: number?, -- with the fists on the chest
+	stamp: number?, -- lifts the right foot; back to 0 puts it down
+	lift: number?, -- raises neck and front of the trunk like a cobra
+	sway: number?, -- neck and trunk swing from side to side
+	puff: number?, -- full of air
+	tuck: number?, -- pulls head, tail and legs in
+	twitch: number?, -- sudden jerks
+	sting: number?, -- tail strikes over the back, less than 0 winds up
+	sweep: number?, -- tail to one side: 1 is its left
+	flap: number?, -- beats the wings while it stands
 }
 
 export type Pose = {
@@ -51,6 +67,11 @@ export type Pose = {
 	lagYaw: number?, -- tail and wings follow later: radians
 	lagPitch: number?,
 	slither: number?, -- 1 winds over the ground
+	-- Only while it hunts:
+	fast: number?, -- ears, wings and tail are laid back
+	bound: number?, -- the back gathers and stretches with every leap
+	level: number?, -- radians by which the head makes up for the pitch of the body
+	brace: number?, -- skids with stiff legs
 }
 
 type Limb = CreatureModel.Limb
@@ -65,6 +86,7 @@ local SECOND = { legB = true, strideB = true } -- half a step later
 local SIDEWAYS = { crawlA = true, crawlB = true, skitterA = true, skitterB = true }
 local STILL = CFrame.identity
 local NOTHING: Act = {}
+local turns: { [string]: CFrame } = {} -- of every kind of limb, used again for every creature
 local TURN = math.pi * 2
 local MAX_KNEE = 2.2
 
@@ -96,72 +118,139 @@ local function offset(limb: Limb, pose: Pose): number
 	return trot + (if limb.rear then walk * math.pi * 0.45 else 0) + (leap - trot) * gallop
 end
 
--- Turn of every kind of limb.
-local function angles(pose: Pose): { [string]: CFrame }
-	local t, moving, awake, roar = pose.time, pose.moving, pose.awake, pose.roar
-	local rear, thrust = pose.rear or 0, pose.thrust or 0
+-- How far the back is bent by the gallop: more than 0 is gathered, less is stretched.
+local function gathered(pose: Pose): number
+	local leap = 0.03 + 0.1 * (pose.gallop or 0.55) + 0.1 * (pose.bound or 0)
+	return math.cos(pose.phase) * leap * pose.moving * pose.awake
+end
+
+-- Something that jerks now and then instead of swinging, from -1 to 1.
+local function jerk(t: number, seed: number): number
+	local beat = math.floor(t * 7 + seed)
+	local value = math.sin(beat * 12.9898 + seed * 78.233) * 43758.5453
+	local random = value - math.floor(value)
+	-- Every second jerk is left out, so that it stops in between.
+	return if random > 0.5 then (random - 0.75) * 4 else 0
+end
+
+-- Works out `turns`.
+local function setTurns(pose: Pose)
 	local act = pose.act or NOTHING
+	local t, moving, awake = pose.time, pose.moving, pose.awake
+	local roar = math.max(pose.roar, act.roar or 0)
+	local rear = (pose.rear or 0) + (act.rear or 0) * 0.5
+	local thrust = (pose.thrust or 0) + (act.thrust or 0)
+	local fast, twitch = pose.fast or 0, act.twitch or 0
 	local turn, nod = (pose.turn or 0) + (act.turn or 0), (pose.nod or 0) + (act.nod or 0)
 	local swing = math.sin(pose.phase) * moving * awake
 	-- Mixed creatures may have wings without flying; they move them slowly.
 	local flap = (
 		if pose.floats
 			then math.sin(pose.flap or pose.phase * 2.5) * (pose.stroke or 1)
-			else math.sin(t * 3) * 0.4
+			else math.sin(t * 3) * 0.4 * (1 - fast) + math.sin(t * 15) * 1.5 * (act.flap or 0)
 	) * awake
-	local spread = roar * 0.3 + rear * 0.35 + (act.spread or 0) * 0.7
+	-- Whoever runs lays the wings back; whoever flies needs them.
+	local folded = if pose.floats then 0 else fast
+	local spread = roar * 0.3 + rear * 0.35 + (act.spread or 0) * 0.7 + folded * 0.25
 	local snap = math.sin(t * 2.3) * awake
-	local strike = math.max(0, math.sin(t * 1.1)) ^ 8 * awake
+	local strike = math.max(0, math.sin(t * 1.1)) ^ 8 * awake + (act.sting or 0) * 2
 	local shiver = math.sin(t * 41) * 0.035 * math.max(roar, thrust)
 	local lagYaw, lagPitch = pose.lagYaw or 0, pose.lagPitch or 0
-	local wag = act.wag or 0
+	local wag, sweep, grip = act.wag or 0, act.sweep or 0, act.spread or 0
+	-- The back carries the head along, a hunter keeps its eyes where they are.
+	local steady = (pose.level or 0)
+		+ (if pose.bound then gathered(pose) * 1.6 else 0)
+		- (act.lift or 0) * 0.55
 	local free = (1 - math.min(math.abs(turn), 1)) * (if pose.floor then 0.35 else 1)
-	return {
-		legA = Angles(swing * 0.62, 0, 0),
-		legB = Angles(-swing * 0.62, 0, 0),
-		crawlA = Angles(0, swing * 0.45, math.abs(swing) * 0.15),
-		crawlB = Angles(0, -swing * 0.45, math.abs(swing) * 0.15),
-		wingL = Angles(lagPitch * 0.3, spread * 0.3, -flap * 0.5 - 0.05 - spread + lagYaw * 0.3),
-		wingR = Angles(lagPitch * 0.3, -spread * 0.3, flap * 0.5 + 0.05 + spread + lagYaw * 0.3),
-		tail = Angles(
-			math.sin(t * 1.7) * 0.08 - (roar + rear) * 0.1 + lagPitch * 0.4,
-			math.sin(t * 2.2 + pose.phase) * 0.16 * awake
-				+ lagYaw * 0.45
-				+ math.sin(t * 9) * 0.3 * wag,
-			0
-		),
-		ear = Angles(
-			(0.12 + 0.45 * moving) * awake + math.sin(t * 3.1) * 0.05 + lagPitch * 0.5,
-			0,
-			lagYaw * 0.3
-		),
-		head = Angles(
-			math.sin(t * 1.4) * 0.05 * awake
-				+ math.sin(pose.phase * 2 + 0.6) * 0.06 * moving
-				+ roar * 0.15
-				+ rear * 0.2
-				- thrust * 0.16
-				+ nod * 0.55,
-			(math.sin(t * 0.7) * 0.14 * awake) * free
-				+ turn * (if pose.floor then 0.62 else 0.4)
-				+ shiver,
-			math.sin(t * 0.9) * 0.04 * awake + shiver - (act.tilt or 0) * 0.45
-		),
-		strideA = Angles(swing * 0.48, 0, 0),
-		strideB = Angles(-swing * 0.48, 0, 0),
-		hind = Angles(swing * 0.24, 0, 0),
-		skitterA = Angles(0, swing * 0.25, math.abs(swing) * 0.08),
-		skitterB = Angles(0, swing * 0.25, -math.abs(swing) * 0.08),
-		-- Pincers that open and close, and a tail that strikes.
-		clawL = Angles(0, snap * 0.22 + (roar + rear) * 0.3 + (act.spread or 0) * 0.5, 0),
-		clawR = Angles(0, -snap * 0.22 - (roar + rear) * 0.3 - (act.spread or 0) * 0.5, 0),
-		sting = Angles(
-			-strike * 0.35 - thrust * 0.3 + math.sin(t * 1.7) * 0.05 + lagPitch * 0.4,
-			math.sin(t * 1.3) * 0.12 + lagYaw * 0.4,
-			0
-		),
-		orbit = Angles(0, t * 1.3 % TURN, 0),
-	}
+	turns.legA = Angles(swing * 0.62, 0, 0)
+	turns.legB = Angles(-swing * 0.62, 0, 0)
+	turns.crawlA = Angles(0, swing * 0.45, math.abs(swing) * 0.15)
+	turns.crawlB = Angles(0, -swing * 0.45, math.abs(swing) * 0.15)
+	turns.wingL = Angles(
+		lagPitch * 0.3,
+		spread * 0.3 + folded * 0.6,
+		-flap * 0.5 - 0.05 - spread + lagYaw * 0.3
+	)
+	turns.wingR = Angles(
+		lagPitch * 0.3,
+		-spread * 0.3 - folded * 0.6,
+		flap * 0.5 + 0.05 + spread + lagYaw * 0.3
+	)
+	turns.tail = Angles(
+		math.sin(t * 1.7) * 0.08
+			- (roar + rear) * 0.1
+			+ lagPitch * 0.4
+			- fast * 0.12
+			- (act.sting or 0) * 0.5,
+		math.sin(t * 2.2 + pose.phase) * 0.16 * awake * (1 - fast * 0.5)
+			+ lagYaw * (0.45 + 0.2 * fast)
+			+ math.sin(t * 9) * 0.3 * wag
+			+ sweep * 0.55,
+		0
+	)
+	turns.ear = Angles(
+		(0.12 + 0.45 * moving + 0.35 * fast) * awake + math.sin(t * 3.1) * 0.05 + lagPitch * 0.5,
+		0,
+		lagYaw * 0.3 + jerk(t, 5) * 0.4 * twitch
+	)
+	turns.head = Angles(
+		math.sin(t * 1.4) * 0.05 * awake
+			+ math.sin(pose.phase * 2 + 0.6) * 0.06 * moving * (1 - fast * 0.7)
+			+ roar * 0.15
+			+ rear * 0.2
+			- thrust * 0.16
+			+ nod * 0.55
+			+ steady
+			+ jerk(t, 2) * 0.25 * twitch,
+		(math.sin(t * 0.7) * 0.14 * awake) * free
+			+ turn * (if pose.floor then 0.62 else 0.4)
+			+ shiver
+			+ jerk(t, 1) * 0.55 * twitch,
+		math.sin(t * 0.9) * 0.04 * awake
+			+ shiver
+			- (act.tilt or 0) * 0.45
+			+ jerk(t, 3) * 0.6 * twitch
+	)
+	turns.strideA = Angles(swing * 0.48, 0, 0)
+	turns.strideB = Angles(-swing * 0.48, 0, 0)
+	turns.hind = Angles(swing * 0.24, 0, 0)
+	turns.skitterA = Angles(0, swing * 0.25, math.abs(swing) * 0.08 - grip * 0.2)
+	turns.skitterB = Angles(0, swing * 0.25, -math.abs(swing) * 0.08 + grip * 0.2)
+	-- Pincers that open and close, and a tail that strikes.
+	turns.clawL = Angles(0, snap * 0.22 + (roar + rear) * 0.3 + grip * 0.5, 0)
+	turns.clawR = Angles(0, -snap * 0.22 - (roar + rear) * 0.3 - grip * 0.5, 0)
+	turns.sting = Angles(
+		-strike * 0.35 - thrust * 0.3 + math.sin(t * 1.7) * 0.05 + lagPitch * 0.4,
+		math.sin(t * 1.3) * 0.12 + lagYaw * 0.4 + sweep * 0.4,
+		0
+	)
+	turns.orbit = Angles(0, t * 1.3 % TURN, 0)
+end
+
+-- An arm that does something: raises a weapon, drums on the chest, reaches for the prey.
+local function armTurn(limb: Limb, act: Act, t: number): CFrame
+	local raise, arms = act.raise or 0, act.arms or 0
+	local grab, drum, twitch = act.reach or 0, act.drum or 0, act.twitch or 0
+	if raise == 0 and arms == 0 and grab == 0 and drum == 0 and twitch == 0 then
+		return STILL
+	end
+	local side = if limb.pivot.X > 0 then 1 else -1
+	-- Where it points already, from 0 for down to pi for up. A staff that stands upright only leans.
+	local rest, most = 0.3, 3
+	local chain = limb.chain
+	if chain then
+		local middle = chain.place.Position
+		rest = math.clamp(math.atan2(-middle.Z, -middle.Y), 0, 2.6)
+		if chain.size.Y > chain.size.Z * 1.6 and middle.Y > -chain.size.Y * 0.2 then
+			most = 0.6
+		end
+	end
+	local own = if side > 0 then raise else raise * 0.15
+	local up = math.clamp(2.5 - rest, 0, most) * math.max(own, arms * 0.95)
+		+ math.clamp(1.35 - rest, 0, most) * grab
+		+ (0.35 + math.sin(t * 19 + side * math.pi / 2) * 0.35) * drum
+		+ jerk(t, 7 + side) * 0.6 * twitch
+	return Angles(up, 0, side * (0.3 * arms + 0.15 * own + 0.35 * drum - 0.12 * grab))
 end
 
 ---------------------------------------------------------------------------
@@ -214,8 +303,9 @@ local function posture(chain: Chain, pose: Pose, scale: number): CFrame
 	local size = chain.size * scale
 	local middle = chain.place.Position * scale
 	local t, moving, awake = pose.time, pose.moving, pose.awake
-	local rear, thrust = pose.rear or 0, pose.thrust or 0
 	local act = pose.act or NOTHING
+	local rear = (pose.rear or 0) + (act.rear or 0)
+	local thrust = (pose.thrust or 0) + (act.thrust or 0)
 	local sit, crouch, bow = act.sit or 0, act.crouch or 0, act.bow or 0
 	-- In the game the whole model bobs already, see Motion.
 	local bob = if pose.floor then 0 else math.cos(pose.phase * 2) * 0.03 * moving
@@ -231,7 +321,10 @@ local function posture(chain: Chain, pose: Pose, scale: number): CFrame
 	if chain.axis.Y > 0 then
 		moved *= CFrame.new(0, -size.Y * 0.2 * sit, size.Z * 0.12 * sit)
 		return moved
-			* around(middle - Vector3.new(0, size.Y / 2, 0), tilt * Angles(-bow * 0.2, 0, 0))
+			* around(
+				middle - Vector3.new(0, size.Y / 2, 0),
+				tilt * Angles((act.rear or 0) * 0.25 - bow * 0.2, 0, 0)
+			)
 	end
 	local hips = middle + Vector3.new(0, -size.Y * 0.2, size.Z * 0.35)
 	local chest = middle + Vector3.new(0, -size.Y * 0.2, -size.Z * 0.35)
@@ -243,9 +336,13 @@ end
 
 local function bendTrunk(chain: Chain, at: { Vector3 }, pose: Pose, body: CFrame): Bend
 	local bend: Bend = table.create(BONES, body)
-	local t, moving, roar = pose.time, pose.moving * pose.awake, pose.roar
-	local rear, thrust = pose.rear or 0, pose.thrust or 0
 	local act = pose.act or NOTHING
+	local t, moving = pose.time, pose.moving * pose.awake
+	local roar = math.max(pose.roar, act.roar or 0)
+	local rear = (pose.rear or 0) + (act.rear or 0)
+	local thrust = (pose.thrust or 0) + (act.thrust or 0)
+	local lift, sway, puff = act.lift or 0, act.sway or 0, act.puff or 0
+	local jolt = jerk(t, 4) * 0.12 * (act.twitch or 0)
 	local turn = (pose.turn or 0) + (act.turn or 0)
 	local nod = (pose.nod or 0) + (act.nod or 0)
 	local hump, sit = act.arch or 0, act.sit or 0
@@ -255,6 +352,16 @@ local function bendTrunk(chain: Chain, at: { Vector3 }, pose: Pose, body: CFrame
 	local swing = math.sin(pose.phase)
 	local function shake(count: number): number
 		return math.sin(t * 26 - count * 1.1) * 0.13 * (act.shake or 0)
+	end
+	-- Moves the bones apart, so that the whole trunk swells or stretches.
+	local function swell(share: number)
+		if share == 0 then
+			return
+		end
+		local way = (at[BONES] - at[1]) / (BONES - 1)
+		for i = 1, BONES do
+			bend[i] *= CFrame.new(way * ((i - (BONES + 1) / 2) * share))
+		end
 	end
 	if chain.axis.Y > 0 then
 		-- Stands upright: shoulders turn against the hips.
@@ -268,15 +375,18 @@ local function bendTrunk(chain: Chain, at: { Vector3 }, pose: Pose, body: CFrame
 					- hump * 0.1
 					+ math.min(nod, 0) * 0.08
 					- sit * 0.03,
-				-swing * 0.06 * moving + turn * 0.09 + shiver + shake(count) - lagYaw * 0.05,
-				swing * 0.03 * moving + math.sin(t * 0.9) * 0.012 + lagYaw * 0.06
+				-swing * 0.06 * moving + turn * 0.09 + shiver + shake(count) + jolt - lagYaw * 0.05,
+				swing * 0.03 * moving
+					+ math.sin(t * 0.9) * 0.012
+					+ lagYaw * 0.06
+					+ math.sin(t * 2.6 - count * 0.5) * 0.09 * sway
 			)
 		end)
+		swell(puff * (0.13 + math.sin(t * 9) * 0.02))
 		return bend
 	end
 	-- On all fours: the back arches and stretches with every leap, and sways like a cat's.
-	local leap = 0.03 + 0.1 * (pose.gallop or 0.55)
-	local arch = math.cos(pose.phase) * leap * moving
+	local arch = gathered(pose)
 	local middle = (BONES + 1) // 2
 	curl(bend, at, middle, 1, function(count)
 		return Angles(
@@ -284,13 +394,16 @@ local function bendTrunk(chain: Chain, at: { Vector3 }, pose: Pose, body: CFrame
 				- arch
 				+ roar * 0.08
 				+ rear * 0.09
+				+ lift * 0.32
 				- thrust * 0.07
 				+ math.min(nod, 0) * 0.13
 				- hump * 0.12
 				- sit * 0.1,
 			swing * 0.06 * moving * (1 - slither)
 				+ math.sin(pose.phase + count * 1.1) * 0.2 * slither
+				+ math.sin(t * 2.6 - count * 0.9) * 0.24 * sway
 				+ turn * 0.14
+				+ jolt
 				+ shiver,
 			swing * 0.035 * moving * (1 - slither) + shake(count)
 		)
@@ -306,6 +419,10 @@ local function bendTrunk(chain: Chain, at: { Vector3 }, pose: Pose, body: CFrame
 			-swing * 0.035 * moving * (1 - slither) - shake(count)
 		)
 	end)
+	swell(
+		puff * (0.13 + math.sin(t * 9) * 0.02)
+			- math.cos(pose.phase) * 0.07 * (pose.bound or 0) * moving
+	)
 	return bend
 end
 
@@ -330,7 +447,8 @@ local function footAt(limb: Limb, foot: Vector3, pose: Pose, floor: CFrame, size
 	end
 	local duty = pose.duty or 0.5
 	local way, lift = step(pose.phase + offset(limb, pose), duty)
-	local stride = (pose.stride or 0) * pose.moving
+	local brace, tuck = pose.brace or 0, act.tuck or 0
+	local stride = (pose.stride or 0) * pose.moving * (1 - 0.8 * brace)
 	if limb.motion == "hind" then
 		stride *= 0.5
 	end
@@ -340,6 +458,15 @@ local function footAt(limb: Limb, foot: Vector3, pose: Pose, floor: CFrame, size
 	rest = Angles(0, turned, 0) * rest + Angles(0, turned / 2, 0) * Vector3.new(0, 0, back)
 	local x, y, z = 0, 0, 0
 	y += lift * math.min(stride * 0.32, length * 0.42)
+	-- Legs that brake are far in front of the body, legs of a turtle vanish in its shell.
+	z -= brace * length * 0.4
+	x -= rest.X * 0.3 * tuck
+	z -= rest.Z * 0.3 * tuck
+	local stamp = act.stamp or 0
+	if stamp > 0 and limb.pivot.X > 0 and not limb.rear then
+		y += 0.55 * length * stamp
+		z -= 0.2 * length * stamp
+	end
 	local right = SECOND[limb.motion] ~= nil
 	local sit, bow = act.sit or 0, act.bow or 0
 	if limb.rear or not limb.quad then
@@ -433,6 +560,9 @@ local function bendLimb(limb: Limb, chain: Chain, at: { Vector3 }, pose: Pose, l
 		local lifted = math.max(math.cos(phase), 0) * moving
 		local knee = if motion == "hind" then 0.3 else 0.85
 		local paw = if limb.pivot.Z < 0 then (pose.rear or 0) * 0.8 else 0
+		local act = pose.act or NOTHING
+		local drum = if limb.foot then 0 else act.drum or 0
+		local side = if limb.pivot.X > 0 then 1 else -1
 		if pose.floats then
 			paw += 0.22 + math.sin(t * 2.1 + phase) * 0.08
 		elseif pose.floor then
@@ -440,7 +570,8 @@ local function bendLimb(limb: Limb, chain: Chain, at: { Vector3 }, pose: Pose, l
 		end
 		curl(bend, at, from, to, function(count)
 			if count == 2 then
-				return Angles(-lifted * knee - paw, 0, 0)
+				-- Elbows bend the other way: the fists come up to the chest.
+				return Angles(-lifted * knee - paw + 1.5 * drum, 0, -side * 0.8 * drum)
 			elseif count == 4 then
 				return Angles(lifted * knee * 0.45 + paw * 0.3, 0, 0)
 			end
@@ -453,7 +584,10 @@ local function bendLimb(limb: Limb, chain: Chain, at: { Vector3 }, pose: Pose, l
 		curl(bend, at, from, to, function(count)
 			local late = 0.6 + count * 0.2
 			local wave = math.sin(t * 2.2 + pose.phase - count * 0.85) * (0.13 + 0.05 * moving)
+			-- Behind a hunter it streams, and swings far out in every curve.
+			wave += lagYaw * 0.15 * count * (pose.fast or 0) * 0.5
 			wave += lagYaw * 0.3 * late + math.sin(t * 9 - count * 0.7) * 0.12 * (act.wag or 0)
+			wave += (act.sweep or 0) * 0.16
 			wave -= math.sin(pose.phase - count * 1.1 - 2.2) * 0.2 * slither
 			local lift = math.sin(t * 1.7 - count * 0.7) * 0.05
 				- (pose.roar + (pose.rear or 0)) * 0.05
@@ -471,6 +605,7 @@ local function bendLimb(limb: Limb, chain: Chain, at: { Vector3 }, pose: Pose, l
 			local late = if pose.floats
 				then math.sin(flap - count * 0.65) * 0.2 * stroke
 				else math.sin(t * 3 - count * 0.65) * 0.09
+					+ math.sin(t * 15 - count * 0.65) * 0.25 * ((pose.act or NOTHING).flap or 0)
 			return Angles(0, side * late * 0.35, side * late * awake)
 		end)
 	end
@@ -487,13 +622,16 @@ local function crawl(limb: Limb, pose: Pose): CFrame
 	local second = (motion == "crawlB") ~= (side < 0)
 	local way, lift = step(pose.phase + (if second then math.pi else 0), pose.duty or 0.5)
 	local wide = (if motion:sub(1, 5) == "crawl" then 0.42 else 0.28) * pose.moving
-	return Angles(0, side * way * wide, side * lift * 0.14 * pose.moving)
+	local act = pose.act or NOTHING
+	local up = (act.spread or 0) * 0.16 + (act.stamp or 0) * 0.2 - (act.tuck or 0) * 0.3
+	return Angles(0, side * way * wide, side * (lift * 0.14 * pose.moving + up))
 end
 
 -- Puts all limbs and bones where they belong. `scale`: what Model:ScaleTo made of the creature.
 function Gait.move(limbs: { Limb }, pose: Pose, scale: number?)
 	local size = scale or 1
-	local turns = angles(pose)
+	local act = pose.act or NOTHING
+	setTurns(pose)
 	local trunk: Chain? = nil
 	local spine: Bend = {}
 	for _, limb in limbs do
@@ -516,6 +654,7 @@ function Gait.move(limbs: { Limb }, pose: Pose, scale: number?)
 		end
 	end
 	local floor = pose.floor
+	local rear, tuck = act.rear or 0, act.tuck or 0
 	for _, limb in limbs do
 		local motion = limb.motion
 		if motion == "trunk" then
@@ -527,11 +666,19 @@ function Gait.move(limbs: { Limb }, pose: Pose, scale: number?)
 			local carried = follow(trunk, spine, pivot.Position)
 			if LEGS[motion] and (limb.foot or not floor) then
 				-- Legs stay under the body, only the front ones go up with it.
-				local free = if pivot.Z < 0 then (pose.rear or 0) else 0
+				local free = if pivot.Z < 0 then math.min((pose.rear or 0) + rear, 1) else 0
 				local moved = carried * place
 				place = CFrame.new(moved.Position) * place.Rotation:Lerp(moved.Rotation, free)
 			else
 				place = carried * place
+				if tuck > 0 and trunk.axis.Z > 0 then
+					local deep = trunk.size.Z * size * tuck
+					if motion == "head" or motion == "ear" then
+						place *= CFrame.new(0, 0, deep * 0.24)
+					elseif motion == "tail" then
+						place *= CFrame.new(0, 0, -deep * 0.12)
+					end
+				end
 			end
 		end
 		local foot = limb.foot
@@ -539,15 +686,24 @@ function Gait.move(limbs: { Limb }, pose: Pose, scale: number?)
 		if floor and foot and not pose.floats and pose.awake > 0.05 then
 			local target = footAt(limb, foot, pose, floor, size)
 			leg = reach(limb, foot, target, place, size)
-			-- A stunned creature lets go of the ground.
-			local hold = pose.awake
+			-- A stunned creature lets go of the ground, and so do the front legs of one that rears up.
+			local up = if limb.quad and not limb.rear then math.clamp(rear * 1.6, 0, 1) else 0
+			local hold = pose.awake * (1 - up)
 			place *= STILL:Lerp(leg.place, hold)
 			leg.knee = leg.knee * hold + 0.4 * (1 - hold)
 			leg.ankle *= hold
+			if up > 0 then
+				local paddle = math.sin(pose.time * 8 + (if pivot.X > 0 then 1.9 else 0))
+				place *= Angles((0.75 + paddle * 0.3) * up, 0, 0)
+				leg.knee += (0.95 + paddle * 0.35) * up
+			end
 		else
 			local angle = if floor and SIDEWAYS[motion] then crawl(limb, pose) else turns[motion]
 			if angle then
 				place *= angle
+			end
+			if act ~= NOTHING and LEGS[motion] and motion ~= "hind" and not foot then
+				place *= armTurn(limb, act, pose.time)
 			end
 		end
 		limb.weld.C0 = place

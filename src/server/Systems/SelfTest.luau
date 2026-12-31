@@ -16,6 +16,8 @@ local Guns = require(ReplicatedStorage.Shared.Guns)
 local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
 local Lab = require(script.Parent.Parent.Build.Lab)
 local LabSkins = require(script.Parent.Parent.Build.LabSkins)
+local HorrorMap = require(ReplicatedStorage.Shared.Util.HorrorMap)
+local GhostHour = require(ReplicatedStorage.Shared.Util.GhostHour)
 local LobbyMap = require(ReplicatedStorage.Shared.Util.LobbyMap)
 local MachineSkins = require(script.Parent.Parent.Build.MachineSkins)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
@@ -28,11 +30,15 @@ local Hazards = require(ReplicatedStorage.Shared.Hazards)
 local NewsStories = require(ReplicatedStorage.Shared.NewsStories)
 local Ranking = require(ReplicatedStorage.Shared.Util.Ranking)
 local Research = require(ReplicatedStorage.Shared.Research)
+local RocketFire = require(ReplicatedStorage.Shared.RocketFire)
+local RocketParts = require(script.Parent.Parent.Build.RocketParts)
+local RocketSkins = require(script.Parent.Parent.Build.RocketSkins)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Stock = require(ReplicatedStorage.Shared.Util.Stock)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 local TreadmillSkins = require(script.Parent.Parent.Build.TreadmillSkins)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Throwers = require(ReplicatedStorage.Shared.Util.Throwers)
 local Titles = require(ReplicatedStorage.Shared.Titles)
 local UfoSchedule = require(ReplicatedStorage.Shared.Util.UfoSchedule)
 local Workshop = require(script.Parent.Parent.Build.Workshop)
@@ -586,6 +592,69 @@ local tests: { [string]: () -> () } = {
 		end
 	end,
 
+	["every rocket belongs to a planet, is mightier than the one before and fits"] = function()
+		local list = RocketSkins.LIST
+		assert(#list == #Planets.LIST and #list == #Config.ROCKET_COSTS + 1, "looks and levels")
+		assert(#RocketFire.LIST == #list, "every rocket has a fire of its own")
+		local reach, up = RocketParts.reach, Vector3.yAxis
+		local names: { [string]: boolean } = {}
+		local before = 0
+		for level, look in list do
+			assert(Planets.LIST[level].rocketLevel == level, `planet {level} is not in order`)
+			assert(not names[look.name], `two rockets are called {look.name}`)
+			names[look.name] = true
+			local model = Instance.new("Model")
+			look.build({
+				model = model,
+				frame = CFrame.identity,
+				color = Color3.new(1, 0, 0),
+				fire = RocketFire.of(level),
+			})
+			local size = Workshop.measure(model, CFrame.identity)
+			assert(size.parts <= RocketParts.MAX_PARTS, `{look.name} has {size.parts} parts`)
+			assert(size.top > before, `{look.name} is not taller: {size.top}`)
+			assert(size.top <= RocketParts.TOP, `{look.name} is too tall: {size.top}`)
+			assert(size.bottom >= 0, `{look.name} is in the ground: {size.bottom}`)
+			before = size.top
+			local engines = 0
+			for _, piece in model:GetDescendants() do
+				if piece:IsA("Attachment") and piece.Name == "Exhaust" then
+					engines += 1
+				end
+				if not piece:IsA("BasePart") then
+					continue
+				end
+				local function to(direction: Vector3): number
+					return reach(piece, CFrame.identity, direction)
+				end
+				for i = 0, 15 do
+					local far = to(CFrame.Angles(0, i / 8 * math.pi, 0).LookVector)
+					assert(far <= RocketParts.REACH, `{look.name} reaches {far}`)
+				end
+				-- The arms of the service tower hold it from behind, on either side.
+				for _, side in { -1, 1 } do
+					local out = Vector3.new(side, 0, 1).Unit
+					local across = Vector3.new(side, 0, -1).Unit
+					local inWay = -to(-across) < 1.3 and -to(across) < 1.3
+					if inWay and -to(-up) < RocketParts.ARM_HEIGHT then
+						local far = to(out)
+						assert(far <= RocketParts.ARM_REACH, `{look.name} hits the arm: {far}`)
+					end
+				end
+				-- Nothing in front of hatch and ladder.
+				local x = Vector3.xAxis
+				local free = -to(-x) >= 1.4
+					or -to(x) >= 1.4
+					or to(-Vector3.zAxis) <= 3.9
+					or -to(-up) >= 9.8
+				assert(free, `{look.name}: {piece.Position} is in front of the hatch`)
+			end
+			model:Destroy()
+			assert(engines >= 5, `{look.name} has only {engines} engines`)
+			breathe()
+		end
+	end,
+
 	["every sweep of the timing game can be hit exactly once"] = function()
 		for sweep = 0, 200 do
 			local target = TrainingLogic.target(sweep)
@@ -719,17 +788,21 @@ local tests: { [string]: () -> () } = {
 					assert(def.aura, `{def.id} has no aura`)
 				end
 			end
-			for tier = 1, #counts do
-				assert(tier > 6 or counts[tier] >= 2, `{planet.id} has too few of tier {tier}`)
-				if tier > 1 then
-					assert(length[tier] > length[tier - 1], `tier {tier} is too small`)
-					assert(speed[tier] > speed[tier - 1], `tier {tier} is too slow`)
+			local before: number? = nil
+			for tier = 1, planet.bestTier do
+				local wanted = tier <= Hybrids.COMMON_TIERS or tier == planet.bestTier
+				assert((counts[tier] ~= nil) == wanted, `{planet.id}: tier {tier}`)
+				if not wanted then
+					continue
 				end
+				assert(tier > 6 or counts[tier] >= 2, `{planet.id} has too few of tier {tier}`)
+				if before then
+					assert(length[tier] > length[before], `{planet.id}: tier {tier} is too small`)
+					assert(speed[tier] > speed[before], `{planet.id}: tier {tier} is too slow`)
+				end
+				before = tier
 			end
-			assert(
-				#counts == planet.bestTier and counts[4] >= 4,
-				`{planet.id} has too few creatures`
-			)
+			assert(counts[4] >= 4, `{planet.id} has too few creatures`)
 		end
 	end,
 
@@ -748,10 +821,7 @@ local tests: { [string]: () -> () } = {
 			local before, planet = Planets.LIST[index - 1], Planets.LIST[index]
 			local share = average(before.id, before.bestTier) / average(planet.id, 4)
 			assert(share > 0.8 and share < 1.25, `{before.id} to {planet.id}: {share}`)
-			assert(
-				planet.bestTier > before.bestTier or before.bestTier == 9,
-				`{planet.id} has nothing new`
-			)
+			assert(planet.bestTier > before.bestTier, `{planet.id} has nothing new`)
 		end
 	end,
 
@@ -778,6 +848,55 @@ local tests: { [string]: () -> () } = {
 				end, 1)
 				local tier = Creatures.get(result.creatureId).tier
 				assert(tier <= planet.bestTier or tier == Hybrids.ULTRA_TIER, `tier {tier}`)
+			end
+		end
+	end,
+
+	["in the ghost hour a light is always near enough"] = function()
+		for x = -290, 290, 10 do
+			for z = -290, 290, 10 do
+				local spot = Vector3.new(x, 0, z)
+				if spot.Magnitude > 290 or HorrorMap.isBlocked(spot) then
+					continue
+				end
+				local at, gap = GhostHour.nearest(spot)
+				assert(gap < 95 or GhostHour.inLight(spot), `no light at {x}, {z}: {gap}`)
+				assert(GhostHour.inLight(at), "the lantern is not in its own light")
+			end
+		end
+		for index, light in HorrorMap.LIGHTS do
+			assert(light.at.Magnitude < HorrorMap.RADIUS - 20, `lantern {index} is at the rim`)
+			for _, hill in HorrorMap.HILLS do
+				local gap = (hill.at - light.at).Magnitude - hill.radius
+				assert(gap > 2, `lantern {index} stands in a hill`)
+			end
+		end
+		local far = Vector3.new(-256, 0, -10)
+		local dark = GhostHour.BELL + 1
+		assert(GhostHour.at(1) == "Bell" and GhostHour.at(dark) == "Dark", "phases")
+		assert(GhostHour.at(GhostHour.BELL + GhostHour.DARK + 1) == "Calm", "it ends")
+		assert(not GhostHour.hurts(far, 1), "nobody gets hurt before")
+		assert(GhostHour.hurts(far, dark) == not GhostHour.inLight(far), "darkness")
+		assert(not GhostHour.hurts(HorrorMap.LANDING, dark), "the rockets are safe")
+	end,
+
+	["every planet of the later ones has its own rarity and a way to fuse it"] = function()
+		for _, planet in Planets.LIST do
+			local best: Types.CreatureDef? = nil
+			for _, def in Creatures.LIST do
+				if def.planet == planet.id and def.tier == planet.bestTier then
+					best = def
+				end
+			end
+			local def = assert(best, `{planet.id} has no best creature`)
+			local below = math.min(planet.bestTier - 1, Hybrids.COMMON_TIERS)
+			local odds = MutationLogic.odds(below, below, 0, planet.bestTier)
+			assert((odds[planet.bestTier] or 0) > 0, `{def.id} cannot be reached`)
+			for tier, chance in odds do
+				local known = tier <= Hybrids.COMMON_TIERS
+					or tier == planet.bestTier
+					or tier == Hybrids.ULTRA_TIER
+				assert(known or chance == 0, `{planet.id}: strange tier {tier}`)
 			end
 		end
 	end,
@@ -825,7 +944,7 @@ local tests: { [string]: () -> () } = {
 
 	["the number of a fusion is exact, never round and always the same"] = function()
 		for tier = 1, #Config.SHOW_ODDS do
-			if tier == Hybrids.MAX_REGULAR_TIER + 1 then
+			if tier == Hybrids.SECRET_TIER then
 				continue -- no mutant has it
 			end
 			local id = Hybrids.id("ash_rat", "lava_toad", tier, Hybrids.ALL_PARTS)
@@ -1036,6 +1155,34 @@ local tests: { [string]: () -> () } = {
 			assert(planet, `no planet {id}`)
 			assert(strike.slant or #(planet.throwers or {}) > 0, `nobody throws on {id}`)
 		end
+	end,
+
+	["most arrows come from the wooden towers close by"] = function()
+		local planet = Planets.find("medieval")
+		assert(planet, "no planet")
+		local all, crew = planet.throwers or {}, Throwers.CREWS.medieval
+		assert(#all == #crew.main + #crew.others, "somebody is missing")
+		local random = Random.new(8)
+		local reach = Hazards.STRIKES.medieval.reach
+		local shots, wooden, way = 0, 0, 0
+		for _ = 1, 3000 do
+			local angle = random:NextNumber(0, math.pi * 2)
+			local distance = math.sqrt(random:NextNumber()) * (planet.radius - 22)
+			local spot = Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
+			if planet.isBlocked(spot) then
+				continue
+			end
+			local from = Throwers.pick("medieval", all, spot, reach, random)
+			assert(from, `nobody shoots at {spot}`)
+			shots += 1
+			if table.find(crew.main, from) then
+				wooden += 1
+				way += Vector3.new(from.X - spot.X, 0, from.Z - spot.Z).Magnitude
+			end
+		end
+		assert(wooden / shots >= 0.85, `only {wooden} of {shots} from the towers`)
+		assert(wooden < shots, "the castle never shoots")
+		assert(way / wooden < 130, `the towers are {way / wooden} studs away`)
 	end,
 
 	["bridges cross the lava and both ends are dry"] = function()

@@ -16,6 +16,8 @@ local Contract = require(Shared.Contract)
 local BrickMesh = require(script.Parent.Parent.BrickMesh)
 local ClientState = require(script.Parent.Parent.ClientState)
 local CreatureModel = require(script.Parent.Parent.CreatureModel)
+local Cries = require(script.Parent.Parent.Cries)
+local Dust = require(script.Parent.Parent.Dust)
 local Gait = require(script.Parent.Parent.Gait)
 local Motion = require(script.Parent.Parent.Motion)
 local Creatures = require(Shared.Creatures)
@@ -85,6 +87,8 @@ type Visual = {
 	halfWidth: number,
 	-- State effects:
 	angryEffects: { Instance },
+	dust: Dust.Dust?, -- only while it hunts
+	prey: Player?,
 	stars: BasePart?,
 	-- Animation:
 	elapsed: number, -- time since the last animation update
@@ -102,6 +106,7 @@ local function clearStateEffects(visual: Visual)
 		effect:Destroy()
 	end
 	table.clear(visual.angryEffects)
+	visual.dust = nil
 	for part, color in visual.baseColors do
 		part.Color = color
 	end
@@ -275,7 +280,7 @@ local function buildModel(visual: Visual)
 		Creatures.RARITY_NAMES[def.tier]
 	)
 	visual.label = createLabel(core, extents.Y / 2, labelDistance(visual))
-	visual.motion = Motion.new(limbs, def.motion, core.Size, visual.halfWidth)
+	visual.motion = Motion.new(limbs, def.motion, core.Size, visual.halfWidth, def.id)
 	visual.senses.heightAt = groundOf(visual)
 	visual.senses.interest = function()
 		return interesting(visual)
@@ -313,6 +318,12 @@ local function addAngryEffects(visual: Visual, core: BasePart)
 	steam.Transparency = NumberSequence.new(0.2, 1)
 	steam.Parent = core
 
+	local def = visual.def
+	if def then
+		local dust = Dust.new(core, def.planet, visual.halfWidth)
+		visual.dust = dust
+		table.insert(visual.angryEffects, dust.spot)
+	end
 	table.insert(visual.angryEffects, light)
 	table.insert(visual.angryEffects, steam)
 end
@@ -460,6 +471,8 @@ local function refresh(visual: Visual)
 	visual.wakeAt = if typeof(wakeAt) == "number" then wakeAt else nil
 	local leavesAt = hitbox:GetAttribute(Contract.LEAVES_AT)
 	visual.leavesAt = if typeof(leavesAt) == "number" then leavesAt else nil
+	local thief = hitbox:GetAttribute(Contract.THIEF)
+	visual.prey = if typeof(thief) == "number" then Players:GetPlayerByUserId(thief) else nil
 
 	if lookChanged or not visual.model then
 		buildModel(visual)
@@ -482,6 +495,31 @@ local function refresh(visual: Visual)
 		end
 	end
 	updateText(visual)
+end
+
+-- Whom an angry creature runs after.
+local function preyOf(visual: Visual): BasePart?
+	local prey = if visual.state == "Chase" then visual.prey else nil
+	local character = prey and prey.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+-- Dust under the feet and the voice, both only as far as they can be noticed.
+local function showLife(visual: Visual, motion: Motion.Motion, core: BasePart, close: boolean)
+	local landing, cry = motion.landing, motion.cry
+	motion.landing, motion.cry = 0, nil
+	if not close then
+		return
+	end
+	local dust = visual.dust
+	if dust and landing > 0 then
+		local place = CFrame.new(motion.landedAt) * CFrame.Angles(0, motion.yaw.at, 0)
+		Dust.kick(dust, place, motion.length, landing)
+	end
+	if cry then
+		Cries.play(cry, core, motion.weight, visual.state == "Pen")
+	end
 end
 
 -- Starts and ends the roar of the creatures that have one.
@@ -541,9 +579,11 @@ local function animate(visual: Visual, frameTime: number, time: number, camera: 
 	senses.wakeIn = if visual.wakeAt then visual.wakeAt - Workspace:GetServerTimeNow() else 100
 	updateRoar(visual, time)
 	senses.roar = visual.roar
+	senses.prey = preyOf(visual)
 	local target = hitbox.CFrame * CFrame.new(0, -hitbox.Size.Y / 2, 0)
 	local place, height = Motion.update(motion, target, time, dt, senses)
 	core.CFrame = place
+	showLife(visual, motion, core, close)
 	if close then
 		Gait.move(visual.limbs, Motion.pose(motion, place, time, senses))
 		if time >= visual.nextRainbow then
@@ -761,6 +801,8 @@ local function onAdded(instance: Instance)
 		halfHeight = 0,
 		halfWidth = 0,
 		angryEffects = {},
+		dust = nil,
+		prey = nil,
 		stars = nil,
 		elapsed = 0,
 		seed = math.random() * 10,

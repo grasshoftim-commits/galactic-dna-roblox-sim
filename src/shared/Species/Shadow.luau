@@ -96,7 +96,7 @@ local LIST: { Types.Species } = {
 	},
 	{
 		id = "nightmare",
-		name = "Nachtmahr",
+		name = "Schattenross",
 		tier = 5,
 		motion = "Walk",
 		main = rgb(58, 47, 94),
@@ -141,6 +141,15 @@ local LIST: { Types.Species } = {
 		motion = "Stomp",
 		main = rgb(91, 31, 142),
 		accent = rgb(224, 80, 255),
+	},
+	{
+		id = "abyss_lord",
+		name = "Herrscher des Abgrunds",
+		tier = 14,
+		motion = "Float",
+		main = rgb(34, 64, 124),
+		accent = rgb(56, 240, 255),
+		aura = { light = 40, embers = 60, flames = 0 },
 	},
 }
 

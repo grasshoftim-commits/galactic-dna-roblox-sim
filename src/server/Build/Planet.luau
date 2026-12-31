@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local Kit = require(script.Parent.Kit)
+local MagmaRelics = require(script.Parent.MagmaRelics)
 local PlanetVolcano = require(script.Parent.PlanetVolcano)
 
 local Planet = {}
@@ -139,6 +140,9 @@ local function buildHill(root: Instance, hill: PlanetMap.Hill, origin: Vector3)
 		local at = origin + hill.at + Vector3.new(0, y, 0)
 		Kit.disc(root, PlanetMap.layerRadius(hill, layer), PlanetMap.HILL_STEP, at, tint, ROCK)
 	end
+	-- Heat shines through between two layers.
+	local seam = origin + hill.at + Vector3.new(0, PlanetMap.HILL_STEP * 2 - 0.2, 0)
+	soft(Kit.disc(root, PlanetMap.layerRadius(hill, 2) + 0.1, 0.3, seam, LAVA, NEON))
 end
 
 local function buildFall(root: Instance, fall: PlanetMap.Fall, origin: Vector3)
@@ -238,16 +242,26 @@ function Planet.build(parent: Instance)
 				then math.clamp((math.abs(frame.X) - 50) / 120, 0, 1)
 				else 1
 			local height = (rng:NextNumber(24, 44) + row * 18) * (0.45 + 0.55 * share)
-			Kit.part(
-				root,
-				Vector3.new(33, height, 14),
-				CFrame.new(origin)
-					* frame
-					* CFrame.new(0, height / 2 - 1, 0)
-					* CFrame.Angles(0, rng:NextNumber(-0.15, 0.15), 0),
-				shade(),
-				ROCK
-			)
+			local wall = CFrame.new(origin)
+				* frame
+				* CFrame.new(0, height / 2 - 1, 0)
+				* CFrame.Angles(0, rng:NextNumber(-0.15, 0.15), 0)
+			local tint = shade()
+			Kit.part(root, Vector3.new(33, height, 14), wall, tint, ROCK)
+			if row == 1 and i % 5 < 2 then
+				-- Jagged crest; its steep side looks at the plateau.
+				local tall = 8 + i % 4 * 5
+				local crest = wall
+					* CFrame.new(i % 5 * 12 - 6, height / 2 + tall / 2, 0)
+					* CFrame.Angles(0, if i % 2 == 0 then math.pi / 2 else -math.pi / 2, 0)
+				soft(Kit.wedge(root, Vector3.new(13, tall, 18), crest, tint, ROCK))
+			elseif row == 0 and i % 4 == 0 then
+				-- Lava that trickles out of a crack.
+				local crack = wall * CFrame.new(i % 3 * 6 - 6, -height * 0.15, 7.1)
+				soft(Kit.part(root, Vector3.new(1.6, height * 0.7, 0.6), crack, LAVA, NEON))
+				local sill = crack * CFrame.new(0, height * 0.36, 0.6)
+				soft(Kit.part(root, Vector3.new(6, 2.4, 3), sill, CRUST, ROCK))
+			end
 		end
 	end
 	PlanetVolcano.build(root)
@@ -287,6 +301,7 @@ function Planet.build(parent: Instance)
 	end
 	for _, frame in PlanetMap.BRIDGES do
 		buildBridge(root, frame + origin)
+		MagmaRelics.gems(root, frame + origin)
 	end
 
 	-- Lava lakes with a crusty shore.
@@ -312,6 +327,8 @@ function Planet.build(parent: Instance)
 			Kit.light(glow, LAVA, 26, 2)
 		end
 	end
+
+	MagmaRelics.build(root)
 
 	-- Hills, each with crystals or a rock on top.
 	for index, hill in PlanetMap.HILLS do
@@ -430,7 +447,7 @@ function Planet.build(parent: Instance)
 	end
 
 	-- Loose rocks give cover.
-	for _ = 1, 44 do
+	for _ = 1, 36 do
 		local at = spot(9)
 		if at then
 			local size = rng:NextNumber(3.5, 8.5)

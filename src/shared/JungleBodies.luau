@@ -841,4 +841,81 @@ JungleBodies.jungle_titan = {
 	},
 }
 
+JungleBodies.jungle_god = {
+	size = V(12.6, 13.77, 9.6),
+	body = {
+		mesh("jungle_god_body", V(5.8, 7.31, 3.8), V(0, -1.87, -1.1)),
+		mesh(
+			"jungle_god_head",
+			V(3.823, 2.907, 2.616),
+			V(0, 1.882, -2.31),
+			"head",
+			V(0, 0.768, -1.78)
+		),
+		mesh(
+			"jungle_god_crown",
+			V(8.298, 4.989, 1.822),
+			V(0, 4.444, -1.92),
+			"head",
+			V(0, 0.768, -1.78)
+		),
+		mesh(
+			"jungle_god_upper_left_arm",
+			V(3.868, 6.057, 3.054),
+			V(-3.4, 2.246, -1.53),
+			"clawL",
+			V(-2.112, 0.416, -0.724)
+		),
+		mesh(
+			"jungle_god_upper_right_arm",
+			V(3.891, 6.093, 3.072),
+			V(3.4, 2.258, -1.54),
+			"clawR",
+			V(2.112, 0.416, -0.724)
+		),
+		mesh(
+			"jungle_god_lower_left_arm",
+			V(3.502, 4.728, 3.914),
+			V(-3, -2.49, -2.35),
+			"strideB",
+			V(-1.76, -1.168, -1.076)
+		),
+		mesh(
+			"jungle_god_lower_right_arm",
+			V(3.937, 7.573, 3.522),
+			V(3.2, -2.138, -2.16),
+			"strideA",
+			V(1.76, -1.168, -1.076)
+		),
+		mesh(
+			"jungle_god_left_leg",
+			V(2.709, 4.783, 3.543),
+			V(-1.4, -4.506, -1.17),
+			"strideA",
+			V(-0.968, -3.28, -0.9)
+		),
+		mesh(
+			"jungle_god_right_leg",
+			V(2.725, 4.81, 3.563),
+			V(1.4, -4.494, -1.18),
+			"strideB",
+			V(0.968, -3.28, -0.9)
+		),
+		mesh(
+			"jungle_god_tail",
+			V(3.162, 4.838, 5.27),
+			V(-0.2, -2.442, 2.21),
+			"tail",
+			V(0, -3.104, 0.332)
+		),
+		mesh(
+			"jungle_god_birds",
+			V(13.356, 6.667, 8.692),
+			V(0, 1.14, -0.8),
+			"orbit",
+			V(0, 0.24, -0.9)
+		),
+	},
+}
+
 return JungleBodies

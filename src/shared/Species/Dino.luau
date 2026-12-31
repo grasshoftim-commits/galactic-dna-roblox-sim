@@ -146,6 +146,15 @@ local LIST: { Types.Species } = {
 		accent = rgb(255, 198, 46),
 		aura = { light = 36, embers = 54, flames = 14 },
 	},
+	{
+		id = "pangaea_titan",
+		name = "Urtitan Pangäa",
+		tier = 15,
+		motion = "Stomp",
+		main = rgb(52, 80, 142),
+		accent = rgb(255, 176, 58),
+		aura = { light = 46, embers = 72, flames = 20 },
+	},
 }
 
 return LIST

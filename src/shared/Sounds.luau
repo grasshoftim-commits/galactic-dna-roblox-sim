@@ -32,6 +32,8 @@ local MUSIC: { [string]: Track } = {
 	dino = { asset = "rbxassetid://9045929119", volume = 0.55 }, -- Ancient Grounds
 	-- In the rocket: hard, driving machine rock.
 	Flight = { asset = "rbxassetid://1846093377", volume = 0.7 }, -- Robot Attack (B)
+	-- Stolen DNA in the hands: quick, nervous drums.
+	Heist = { asset = "rbxassetid://1837865306", volume = 0.75 }, -- Chasing the Cure (Perc)
 	-- While a creature runs after the player: fast action.
 	Chase = { asset = "rbxassetid://1848107567", volume = 0.8 }, -- Adrenalin Overkill
 }
@@ -57,6 +59,19 @@ local EFFECTS: { [string]: { Layer } } = {
 	},
 	arrow = {
 		{ asset = "rbxasset://sounds/action_jump_land.mp3", start = 0, volume = 0.9, speed = 1.9 },
+	},
+	-- A monkey throws something. Each recording in two pitches.
+	screech = {
+		{ asset = "rbxassetid://9125438563", start = 0, volume = 0.8, speed = 1 },
+		{ asset = "rbxassetid://9125438563", start = 0, volume = 0.8, speed = 1.18 },
+		{ asset = "rbxassetid://9125438821", start = 0, volume = 0.8, speed = 1.08 },
+		{ asset = "rbxassetid://9125438821", start = 0, volume = 0.8, speed = 1.3 },
+	},
+	-- A piranha jumps.
+	splash = {
+		{ asset = "rbxassetid://9125703162", start = 0, volume = 0.7, speed = 1 },
+		{ asset = "rbxassetid://9125703162", start = 0, volume = 0.7, speed = 1.25 },
+		{ asset = "rbxassetid://9125703162", start = 0, volume = 0.7, speed = 1.5 },
 	},
 	meteor = {
 		{ asset = "rbxasset://sounds/impact_explosion_03.mp3", start = 0, volume = 1, speed = 0.8 },
@@ -102,19 +117,73 @@ local UI: { [string]: { layers: { Layer }, seconds: number? } } = {
 			{ asset = "rbxassetid://9126083117", start = 0, volume = 1.3, speed = 0.5 },
 		},
 	},
-	-- The mothership: a deep tone that falls out of nowhere; then a howl and a blow when it leaves.
+	-- The UFO event. A siren out of space for everybody, wherever they are ...
+	ufoCall = {
+		seconds = 4.5,
+		layers = {
+			{ asset = "rbxassetid://9119807232", start = 0, volume = 0.8, speed = 1.9 },
+			{ asset = "rbxassetid://9113804436", start = 0, volume = 0.35, speed = 0.45 },
+		},
+	},
+	-- ... then the mothership in the lobby: it howls down and stops with a blow,
 	ufoArrive = {
+		seconds = 6,
+		layers = {
+			{ asset = "rbxassetid://9119420108", start = 6, volume = 1.2, speed = 1.5 },
+			{ asset = "rbxassetid://9116226996", start = 0.14, volume = 0.8, speed = 0.4 },
+		},
+	},
+	ufoStop = {
 		seconds = 5,
 		layers = {
-			{ asset = "rbxassetid://9116226996", start = 0.14, volume = 0.8, speed = 0.4 },
-			{ asset = "rbxassetid://9126083117", start = 0, volume = 0.8, speed = 0.5 },
+			{ asset = "rbxassetid://1843025832", start = 0, volume = 0.8, speed = 0.9 },
+			{ asset = "rbxassetid://9126083117", start = 0, volume = 1.2, speed = 0.45 },
+		},
+	},
+	-- hums while it hangs there,
+	ufoHum = {
+		seconds = 10.5,
+		layers = {
+			{ asset = "rbxassetid://9119838740", start = 0, volume = 0.8, speed = 1 },
+		},
+	},
+	-- opens the hatch for the small ones,
+	ufoHatch = {
+		seconds = 3.5,
+		layers = {
+			{ asset = "rbxassetid://9125787126", start = 0, volume = 0.9, speed = 0.8 },
+			{ asset = "rbxassetid://9126080472", start = 0.9, volume = 1.6, speed = 1.5 },
+		},
+	},
+	-- winds itself up and is gone with a bang.
+	ufoCharge = {
+		seconds = 1.8,
+		layers = {
+			{ asset = "rbxassetid://9112886174", start = 0, volume = 0.9, speed = 1.6 },
+			{ asset = "rbxassetid://9119413354", start = 0, volume = 0.9, speed = 1.5 },
 		},
 	},
 	ufoLeave = {
-		seconds = 4,
+		seconds = 5,
 		layers = {
-			{ asset = "rbxassetid://9119413354", start = 0, volume = 0.9, speed = 1.5 },
+			{ asset = "rbxassetid://1843025864", start = 0, volume = 0.8, speed = 1.1 },
+			{ asset = "rbxassetid://9116417467", start = 1.5, volume = 1, speed = 0.9 },
 			{ asset = "rbxassetid://9116225841", start = 0.22, volume = 0.9, speed = 0.5 },
+		},
+	},
+	-- The horror planet: the church bell, then the wind out of the graves.
+	ghostBell = {
+		seconds = 7,
+		layers = {
+			{ asset = "rbxassetid://9113804436", start = 0, volume = 1.1, speed = 0.7 },
+			{ asset = "rbxassetid://9116226996", start = 0.14, volume = 0.35, speed = 0.4 },
+		},
+	},
+	ghostHour = {
+		seconds = 7,
+		layers = {
+			{ asset = "rbxassetid://9114228774", start = 2, volume = 1.4, speed = 1.1 },
+			{ asset = "rbxassetid://9118784956", start = 0.17, volume = 0.9, speed = 0.4 },
 		},
 	},
 	flight = {
@@ -333,10 +402,33 @@ local SHOW: { [string]: Cue } = {
 	stingTrait = { layers = { layer(9044820101, 0.85) } }, -- Spiral
 }
 
+-- Voices of the creatures for their gestures, see client Gestures; the names are used there.
+export type Voice = Layer & { seconds: number }
+local function voice(id: number, volume: number, seconds: number, speed: number?): Voice
+	return {
+		asset = `rbxassetid://{id}`,
+		start = 0,
+		volume = volume,
+		speed = speed or 1,
+		seconds = seconds,
+	}
+end
+local GESTURES: { [string]: Voice } = {
+	lionRoar = voice(9116302511, 0.5, 3),
+	longRoar = voice(9125629454, 0.5, 4),
+	wolfHowl = voice(9120790529, 0.4, 4.5),
+	ravenCaw = voice(9118066673, 0.4, 2.5),
+	horseWhinny = voice(609578817, 0.4, 3),
+	catHiss = voice(71522230632243, 0.35, 2),
+	snakeHiss = voice(71522230632243, 0.25, 1.2, 1.35),
+	chimpCall = voice(9125438563, 0.4, 3.2),
+}
+
 Sounds.MUSIC = MUSIC
 Sounds.SHOTS = SHOTS
 Sounds.EFFECTS = EFFECTS
 Sounds.SHOW = SHOW
 Sounds.UI = UI
+Sounds.GESTURES = GESTURES
 
 return Sounds

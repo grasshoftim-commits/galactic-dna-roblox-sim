@@ -145,6 +145,15 @@ local LIST: { Types.Species } = {
 		accent = rgb(200, 255, 60),
 		aura = { light = 36, embers = 54, flames = 0 },
 	},
+	{
+		id = "jungle_god",
+		name = "Dschungelgott Balamor",
+		tier = 10,
+		motion = "Stomp",
+		main = rgb(31, 160, 124),
+		accent = rgb(76, 255, 224),
+		aura = { light = 38, embers = 58, flames = 0 },
+	},
 }
 
 return LIST

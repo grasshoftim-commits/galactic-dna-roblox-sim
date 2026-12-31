@@ -836,4 +836,95 @@ ShadowBodies.shadow_king = {
 	},
 }
 
+ShadowBodies.abyss_lord = {
+	size = V(13, 12.41, 9.6),
+	body = {
+		mesh("abyss_lord_body", V(8.6, 7.65, 4.6), V(0, -1.19, 0.7)),
+		mesh(
+			"abyss_lord_skull",
+			V(7.042, 5.986, 5.432),
+			V(0, 3.242, -2.11),
+			"head",
+			V(0, 0.76, -0.54)
+		),
+		mesh(
+			"abyss_lord_crown",
+			V(4.25, 2.925, 3.036),
+			V(0, 3.254, -0.32),
+			"head",
+			V(0, 0.76, -0.54)
+		),
+		mesh(
+			"abyss_lord_left_arm",
+			V(3.868, 6.057, 3.868),
+			V(-3.2, -2.004, -1.13),
+			"strideB",
+			V(-1.92, 0.12, 0.1)
+		),
+		mesh(
+			"abyss_lord_right_arm",
+			V(5.12, 7.485, 3.891),
+			V(4, -2.332, -1.14),
+			"strideA",
+			V(1.92, 0.12, 0.1)
+		),
+		mesh(
+			"abyss_lord_front_left_tentacle",
+			V(2.678, 4.027, 4.738),
+			V(-1.4, -4.19, -1.95),
+			"strideA",
+			V(-0.8, -3.08, -0.54)
+		),
+		mesh(
+			"abyss_lord_front_right_tentacle",
+			V(2.694, 4.051, 4.766),
+			V(1.4, -4.178, -1.96),
+			"strideB",
+			V(0.8, -3.08, -0.54)
+		),
+		mesh(
+			"abyss_lord_side_left_tentacle",
+			V(4.793, 4.074, 3.126),
+			V(-2.8, -4.166, -0.57),
+			"skitterB",
+			V(-1.2, -3.08, 0.26)
+		),
+		mesh(
+			"abyss_lord_side_right_tentacle",
+			V(4.821, 4.098, 3.144),
+			V(2.8, -4.154, -0.58),
+			"skitterA",
+			V(1.2, -3.08, 0.26)
+		),
+		mesh(
+			"abyss_lord_hind_left_tentacle",
+			V(3.584, 4.121, 4.848),
+			V(-1.6, -4.142, 2.41),
+			"strideB",
+			V(-0.8, -3.08, 1.06)
+		),
+		mesh(
+			"abyss_lord_hind_right_tentacle",
+			V(3.604, 4.145, 4.876),
+			V(1.8, -4.13, 2.4),
+			"strideA",
+			V(0.8, -3.08, 1.06)
+		),
+		mesh(
+			"abyss_lord_mantle",
+			V(7.462, 6.705, 2.772),
+			V(0, -1.908, 2.39),
+			"tail",
+			V(0, 0.6, 1.22)
+		),
+		mesh(
+			"abyss_lord_pearls",
+			V(10.934, 6.743, 10.077),
+			V(0.2, -0.536, -0.02),
+			"orbit",
+			V(0, -0.52, 0.1)
+		),
+	},
+}
+
 return ShadowBodies

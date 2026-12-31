@@ -8,6 +8,10 @@ local PlanetMap = require(script.Parent.PlanetMap)
 local ElectroMap = {}
 
 export type Coil = { at: Vector3, height: number, radius: number }
+-- Oversized electric things. `turn` is the direction something looks to, in degrees; 0 is away
+-- from the landing zone.
+export type GadgetKind = "globe" | "battery" | "magnet" | "bulb" | "plug" | "switch"
+export type Gadget = { kind: GadgetKind, at: Vector3, radius: number, turn: number }
 
 ElectroMap.ORIGIN = Vector3.new(6000, 0, 0)
 ElectroMap.RADIUS = 360
@@ -80,6 +84,19 @@ ElectroMap.HILLS = {
 	{ at = v(313, 42), radius = 20, layers = 4 },
 } :: { PlanetMap.Hill }
 
+ElectroMap.GADGETS = {
+	{ kind = "globe", at = v(66, -46), radius = 22, turn = 180 },
+	{ kind = "battery", at = v(-50, 22), radius = 9, turn = 160 },
+	{ kind = "magnet", at = v(58, 144), radius = 9, turn = 160 },
+	{ kind = "magnet", at = v(-252, -84), radius = 9, turn = 220 },
+	{ kind = "bulb", at = v(-62, 140), radius = 8, turn = 200 },
+	{ kind = "bulb", at = v(156, 36), radius = 8, turn = 130 },
+	{ kind = "plug", at = v(-36, 196), radius = 9, turn = 210 },
+	{ kind = "plug", at = v(252, -84), radius = 9, turn = 140 },
+	{ kind = "switch", at = v(38, 208), radius = 7, turn = 165 },
+	{ kind = "switch", at = v(-228, 120), radius = 7, turn = 240 },
+} :: { Gadget }
+
 local function flat(offset: Vector3): Vector3
 	return Vector3.new(offset.X, 0, offset.Z)
 end
@@ -94,6 +111,11 @@ function ElectroMap.isBlocked(offset: Vector3, margin: number?): boolean
 	end
 	for _, coil in ElectroMap.COILS do
 		if (point - coil.at).Magnitude <= coil.radius + extra then
+			return true
+		end
+	end
+	for _, gadget in ElectroMap.GADGETS do
+		if (point - gadget.at).Magnitude <= gadget.radius + extra then
 			return true
 		end
 	end

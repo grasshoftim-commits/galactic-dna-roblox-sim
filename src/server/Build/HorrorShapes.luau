@@ -222,6 +222,10 @@ function HorrorShapes.lantern(root: Instance, frame: CFrame, height: number, glo
 	local arm = V(0, height + 0.9, -5)
 	ghost(beam(root, frame * (top - V(0, 1, 0)), frame * arm, 0.8, NIGHT, TIMBER))
 	HorrorShapes.hanging(root, frame * (arm + V(0, 0, 0.5)), 2, 1.1, glow)
+	-- A stone foot and a curl of iron at the end of the arm.
+	trim(root, V(3.4, 1.8, 3.4), frame * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0.4, 0.05), STONE)
+	local curl = frame * CFrame.new(arm + V(0, 0.8, -0.5)) * CFrame.Angles(math.pi / 4, 0, 0)
+	trim(root, V(0.6, 1.5, 1.5), curl, IRON, METAL)
 end
 
 -- Dead twisted tree with a face and, by turns, a lantern or a crow.

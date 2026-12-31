@@ -18,6 +18,11 @@ export type Kind =
 	| "hoodoo"
 	| "crater"
 	| "amber"
+	| "horsetail"
+	| "ammonite"
+	| "dig"
+	| "mudspring"
+	| "log"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- Pair of giant ribs; `span` lies between their feet.
@@ -59,6 +64,17 @@ DinoThings.OBSTACLES = {
 	{ kind = "amber", at = v(-28, -84), radius = 8, height = 19, turn = 180 },
 	{ kind = "amber", at = v(96, 172), radius = 7, height = 16, turn = 200 },
 	{ kind = "amber", at = v(-170, -152), radius = 8, height = 20, turn = 160 },
+	{ kind = "horsetail", at = v(-78, 248), radius = 6, height = 30, turn = 0 },
+	{ kind = "horsetail", at = v(212, 68), radius = 6, height = 34, turn = 60 },
+	{ kind = "horsetail", at = v(-152, -72), radius = 6, height = 36, turn = 120 },
+	{ kind = "horsetail", at = v(-266, 28), radius = 6, height = 38, turn = 200 },
+	{ kind = "ammonite", at = v(78, 246), radius = 9, height = 18, turn = 160 },
+	{ kind = "ammonite", at = v(-28, -214), radius = 9, height = 22, turn = 180 },
+	{ kind = "dig", at = v(92, 36), radius = 16, height = 12, turn = 200 },
+	{ kind = "mudspring", at = v(-106, 88), radius = 9, height = 4, turn = 0 },
+	{ kind = "mudspring", at = v(166, 12), radius = 9, height = 4, turn = 70 },
+	{ kind = "log", at = v(-180, 6), radius = 9, height = 12, turn = 160 },
+	{ kind = "log", at = v(112, -82), radius = 9, height = 12, turn = 250 },
 } :: { Thing }
 
 -- What is left of a titan: the way from the rockets leads right through its chest.

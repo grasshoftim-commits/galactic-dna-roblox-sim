@@ -12,6 +12,10 @@ export type River = {
 }
 export type Lake = { at: Vector3, radius: number }
 export type Hill = { at: Vector3, radius: number, layers: number }
+-- What the old fire giants have left behind. `turn` is the direction something looks to, in
+-- degrees; 0 is away from the landing zone.
+export type RelicKind = "smelter" | "anvil" | "hammer" | "geode" | "obsidian" | "cart"
+export type Relic = { kind: RelicKind, at: Vector3, radius: number, turn: number }
 -- `lava` is the height of the lava inside the crater; `crater` is its share of the whole cone.
 export type Volcano = {
 	at: Vector3,
@@ -131,6 +135,19 @@ PlanetMap.HILLS = {
 	{ at = v(-169, 146), radius = 16, layers = 3 },
 	{ at = v(39, -30), radius = 15, layers = 3 },
 } :: { Hill }
+
+PlanetMap.RELICS = {
+	{ kind = "smelter", at = v(62, 126), radius = 10, turn = 155 },
+	{ kind = "anvil", at = v(40, 108), radius = 6, turn = 130 },
+	{ kind = "hammer", at = v(-102, -168), radius = 11, turn = 210 },
+	{ kind = "geode", at = v(-42, 100), radius = 8, turn = 195 },
+	{ kind = "geode", at = v(-102, 30), radius = 8, turn = 220 },
+	{ kind = "geode", at = v(192, 12), radius = 8, turn = 140 },
+	{ kind = "obsidian", at = v(132, 96), radius = 10, turn = 340 },
+	{ kind = "obsidian", at = v(-54, -156), radius = 10, turn = 280 },
+	{ kind = "cart", at = v(168, 144), radius = 7, turn = 300 },
+	{ kind = "cart", at = v(-168, 66), radius = 7, turn = 250 },
+} :: { Relic }
 
 local function fallAt(direction: Vector3, distance: number, y: number): CFrame
 	local at = direction.Unit * distance + Vector3.new(0, y, 0)
@@ -274,10 +291,22 @@ function PlanetMap.isLava(offset: Vector3, margin: number?): boolean
 	return false
 end
 
--- No place for creatures to live: lava, or the slope of the volcano, which lies towards -Z.
+-- Does a relic stand at this spot, or closer than `margin`?
+local function touchesRelic(point: Vector3, margin: number): boolean
+	for _, relic in PlanetMap.RELICS do
+		if (point - relic.at).Magnitude <= relic.radius + margin then
+			return true
+		end
+	end
+	return false
+end
+
+-- No place for creatures to live: lava, relics, or the slope of the volcano, which lies towards -Z.
 function PlanetMap.isBlocked(offset: Vector3, margin: number?): boolean
 	local towards = offset - Vector3.new(0, 0, margin or 0)
-	return PlanetMap.isLava(offset, margin) or PlanetMap.volcanoHeight(towards) > 3
+	return PlanetMap.isLava(offset, margin)
+		or touchesRelic(flat(offset), margin or 0)
+		or PlanetMap.volcanoHeight(towards) > 3
 end
 
 -- Do feet at this offset touch lava? On a bridge, on a stone or mid-jump they do not.
@@ -352,7 +381,7 @@ function PlanetMap.isFree(offset: Vector3, margin: number): boolean
 			return false
 		end
 	end
-	return not PlanetMap.isLava(point, margin + 2)
+	return not touchesRelic(point, margin) and not PlanetMap.isLava(point, margin + 2)
 end
 
 return table.freeze(PlanetMap)

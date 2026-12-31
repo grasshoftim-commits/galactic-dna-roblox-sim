@@ -10,6 +10,7 @@ local DinoMap = require(ReplicatedStorage.Shared.Util.DinoMap)
 local DinoShapes = require(script.Parent.DinoShapes)
 local DinoThings = require(ReplicatedStorage.Shared.Util.DinoThings)
 local DinoVolcano = require(script.Parent.DinoVolcano)
+local DinoWonders = require(script.Parent.DinoWonders)
 local Kit = require(script.Parent.Kit)
 local MapKit = require(ReplicatedStorage.Shared.Util.MapKit)
 local WildShapes = require(script.Parent.WildShapes)
@@ -31,6 +32,7 @@ local STONE, SLATE = Enum.Material.Sandstone, Enum.Material.Slate
 local CHALK, NEON = Enum.Material.Limestone, Enum.Material.Neon
 
 local RIM_SEGMENTS = 40
+local WATERFALLS = { [7] = true, [33] = true } -- pieces of the rim, left and right of the volcano
 
 local part, disc = Kit.part, Kit.disc
 local ghost, up = WildShapes.ghost, WildShapes.up
@@ -72,7 +74,9 @@ local function buildRim(root: Instance, rng: Random)
 					STONE
 				)
 			)
-			if i % 4 == 0 then
+			if WATERFALLS[i] then
+				DinoWonders.waterfall(root, turn, radius, low, high)
+			elseif i % 4 == 0 then
 				local place = (turn * CFrame.new(
 					rng:NextNumber(-8, 8),
 					low + high - 3,
@@ -166,6 +170,16 @@ local function buildThing(root: Instance, thing: DinoThings.Thing, index: number
 		DinoShapes.hoodoo(root, foot, thing.radius, thing.height, turn)
 	elseif thing.kind == "crater" then
 		DinoShapes.crater(root, foot, thing.radius, thing.height, turn)
+	elseif thing.kind == "horsetail" then
+		DinoWonders.horsetail(root, foot, thing.height, turn)
+	elseif thing.kind == "ammonite" then
+		DinoWonders.ammonite(root, frame, thing.height)
+	elseif thing.kind == "dig" then
+		DinoWonders.dig(root, frame)
+	elseif thing.kind == "mudspring" then
+		DinoWonders.mudspring(root, foot, thing.radius, turn)
+	elseif thing.kind == "log" then
+		DinoWonders.log(root, frame, thing.height, index)
 	else
 		DinoShapes.amber(root, frame, thing.radius, thing.height, index)
 	end
@@ -196,6 +210,7 @@ function DinoPlanet.build(parent: Instance)
 	})
 	buildRim(root, rng)
 	DinoVolcano.build(root)
+	DinoWonders.build(root)
 	for index, pit in DinoMap.SOFT do
 		buildTar(root, pit, index)
 	end

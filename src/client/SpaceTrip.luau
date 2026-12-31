@@ -10,6 +10,8 @@ local Workspace = game:GetService("Workspace")
 
 local Bolt = require(script.Parent.Bolt)
 local Globe = require(script.Parent.Space.Globe)
+local RocketFire = require(ReplicatedStorage:WaitForChild("Shared").RocketFire)
+local RocketJet = require(script.Parent.RocketJet)
 local Planets = require(ReplicatedStorage:WaitForChild("Shared").Planets)
 local ShotSound = require(script.Parent.ShotSound)
 
@@ -92,6 +94,7 @@ local COURSES: { [string]: Course } = {
 		rock = Color3.fromRGB(214, 160, 92),
 	},
 }
+local DIVE_FROM = 7.9 -- the air begins to glow
 local BRAKE_FROM, BRAKE_TO = 6.4, 9.6 -- only in front of the volcano planet
 
 local VOLCANO_RADIUS = 300
@@ -117,7 +120,9 @@ export type Trip = {
 	folder: Folder,
 	rocket: Model?,
 	rocketPivot: CFrame, -- relative to its upright frame
-	plumes: { { part: Part, width: number, length: number } },
+	jet: RocketJet.Jet?,
+	flames: { ParticleEmitter }, -- of the engines, off until the trip is seen
+	heat: { Part }, -- glowing air around the nose, from the outside in
 	near: Model, -- the planet on the way, or the volcano planet as the goal
 	crater: Attachment, -- where the lumps come from
 	eruption: { ParticleEmitter },
@@ -425,14 +430,18 @@ local function courseTo(goal: string): Course
 	return course
 end
 
-local function cloneRocket(source: Model, folder: Folder): (Model, CFrame)
+local function cloneRocket(source: Model, folder: Folder): (Model, CFrame, { ParticleEmitter })
 	local copy = source:Clone()
+	local flames: { ParticleEmitter } = {}
 	for _, descendant in copy:GetDescendants() do
 		if descendant:IsA("ProximityPrompt") then
 			descendant:Destroy()
 		elseif descendant:IsA("ParticleEmitter") then
+			descendant.Enabled = false
 			-- Smoke would hide the view from behind.
-			descendant.Enabled = descendant.Name == "Flame" and descendant.Texture ~= SMOKE
+			if descendant.Name == "Flame" and descendant.Texture ~= SMOKE then
+				table.insert(flames, descendant)
+			end
 		elseif descendant:IsA("BasePart") then
 			descendant.CanCollide = false
 			descendant.CanQuery = false
@@ -441,7 +450,7 @@ local function cloneRocket(source: Model, folder: Folder): (Model, CFrame)
 	end
 	local pivot = copy:GetPivot()
 	copy.Parent = folder
-	return copy, pivot.Rotation
+	return copy, pivot.Rotation, flames
 end
 
 -- The camera flies on the -X side; nothing may rush through it.
@@ -481,21 +490,21 @@ function SpaceTrip.create(source: Model?, goal: string, rocketLevel: number): Tr
 	local random = Random.new()
 	local rocket: Model? = nil
 	local rocketPivot = CFrame.identity
+	local jet: RocketJet.Jet? = nil
+	local flames: { ParticleEmitter } = {}
+	local fire = RocketFire.of(source and source:GetAttribute("Look"))
 	if source then
-		rocket, rocketPivot = cloneRocket(source, folder)
+		local copy, turned, engines = cloneRocket(source, folder)
+		rocket, rocketPivot, flames = copy, turned, engines
+		jet = RocketJet.create(copy, folder)
 	end
 
-	local plumes = {}
-	for _, look in
-		{
-			{ width = 6, length = 46, color = Color3.fromRGB(60, 110, 255), clear = 0.72 },
-			{ width = 4, length = 32, color = ARC, clear = 0.45 },
-			{ width = 2.2, length = 18, color = WHITE, clear = 0.05 },
-		}
-	do
-		local part = sphere(folder, Vector3.new(look.width, look.width, look.length), look.color)
-		part.Transparency = look.clear
-		table.insert(plumes, { part = part, width = look.width, length = look.length })
+	-- The air glows in front of the rocket when it dives towards the goal.
+	local heat: { Part } = {}
+	for _, color in { fire.outer, fire.middle } do
+		local part = sphere(folder, Vector3.one, RocketFire.deep(color))
+		part.Transparency = 1
+		table.insert(heat, part)
 	end
 
 	local streaks: { Streak } = {}
@@ -571,7 +580,9 @@ function SpaceTrip.create(source: Model?, goal: string, rocketLevel: number): Tr
 		folder = folder,
 		rocket = rocket,
 		rocketPivot = rocketPivot,
-		plumes = plumes,
+		jet = jet,
+		flames = flames,
+		heat = heat,
 		near = near,
 		crater = crater,
 		eruption = eruption,
@@ -677,6 +688,11 @@ local function placePlanet(planet: Model, at: CFrame, eye: Vector3)
 	planet:PivotTo(CFrame.new(eye + offset * scale) * at.Rotation)
 end
 
+-- A blow at `at` that dies away.
+local function pulse(time: number, at: number): number
+	return if time < at then 0 else math.exp(-(time - at) * 2.2)
+end
+
 -- `elapsed` runs from 0 to `seconds`; without a camera only the scenery is moved.
 function SpaceTrip.update(trip: Trip, elapsed: number, seconds: number, camera: Camera?)
 	local time = elapsed / seconds * LENGTH
@@ -703,14 +719,22 @@ function SpaceTrip.update(trip: Trip, elapsed: number, seconds: number, camera: 
 			dodge * 0.18,
 			roll + math.sin(clock * 0.9) * 0.08
 		)
+	local pivot = frame * CFrame.Angles(math.rad(-90), 0, 0) * trip.rocketPivot
 	if trip.rocket then
-		trip.rocket:PivotTo(frame * CFrame.Angles(math.rad(-90), 0, 0) * trip.rocketPivot)
+		trip.rocket:PivotTo(pivot)
 	end
-	for index, plume in trip.plumes do
-		local flicker = 1 + math.noise(clock * 14, index * 7) * 0.4
-		local length = plume.length * flicker * (1 - brake * 0.6)
-		plume.part.Size = Vector3.new(plume.width, plume.width, length)
-		plume.part.CFrame = frame * CFrame.new(0, 0, 11 + length * 0.42)
+	local dive = smooth(DIVE_FROM, LENGTH, time)
+	if trip.jet then
+		-- The engines kick when the rocket sets off, after its roll and in the dive.
+		local kick = pulse(time, 0.2) + pulse(time, course.rollTo) + dive * 0.5
+		RocketJet.update(trip.jet, pivot, 1 - brake * 0.55, math.min(kick, 1) * 0.6)
+	end
+	for index, part in trip.heat do
+		local width = (19 - index * 3) * (1 + math.noise(clock * 16, index * 9) * 0.12)
+		local length = 60 - index * 6
+		part.Size = Vector3.new(width, width, length)
+		part.CFrame = frame * CFrame.new(0, 0, -5 - index * 2)
+		part.Transparency = 1 - dive * (0.14 + index * 0.1)
 	end
 
 	for _, streak in trip.streaks do
@@ -777,6 +801,10 @@ function SpaceTrip.update(trip: Trip, elapsed: number, seconds: number, camera: 
 
 	local shake = 0
 	if camera then
+		for _, flame in trip.flames do
+			flame.Enabled = true
+		end
+		table.clear(trip.flames)
 		local eruption = course.eruption
 		if eruption and time >= eruption and not trip.erupted then
 			trip.erupted = true
@@ -846,7 +874,10 @@ function SpaceTrip.update(trip: Trip, elapsed: number, seconds: number, camera: 
 			end
 		end
 
-		shake = closeness * closeness * 0.9 + smooth(7.8, 10, time) * 0.8 + 0.08
+		shake = pulse(time, course.rollTo) * 0.5
+			+ closeness * closeness * 0.9
+			+ smooth(7.8, 10, time) * 0.8
+			+ 0.08
 		local wobble = Vector3.new(math.noise(clock * 13, 1), math.noise(clock * 13, 2), 0) * shake
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.CFrame = CFrame.lookAt(BASE * (viewer + wobble), BASE * (target + wobble * 2))

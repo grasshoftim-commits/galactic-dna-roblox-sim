@@ -20,7 +20,16 @@ export type Tree = {
 	look: number,
 	style: Style,
 }
-export type Kind = "flower" | "shrooms" | "ruin" | "totem" | "rocks" | "trap" | "bamboo"
+export type Kind =
+	"flower"
+	| "shrooms"
+	| "ruin"
+	| "totem"
+	| "rocks"
+	| "trap"
+	| "bamboo"
+	| "slim"
+	| "banana"
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- Fallen trunk on two rocks; `span` lies between their middles, `radius` is the size of a rock.
 export type Log = { at: Vector3, span: number, height: number, radius: number, turn: number }
@@ -240,6 +249,36 @@ JungleThings.OBSTACLES = {
 	{ kind = "bamboo", at = v(-270, 138), radius = 9, height = 34, turn = 0 },
 	{ kind = "bamboo", at = v(-224, -186), radius = 9, height = 36, turn = 60 },
 	{ kind = "bamboo", at = v(226, -186), radius = 9, height = 38, turn = 30 },
+	{ kind = "bamboo", at = v(86, 246), radius = 9, height = 36, turn = 0 },
+	{ kind = "bamboo", at = v(-84, 246), radius = 9, height = 38, turn = 40 },
+	{ kind = "bamboo", at = v(-128, -92), radius = 8, height = 40, turn = 80 },
+	{ kind = "bamboo", at = v(270, 40), radius = 9, height = 36, turn = 10 },
+	{ kind = "slim", at = v(-166, 156), radius = 5, height = 46, turn = 0 },
+	{ kind = "slim", at = v(112, 66), radius = 5, height = 44, turn = 0 },
+	{ kind = "slim", at = v(-66, -168), radius = 5, height = 42, turn = 0 },
+	{ kind = "slim", at = v(182, -196), radius = 5, height = 48, turn = 0 },
+	{ kind = "slim", at = v(-46, -54), radius = 5, height = 44, turn = 0 },
+	{ kind = "slim", at = v(-252, -34), radius = 5, height = 46, turn = 0 },
+	{ kind = "slim", at = v(174, -56), radius = 5, height = 50, turn = 0 },
+	{ kind = "slim", at = v(198, 246), radius = 5, height = 44, turn = 0 },
+	{ kind = "slim", at = v(-128, -218), radius = 5, height = 46, turn = 0 },
+	{ kind = "slim", at = v(222, 146), radius = 5, height = 62, turn = 0 },
+	{ kind = "slim", at = v(-128, 68), radius = 5, height = 67, turn = 0 },
+	{ kind = "slim", at = v(-284, 18), radius = 5, height = 72, turn = 0 },
+	{ kind = "slim", at = v(-160, -54), radius = 5, height = 69, turn = 0 },
+	{ kind = "slim", at = v(166, 26), radius = 5, height = 61, turn = 0 },
+	{ kind = "slim", at = v(-228, -92), radius = 5, height = 66, turn = 0 },
+	{ kind = "slim", at = v(222, -82), radius = 5, height = 71, turn = 0 },
+	{ kind = "slim", at = v(-116, -116), radius = 5, height = 63, turn = 0 },
+	{ kind = "slim", at = v(150, -122), radius = 5, height = 68, turn = 0 },
+	{ kind = "slim", at = v(-196, -214), radius = 5, height = 60, turn = 0 },
+	{ kind = "slim", at = v(264, -148), radius = 5, height = 65, turn = 0 },
+	{ kind = "banana", at = v(-32, -96), radius = 3, height = 17, turn = 0 },
+	{ kind = "banana", at = v(66, 92), radius = 3, height = 18, turn = 30 },
+	{ kind = "banana", at = v(-196, 92), radius = 3, height = 19, turn = 60 },
+	{ kind = "banana", at = v(-126, -22), radius = 3, height = 17, turn = 90 },
+	{ kind = "banana", at = v(252, -56), radius = 3, height = 18, turn = 10 },
+	{ kind = "banana", at = v(44, -36), radius = 3, height = 17, turn = 50 },
 } :: { Thing }
 
 JungleThings.LOGS = {
@@ -247,6 +286,63 @@ JungleThings.LOGS = {
 	{ at = v(-228, 48), span = 50, height = 15, radius = 6, turn = -28 },
 	{ at = v(142, -98), span = 52, height = 16, radius = 6, turn = -14 },
 } :: { Log }
+
+-- Corners of the path from the rockets to the temple.
+JungleThings.PATH = {
+	v(0, 232),
+	v(6, 150),
+	v(24, 100),
+	v(22, 24),
+	v(-4, -60),
+	v(4, -140),
+	v(0, -198),
+}
+
+-- Small murky ponds full of piranhas; `radius` is that of the water.
+JungleThings.PONDS = {
+	{ at = v(48, 136), radius = 9 },
+	{ at = v(-78, 86), radius = 10 },
+	{ at = v(-234, 178), radius = 11 },
+	{ at = v(-104, -148), radius = 9 },
+	{ at = v(76, -114), radius = 10 },
+	{ at = v(-160, -180), radius = 13 },
+}
+
+-- Slim trees in front of the cliffs; none at the temple and behind the rockets.
+JungleThings.RIM_TREES = {} :: { { at: Vector3, height: number } }
+for i = 1, 22 do
+	local angle = math.rad(i * 15 + i % 3 * 3 + 8)
+	local at = v(-math.sin(angle), -math.cos(angle)) * (312 + i % 2 * 3)
+	if at.Z > -240 and (at.Z < 250 or math.abs(at.X) > 110) then
+		table.insert(JungleThings.RIM_TREES, { at = at, height = 40 + i * 7 % 17 })
+	end
+end
+
+-- Pairs of trees with a liana between them, by their index.
+JungleThings.LIANAS = {
+	{ 1, 3 },
+	{ 2, 4 },
+	{ 6, 11 },
+	{ 10, 12 },
+	{ 13, 16 },
+	{ 14, 15 },
+	{ 14, 19 },
+	{ 16, 18 },
+}
+
+-- Where the sun reaches the ground.
+JungleThings.SHAFTS = {
+	v(-30, 176),
+	v(100, 170),
+	v(-120, 130),
+	v(30, 24),
+	v(-200, 60),
+	v(210, 30),
+	v(-40, -90),
+	v(120, -40),
+	v(-190, -110),
+	v(40, -160),
+}
 
 -- Middles of the two rocks under a trunk.
 function JungleThings.logFeet(log: Log): (Vector3, Vector3)

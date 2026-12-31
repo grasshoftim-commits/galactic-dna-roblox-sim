@@ -9,6 +9,7 @@ local Kit = require(script.Parent.Kit)
 local MedievalCastle = require(script.Parent.MedievalCastle)
 local MedievalMap = require(ReplicatedStorage.Shared.Util.MedievalMap)
 local MedievalShapes = require(script.Parent.MedievalShapes)
+local MedievalWonders = require(script.Parent.MedievalWonders)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 
 local MedievalPlanet = {}
@@ -35,6 +36,7 @@ local TIMBER = Enum.Material.Wood
 local NEON = Enum.Material.Neon
 
 local RIM_SEGMENTS = 38
+local DRAGON_SEGMENT = 5 -- no peak there, it would hide the dragon
 
 local V = Vector3.new
 local part, trim, disc = Kit.part, Kit.trim, Kit.disc
@@ -93,7 +95,7 @@ local function buildRim(root: Instance, rng: Random)
 			if i % 2 == 0 then
 				local foot = hill * V(rng:NextNumber(-10, 10), tall / 2 - 1, 0)
 				MedievalShapes.pine(root, foot, rng:NextNumber(30, 48), angle)
-			elseif i % 4 == 1 then
+			elseif i % 4 == 1 and i ~= DRAGON_SEGMENT then
 				local peak = turn * CFrame.new(0, tall - 12, -(radius + 26))
 				local size = rng:NextNumber(46, 64)
 				MedievalShapes.spire(root, peak, size, rng:NextNumber(50, 90), ROCK)
@@ -294,6 +296,9 @@ local function buildThing(root: Instance, thing: MedievalMap.Thing, index: numbe
 	local tint = TINTS[index % #TINTS + 1]
 	if kind == "house" then
 		MedievalShapes.house(root, frame, height, index)
+		if index % 2 == 0 then
+			MedievalWonders.chimney(root, frame, height)
+		end
 	elseif kind == "forge" then
 		MedievalShapes.forge(root, frame, height)
 	elseif kind == "mill" then
@@ -330,6 +335,14 @@ local function buildThing(root: Instance, thing: MedievalMap.Thing, index: numbe
 		MedievalShapes.swordInStone(root, frame, height)
 	elseif kind == "skeleton" then
 		MedievalShapes.dragonBones(root, frame, height)
+	elseif kind == "table" then
+		MedievalWonders.roundTable(root, frame)
+	elseif kind == "camp" then
+		MedievalWonders.camp(root, frame)
+	elseif kind == "targets" then
+		MedievalWonders.targets(root, frame)
+	elseif kind == "rack" then
+		MedievalWonders.rack(root, frame)
 	else
 		MedievalShapes.hay(root, frame, height)
 	end
@@ -437,6 +450,9 @@ local function buildSmallThings(root: Instance, rng: Random)
 	each(5, 40, function(frame, i)
 		MedievalShapes.torch(root, frame, 8, i == 1)
 	end)
+	each(7, 18, function(frame, i)
+		MedievalWonders.sheep(root, frame, i)
+	end)
 end
 
 function MedievalPlanet.build(parent: Instance)
@@ -468,6 +484,7 @@ function MedievalPlanet.build(parent: Instance)
 		buildThing(root, thing, index)
 	end
 	buildGate(root)
+	MedievalWonders.build(root)
 	buildSmallThings(root, rng)
 	root.Parent = parent
 end

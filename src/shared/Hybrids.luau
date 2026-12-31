@@ -52,8 +52,11 @@ local SIDEWAYS = CFrame.Angles(0, math.rad(-90), 0)
 local RAISED = CFrame.Angles(math.rad(-30), 0, 0) * SIDEWAYS
 local DIAMOND = CFrame.Angles(math.rad(45), 0, math.rad(35)) -- a cube standing on its corner
 
-local MAX_REGULAR_TIER = 9
-local ULTRA_TIER = 11 -- after the regular ones and the secret one
+-- Every planet can have the first nine rarities; the later ones have one of their own on top.
+local COMMON_TIERS = 9
+local MAX_REGULAR_TIER = 15
+local SECRET_TIER = 16 -- only from the secret recipes
+local ULTRA_TIER = 17
 
 -- Bits that say which parts come from the second creature.
 local HEAD, BACK, SIDES, TAIL = 1, 2, 4, 8
@@ -62,6 +65,8 @@ local ALL_PARTS = HEAD + BACK + SIDES + TAIL
 local Hybrids = {}
 
 Hybrids.MAX_REGULAR_TIER = MAX_REGULAR_TIER
+Hybrids.COMMON_TIERS = COMMON_TIERS
+Hybrids.SECRET_TIER = SECRET_TIER
 Hybrids.ULTRA_TIER = ULTRA_TIER
 Hybrids.ALL_PARTS = ALL_PARTS
 
@@ -444,6 +449,7 @@ local HALVES: { [string]: { string } } = {
 	feathered_serpent = { "Feder", "gefieder" },
 	monkey_god = { "Affen", "affe" },
 	jungle_titan = { "Dschungel", "urwald" },
+	jungle_god = { "Balamor", "balamor" },
 	compy = { "Compy", "flitzer" },
 	egg_hatchling = { "Schlüpf", "schlüpfer" },
 	pachycephalosaurus = { "Dickkopf", "dickkopf" },
@@ -461,6 +467,7 @@ local HALVES: { [string]: { string } } = {
 	bone_rex = { "Knochen", "knochen" },
 	meteor_dragon = { "Meteor", "meteor" },
 	primeval_god = { "Urzeit", "urgott" },
+	pangaea_titan = { "Pangäa", "urtitan" },
 	crawling_hand = { "Krabbel", "hand" },
 	pumpkin_imp = { "Kürbis", "kürbis" },
 	creepy_doll = { "Puppen", "puppe" },
@@ -478,6 +485,10 @@ local HALVES: { [string]: { string } } = {
 	bogeyman = { "Finster", "butzemann" },
 	el_silbon = { "Pfeif", "pfeifer" },
 	krampus = { "Krampus", "krampus" },
+	teke_teke = { "Teke", "teke" },
+	skinwalker = { "Wandler", "hautwandler" },
+	tall_stranger = { "Fremden", "fremder" },
+	nachtmahr = { "Nachtmahr", "nachtmahr" },
 	battle_rooster = { "Hahnen", "hahn" },
 	squire_pig = { "Knappen", "schwein" },
 	dungeon_rat = { "Kerker", "kerkerratte" },
@@ -495,6 +506,7 @@ local HALVES: { [string]: { string } } = {
 	castle_golem = { "Burg", "burg" },
 	crown_dragon = { "Kronen", "kronendrache" },
 	dragon_king = { "Drachen", "drachenkönig" },
+	high_king = { "Artus", "hochkönig" },
 	winged_sandal = { "Flügel", "sandale" },
 	amphora_crab = { "Amphoren", "krebs" },
 	wisdom_owl = { "Weisheits", "kauz" },
@@ -509,9 +521,14 @@ local HALVES: { [string]: { string } } = {
 	cyclops = { "Zyklopen", "zyklop" },
 	hippocampus = { "Hippo", "kamp" },
 	bronze_talos = { "Bronze", "talos" },
+	hermes = { "Boten", "hermes" },
 	ares_warlord = { "Kriegs", "ares" },
+	artemis = { "Mond", "artemis" },
+	athena = { "Schild", "athene" },
 	poseidon = { "Meeres", "poseidon" },
+	hades = { "Unterwelts", "hades" },
 	kronos_titan = { "Kronos", "kronos" },
+	zeus = { "Zeus", "göttervater" },
 	shadow_imp = { "Kobold", "kobold" },
 	eye_bat = { "Augen", "flatterer" },
 	night_cat = { "Nacht", "katze" },
@@ -523,12 +540,13 @@ local HALVES: { [string]: { string } } = {
 	shadow_stag = { "Hirsch", "geweih" },
 	mirror_knight = { "Spiegel", "recke" },
 	void_worm = { "Leeren", "bohrer" },
-	nightmare = { "Mahr", "mahr" },
+	nightmare = { "Düster", "mähre" },
 	shadow_demon = { "Schemen", "schemen" },
 	rune_gargoyle = { "Runen", "wasserspeier" },
 	soul_reaper = { "Seelen", "sammler" },
 	void_dragon = { "Abgrund", "leerendrache" },
 	shadow_king = { "Schatten", "gebieter" },
+	abyss_lord = { "Tiefsee", "abgrundherr" },
 }
 
 local function select(parts: { BodyPart }, test: (part: BodyPart) -> boolean): { BodyPart }

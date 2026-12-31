@@ -3,6 +3,7 @@
 -- see MapKit. The server builds the planet from it. Between two solid things there is always room
 -- for a rolling pumpkin.
 
+local HorrorExtras = require(script.Parent.HorrorExtras)
 local MapKit = require(script.Parent.MapKit)
 
 local v = MapKit.v
@@ -81,6 +82,33 @@ local THINGS: { Thing } = {
 	{ kind = "lantern", at = v(18, -88), radius = 1.6, height = 19, turn = 90 },
 	{ kind = "lantern", at = v(-18, -132), radius = 1.6, height = 22, turn = -90 },
 	{ kind = "lantern", at = v(18, -178), radius = 1.6, height = 20, turn = 90 },
+	-- And everywhere else, so that a light is near when the bell tolls, see GhostHour.
+	{ kind = "lantern", at = v(280, 40), radius = 1.6, height = 19, turn = -82 },
+	{ kind = "lantern", at = v(-280, 10), radius = 1.6, height = 20, turn = 88 },
+	{ kind = "lantern", at = v(230, -170), radius = 1.6, height = 21, turn = -126 },
+	{ kind = "lantern", at = v(-210, -190), radius = 1.6, height = 22, turn = 132 },
+	{ kind = "lantern", at = v(-220, 180), radius = 1.6, height = 19, turn = 51 },
+	{ kind = "lantern", at = v(200, 200), radius = 1.6, height = 20, turn = -45 },
+	{ kind = "lantern", at = v(130, 20), radius = 1.6, height = 21, turn = -81 },
+	{ kind = "lantern", at = v(-160, -60), radius = 1.6, height = 22, turn = 111 },
+	{ kind = "lantern", at = v(-100, -270), radius = 1.6, height = 19, turn = 160 },
+	{ kind = "lantern", at = v(120, -260), radius = 1.6, height = 20, turn = -155 },
+	{ kind = "lantern", at = v(-150, 70), radius = 1.6, height = 21, turn = 65 },
+	{ kind = "lantern", at = v(90, 270), radius = 1.6, height = 22, turn = -18 },
+	{ kind = "lantern", at = v(-100, 270), radius = 1.6, height = 19, turn = 20 },
+	{ kind = "lantern", at = v(220, -60), radius = 1.6, height = 20, turn = -105 },
+	{ kind = "lantern", at = v(120, -130), radius = 1.6, height = 21, turn = -137 },
+	{ kind = "lantern", at = v(-270, -100), radius = 1.6, height = 22, turn = 110 },
+	{ kind = "lantern", at = v(120, 130), radius = 1.6, height = 19, turn = -43 },
+	{ kind = "lantern", at = v(-120, 170), radius = 1.6, height = 20, turn = 35 },
+	{ kind = "lantern", at = v(-110, -170), radius = 1.6, height = 21, turn = 147 },
+	{ kind = "lantern", at = v(210, 100), radius = 1.6, height = 22, turn = -65 },
+	{ kind = "lantern", at = v(-270, 100), radius = 1.6, height = 19, turn = 70 },
+	{ kind = "lantern", at = v(-100, 0), radius = 1.6, height = 20, turn = 90 },
+	{ kind = "lantern", at = v(90, -50), radius = 1.6, height = 21, turn = -119 },
+	{ kind = "lantern", at = v(60, 70), radius = 1.6, height = 22, turn = -41 },
+	{ kind = "lantern", at = v(-200, 10), radius = 1.6, height = 19, turn = 87 },
+	{ kind = "lantern", at = v(-30, -240), radius = 1.6, height = 20, turn = 173 },
 }
 
 local YARD: Field = { at = v(-172, 62), width = 120, length = 116 }
@@ -91,12 +119,22 @@ local ARCH = { at = v(0, 236), half = 46, height = 46, radius = 5 } -- the first
 -- The haunted mansion on its hill.
 local MANSION: MapKit.Circle = { at = v(0, -388), radius = 136 }
 
+-- Around a lantern the ghosts cannot reach anybody.
+local LIGHT_RADIUS = 15
+local lights: { MapKit.Circle } = {}
+
 local solids: { MapKit.Circle } = {}
 local function solid(at: Vector3, radius: number)
 	table.insert(solids, { at = at, radius = radius })
 end
 for _, thing in THINGS do
 	solid(thing.at, thing.radius)
+	if thing.kind == "lantern" then
+		table.insert(lights, { at = thing.at, radius = LIGHT_RADIUS })
+	end
+end
+for _, extra in HorrorExtras do
+	solid(extra.at, extra.radius)
 end
 for _, side in { -1, 1 } do
 	solid(ARCH.at + v(side * ARCH.half, 0), ARCH.radius)
@@ -147,4 +185,5 @@ return table.freeze({
 	GATE = GATE,
 	FIELD = FIELD,
 	ARCH = ARCH,
+	LIGHTS = lights,
 })

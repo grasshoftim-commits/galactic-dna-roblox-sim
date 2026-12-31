@@ -870,4 +870,251 @@ HorrorBodies.krampus = {
 	},
 }
 
+HorrorBodies.teke_teke = {
+	size = V(12.2, 10.88, 13.8),
+	body = {
+		mesh("teke_teke_body", V(4.6, 5.61, 7), V(0, -1.615, -2)),
+		mesh(
+			"teke_teke_skull",
+			V(5.835, 9.748, 5.03),
+			V(0, 0.607, -4.41),
+			"head",
+			V(0, 0.405, -4.2)
+		),
+		mesh(
+			"teke_teke_back_hair",
+			V(4.655, 3.269, 7.084),
+			V(-0.2, 2.319, -1.02),
+			"rider",
+			V(0, 2.005, -3.56)
+		),
+		mesh(
+			"teke_teke_left_arm",
+			V(3.868, 7.095, 4.683),
+			V(-2.8, -1.919, -4.63),
+			"strideA",
+			V(-1.44, -0.075, -3.56)
+		),
+		mesh(
+			"teke_teke_right_arm",
+			V(3.891, 7.137, 4.71),
+			V(2.8, -1.907, -4.64),
+			"strideB",
+			V(1.44, -0.075, -3.56)
+		),
+		mesh(
+			"teke_teke_mist",
+			V(5.562, 6.129, 8.034),
+			V(0, -2.235, 2.95),
+			"tail",
+			V(0, -2.155, 0.28)
+		),
+		mesh(
+			"teke_teke_lights",
+			V(10.153, 5.107, 9.324),
+			V(1.2, 3.047, -1.26),
+			"orbit",
+			V(0, -0.555, -2.6)
+		),
+	},
+}
+
+HorrorBodies.skinwalker = {
+	size = V(9, 13.77, 13),
+	body = {
+		mesh("skinwalker_body", V(3.4, 6.29, 7.4), V(0, 0.34, 0.4)),
+		mesh(
+			"skinwalker_skull",
+			V(3.823, 4.618, 4.628),
+			V(0, 2.902, -4.21),
+			"head",
+			V(0, 1.9, -2.616)
+		),
+		mesh(
+			"skinwalker_antlers",
+			V(9.108, 3.613, 1.822),
+			V(0, 5.124, -3.02),
+			"head",
+			V(0, 1.9, -2.616)
+		),
+		mesh(
+			"skinwalker_front_left_leg",
+			V(2.647, 8.48, 5.497),
+			V(-1.8, -2.684, -1.23),
+			"strideA",
+			V(-1.16, 0.624, -0.992)
+		),
+		mesh(
+			"skinwalker_front_right_leg",
+			V(2.662, 8.53, 5.53),
+			V(2, -2.672, -1.24),
+			"strideB",
+			V(1.16, 0.624, -0.992)
+		),
+		mesh(
+			"skinwalker_hind_left_leg",
+			V(1.442, 7.529, 3.09),
+			V(-1.2, -3.17, 2.75),
+			"strideB",
+			V(-0.812, -0.072, 2.952)
+		),
+		mesh(
+			"skinwalker_hind_right_leg",
+			V(1.45, 7.573, 3.108),
+			V(1.2, -3.158, 2.74),
+			"strideA",
+			V(0.812, -0.072, 2.952)
+		),
+		mesh(
+			"skinwalker_tail",
+			V(1.459, 4.783, 3.126),
+			V(0, -1.616, 4.93),
+			"tail",
+			V(0, 0.16, 3.764)
+		),
+	},
+}
+
+HorrorBodies.tall_stranger = {
+	size = V(8.6, 13.94, 6.4),
+	body = {
+		mesh("tall_stranger_body", V(4.2, 9.01, 3.4), V(0, -1.105, 0.3)),
+		mesh(
+			"tall_stranger_skull",
+			V(4.225, 4.96, 3.018),
+			V(0.4, 4.517, 0.09),
+			"head",
+			V(0, 2.703, 0.312)
+		),
+		mesh(
+			"tall_stranger_left_arm",
+			V(2.226, 8.43, 2.226),
+			V(-1.8, -1.931, 0.08),
+			"strideB",
+			V(-1.128, 1.763, 0.5)
+		),
+		mesh(
+			"tall_stranger_right_arm",
+			V(2.647, 6.403, 4.276),
+			V(2.2, -0.899, -1.13),
+			"strideA",
+			V(1.128, 1.763, 0.5)
+		),
+		mesh(
+			"tall_stranger_left_leg",
+			V(1.024, 4.004, 2.253),
+			V(-0.6, -4.967, -0.14),
+			"strideA",
+			V(-0.564, -3.877, 0.5)
+		),
+		mesh(
+			"tall_stranger_right_leg",
+			V(1.03, 4.027, 2.266),
+			V(0.6, -4.955, -0.15),
+			"strideB",
+			V(0.564, -3.877, 0.5)
+		),
+		mesh(
+			"tall_stranger_tail",
+			V(3.937, 5.107, 1.865),
+			V(0.2, -3.413, 2.24),
+			"tail",
+			V(0, -1.245, 1.346)
+		),
+		mesh(
+			"tall_stranger_moths",
+			V(8.544, 9.034, 4.376),
+			V(0.2, 0.339, 0.03),
+			"orbit",
+			V(0, -0.305, 0.5)
+		),
+	},
+}
+
+HorrorBodies.nachtmahr = {
+	size = V(13.8, 13.43, 14.6),
+	body = {
+		mesh("nachtmahr_body", V(3.4, 6.29, 8.2), V(0, -0.68, -0.6)),
+		mesh(
+			"nachtmahr_steed",
+			V(1.811, 4.276, 3.823),
+			V(0, 1.032, -5.41),
+			"rider",
+			V(0, 0.33, -3.828)
+		),
+		mesh(
+			"nachtmahr_rider",
+			V(7.894, 7.054, 3.036),
+			V(0, 0.704, 0.18),
+			"rider",
+			V(0, -1.584, 0.348)
+		),
+		mesh("nachtmahr_head", V(3.461, 3.288, 2.24), V(0, 3.096, -0.43), "head", V(0, 2.418, 0)),
+		mesh("nachtmahr_crown", V(6.349, 3.308, 3.482), V(0, 5.148, -0.24), "head", V(0, 2.418, 0)),
+		mesh(
+			"nachtmahr_left_arm",
+			V(3.502, 4.728, 4.738),
+			V(-3.2, 2.1, -1.25),
+			"strideB",
+			V(-1.74, 1.896, 0.261)
+		),
+		mesh(
+			"nachtmahr_right_arm",
+			V(5.594, 12.152, 3.522),
+			V(4.2, 0.242, -0.86),
+			"strideA",
+			V(1.74, 1.896, 0.261)
+		),
+		mesh(
+			"nachtmahr_cape",
+			V(6.044, 5.846, 3.96),
+			V(0.2, -0.256, 3.13),
+			"tail",
+			V(0, 2.07, 1.218)
+		),
+		mesh(
+			"nachtmahr_front_left_leg",
+			V(1.886, 5.167, 2.306),
+			V(-1.2, -4.154, -1.68),
+			"strideA",
+			V(-0.818, -2.802, -1.914)
+		),
+		mesh(
+			"nachtmahr_front_right_leg",
+			V(1.897, 5.196, 2.319),
+			V(1.2, -4.142, -1.69),
+			"strideB",
+			V(0.818, -2.802, -1.914)
+		),
+		mesh(
+			"nachtmahr_hind_left_leg",
+			V(1.908, 5.226, 2.332),
+			V(-1.2, -4.13, 2.1),
+			"strideB",
+			V(-0.818, -2.802, 1.914)
+		),
+		mesh(
+			"nachtmahr_hind_right_leg",
+			V(1.919, 5.255, 2.345),
+			V(1.2, -4.118, 2.09),
+			"strideA",
+			V(0.818, -2.802, 1.914)
+		),
+		mesh(
+			"nachtmahr_horse_tail",
+			V(1.93, 5.649, 4.931),
+			V(0.2, -2.916, 4.88),
+			"tail",
+			V(0, -2.106, 3.132)
+		),
+		mesh(
+			"nachtmahr_embers",
+			V(10.133, 7.88, 12.289),
+			V(0, -0.184, -0.13),
+			"orbit",
+			V(0, -1.41, 0)
+		),
+	},
+}
+
 return HorrorBodies

@@ -2,7 +2,6 @@
 -- Coconuts, arrows, the lightning of Zeus and meteorites: the mark on the ground, whoever throws
 -- them, their way through the air and the impact. Only draws; the server decides who gets hurt.
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,10 +11,10 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Bolt = require(script.Parent.Parent.Bolt)
 local ClientState = require(script.Parent.Parent.ClientState)
-local Contract = require(Shared.Contract)
 local Hazards = require(Shared.Hazards)
 local Net = require(Shared.Net)
 local ShotSound = require(script.Parent.Parent.ShotSound)
+local ThrowerMotion = require(script.Parent.Parent.ThrowerMotion)
 local Ui = require(script.Parent.Parent.Ui)
 
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
@@ -25,7 +24,6 @@ local WHITE = Color3.new(1, 1, 1)
 local DANGER = Color3.fromRGB(255, 45, 35)
 local NEON, WOOD = Enum.Material.Neon, Enum.Material.Wood
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- cylinders lie along X
-local THROWER_RANGE = 40 -- between the start of the throw and the pivot of the thrower
 local SHAKE_RANGE = 75
 local VOLLEY = 6 -- arrows per strike
 
@@ -42,13 +40,12 @@ type Mark = {
 	folder: Folder,
 	fill: Part,
 	ring: CylinderHandleAdornment,
-	arm: PVInstance?,
-	rest: CFrame?, -- of the arm
+	throw: ThrowerMotion.Throw?, -- of whoever stands at `from`
 	flyer: Flyer?,
 }
 type Style = {
 	flight: number, -- seconds in the air
-	swing: number, -- of the arm, in radians
+	throw: ThrowerMotion.Style?,
 	launch: ((mark: Mark) -> Flyer)?,
 	land: (mark: Mark) -> (),
 }
@@ -57,7 +54,6 @@ local StrikeFx = {}
 
 local folder: Folder
 local marks: { Mark } = {}
-local rests: { [PVInstance]: CFrame } = {}
 local warning: TextLabel
 local overlay: Frame
 local shake = 0
@@ -392,28 +388,28 @@ end
 
 -- By planet id.
 local STYLES: { [string]: Style } = {
-	jungle = { flight = 0.75, swing = 2.2, launch = launchCoconut, land = landCoconut },
-	medieval = { flight = 1, swing = 0.35, launch = launchArrows, land = landArrows },
-	olympus = { flight = 0.12, swing = 1.1, launch = nil, land = landZeus },
-	dino = { flight = 1.25, swing = 0, launch = launchMeteor, land = landMeteor },
+	jungle = {
+		flight = 0.75,
+		throw = { swing = 2.2, turns = true, screams = true },
+		launch = launchCoconut,
+		land = landCoconut,
+	},
+	medieval = {
+		flight = 1,
+		throw = { swing = 0.35, turns = true, screams = false },
+		launch = launchArrows,
+		land = landArrows,
+	},
+	olympus = {
+		flight = 0.12,
+		throw = { swing = 1.1, turns = false, screams = false },
+		launch = nil,
+		land = landZeus,
+	},
+	dino = { flight = 1.25, throw = nil, launch = launchMeteor, land = landMeteor },
 }
 
 ---------------------------------------------------------------------------
-
--- The arm of whoever stands where the throw starts.
-local function armAt(from: Vector3): PVInstance?
-	local best: PVInstance?, nearest = nil, THROWER_RANGE
-	for _, thrower in CollectionService:GetTagged(Contract.TAG_THROWER) do
-		local arm = thrower:FindFirstChild("Arm")
-		if arm and arm:IsA("PVInstance") then
-			local gap = ((rests[arm] or arm:GetPivot()).Position - from).Magnitude
-			if gap < nearest then
-				best, nearest = arm, gap
-			end
-		end
-	end
-	return best
-end
 
 local function addMark(planetId: string, spot: Vector3, from: Vector3, strikeAt: number)
 	local spec, style = Hazards.STRIKES[planetId], STYLES[planetId]
@@ -442,12 +438,9 @@ local function addMark(planetId: string, spot: Vector3, from: Vector3, strikeAt:
 	ring.Parent = holder
 	holder.Parent = folder
 
-	local arm = if style.swing > 0 then armAt(from) else nil
-	if arm and not rests[arm] then
-		rests[arm] = arm:GetPivot()
-		arm.Destroying:Once(function()
-			rests[arm] = nil
-		end)
+	local throw: ThrowerMotion.Throw? = nil
+	if style.throw then
+		throw = ThrowerMotion.aim(from, spot, strikeAt - style.flight, style.throw)
 	end
 	table.insert(marks, {
 		style = planetId,
@@ -458,35 +451,9 @@ local function addMark(planetId: string, spot: Vector3, from: Vector3, strikeAt:
 		folder = holder,
 		fill = fill,
 		ring = ring,
-		arm = arm,
-		rest = if arm then rests[arm] else nil,
+		throw = throw,
 		flyer = nil,
 	})
-end
-
--- Winds up before the throw, swings forward with it and comes back slowly.
-local function swingArm(mark: Mark, style: Style, untilThrow: number)
-	local arm, rest = mark.arm, mark.rest
-	if not arm or not rest then
-		return
-	end
-	local turn: number
-	if untilThrow > 0 then
-		turn = -style.swing * 0.5 * (1 - math.clamp(untilThrow / 0.6, 0, 1))
-	else
-		local after = -untilThrow
-		turn = if after < 0.15
-			then style.swing * (after / 0.15 * 1.5 - 0.5)
-			else style.swing * math.max(0, 1 - (after - 0.15) / 0.5)
-	end
-	arm:PivotTo(rest * CFrame.Angles(-turn, 0, 0))
-end
-
-local function drop(mark: Mark)
-	if mark.arm and mark.rest then
-		mark.arm:PivotTo(mark.rest)
-	end
-	mark.folder:Destroy()
 end
 
 local function updateMarks(time: number)
@@ -501,7 +468,7 @@ local function updateMarks(time: number)
 			if left > -1 then
 				style.land(mark)
 			end
-			drop(mark)
+			mark.folder:Destroy()
 			continue
 		end
 		local share = 1 - math.clamp(left / mark.spec.warning, 0, 1)
@@ -510,8 +477,11 @@ local function updateMarks(time: number)
 		-- Blinks faster and faster.
 		mark.ring.Color3 = if math.sin(share * share * 34) > 0 then DANGER else mark.spec.color
 
-		swingArm(mark, style, left - style.flight)
 		if left <= style.flight and style.launch then
+			if not mark.flyer and mark.throw then
+				-- It has turned around since the server chose it.
+				mark.from = ThrowerMotion.handOf(mark.throw)
+			end
 			local flyer = mark.flyer or style.launch(mark)
 			mark.flyer = flyer
 			flyer.place(1 - left / style.flight)
@@ -573,6 +543,7 @@ function StrikeFx.start()
 	Net.event("Strike").OnClientEvent:Connect(addMark)
 	RunService.PreRender:Connect(function(dt)
 		updateShake(dt)
+		ThrowerMotion.update(Workspace:GetServerTimeNow(), dt)
 		if #marks == 0 and not warning.Visible then
 			return
 		end
@@ -581,9 +552,10 @@ function StrikeFx.start()
 			updateMarks(Workspace:GetServerTimeNow())
 		else
 			for _, mark in marks do
-				drop(mark)
+				mark.folder:Destroy()
 			end
 			table.clear(marks)
+			ThrowerMotion.reset()
 			warning.Visible = false
 			overlay.BackgroundTransparency = 1
 		end

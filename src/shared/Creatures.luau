@@ -39,6 +39,20 @@ type Sculpted = { body: { Types.BodyPart }, size: Vector3 }
 local Kinds = script.Parent.Species
 local Creatures = {}
 
+-- The best rarity of a later planet: `step` 1 is the first of them.
+local function signature(name: string, color: Color3, step: number): Rarity
+	return {
+		name = name,
+		color = color,
+		weight = 0.002,
+		length = 78 + step * 2,
+		stunSeconds = 3.7,
+		chaseSpeed = 94,
+		near = 0.82,
+		far = 0.985,
+	}
+end
+
 local RARITIES: { Rarity } = {
 	{
 		name = "Common",
@@ -130,6 +144,13 @@ local RARITIES: { Rarity } = {
 		near = 0.8,
 		far = 0.98,
 	},
+	-- One of its own for each of the later planets; nobody else there or elsewhere has it.
+	signature("Primal", Color3.fromRGB(175, 255, 45), 1),
+	signature("Nightmare", Color3.fromRGB(255, 95, 20), 2),
+	signature("Godlike", Color3.fromRGB(255, 226, 130), 3),
+	signature("Royal", Color3.fromRGB(225, 35, 105), 4),
+	signature("Abyssal", Color3.fromRGB(20, 215, 185), 5),
+	signature("Primordial", Color3.fromRGB(235, 155, 70), 6),
 	{
 		-- Only from secret recipes; never spawns.
 		name = "Secret",
@@ -182,9 +203,9 @@ local PLANET_STUN: { [string]: number } = {
 	shadow = 0.36,
 	dino = 0.33,
 }
--- The later planets all have the same steps; `epic` is what the fourth rarity earns.
+-- The later planets all have the same steps up to Eternal; `epic` is what the fourth rarity earns.
 local function later(epic: number): { number }
-	local steps = { 0.04, 0.1, 0.28, 1, 6, 40, 250, 1500, 10000, 230, 0 }
+	local steps = { 0.04, 0.1, 0.28, 1, 6, 40, 200, 900, 3500 }
 	for tier, step in steps do
 		steps[tier] = step * epic
 	end
@@ -194,10 +215,10 @@ end
 -- Money per second of an average creature, for every rarity. The best rarity of a planet earns about
 -- as much as an Epic of the next one, so that a lucky find stays worth something there.
 local PLANET_INCOME: { [string]: { number } } = {
-	magma = { 2, 6, 16, 50, 250, 1500, 9000, 50000, 280000, 5000, 0 },
-	electro = { 60, 150, 400, 1500, 10000, 90000, 900000, 6e6, 4e7, 300000, 0 },
-	ice = { 3.5e4, 9e4, 2.5e5, 9e5, 6e6, 5e7, 5e8, 6e9, 5e10, 3e8, 0 },
-	desert = { 2.5e8, 6e8, 1.7e9, 6e9, 4e10, 3.5e11, 3.5e12, 4e13, 5e14, 3e12, 0 },
+	magma = { 2, 6, 16, 50, 250, 1500, 9000, 50000, 280000 },
+	electro = { 60, 150, 400, 1500, 10000, 90000, 900000, 6e6, 4e7 },
+	ice = { 3.5e4, 9e4, 2.5e5, 9e5, 6e6, 5e7, 5e8, 6e9, 5e10 },
+	desert = { 2.5e8, 6e8, 1.7e9, 6e9, 4e10, 3.5e11, 3.5e12, 4e13, 5e14 },
 	jungle = later(5e14),
 	horror = later(5e18),
 	olympus = later(5e22),
@@ -205,6 +226,23 @@ local PLANET_INCOME: { [string]: { number } } = {
 	shadow = later(5e30),
 	dino = later(5e34),
 }
+local SECRET_INCOME: { [string]: number } =
+	{ magma = 5000, electro = 3e5, ice = 3e8, desert = 3e12 }
+local SIGNATURE_FACTOR = 10000 -- times the Epic: the best one of a later planet
+local SIGNATURE_GROWTH = 1.25 -- for mutants with the signature rarity of another planet
+
+local function incomeOf(planet: Planets.Planet, tier: number): number
+	local steps = PLANET_INCOME[planet.id]
+	if steps[tier] then
+		return steps[tier]
+	elseif tier == Hybrids.SECRET_TIER then
+		return SECRET_INCOME[planet.id] or steps[4] * 230
+	elseif planet.bestTier > Hybrids.COMMON_TIERS then
+		return steps[4] * SIGNATURE_FACTOR * SIGNATURE_GROWTH ^ (tier - planet.bestTier)
+	end
+	return steps[#steps] * SIGNATURE_GROWTH ^ (tier - #steps)
+end
+
 -- Every farther planet has a larger share of the rare ones: factor for every tier.
 local PLANET_RARE: { [string]: number } = {
 	magma = 1,
@@ -432,7 +470,7 @@ local SPECIES: { [string]: { Species } } = {
 		{
 			id = "ember_cerberus",
 			name = "Glutzerberus",
-			tier = 10,
+			tier = Hybrids.SECRET_TIER,
 			motion = "Stomp",
 			main = rgb(40, 42, 50),
 			accent = rgb(60, 225, 240),
@@ -938,7 +976,8 @@ local function longest(size: Vector3): number
 end
 
 -- The rarer, the more light, sparks and flames.
-local function auraOf(tier: number, planet: string): Types.Aura
+local function auraOf(rarity: number, planet: string): Types.Aura
+	local tier = math.min(rarity, Hybrids.COMMON_TIERS + 1)
 	return {
 		light = if tier >= 3 then 6 + tier * 3 else 0,
 		embers = tier * 4,
@@ -1000,8 +1039,11 @@ for _, planet in Planets.LIST do
 			-- Those above the best rarity of their planet wait for farther planets.
 			spawnWeight = if tier > planet.bestTier
 				then 0
-				else rarity.weight * PLANET_RARE[planet.id] ^ (tier - 1) / counts[tier],
-			income = PLANET_INCOME[planet.id][tier] * grade,
+				else rarity.weight * PLANET_RARE[planet.id] ^ (math.min(
+					tier,
+					Hybrids.COMMON_TIERS
+				) - 1) / counts[tier],
+			income = incomeOf(planet, tier) * grade,
 			stunSeconds = rarity.stunSeconds * PLANET_STUN[planet.id],
 			chaseSpeed = (pace.base + rarity.chaseSpeed * pace.factor) * (1 + (grade - 1) * 0.2),
 			minDistance = depth * rarity.near,
@@ -1027,8 +1069,11 @@ local function mixedIncome(a: CreatureDef, b: CreatureDef, tier: number): number
 		return math.max(math.max(a.income, b.income) * ULTRA_FACTOR, ULTRA_LEAST)
 	end
 	-- Parents of two planets: between the incomes of both.
-	local planets = math.sqrt(PLANET_INCOME[a.planet][tier] * PLANET_INCOME[b.planet][tier])
-	return planets * (a.grade + b.grade) / 2
+	local one, two = Planets.find(a.planet), Planets.find(b.planet)
+	if not one or not two then
+		return 0
+	end
+	return math.sqrt(incomeOf(one, tier) * incomeOf(two, tier)) * (a.grade + b.grade) / 2
 end
 
 -- Mixed creatures are put together when somebody asks for them the first time.

@@ -18,6 +18,12 @@ export type Kind =
 	| "columns"
 	| "brazier"
 	| "guardian"
+	| "scarab"
+	| "hourglass"
+	| "tent"
+	| "dig"
+	| "well"
+	| "hoodoo"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 export type Circle = { at: Vector3, radius: number }
@@ -68,7 +74,19 @@ DesertMap.OBSTACLES = {
 	{ kind = "brazier", at = v(34, -212), radius = 4, height = 14, turn = 0 },
 	{ kind = "guardian", at = v(-34, -258), radius = 10, height = 36, turn = 180 },
 	{ kind = "guardian", at = v(34, -258), radius = 10, height = 36, turn = 180 },
+	{ kind = "scarab", at = v(74, 74), radius = 18, height = 58, turn = 163 },
+	{ kind = "hourglass", at = v(-66, -92), radius = 9, height = 38, turn = 190 },
+	{ kind = "tent", at = v(-74, 262), radius = 12, height = 13, turn = 130 },
+	{ kind = "dig", at = v(76, -10), radius = 12, height = 14, turn = 170 },
+	{ kind = "well", at = v(86, 268), radius = 5, height = 11, turn = 160 },
+	{ kind = "hoodoo", at = v(156, 60), radius = 7, height = 30, turn = 330 },
+	{ kind = "hoodoo", at = v(-150, 182), radius = 7, height = 34, turn = 270 },
+	{ kind = "hoodoo", at = v(246, -24), radius = 7, height = 36, turn = 160 },
 } :: { Thing }
+
+-- Temple of the four kings, cut into the canyon wall. `out` is where its front stands, seen from
+-- the middle of the planet; `half` is half of its width.
+DesertMap.KINGS = { turn = 41, out = 342, half = 42 }
 
 DesertMap.HILLS = {
 	{ at = v(-84, 162), radius = 24, layers = 5 },
@@ -98,6 +116,14 @@ end
 local solids: { Circle } = {}
 for _, thing in DesertMap.OBSTACLES do
 	table.insert(solids, { at = thing.at, radius = thing.radius })
+end
+do
+	local kings = DesertMap.KINGS
+	local wall = CFrame.Angles(0, math.rad(kings.turn), 0)
+	for i = -2, 2 do
+		local at = wall * Vector3.new(i * kings.half * 0.42, 0, -kings.out - 3)
+		table.insert(solids, { at = at, radius = 13 })
+	end
 end
 DesertMap.SOLIDS = solids
 

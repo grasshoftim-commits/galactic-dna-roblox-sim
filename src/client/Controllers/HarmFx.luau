@@ -1,6 +1,7 @@
 --!strict
 -- Ground that hurts, seen by its victim: the screen glows and a warning says what it is. On the ice
--- planet it also lets floes drift down the freezing rivers. The server decides who gets hurt.
+-- planet it also lets floes drift down the freezing rivers, in the jungle Piranhas swim in the ponds.
+-- The server decides who gets hurt.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +13,7 @@ local ClientState = require(script.Parent.Parent.ClientState)
 local Contract = require(Shared.Contract)
 local Hazards = require(Shared.Hazards)
 local IceMap = require(Shared.Util.IceMap)
+local Piranhas = require(script.Parent.Parent.Piranhas)
 local PlanetMap = require(Shared.Util.PlanetMap)
 local Ui = require(script.Parent.Parent.Ui)
 
@@ -145,6 +147,9 @@ function HarmFx.start()
 		end
 
 		local character = Players.LocalPlayer.Character
+		local inJungle = snapshot ~= nil and snapshot.planet == "jungle"
+		local own = if character then character:GetPivot().Position else nil
+		Piranhas.update(inJungle, own, time, dt)
 		local harm = if character then character:GetAttribute(Contract.HARM) else nil
 		local zone = if typeof(harm) == "string" then Hazards.ZONES[harm] else nil
 		warning.Visible = zone ~= nil
