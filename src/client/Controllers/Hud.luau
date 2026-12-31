@@ -79,7 +79,7 @@ local function nextStep(snapshot: Snapshot): string
 	end
 	local capacity = Balance.penCapacity(snapshot.labLevel)
 	if Stock.canImprove(snapshot.creatures, snapshot.storage, capacity) then
-		return "Im Inventar wartet etwas Besseres! Tippe auf Kreaturen."
+		return "Im Inventar wartet etwas Besseres! Tippe auf Inventory."
 	end
 	if samples >= 2 then
 		if not Stock.hasRoom(#snapshot.creatures, #snapshot.storage, snapshot.labLevel) then

@@ -48,7 +48,9 @@ local COLORS = Ui.COLORS
 
 local PROMPT_MENUS: { unknown } = { "Mutation", "Shop", "Planets", "Sell" }
 local REQUEST_TIMEOUT = 2 -- seconds until an unanswered request may be repeated
-local BUTTON_GAP = 0.075 -- between the menu buttons, share of the height of their column
+local BUTTON_GAP = 0.065 -- between the menu buttons, share of the height of their column
+local TILE = 1.5 -- height of the square inventory button, in heights of the others
+local ROW = (1 - 3 * BUTTON_GAP) / (3 + TILE) -- height of a button, share of the column
 local TIPS_END = 150 -- pixels, in portrait
 local SMALL_SCREEN, JUMP_SMALL, JUMP_LARGE = 500, 90, 140 -- Roblox's jump button, from the bottom
 
@@ -317,7 +319,7 @@ local function buildMenuButton(
 	local button = Ui.button("", color, {
 		Name = text,
 		LayoutOrder = order,
-		Size = UDim2.fromScale(1, (1 - 3 * BUTTON_GAP) / 4),
+		Size = UDim2.fromScale(1, ROW),
 		Parent = column,
 	}, function()
 		if openName == name then
@@ -351,6 +353,50 @@ local function buildMenuButton(
 	return setActive
 end
 
+-- Square orange tile with a backpack and the name across its lower edge.
+local function buildInventoryButton(column: Frame, order: number): Tab
+	local color = Color3.fromRGB(255, 158, 40)
+	local button = Ui.button("", color, {
+		Name = "Inventory",
+		LayoutOrder = order,
+		Size = UDim2.fromScale(ROW * TILE, ROW * TILE),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		Parent = column,
+	}, function()
+		if openName == "Creatures" then
+			closeMenu()
+		else
+			openMenu("Creatures")
+		end
+	end)
+	local picture = Ui.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromScale(0.9, 0.9),
+		Parent = button,
+	})
+	UiIcons.build("Backpack", picture)
+	local label = Ui.label("Inventory", 24, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.new(1, 6, 0.32, 0),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 2,
+		Parent = button,
+	})
+	local rim = label:FindFirstChild("TextRim")
+	if rim and rim:IsA("UIStroke") then
+		rim.Color = Color3.new(0, 0, 0)
+		rim.Thickness = 2.4
+	end
+	local function setActive(active: boolean)
+		Ui.setAccent(button, if active then COLORS.text else color)
+	end
+	setActive(false)
+	return setActive
+end
+
 local function buildMenuButtons(gui: ScreenGui): { [MenuName]: Tab }
 	-- Right edge: below the player list on PC, above the jump button on phones.
 	local column = Ui.new("Frame", {
@@ -359,6 +405,7 @@ local function buildMenuButtons(gui: ScreenGui): { [MenuName]: Tab }
 		Parent = gui,
 	}, {
 		Ui.new("UIListLayout", {
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
 			Padding = UDim.new(BUTTON_GAP, 0),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
@@ -371,8 +418,8 @@ local function buildMenuButtons(gui: ScreenGui): { [MenuName]: Tab }
 			room -= if small then JUMP_SMALL else JUMP_LARGE
 		end
 		local portrait = screen.X < screen.Y
-		local share = if portrait then 0.4 else 0.54
-		local height = math.min(math.clamp(screen.Y * share, 224, 390), room)
+		local share = if portrait then 0.45 else 0.6
+		local height = math.min(math.clamp(screen.Y * share, 250, 435), room)
 		-- In portrait the tips are above it.
 		local wanted = if portrait then TIPS_END + height / 2 else screen.Y * 0.4
 		local middle = math.clamp(wanted, 8 + height / 2, 8 + room - height / 2)
@@ -384,7 +431,7 @@ local function buildMenuButtons(gui: ScreenGui): { [MenuName]: Tab }
 	place()
 	return {
 		Mutation = buildMenuButton(column, 1, "Fusion", "Mutation", COLORS.pink, "Dna"),
-		Creatures = buildMenuButton(column, 2, "Kreaturen", "Creatures", COLORS.sky, "Monster"),
+		Creatures = buildInventoryButton(column, 2),
 		Index = buildMenuButton(column, 3, "Index", "Index", COLORS.pink, "Index"),
 		Rebirth = buildMenuButton(column, 4, "Rebirth", "Rebirth", COLORS.sky, "Rebirth"),
 	}
