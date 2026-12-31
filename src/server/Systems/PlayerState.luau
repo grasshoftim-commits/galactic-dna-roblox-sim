@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Research = require(ReplicatedStorage.Shared.Research)
+local Stock = require(ReplicatedStorage.Shared.Util.Stock)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 export type Profile = {
@@ -70,8 +71,8 @@ function PlayerState.create(player: Player): Profile
 	return profile
 end
 
--- Everything back to the start, except for the upgrade tree and the index. The trader still shows all guns that the
--- player had, so that some can be skipped this time.
+-- Everything back to the start, except for the creatures, the upgrade tree and the index. The trader
+-- still shows all guns that the player had, so that some can be skipped this time.
 function PlayerState.rebirth(profile: Profile)
 	profile.rebirths += 1
 	profile.money = 0
@@ -83,8 +84,10 @@ function PlayerState.rebirth(profile: Profile)
 	profile.gun = Guns.STARTER
 	profile.guns = { Guns.STARTER }
 	profile.dna = {}
-	profile.creatures = {}
-	profile.storage = {}
+	-- The enclosure is small again: the best ones stay in it, the others move into the inventory, even
+	-- if that gets fuller than it may be. Nobody is lost.
+	profile.creatures, profile.storage =
+		Stock.arrange(profile.creatures, profile.storage, Balance.penCapacity(profile.labLevel))
 	profile.storageChanged = true
 end
 

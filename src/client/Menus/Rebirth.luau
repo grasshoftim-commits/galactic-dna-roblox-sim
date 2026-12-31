@@ -37,12 +37,17 @@ local STEPS = #Config.REBIRTH_COSTS
 local SPARKS = 14
 local NAME_WIDTH = 84 -- pixels a step needs to show its name
 
-local KEPT =
-	{ "🧬 Computer-Baum", "👑 Titel", "💰 Geld-Bonus", "🔫 Waffen-Auswahl", "📖 Index" }
+local KEPT = {
+	"🐾 Kreaturen",
+	"🧬 Computer-Baum",
+	"👑 Titel",
+	"💰 Geld-Bonus",
+	"🔫 Waffen-Auswahl",
+	"📖 Index",
+}
 local LOST = {
 	"💵 Geld",
 	"⚡ Tempo",
-	"🐾 Kreaturen",
 	"🧪 DNA",
 	"🔫 Waffen",
 	"🚀 Rakete",
@@ -384,11 +389,11 @@ function Rebirth.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 		else
 			part(hero, 0, 1, 0, 0.47)
 			part(ladder, 0, 1, 0.47, 0.23)
-			part(kept, 0, 0.3, 0.7, 0.3)
-			part(lost, 0.3, 0.7, 0.7, 0.3)
+			part(kept, 0, 0.45, 0.7, 0.3)
+			part(lost, 0.45, 0.55, 0.7, 0.3)
 		end
-		setKept(if portrait then 3 else 1)
-		setLost(if portrait then 3 else 5)
+		setKept(if portrait then 3 else 2)
+		setLost(4)
 		bottom.Position = UDim2.new(0, 0, 1, -foot + 4)
 		bottom.Size = UDim2.new(1, 0, 0, foot - 4)
 	end)

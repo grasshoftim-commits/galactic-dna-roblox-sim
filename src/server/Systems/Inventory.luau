@@ -1,5 +1,6 @@
 --!strict
--- Moves creatures between enclosure and inventory, sells them at the stand and sets them free.
+-- Moves creatures between enclosure and inventory, sells them and DNA at the stand and sets them
+-- free.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,9 +16,9 @@ local World = require(script.Parent.World)
 
 local Inventory = {}
 
-local function find(list: { Types.OwnedCreature }, uid: unknown): number?
-	for index, creature in list do
-		if creature.uid == uid then
+local function find(list: { { uid: string } }, uid: unknown): number?
+	for index, item in list do
+		if item.uid == uid then
 			return index
 		end
 	end
@@ -89,29 +90,32 @@ local function isAtStand(player: Player): boolean
 		and (root.Position - World.sellStand).Magnitude <= Config.SELL_RANGE
 end
 
--- `uids` is what the player saw and chose, so nothing else is ever sold. Only creatures of the
--- inventory count; those in the enclosure are safe.
-local function onSell(player: Player, uids: unknown)
-	local profile = PlayerState.get(player)
-	if not profile or typeof(uids) ~= "table" or profile.location ~= "Lab" then
-		return
-	end
+-- `uids` is what the player saw and chose, so nothing else is ever sold. Takes these things out of
+-- `list` and pays for them.
+local function sell<T>(
+	player: Player,
+	profile: PlayerState.Profile,
+	list: { T & { uid: string } },
+	uids: { [unknown]: unknown },
+	priceOf: (item: T, factor: number) -> number,
+	one: string,
+	many: string
+)
 	if not isAtStand(player) then
 		PlayerState.notify(player, "Geh näher an den Verkaufsstand heran.", "Bad")
 		return
 	end
 	local factor = PlayerState.factorOf(profile)
 	local count, total = 0, 0
-	for slot = 1, Config.STORAGE_CAPACITY do
-		local uid = (uids :: { [unknown]: unknown })[slot]
+	for slot = 1, #list do
+		local uid = uids[slot]
 		if typeof(uid) ~= "string" then
 			break
 		end
-		local index = find(profile.storage, uid)
+		local index = find(list, uid)
 		if index then
-			local sold = table.remove(profile.storage, index) :: Types.OwnedCreature
+			total += priceOf(table.remove(list, index) :: any, factor)
 			count += 1
-			total += Stock.price(sold, factor)
 		end
 	end
 	if count == 0 then
@@ -119,9 +123,25 @@ local function onSell(player: Player, uids: unknown)
 	end
 	profile.money += total
 	changed(player, profile)
-	local what = if count == 1 then "1 Kreatur" else `{count} Kreaturen`
+	local what = if count == 1 then `1 {one}` else `{count} {many}`
 	local money = string.gsub(Balance.formatMoney(total), "%.", ",")
 	PlayerState.notify(player, `{what} verkauft: +{money} $`, "Good")
+end
+
+-- Only creatures of the inventory count; those in the enclosure are safe.
+local function onSell(player: Player, uids: unknown)
+	local profile = PlayerState.get(player)
+	if profile and typeof(uids) == "table" and profile.location == "Lab" then
+		sell(player, profile, profile.storage, uids :: any, Stock.price, "Kreatur", "Kreaturen")
+	end
+end
+
+-- Only DNA from the shelf; samples in the fusion machine are already gone from it.
+local function onSellDna(player: Player, uids: unknown)
+	local profile = PlayerState.get(player)
+	if profile and typeof(uids) == "table" and profile.location == "Lab" then
+		sell(player, profile, profile.dna, uids :: any, Stock.dnaPrice, "DNA-Probe", "DNA-Proben")
+	end
 end
 
 local function onRelease(player: Player, uid: unknown)
@@ -144,6 +164,7 @@ function Inventory.start()
 	Net.handle("StoreCreature", 4, 8, onStore)
 	Net.handle("EquipBest", 2, 3, onEquipBest)
 	Net.handle("SellCreatures", 2, 3, onSell)
+	Net.handle("SellDna", 2, 3, onSellDna)
 	Net.handle("ReleaseCreature", 3, 6, onRelease)
 end
 

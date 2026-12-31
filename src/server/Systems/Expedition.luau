@@ -255,7 +255,7 @@ local function onGrab(player: Player, creatureId: string, ufo: boolean): boolean
 		return false
 	end
 	if #profile.dna >= Research.capacity(profile.research) then
-		PlayerState.notify(player, "Dein DNA-Regal ist voll. Mutiere zuerst im Labor.", "Bad")
+		PlayerState.notify(player, "Dein DNA-Regal ist voll. Mixe oder verkaufe zuerst DNA.", "Bad")
 		return false
 	end
 	profile.carrying = creatureId

@@ -19,6 +19,7 @@ export type RemoteName =
 	| "StoreCreature"
 	| "EquipBest"
 	| "SellCreatures"
+	| "SellDna"
 	| "SelectGun"
 	| "Teleport"
 	| "Launch"
@@ -58,6 +59,7 @@ local NAMES: { RemoteName } = {
 	"StoreCreature",
 	"EquipBest",
 	"SellCreatures",
+	"SellDna",
 	"SelectGun",
 	"Teleport",
 	"Launch",

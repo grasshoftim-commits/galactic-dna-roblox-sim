@@ -5,6 +5,7 @@
 local Shared = script.Parent.Parent
 local Balance = require(script.Parent.Balance)
 local Config = require(Shared.Config)
+local Creatures = require(Shared.Creatures)
 local Types = require(Shared.Types)
 
 type List = { Types.OwnedCreature }
@@ -73,6 +74,13 @@ end
 -- What the trader pays; `factor` is that of the whole income, see PlayerState.factorOf.
 function Stock.price(creature: Types.OwnedCreature, factor: number): number
 	return math.max(1, math.floor(creature.income * factor * Config.SELL_SECONDS))
+end
+
+-- The same for DNA that nobody has mixed yet.
+function Stock.dnaPrice(sample: Types.DnaSample, factor: number): number
+	local income = Creatures.get(sample.creatureId).income
+		* Balance.traitMultiplier("None", sample.ufo)
+	return math.max(1, math.floor(income * factor * Config.SELL_DNA_SECONDS))
 end
 
 return Stock

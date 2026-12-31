@@ -1,5 +1,6 @@
 --!strict
--- A rebirth: everything but the upgrade tree starts from scratch, and all income grows for ever.
+-- A rebirth: everything but the creatures and the upgrade tree starts from scratch, and all income
+-- grows for ever.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

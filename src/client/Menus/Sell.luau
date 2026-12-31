@@ -1,5 +1,5 @@
 --!strict
--- The stand of the buyer: tap creatures of the inventory to sell them, or sell the whole inventory.
+-- The stand of the buyer: tap creatures of the inventory or DNA to sell them, or sell all of them.
 -- Creatures in the enclosure are not offered here.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +10,7 @@ local Collection = require(Shared.Collection)
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Net = require(Shared.Net)
+local Research = require(Shared.Research)
 local Stock = require(Shared.Util.Stock)
 local Types = require(Shared.Types)
 
@@ -21,6 +22,8 @@ local Sfx = require(script.Parent.Parent.Sfx)
 local Ui = require(script.Parent.Parent.Ui)
 
 type Snapshot = Types.Snapshot
+type Mode = "Creatures" | "Dna"
+type Offer = { uid: string, def: Types.CreatureDef, traits: string, price: number }
 type Card = {
 	frame: TextButton,
 	def: Types.CreatureDef,
@@ -35,22 +38,24 @@ local CENTER = Enum.TextXAlignment.Center
 
 local REQUEST_TIMEOUT = 2
 local CONFIRM_SECONDS = 4
-local TOP, BOTTOM = 36, 74 -- pixels above and below the list
+local TABS = 52 -- pixels of the choice between creatures and DNA
+local TOP, BOTTOM = TABS + 36, 74 -- pixels above and below the list
 local CARD_HEIGHT = 92
 
 local Sell = {}
 
 function Sell.build(host: Panel.Host): Panel.Menu
-	local frame, content = Panel.build(host, "Kreaturen verkaufen", COLORS.green, true, "Coin")
+	local frame, content = Panel.build(host, "Verkaufsstand", COLORS.green, true, "Coin")
 	local cards: { [string]: Card } = {}
 	local chosen: { [string]: boolean } = {}
+	local mode: Mode = "Creatures"
 	local portrait = false
 	local confirmUntil, pendingUntil = 0, 0
-	local pendingCount = 0 -- creatures in the inventory when the request went out
+	local pendingCount = 0 -- things of this kind when the request went out
 
 	local info = Ui.label("", 21, {
-		Position = UDim2.fromOffset(6, 0),
-		Size = UDim2.new(1, -12, 0, TOP - 6),
+		Position = UDim2.fromOffset(6, TABS),
+		Size = UDim2.new(1, -12, 0, TOP - TABS - 6),
 		TextColor3 = COLORS.muted,
 		Parent = content,
 	})
@@ -60,7 +65,7 @@ function Sell.build(host: Panel.Host): Panel.Menu
 		Parent = content,
 	})
 	CreatureMenu.columns(list)
-	local empty = Ui.label("Dein Inventar ist leer. Es gibt nichts zu verkaufen.", 26, {
+	local empty = Ui.label("", 26, {
 		Position = UDim2.new(0, 0, 0.5, -60),
 		Size = UDim2.new(1, 0, 0, 70),
 		TextColor3 = COLORS.muted,
@@ -73,15 +78,19 @@ function Sell.build(host: Panel.Host): Panel.Menu
 	end
 	list:GetPropertyChangedSignal("CanvasPosition"):Connect(showPictures)
 
+	local function owned(snapshot: Snapshot): number
+		return if mode == "Dna" then #snapshot.dna else #snapshot.storage
+	end
+
 	local function send(uids: { string })
 		local snapshot = ClientState.get()
 		if #uids == 0 or not snapshot or os.clock() < pendingUntil then
 			return
 		end
 		pendingUntil = os.clock() + REQUEST_TIMEOUT
-		pendingCount = #snapshot.storage
+		pendingCount = owned(snapshot)
 		confirmUntil = 0
-		Net.event("SellCreatures"):FireServer(uids)
+		Net.event(if mode == "Dna" then "SellDna" else "SellCreatures"):FireServer(uids)
 		host.refresh()
 		task.delay(REQUEST_TIMEOUT + 0.05, host.refresh)
 	end
@@ -115,11 +124,31 @@ function Sell.build(host: Panel.Host): Panel.Menu
 			return
 		end
 		local uids: { string } = {}
-		for _, creature in snapshot.storage do
-			table.insert(uids, creature.uid)
+		local items: { { uid: string } } = if mode == "Dna" then snapshot.dna else snapshot.storage
+		for _, item in items do
+			table.insert(uids, item.uid)
 		end
 		send(uids)
 	end)
+
+	local tabs: { [Mode]: TextButton } = {}
+	local function buildTab(kind: Mode, x: number)
+		tabs[kind] = Ui.button("", COLORS.surface, {
+			Position = UDim2.new(x, 6 - x * 2, 0, 0),
+			Size = UDim2.new(0.5, -11, 0, TABS - 8),
+			Parent = content,
+		}, function()
+			if mode ~= kind and os.clock() >= pendingUntil then
+				mode = kind
+				confirmUntil = 0
+				list.CanvasPosition = Vector2.zero
+				host.refresh()
+				task.defer(showPictures)
+			end
+		end)
+	end
+	buildTab("Creatures", 0)
+	buildTab("Dna", 0.5)
 
 	local function sizeCard(card: Card)
 		card.frame.Size = if portrait
@@ -127,14 +156,14 @@ function Sell.build(host: Panel.Host): Panel.Menu
 			else UDim2.new(0.5, -5, 0, CARD_HEIGHT)
 	end
 
-	local function buildCard(creature: Types.OwnedCreature): Card
-		local def = Creatures.get(creature.creatureId)
+	local function buildCard(offer: Offer): Card
+		local def = offer.def
 		local color = Creatures.RARITY_COLORS[def.tier]
 		local button = Ui.button("", color:Lerp(COLORS.dark, 0.75), {
 			AutoButtonColor = false,
 			Parent = list,
 		}, function()
-			chosen[creature.uid] = if chosen[creature.uid] then nil else true
+			chosen[offer.uid] = if chosen[offer.uid] then nil else true
 			host.refresh()
 		end)
 		local stage = Ui.new("Frame", {
@@ -149,9 +178,8 @@ function Sell.build(host: Panel.Host): Panel.Menu
 			Size = UDim2.new(1, -146, 0, 27),
 			Parent = button,
 		})
-		local traits = CreatureMenu.traitText(creature)
 		local rarity = Creatures.RARITY_NAMES[def.tier]
-		Ui.label(if traits == "" then rarity else `{rarity}   {traits}`, 16, {
+		Ui.label(if offer.traits == "" then rarity else `{rarity}   {offer.traits}`, 16, {
 			Position = UDim2.fromOffset(92, 36),
 			RichText = true,
 			Size = UDim2.new(1, -146, 0, 20),
@@ -193,8 +221,37 @@ function Sell.build(host: Panel.Host): Panel.Menu
 		end
 	end)
 
+	-- What can be sold here right now, the best ones first.
+	local function offersOf(snapshot: Snapshot, factor: number): { Offer }
+		local offers: { Offer } = {}
+		if mode == "Dna" then
+			for _, sample in snapshot.dna do
+				table.insert(offers, {
+					uid = sample.uid,
+					def = Creatures.get(sample.creatureId),
+					traits = if sample.ufo then "🛸 UFO" else "",
+					price = Stock.dnaPrice(sample, factor),
+				})
+			end
+			table.sort(offers, function(a, b)
+				return if a.price == b.price then a.uid < b.uid else a.price > b.price
+			end)
+		else
+			local sorted = Stock.arrange(snapshot.storage, {}, #snapshot.storage)
+			for _, creature in sorted do
+				table.insert(offers, {
+					uid = creature.uid,
+					def = Creatures.get(creature.creatureId),
+					traits = CreatureMenu.traitText(creature),
+					price = Stock.price(creature, factor),
+				})
+			end
+		end
+		return offers
+	end
+
 	local function refresh(snapshot: Snapshot)
-		if os.clock() < pendingUntil and #snapshot.storage < pendingCount then
+		if os.clock() < pendingUntil and owned(snapshot) < pendingCount then
 			pendingUntil = 0
 			Sfx.play("perfect") -- the cash register
 		end
@@ -202,16 +259,15 @@ function Sell.build(host: Panel.Host): Panel.Menu
 			* Collection.multiplier(snapshot.discovered)
 		local present: { [string]: boolean } = {}
 		local count, total, all = 0, 0, 0
-		local sorted = Stock.arrange(snapshot.storage, {}, #snapshot.storage)
-		for index, creature in sorted do
-			present[creature.uid] = true
-			local card = cards[creature.uid]
+		for index, offer in offersOf(snapshot, factor) do
+			present[offer.uid] = true
+			local card = cards[offer.uid]
 			if not card then
-				card = buildCard(creature)
-				cards[creature.uid] = card
+				card = buildCard(offer)
+				cards[offer.uid] = card
 			end
-			local price = Stock.price(creature, factor)
-			local picked = chosen[creature.uid] == true
+			local price = offer.price
+			local picked = chosen[offer.uid] == true
 			all += price
 			if picked then
 				count += 1
@@ -232,10 +288,20 @@ function Sell.build(host: Panel.Host): Panel.Menu
 			end
 		end
 
-		local stored = #snapshot.storage
-		info.Text = if stored > 0
-			then `🎒 {stored}/{Config.STORAGE_CAPACITY} im Inventar. Tippe an, was du verkaufen willst!`
-			else `🎒 0/{Config.STORAGE_CAPACITY} im Inventar`
+		local stored = owned(snapshot)
+		local dna = mode == "Dna"
+		local room = if dna
+			then `🧪 {stored}/{Research.capacity(snapshot.research)} im DNA-Regal`
+			else `🎒 {stored}/{Config.STORAGE_CAPACITY} im Inventar`
+		info.Text = if stored > 0 then `{room}. Tippe an, was du verkaufen willst!` else room
+		empty.Text = if dna
+			then "Dein DNA-Regal ist leer. Es gibt nichts zu verkaufen."
+			else "Dein Inventar ist leer. Es gibt nichts zu verkaufen."
+		tabs.Creatures.Text = `🐾 Kreaturen ({#snapshot.storage})`
+		tabs.Dna.Text = `🧪 DNA ({#snapshot.dna})`
+		for kind, tab in tabs do
+			tab.BackgroundColor3 = if kind == mode then COLORS.green else COLORS.surface
+		end
 		empty.Visible = stored == 0
 		local free = os.clock() >= pendingUntil
 		Ui.setButton(
@@ -250,7 +316,7 @@ function Sell.build(host: Panel.Host): Panel.Menu
 			free and stored > 0,
 			if confirming
 				then `Wirklich alle {stored}?\n+{Ui.money(all)} $`
-				else `Ganzes Inventar\n+{Ui.money(all)} $`,
+				else `{if dna then "Gesamte DNA" else "Ganzes Inventar"}\n+{Ui.money(all)} $`,
 			if confirming then COLORS.red else COLORS.orange
 		)
 		showPictures()

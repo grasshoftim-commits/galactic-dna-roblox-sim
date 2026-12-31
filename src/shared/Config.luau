@@ -113,6 +113,7 @@ return table.freeze({
 	PEN_CAPACITY_STEP = 1, -- more with every level
 	STORAGE_CAPACITY = 80, -- creatures in the inventory, in every lab
 	SELL_SECONDS = 120, -- a sold creature brings what it earns in this time
+	SELL_DNA_SECONDS = 60, -- the same for DNA; two of them bring as much as the creature they make
 	SELL_RANGE = 26, -- how close to the stand you must be to sell
 	-- Price of lab level 2, 3, ...
 	LAB_COSTS = prices(10, 400, 4.5),

@@ -20,7 +20,7 @@
 --                Active: boolean is true, faster with a higher Level: number.
 -- TAG_TRADER     Model, the gun trader. Parts have the attribute Group: "Body" | "Head" |
 --                "ArmL" | "ArmR"; its PrimaryPart marks where he stands.
--- TAG_SELLER     Model, the buyer of creatures at his stand, made like the gun trader. His prompt has
+-- TAG_SELLER     Model, the buyer of creatures and DNA at his stand, made like the gun trader. His prompt has
 --                Menu = "Sell", everyone may use it.
 -- TAG_SPINNER    Model that slowly turns around its pivot (guns, helices). Attribute
 --                Range: number? = distance up to which it turns,
@@ -71,6 +71,7 @@
 --   StoreCreature(uid: string)   back into the inventory
 --   EquipBest()
 --   SellCreatures(uids: { string })   of the inventory, only at the stand
+--   SellDna(uids: { string })   from the shelf, only at the stand
 --   ReleaseCreature(uid: string)   SelectGun(id: string)   buys it, or equips an owned one
 --   Teleport(target: "Shop" | "Lab")
 --   Launch(planetId: string)   from the own launch pad, needs the right rocket level

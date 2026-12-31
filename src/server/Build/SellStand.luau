@@ -194,7 +194,7 @@ local function buildSeller(parent: Instance, at: CFrame): BasePart
 	end
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Kreaturen verkaufen"
+	prompt.ActionText = "Kreaturen und DNA verkaufen"
 	prompt.ObjectText = "Glibb, der Aufkäufer"
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 16

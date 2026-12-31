@@ -25,6 +25,7 @@ local Pen = require(script.Parent.Parent.Build.Pen)
 local IceMap = require(ReplicatedStorage.Shared.Util.IceMap)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local Planets = require(ReplicatedStorage.Shared.Planets)
+local PlayerState = require(script.Parent.PlayerState)
 local RoverPaths = require(ReplicatedStorage.Shared.Util.RoverPaths)
 local Hazards = require(ReplicatedStorage.Shared.Hazards)
 local NewsStories = require(ReplicatedStorage.Shared.NewsStories)
@@ -1038,6 +1039,49 @@ local tests: { [string]: () -> () } = {
 				check(Creatures.get(Hybrids.id(def.id, other.id, 9, Hybrids.ALL_PARTS)))
 			end
 		end
+	end,
+
+	["a rebirth keeps every creature and the best ones earn money"] = function()
+		local function group(name: string, count: number, income: number): { Types.OwnedCreature }
+			local list: { Types.OwnedCreature } = {}
+			for index = 1, count do
+				table.insert(list, {
+					uid = `{name}{index}`,
+					creatureId = "ash_rat",
+					quality = 1,
+					trait = "None",
+					income = income + index,
+				})
+			end
+			return list
+		end
+		local full = Config.STORAGE_CAPACITY
+		local profile: any = {
+			rebirths = 0,
+			money = 5,
+			labLevel = #Config.LAB_COSTS + 1,
+			dna = { { uid = "x", creatureId = "ash_rat" } },
+			creatures = group("pen", 20, 100),
+			storage = group("bag", full, 0),
+		}
+		PlayerState.rebirth(profile)
+		assert(profile.rebirths == 1 and profile.money == 0 and #profile.dna == 0, "not reborn")
+		assert(#profile.creatures == Balance.penCapacity(1), "the enclosure is not full")
+		assert(#profile.creatures + #profile.storage == 20 + full, "a creature is lost")
+		assert(profile.creatures[1].uid == "pen20", "the best one must earn money")
+	end,
+
+	["two DNA samples bring as much as one creature of their kind"] = function()
+		local sample: Types.DnaSample = { uid = "a", creatureId = "magma_titan" }
+		local income = Creatures.get("magma_titan").income
+		assert(
+			Stock.dnaPrice(sample, 1.5) == math.floor(income * 1.5 * Config.SELL_DNA_SECONDS),
+			"price"
+		)
+		assert(Config.SELL_DNA_SECONDS * 2 <= Config.SELL_SECONDS, "mixing must be worth it")
+		sample.ufo = true
+		local plain = Stock.dnaPrice({ uid = "b", creatureId = "magma_titan" }, 1)
+		assert(Stock.dnaPrice(sample, 1) == plain * Config.UFO_MULTIPLIER, "UFO DNA is worth more")
 	end,
 
 	["every rebirth costs more and pays half as much again"] = function()
