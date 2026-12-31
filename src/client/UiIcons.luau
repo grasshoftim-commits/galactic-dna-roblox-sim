@@ -18,7 +18,6 @@ export type Kind =
 	| "Rocket"
 	| "Gun"
 	| "Ufo"
-	| "Backpack"
 
 local WHITE = Color3.new(1, 1, 1)
 local INK = Color3.fromRGB(34, 22, 66)
@@ -293,72 +292,6 @@ local function ufo(model: Model)
 	end
 end
 
--- A block with round edges and corners.
-local function softBlock(model: Model, size: Vector3, at: Vector3, round: number, color: Color3)
-	local thick = round * 2
-	local core = size - Vector3.one * thick
-	add(model, BLOCK, Vector3.new(size.X, core.Y, core.Z), at, color)
-	add(model, BLOCK, Vector3.new(core.X, size.Y, core.Z), at, color)
-	add(model, BLOCK, Vector3.new(core.X, core.Y, size.Z), at, color)
-	for _, a in { -0.5, 0.5 } do
-		for _, b in { -0.5, 0.5 } do
-			-- Cylinders lie along their X axis.
-			local alongX = at + Vector3.new(0, a * core.Y, b * core.Z)
-			local alongY = at + Vector3.new(a * core.X, 0, b * core.Z)
-			local alongZ = at + Vector3.new(a * core.X, b * core.Y, 0)
-			add(model, TUBE, Vector3.new(core.X, thick, thick), alongX, color)
-			add(
-				model,
-				TUBE,
-				Vector3.new(core.Y, thick, thick),
-				alongY,
-				color,
-				Vector3.new(0, 0, 90)
-			)
-			add(
-				model,
-				TUBE,
-				Vector3.new(core.Z, thick, thick),
-				alongZ,
-				color,
-				Vector3.new(0, 90, 0)
-			)
-			for _, c in { -0.5, 0.5 } do
-				add(model, BALL, Vector3.one * thick, at + core * Vector3.new(a, b, c), color)
-			end
-		end
-	end
-end
-
--- Leather bag with a flap and a golden buckle.
-local function backpack(model: Model)
-	local leather, light = Color3.fromRGB(142, 58, 20), Color3.fromRGB(188, 82, 30)
-	local dark = Color3.fromRGB(78, 30, 14)
-	softBlock(model, Vector3.new(2.5, 2.7, 1.3), Vector3.new(0, -0.2, 0), 0.42, leather)
-	for _, side in { -1, 1 } do
-		softBlock(model, Vector3.new(0.6, 1.2, 0.95), Vector3.new(side * 1.3, -0.8, 0), 0.24, light)
-		-- Handle on top.
-		add(model, BLOCK, Vector3.new(0.2, 0.5, 0.24), Vector3.new(side * 0.42, 1.36, -0.1), dark)
-	end
-	softBlock(model, Vector3.new(1.04, 0.24, 0.26), Vector3.new(0, 1.62, -0.1), 0.11, dark)
-	-- Pocket and flap; the flap gets narrower towards the buckle.
-	softBlock(model, Vector3.new(1.8, 1.1, 0.5), Vector3.new(0, -0.92, 0.6), 0.22, light)
-	softBlock(model, Vector3.new(2.66, 1.2, 1.5), Vector3.new(0, 0.68, 0.03), 0.42, light)
-	softBlock(model, Vector3.new(1.9, 0.9, 0.36), Vector3.new(0, 0.1, 0.66), 0.17, light)
-	-- Strap with the buckle.
-	add(model, BLOCK, Vector3.new(0.34, 0.7, 0.08), Vector3.new(0, -0.32, 0.9), dark)
-	for _, side in { -1, 1 } do
-		add(model, BLOCK, Vector3.new(0.17, 0.72, 0.16), Vector3.new(side * 0.28, -0.1, 0.95), GOLD)
-		add(
-			model,
-			BLOCK,
-			Vector3.new(0.72, 0.17, 0.16),
-			Vector3.new(0, side * 0.28 - 0.1, 0.95),
-			GOLD
-		)
-	end
-end
-
 -- What it looks like and from where: to the right of the front, above it.
 local DRAW: { [Kind]: { draw: (Model) -> (), from: Vector3 } } = {
 	Dna = { draw = dna, from = Vector3.new(0.15, 0.2, 1) },
@@ -369,7 +302,6 @@ local DRAW: { [Kind]: { draw: (Model) -> (), from: Vector3 } } = {
 	Index = { draw = index, from = Vector3.new(-0.42, 0.2, 1) },
 	Rocket = { draw = rocket, from = Vector3.new(0.1, 0.1, 1) },
 	Gun = { draw = gun, from = Vector3.new(0.15, 0.12, 1) },
-	Backpack = { draw = backpack, from = Vector3.new(0.12, 0.14, 1) },
 	Ufo = { draw = ufo, from = Vector3.new(0.1, 0.38, 1) },
 }
 

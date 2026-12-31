@@ -27,8 +27,8 @@ local Panel = require(script.Parent.Parent.Menus.Panel)
 local Rebirth = require(script.Parent.Parent.Menus.Rebirth)
 local Sell = require(script.Parent.Parent.Menus.Sell)
 local Sfx = require(script.Parent.Parent.Sfx)
+local TileArt = require(script.Parent.Parent.TileArt)
 local Ui = require(script.Parent.Parent.Ui)
-local UiIcons = require(script.Parent.Parent.UiIcons)
 
 type Snapshot = Types.Snapshot
 type MenuName = "Mutation" | "Creatures" | "Shop" | "Planets" | "Rebirth" | "Index" | "Sell"
@@ -45,12 +45,12 @@ type GunCard = {
 }
 
 local COLORS = Ui.COLORS
+local INK = Color3.fromRGB(13, 15, 27) -- outlines of the tiles
 
 local PROMPT_MENUS: { unknown } = { "Mutation", "Shop", "Planets", "Sell" }
 local REQUEST_TIMEOUT = 2 -- seconds until an unanswered request may be repeated
-local BUTTON_GAP = 0.065 -- between the menu buttons, share of the height of their column
-local TILE = 1.5 -- height of the square inventory button, in heights of the others
-local ROW = (1 - 3 * BUTTON_GAP) / (3 + TILE) -- height of a button, share of the column
+local BUTTON_GAP = 0.045 -- between the menu buttons, share of the height of their column
+local TILE = (1 - 3 * BUTTON_GAP) / 4 -- side of a button, share of the column
 local TIPS_END = 150 -- pixels, in portrait
 local SMALL_SCREEN, JUMP_SMALL, JUMP_LARGE = 500, 90, 140 -- Roblox's jump button, from the bottom
 
@@ -60,6 +60,8 @@ local menus: { [MenuName]: Menu } = {}
 local openName: MenuName? = nil
 local menuGui: ScreenGui
 local popupGui: ScreenGui
+local indexBadge: Frame
+local seen: { [string]: boolean } = {} -- creatures that were in the index when it was last looked at
 
 local function closeMenu()
 	local name = openName
@@ -307,19 +309,43 @@ end
 ---------------------------------------------------------------------------
 -- Menu buttons
 
--- Returns the switch for the highlight.
-local function buildMenuButton(
+-- White letters with a thick dark rim that grow with the tile.
+local function tileText(tile: GuiObject, text: string, props: { [string]: any })
+	local label = Ui.new("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.FredokaOne,
+		Text = text,
+		TextColor3 = Color3.new(1, 1, 1),
+	})
+	local rim = Ui.new("UIStroke", { Color = INK, Parent = label })
+	for key, value in props do
+		label[key] = value
+	end
+	local function fit()
+		local height = tile.AbsoluteSize.Y
+		label.TextSize = height * 0.2
+		rim.Thickness = height * 0.032
+	end
+	tile:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+end
+
+-- Square tile that is one painted picture, with the name across its lower edge. Returns the switch
+-- for the highlight, too.
+local function buildTile(
 	column: Frame,
 	order: number,
 	text: string,
 	name: MenuName,
 	color: Color3,
-	icon: UiIcons.Kind
-): Tab
+	art: TileArt.Kind
+): (Tab, TextButton)
 	local button = Ui.button("", color, {
 		Name = text,
 		LayoutOrder = order,
-		Size = UDim2.fromScale(1, ROW),
+		Size = UDim2.fromScale(TILE, TILE),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
 		Parent = column,
 	}, function()
 		if openName == name then
@@ -328,73 +354,83 @@ local function buildMenuButton(
 			openMenu(name)
 		end
 	end)
-	-- Dark socket with the icon, like a coin slot.
-	local socket = Ui.new("Frame", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = COLORS.text,
-		BackgroundTransparency = 0.72,
-		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromScale(0.96, 0.96),
-		SizeConstraint = Enum.SizeConstraint.RelativeYY,
-		Parent = button,
-	}, { Ui.corner(12), Ui.padding(1), Ui.sizeLimit(Vector2.zero, Vector2.new(62, 62)) })
-	UiIcons.build(icon, socket)
-	Ui.label(text, 24, {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Font = Enum.Font.FredokaOne,
-		Position = UDim2.fromScale(0.36, 0.5),
-		Size = UDim2.fromScale(0.63, 0.62),
-		Parent = button,
-	})
-	local function setActive(active: boolean)
-		Ui.setAccent(button, if active then COLORS.text else color)
+	local padding = button:FindFirstChildOfClass("UIPadding")
+	if padding then
+		padding:Destroy()
 	end
-	setActive(false)
-	return setActive
-end
-
--- Square orange tile with a backpack and the name across its lower edge.
-local function buildInventoryButton(column: Frame, order: number): Tab
-	local color = Color3.fromRGB(255, 158, 40)
-	local button = Ui.button("", color, {
-		Name = "Inventory",
-		LayoutOrder = order,
-		Size = UDim2.fromScale(ROW * TILE, ROW * TILE),
-		SizeConstraint = Enum.SizeConstraint.RelativeYY,
-		Parent = column,
-	}, function()
-		if openName == "Creatures" then
-			closeMenu()
-		else
-			openMenu("Creatures")
-		end
-	end)
-	local picture = Ui.new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundTransparency = 1,
-		Position = UDim2.fromScale(0.5, 0),
-		Size = UDim2.fromScale(0.9, 0.9),
-		Parent = button,
-	})
-	UiIcons.build("Backpack", picture)
-	local label = Ui.label("Inventory", 24, {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.fromScale(0.5, 1),
-		Size = UDim2.new(1, 6, 0.32, 0),
-		TextXAlignment = Enum.TextXAlignment.Center,
+	-- Without the picture it stays a plain button in its colour.
+	local picture = TileArt.build(art, button)
+	if picture then
+		button.BackgroundTransparency = 1
+	end
+	tileText(button, text, {
+		Position = UDim2.fromScale(0.512, 0.842),
 		ZIndex = 2,
 		Parent = button,
 	})
-	local rim = label:FindFirstChild("TextRim")
-	if rim and rim:IsA("UIStroke") then
-		rim.Color = Color3.new(0, 0, 0)
-		rim.Thickness = 2.4
-	end
+	local outline = button:FindFirstChild("Neon")
 	local function setActive(active: boolean)
 		Ui.setAccent(button, if active then COLORS.text else color)
+		-- The picture has its own dark outline; the light one only shows that the menu is open.
+		if picture and outline and outline:IsA("UIStroke") then
+			outline.Enabled = active
+		end
 	end
 	setActive(false)
-	return setActive
+	return setActive, button
+end
+
+-- Red exclamation mark on the corner of a tile, hidden at first.
+local function buildBadge(button: TextButton): Frame
+	local rim = Ui.stroke(INK, 3)
+	local badge = Ui.new("Frame", {
+		Name = "Badge",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = Color3.fromRGB(248, 38, 32),
+		Position = UDim2.fromScale(0.96, 0.06),
+		Size = UDim2.fromScale(0.26, 0.26),
+		Visible = false,
+		ZIndex = 3,
+		Parent = button,
+	}, { Ui.corner(100), rim })
+	tileText(button, "!", {
+		Position = UDim2.fromScale(0.5, 0.5),
+		ZIndex = 4,
+		Parent = badge,
+	})
+	return badge
+end
+
+-- The index has a badge from a new creature on until the player has opened and closed it.
+local function updateIndexBadge(snapshot: Snapshot)
+	local new = false
+	for id in snapshot.discovered do
+		new = new or not seen[id]
+	end
+	if new and not indexBadge.Visible then
+		Ui.popIn(indexBadge, 0.3)
+	end
+	indexBadge.Visible = new
+end
+
+-- What comes while the index is open stays new: it closes on its own when a mix is ready.
+local function watchIndex(menu: Menu)
+	local shown: { [string]: boolean } = {}
+	local onClose = menu.onClose
+	menu.onOpen = function()
+		local snapshot = ClientState.get()
+		shown = if snapshot then table.clone(snapshot.discovered) else {}
+	end
+	menu.onClose = function()
+		if onClose then
+			onClose()
+		end
+		seen = shown
+		local snapshot = ClientState.get()
+		if snapshot then
+			updateIndexBadge(snapshot)
+		end
+	end
 end
 
 local function buildMenuButtons(gui: ScreenGui): { [MenuName]: Tab }
@@ -418,22 +454,27 @@ local function buildMenuButtons(gui: ScreenGui): { [MenuName]: Tab }
 			room -= if small then JUMP_SMALL else JUMP_LARGE
 		end
 		local portrait = screen.X < screen.Y
-		local share = if portrait then 0.45 else 0.6
-		local height = math.min(math.clamp(screen.Y * share, 250, 435), room)
+		local share = if portrait then 0.54 else 0.72
+		local height = math.min(math.clamp(screen.Y * share, 290, 550), room)
 		-- In portrait the tips are above it.
 		local wanted = if portrait then TIPS_END + height / 2 else screen.Y * 0.4
 		local middle = math.clamp(wanted, 8 + height / 2, 8 + room - height / 2)
-		column.Position = UDim2.new(1, -12, 0, middle)
+		column.Position = UDim2.new(1, -18, 0, middle)
 		column.Size = UDim2.fromOffset(math.clamp(screen.X * 0.17, 142, 236), height)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
 	place()
+	local index, indexButton =
+		buildTile(column, 3, "Index", "Index", Color3.fromRGB(64, 178, 255), "Book")
+	indexBadge = buildBadge(indexButton)
 	return {
-		Mutation = buildMenuButton(column, 1, "Fusion", "Mutation", COLORS.pink, "Dna"),
-		Creatures = buildInventoryButton(column, 2),
-		Index = buildMenuButton(column, 3, "Index", "Index", COLORS.pink, "Index"),
-		Rebirth = buildMenuButton(column, 4, "Rebirth", "Rebirth", COLORS.sky, "Rebirth"),
+		Mutation = (buildTile(column, 1, "Fusion", "Mutation", COLORS.pink, "Helix")),
+		Creatures = (buildTile(column, 2, "Inventory", "Creatures", COLORS.orange, "Backpack")),
+		Index = index,
+		Rebirth = (
+			buildTile(column, 4, "Rebirth", "Rebirth", Color3.fromRGB(84, 48, 144), "Cycle")
+		),
 	}
 end
 
@@ -518,6 +559,7 @@ function Menus.init()
 	menus.Shop = buildShop()
 	menus.Rebirth = Rebirth.build(hostOf("Rebirth"), tabs.Rebirth)
 	menus.Index = Index.build(hostOf("Index"), tabs.Index)
+	watchIndex(menus.Index)
 	menus.Planets = Destinations.build(hostOf("Planets"))
 end
 
@@ -545,6 +587,7 @@ function Menus.start()
 			burstConfetti(flash, 60, { COLORS.gold, COLORS.orange, COLORS.text })
 			task.delay(2.2, flash.Destroy, flash)
 		end
+		updateIndexBadge(snapshot)
 		if openName then
 			menus[openName].refresh(snapshot)
 		end
