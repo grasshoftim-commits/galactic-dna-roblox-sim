@@ -20,7 +20,7 @@ local CELL, LEVELS = LobbyMap.CELL, LobbyMap.LEVELS
 local REACH_X, REACH_Z = LobbyMap.REACH_X, LobbyMap.REACH_Z
 local ROW = 1000
 local CAP = 2 -- thickness of the coloured tops
-local FLOOR = -0.35 -- top of the rock below the plates of the deck
+local FLOOR = -0.6 -- top of the rock below the plates of the deck
 
 local ARC = Color3.fromRGB(90, 210, 255)
 local VIOLET = Color3.fromRGB(165, 95, 255)
@@ -192,7 +192,7 @@ local function buildTerraces(folder: Folder)
 			elseif kind == SNOW then TOPS[#TOPS]
 			else TOPS[level]
 		local glows = kind == GLOW_A or kind == GLOW_B
-		block(
+		local cap = block(
 			folder,
 			rect,
 			CELL,
@@ -205,6 +205,7 @@ local function buildTerraces(folder: Folder)
 				elseif level <= LAST_GRASS then GRASS
 				else SLATE
 		)
+		cap.Name = if glows then "Glow" else LobbyMap.TURF
 	end
 
 	-- Bands of rock, two terraces high; a column that ends at the lower one gets half a band.
@@ -230,7 +231,8 @@ local function buildTerraces(folder: Folder)
 		local color = rockAt((first - 2) / (#LEVELS - 2))
 		for _, rect in merge(grid, 8, hidden) do
 			local rock = shade(random, clear(color))
-			block(folder, rect, CELL, capBottom(first - 1), capBottom(rect.key), rock)
+			block(folder, rect, CELL, capBottom(first - 1), capBottom(rect.key), rock).Name =
+				LobbyMap.CLIFF
 		end
 	end
 end
@@ -258,7 +260,11 @@ local function buildUnderside(folder: Folder)
 			local tint = clear(if layer == 1 then color else shade(random, color))
 			local rock = block(folder, rect, cell, -depth, top, tint)
 			rock.CastShadow = false
-			if layer > 1 then
+			if layer == 1 then
+				rock.Name = LobbyMap.RIM
+				rock.Material = PLASTIC
+			else
+				rock.Name = LobbyMap.CLIFF
 				rock.CanCollide = false
 				rock.CanQuery = false
 			end
@@ -290,6 +296,7 @@ local function buildChunks(folder: Folder)
 		local centre = CFrame.new(spot - Vector3.new(0, random:NextNumber(8, 60), 0))
 			* CFrame.Angles(0, random:NextInteger(0, 3) * math.rad(15), 0)
 		local rock = clear(shade(random, ROCK_LOW))
+		local skin = Kit.look(folder, `lobby_chunk{i % 2 + 1}`, centre, Vector3.one * size / 10)
 		local function piece(
 			width: number,
 			height: number,
@@ -298,7 +305,7 @@ local function buildChunks(folder: Folder)
 			material: Enum.Material?
 		)
 			Kit.trim(
-				folder,
+				skin,
 				Vector3.new(width, height, width * 0.85) * size,
 				centre * CFrame.new(0, y * size, 0),
 				color,
@@ -313,7 +320,10 @@ local function buildChunks(folder: Folder)
 end
 
 -- Plates everywhere where the ground is flat; the first terraces simply lie on top of them.
-local function buildDeck(folder: Folder)
+local function buildDeck(root: Folder)
+	local folder = Instance.new("Folder")
+	folder.Name = LobbyMap.DECK
+	folder.Parent = root
 	local width, length = LobbyMap.HALF_WIDTH * 2, LobbyMap.SOUTH + 24 - LobbyMap.NORTH
 	local start = CFrame.new(0, 0.03, LobbyMap.NORTH)
 	Paving.lay(folder, start, width, length, Paving.DECK, 11, function(x, z)
@@ -339,7 +349,13 @@ local function nearTower(spot: Vector3): boolean
 	return false
 end
 
-local function buildTree(folder: Folder, foot: Vector3, size: number, color: Color3)
+local function buildTree(root: Folder, foot: Vector3, size: number, kind: number, color: Color3)
+	local folder = Kit.look(
+		root,
+		`lobby_tree{kind}`,
+		CFrame.new(foot) * CFrame.Angles(0, foot.X + foot.Z, 0),
+		Vector3.one * size
+	)
 	local function box(
 		width: number,
 		height: number,
@@ -356,7 +372,12 @@ local function buildTree(folder: Folder, foot: Vector3, size: number, color: Col
 	box(1.8, 1.4, 8.2, color:Lerp(WHITE, 0.25), GRASS)
 end
 
-local function buildCrystal(folder: Folder, foot: Vector3, random: Random, color: Color3)
+local function buildCrystal(root: Folder, foot: Vector3, random: Random, color: Color3)
+	local folder = Kit.look(
+		root,
+		`lobby_crystal{if color == ARC then 1 else 2}`,
+		CFrame.new(foot + Vector3.yAxis * 0.5) * CFrame.Angles(0, foot.X, 0)
+	)
 	for i = 1, 4 do
 		local tall = if i == 1 then random:NextNumber(9, 14) else random:NextNumber(4, 8)
 		local lean = if i == 1 then 0.08 else random:NextNumber(0.3, 0.6)
@@ -392,7 +413,8 @@ local function buildPlants(folder: Folder)
 		local foot = spot + Vector3.new(0, LEVELS[level], 0)
 		if level <= 4 and trees < 34 then
 			trees += 1
-			buildTree(folder, foot, random:NextNumber(0.9, 1.5), leaves[index % #leaves + 1])
+			local kind = index % #leaves + 1
+			buildTree(folder, foot, random:NextNumber(0.9, 1.5), kind, leaves[kind])
 		elseif level >= 4 and crystals < 26 then
 			crystals += 1
 			local color = if index % 2 == 0 then ARC else VIOLET
@@ -405,7 +427,10 @@ function Island.build(root: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "Island"
 	buildTerraces(folder)
-	Strata.add(folder, Vector3.zero, 71)
+	local strata = Instance.new("Folder")
+	strata.Name = LobbyMap.STRATA
+	Strata.add(folder, Vector3.zero, 71, strata)
+	strata.Parent = folder
 	buildUnderside(folder)
 	buildChunks(folder)
 	buildDeck(folder)

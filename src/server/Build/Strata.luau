@@ -74,14 +74,15 @@ local function slabs(parent: Instance, cliff: BasePart, centre: Vector3, random:
 	end
 end
 
--- For everything that stands in `folder` right now; `centre` is where the players are.
-function Strata.add(folder: Instance, centre: Vector3, seed: number)
+-- For everything that stands in `folder` right now; `centre` is where the players are. The layers
+-- go into `target` if there is one.
+function Strata.add(folder: Instance, centre: Vector3, seed: number, target: Instance?)
 	local random = Random.new(seed)
 	for _, descendant in folder:GetDescendants() do
 		if isCliff(descendant) then
 			local cliff = descendant :: BasePart
-			layers(folder, cliff, random)
-			slabs(folder, cliff, centre, random)
+			layers(target or folder, cliff, random)
+			slabs(target or folder, cliff, centre, random)
 		end
 	end
 end

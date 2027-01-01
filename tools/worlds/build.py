@@ -7,13 +7,14 @@ import bpy
 import kit
 
 BUDGET, MOST, LIMIT = 26000, 5000, 180000
+LOBBY = 32500                       # six labs, seven towers, the plaza and the island
 
 
 def sheet(models, path):
     """Renders all models side by side, as they look in the game."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    columns = math.ceil(math.sqrt(len(models) * 1.5))
+    columns = math.ceil(math.sqrt(len(models) * 1.5)) if len(models) > 1 else 1
     rows = math.ceil(len(models) / columns)
     mats = {}
 
@@ -102,10 +103,17 @@ def sheet(models, path):
     scene.render.threads_mode = "FIXED"
     scene.render.threads = 3
     scene.view_settings.view_transform = "Standard"
-    k = min(300, 1800 / columns)
+    k = min(300, 1800 / columns) if len(models) > 1 else 1000
     scene.render.resolution_x, scene.render.resolution_y = int(columns * k), int(rows * k)
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
+
+
+def write(name, lines):
+    path = os.path.join(HERE, "..", "..", "src", "shared", "WorldPlates", name)
+    with open(path, "w", newline="\n") as out:
+        out.write("--!strict\n-- Made by tools/worlds, do not edit.\n-- stylua: ignore\nreturn {\n" + "".join(lines) + "} :: { [string]: string }\n")
+    print("wrote", name, sum(map(len, lines)) // 1000, "KB")
 
 
 def emit(world, models):
@@ -113,7 +121,7 @@ def emit(world, models):
     folder = os.path.join(HERE, "..", "..", "src", "shared", "WorldPlates")
     os.makedirs(folder, exist_ok=True)
     for old in os.listdir(folder):
-        if old.startswith(world + "_") or old == world + ".luau":
+        if not old.endswith("_ground.luau") and (old.startswith(world + "_") or old == world + ".luau"):
             os.remove(os.path.join(folder, old))
     files, size = [[]], 0
     for m in models:
@@ -124,15 +132,20 @@ def emit(world, models):
         files[-1].append(line)
         size += len(line)
     for i, lines in enumerate(files):
-        with open(os.path.join(folder, "%s_%d.luau" % (world, i + 1)), "w", newline="\n") as out:
-            out.write("--!strict\n-- Made by tools/worlds, do not edit.\n-- stylua: ignore\nreturn {\n" + "".join(lines) + "} :: { [string]: string }\n")
-        print("wrote", "%s_%d.luau" % (world, i + 1), sum(map(len, lines)) // 1000, "KB")
+        write("%s_%d.luau" % (world, i + 1), lines)
 
 
 args = sys.argv[sys.argv.index("--") + 1:]
 world, job = args[0], args[1] if len(args) > 1 else "check"
-importlib.import_module(world)
-chosen = args[3:] if job == "sheet" else []
+ground = job.startswith("ground")       # ground | groundsheet <out.png>, see ground.py
+if ground:
+    import ground as slabs
+    slabs.build(world)
+    BUDGET = 4200
+else:
+    importlib.import_module(world)
+    BUDGET = LOBBY if world == "lobby" else BUDGET
+chosen = args[3:] if job.endswith("sheet") else []
 models = [m for m in kit.MODELS if not chosen or m.name in chosen]
 total = 0
 for m in models:
@@ -142,7 +155,11 @@ for m in models:
     print("%-26s %5d triangles  size %.1f %.1f %.1f  low %.1f %.1f %.1f%s" % (m.name, m.triangles, *size, *m.low, "  TOO MANY" if m.triangles > MOST else ""))
     assert m.name.startswith(world + "_"), m.name + " must begin with the world"
 print("TOTAL %d of %d%s" % (total, BUDGET, "  TOO MANY" if total > BUDGET else ""))
-if job == "sheet":
+if job.endswith("sheet"):
+    if ground:
+        models = [slabs.together(models)]
     sheet(models, os.path.abspath(args[2]))
+elif job == "ground":
+    write("%s_ground.luau" % world, ["\t%s = \"%s\",\n" % (m.name, m.pack()) for m in models])
 elif job == "emit":
     emit(world, models)

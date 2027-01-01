@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DesertShapes = require(script.Parent.DesertShapes)
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local Kit = require(script.Parent.Kit)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 local ShadowCitadel = require(script.Parent.ShadowCitadel)
@@ -219,7 +220,8 @@ function ShadowPlanet.build(parent: Instance)
 		if at then
 			local tint = if i % 3 == 0 then MOSS else ROCK:Lerp(GROUND, rng:NextNumber(0, 0.6))
 			local material = if i % 2 == 0 then SLATE else GRIT
-			ghost(disc(root, rng:NextNumber(8, 19), 0.1, up(at, -0.04 + i * 0.002), tint, material))
+			ghost(disc(root, rng:NextNumber(8, 19), 0.1, up(at, -0.04 + i * 0.002), tint, material)).Name =
+				Contract.GROUND_PATCH
 		end
 	end
 	table.clear(taken)

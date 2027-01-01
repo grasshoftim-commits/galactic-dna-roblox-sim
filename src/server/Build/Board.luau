@@ -25,7 +25,7 @@ type Look = {
 
 local Board = {}
 
-local METAL = Enum.Material.Metal
+local METAL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
 local GOLD = Kit.GOLD
 local WIDTH, HEIGHT = 34, 24
@@ -175,16 +175,17 @@ local function build(root: Instance, at: CFrame, count: number, look: Look): Boa
 	folder.Parent = root
 
 	-- Two flat steps that everybody can walk up.
-	Kit.part(folder, Vector3.new(WIDTH + 8, 0.5, 9), at * CFrame.new(0, 0.25, 0), Kit.METAL, METAL)
+	local skin = Kit.skin(folder, "board", at)
+	Kit.part(skin, Vector3.new(WIDTH + 8, 0.5, 9), at * CFrame.new(0, 0.25, 0), Kit.METAL, METAL)
 	Kit.neon(folder, Vector3.new(WIDTH + 8.2, 0.2, 9.2), at * CFrame.new(0, 0.2, 0), color)
-	Kit.part(folder, Vector3.new(WIDTH + 4, 2.4, 3), at * CFrame.new(0, 1.6, 0), Kit.DARK, METAL)
+	Kit.part(skin, Vector3.new(WIDTH + 4, 2.4, 3), at * CFrame.new(0, 1.6, 0), Kit.DARK, METAL)
 
 	local middle = at * CFrame.new(0, FLOOR + HEIGHT / 2, 0)
-	Kit.part(folder, Vector3.new(WIDTH + 1.6, HEIGHT + 1.6, 1.4), middle, Kit.DARK, METAL)
+	Kit.part(skin, Vector3.new(WIDTH + 1.6, HEIGHT + 1.6, 1.4), middle, Kit.DARK, METAL)
 	for _, side in { -1, 1 } do
 		local x = side * (WIDTH / 2 + 1.7)
 		local pillar = at * CFrame.new(x, (FLOOR + HEIGHT + 2) / 2, 0)
-		Kit.part(folder, Vector3.new(2.6, FLOOR + HEIGHT + 2, 3), pillar, Kit.DARK, METAL)
+		Kit.part(skin, Vector3.new(2.6, FLOOR + HEIGHT + 2, 3), pillar, Kit.DARK, METAL)
 		Kit.neon(folder, Vector3.new(0.6, HEIGHT, 0.3), pillar * CFrame.new(0, 1, -1.6), color)
 		local y = side * (HEIGHT / 2 + 0.4)
 		local bar = middle * CFrame.new(0, y, -0.7)
@@ -259,7 +260,8 @@ function Board.buildAll(root: Instance, stage: CFrame, count: number): Boards
 		local at = stage * CFrame.new(side * ASIDE, 0, BEHIND) * CFrame.Angles(0, side * TURN, 0)
 		local height = stage.Y + 3
 		local base = at * CFrame.new(0, -height / 2 + 0.05, 0)
-		Kit.part(root, Vector3.new(WIDTH + 6, height, 8), base, Kit.DARK, METAL)
+		local skin = Kit.skin(root, "boardbase", at * CFrame.new(0, 0.05 - height, 0))
+		Kit.part(skin, Vector3.new(WIDTH + 6, height, 8), base, Kit.DARK, METAL)
 		Kit.neon(root, Vector3.new(WIDTH + 6.2, 0.3, 8.2), at * CFrame.new(0, -2, 0), color)
 		return at
 	end

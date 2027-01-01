@@ -9,7 +9,7 @@ local LobbyMap = require(ReplicatedStorage.Shared.Util.LobbyMap)
 
 local SpeedPads = {}
 
-local METAL = Enum.Material.Metal
+local METAL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
 
 local function buildPad(folder: Folder, pad: LobbyMap.Pad)

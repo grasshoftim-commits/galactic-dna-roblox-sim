@@ -1,7 +1,8 @@
 --!strict
 -- Dresses the planet where the player is: stony cliffs with ledges and waterfalls, plates and plants
 -- on the ground, lanterns and small animals. It is built on arrival and thrown away on departure,
--- so that only one planet at a time costs anything. Only for the eye.
+-- so that only one planet at a time costs anything. Between two flights the lobby is dressed the
+-- same way. Only for the eye.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,7 +15,9 @@ local BrickMesh = require(Client.BrickMesh)
 local Blocks = require(Client.Scenery.Blocks)
 local Cliffs = require(Client.Scenery.Cliffs)
 local ClientState = require(Client.ClientState)
+local Ground = require(Client.Scenery.Ground)
 local Life = require(Client.Scenery.Life)
+local Lobby = require(Client.Scenery.Lobby)
 local Meadow = require(Client.Scenery.Meadow)
 local Models = require(Client.Scenery.Models)
 local Planets = require(Shared.Planets)
@@ -29,6 +32,15 @@ local Scenery = {}
 local here: string? = nil
 local folder: Folder? = nil
 local life: Life.Life? = nil
+
+-- The creatures leave some memory for the things of a place.
+local function makeRoom(id: string, alive: () -> boolean)
+	BrickMesh.reserve(Models.triangles(id))
+	local patience = os.clock() + ROOM_TIME
+	while not BrickMesh.hasRoom() and os.clock() < patience and alive() do
+		task.wait(0.1)
+	end
+end
 
 local function build(id: string, parent: Folder)
 	local planet = Planets.find(id)
@@ -55,16 +67,15 @@ local function build(id: string, parent: Folder)
 		end,
 		share = if touch then TOUCH_SHARE else 1,
 	}
-	-- The creatures leave some memory for the things of the planet.
-	BrickMesh.reserve(Models.triangles(id))
-	local patience = os.clock() + ROOM_TIME
-	while not BrickMesh.hasRoom() and os.clock() < patience and place.alive() do
-		task.wait(0.1)
-	end
+	makeRoom(id, place.alive)
 	local own = Life.new(theme, planet.origin.Y)
 	Life.addFlyers(own, parent, place.share)
 	life = own
-	Models.dress(landscape, parent, place.alive)
+	local pictures = Ground.build(place)
+	if not place.alive() then
+		return
+	end
+	Models.dress(landscape, parent, id, place.alive)
 	if not place.alive() then
 		return
 	end
@@ -79,13 +90,28 @@ local function build(id: string, parent: Folder)
 		Cliffs.build(place, own, lantern, plants)
 	end
 	if place.alive() then
-		Meadow.build(place, own, lantern, plants)
+		Meadow.build(place, own, lantern, plants, pictures)
 	end
+end
+
+local function buildLobby(parent: Folder)
+	local function alive(): boolean
+		return folder == parent
+	end
+	makeRoom(Lobby.ID, alive)
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local world = Workspace:WaitForChild("GameWorld")
+	Lobby.build(world, parent, if touch then TOUCH_SHARE else 1, alive, function()
+		Models.dress(world, parent, Lobby.ID, alive)
+	end)
 end
 
 local function update()
 	local snapshot = ClientState.get()
-	local planet = if snapshot then snapshot.planet else nil
+	if not snapshot then
+		return
+	end
+	local planet = snapshot.planet or Lobby.ID
 	if planet == here then
 		return
 	end
@@ -98,18 +124,21 @@ local function update()
 		Models.forget()
 		BrickMesh.reserve(0)
 	end
-	if planet then
-		local fresh = Instance.new("Folder")
-		fresh.Name = "Scenery"
-		fresh.Parent = Workspace
-		folder = fresh
-		task.spawn(function()
-			local ok, message = pcall(build, planet, fresh)
-			if not ok then
-				warn(`[Scenery] {message}`) -- the planet stays as the server built it
-			end
-		end)
-	end
+	local fresh = Instance.new("Folder")
+	fresh.Name = "Scenery"
+	fresh.Parent = Workspace
+	folder = fresh
+	task.spawn(function()
+		local ok, message
+		if planet == Lobby.ID then
+			ok, message = pcall(buildLobby, fresh)
+		else
+			ok, message = pcall(build, planet, fresh)
+		end
+		if not ok then
+			warn(`[Scenery] {message}`) -- everything stays as the server built it
+		end
+	end)
 end
 
 function Scenery.start()

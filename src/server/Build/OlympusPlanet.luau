@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DesertShapes = require(script.Parent.DesertShapes)
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local Kit = require(script.Parent.Kit)
 local MapKit = require(ReplicatedStorage.Shared.Util.MapKit)
 local OlympusFigures = require(script.Parent.OlympusFigures)
@@ -290,7 +291,8 @@ function OlympusPlanet.build(parent: Instance)
 		if at then
 			local tint = if i % 4 == 0 then ROSE elseif i % 4 == 1 then CREAM else LILAC
 			local shade = GROUND:Lerp(tint, rng:NextNumber(0.5, 0.95))
-			ghost(disc(root, rng:NextNumber(9, 20), 0.1, up(at, -0.03 + i * 0.002), shade, SMOOTH))
+			ghost(disc(root, rng:NextNumber(9, 20), 0.1, up(at, -0.03 + i * 0.002), shade, SMOOTH)).Name =
+				Contract.GROUND_PATCH
 		end
 	end
 	table.clear(taken)

@@ -11,7 +11,7 @@ local Reactor = require(script.Parent.Reactor)
 
 local Decor = {}
 
-local STEEL = Enum.Material.Metal
+local STEEL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
 local GLASS = Enum.Material.Glass
 local DARK, METAL, PANEL = Kit.DARK, Kit.METAL, Kit.PANEL

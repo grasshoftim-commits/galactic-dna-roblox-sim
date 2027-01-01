@@ -13,26 +13,26 @@ local ShopHouse = {}
 ShopHouse.WALL_GUNS = 4 -- behind the counter
 ShopHouse.WINDOW_GUNS = 4 -- two on each flank
 
-local METAL = Enum.Material.Metal
+local METAL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
-local PLATE = Enum.Material.DiamondPlate
+local PLATE = Enum.Material.SmoothPlastic
 local ORANGE = Color3.fromRGB(255, 140, 40)
 local AMBER = Color3.fromRGB(255, 190, 90)
 local COPPER = Color3.fromRGB(190, 95, 30) -- behind the guns
 local SIDEWAYS = CFrame.Angles(0, math.rad(90), 0) -- barrels point along the wall
 
-local function buildShell(folder: Folder, at: CFrame)
-	Kit.part(folder, Vector3.new(30, 0.3, 16), at * CFrame.new(0, 0.1, 0), Kit.METAL, METAL)
+local function buildShell(folder: Folder, skin: Instance, at: CFrame)
+	Kit.part(skin, Vector3.new(30, 0.3, 16), at * CFrame.new(0, 0.1, 0), Kit.METAL, METAL)
 	Kit.neon(folder, Vector3.new(30.4, 0.2, 0.4), at * CFrame.new(0, 0.2, -8), ORANGE)
-	Kit.part(folder, Vector3.new(30, 14, 1), at * CFrame.new(0, 7, 7.5), Kit.DARK, METAL)
-	Kit.part(folder, Vector3.new(32, 1.4, 17), at * CFrame.new(0, 14.4, 0), Kit.DARK, METAL)
+	Kit.part(skin, Vector3.new(30, 14, 1), at * CFrame.new(0, 7, 7.5), Kit.DARK, METAL)
+	Kit.part(skin, Vector3.new(32, 1.4, 17), at * CFrame.new(0, 14.4, 0), Kit.DARK, METAL)
 	Kit.neon(folder, Vector3.new(32.2, 0.3, 17.2), at * CFrame.new(0, 13.9, 0), ORANGE)
 	for _, side in { -1, 1 } do
 		local wall = at * CFrame.new(side * 14.5, 7, 0)
-		Kit.part(folder, Vector3.new(1, 14, 15), wall, Kit.DARK, METAL)
+		Kit.part(skin, Vector3.new(1, 14, 15), wall, Kit.DARK, METAL)
 		local pillar = at * CFrame.new(side * 13.2, 0, -6.6)
-		Kit.part(folder, Vector3.new(4, 14, 3), pillar * CFrame.new(0, 7, 0), Kit.DARK, METAL)
-		Kit.part(folder, Vector3.new(4.5, 1.7, 3.6), pillar * CFrame.new(0, 1, 0), Kit.METAL, PLATE)
+		Kit.part(skin, Vector3.new(4, 14, 3), pillar * CFrame.new(0, 7, 0), Kit.DARK, METAL)
+		Kit.part(skin, Vector3.new(4.5, 1.7, 3.6), pillar * CFrame.new(0, 1, 0), Kit.METAL, PLATE)
 		for i = 0, 4 do
 			local bar = pillar * CFrame.new(0, 2.9 + i * 2, -1.55)
 			Kit.neon(folder, Vector3.new(2.2, 1.2, 0.2), bar, ORANGE)
@@ -59,7 +59,7 @@ local function buildShell(folder: Folder, at: CFrame)
 	ShopProps.canister(folder, right * CFrame.new(0, 1.8, 0) * CFrame.Angles(0, 0.3, 0))
 end
 
-local function buildCounter(folder: Folder, at: CFrame)
+local function buildCounter(folder: Folder, skin: Instance, at: CFrame)
 	-- Bent ends with a screen each.
 	for side = -1, 1 do
 		local piece = at
@@ -67,14 +67,8 @@ local function buildCounter(folder: Folder, at: CFrame)
 			* CFrame.Angles(0, math.rad(side * -28), 0)
 		local width = if side == 0 then 9.4 else 6.4
 		local top = Vector3.new(width + 0.3, 0.35, 2.3)
-		Kit.part(
-			folder,
-			Vector3.new(width, 2.6, 1.6),
-			piece * CFrame.new(0, 1.4, 0),
-			Kit.DARK,
-			METAL
-		)
-		Kit.part(folder, top, piece * CFrame.new(0, 2.85, 0), Kit.PANEL)
+		Kit.part(skin, Vector3.new(width, 2.6, 1.6), piece * CFrame.new(0, 1.4, 0), Kit.DARK, METAL)
+		Kit.part(skin, top, piece * CFrame.new(0, 2.85, 0), Kit.PANEL)
 		local strip = piece * CFrame.new(0, 0.6, -0.85)
 		Kit.neon(folder, Vector3.new(width - 0.6, 0.25, 0.2), strip, ORANGE)
 		if side ~= 0 then
@@ -103,12 +97,12 @@ local function buildGunWall(folder: Folder, at: CFrame, guns: { Types.GunDef })
 end
 
 -- Side wall with armour and a display window. `face` is the foot of the wall, -Z looks outside.
-local function buildFlank(folder: Folder, face: CFrame, guns: { Types.GunDef })
-	Kit.part(folder, Vector3.new(15.2, 1.6, 0.7), face * CFrame.new(0, 1, -0.35), Kit.METAL, PLATE)
+local function buildFlank(folder: Folder, skin: Instance, face: CFrame, guns: { Types.GunDef })
+	Kit.part(skin, Vector3.new(15.2, 1.6, 0.7), face * CFrame.new(0, 1, -0.35), Kit.METAL, PLATE)
 	Kit.trim(folder, Vector3.new(15.2, 0.2, 0.2), face * CFrame.new(0, 1.95, -0.65), ORANGE, NEON)
 	for _, side in { -1, 1 } do
 		local plate = face * CFrame.new(side * 5.9, 7.2, -0.25)
-		Kit.part(folder, Vector3.new(2.9, 9.8, 0.5), plate, Kit.METAL, METAL)
+		Kit.part(skin, Vector3.new(2.9, 9.8, 0.5), plate, Kit.METAL, METAL)
 		local stripe = plate * CFrame.new(0, 0, -0.3) * CFrame.Angles(0, 0, math.rad(side * 24))
 		Kit.trim(folder, Vector3.new(0.35, 4.6, 0.15), stripe, Kit.CYAN, NEON)
 	end
@@ -117,9 +111,9 @@ local function buildFlank(folder: Folder, face: CFrame, guns: { Types.GunDef })
 	Kit.trim(folder, Vector3.new(8.2, 6.4, 0.15), window * CFrame.new(0, 0, -0.1), COPPER, METAL)
 	for _, side in { -1, 1 } do
 		local bar = window * CFrame.new(0, side * 3.4, -0.9)
-		Kit.part(folder, Vector3.new(8.9, 0.45, 1.8), bar, Kit.DARK, METAL)
+		Kit.part(skin, Vector3.new(8.9, 0.45, 1.8), bar, Kit.DARK, METAL)
 		local post = window * CFrame.new(side * 4.2, 0, -0.9)
-		Kit.part(folder, Vector3.new(0.45, 6.4, 1.8), post, Kit.DARK, METAL)
+		Kit.part(skin, Vector3.new(0.45, 6.4, 1.8), post, Kit.DARK, METAL)
 	end
 	local pane = window * CFrame.new(0, 0, -1.7)
 	Kit.trim(
@@ -146,22 +140,22 @@ local function buildFlank(folder: Folder, face: CFrame, guns: { Types.GunDef })
 end
 
 -- Workshop. `face` is the foot of the back wall, -Z looks outside.
-local function buildBack(folder: Folder, face: CFrame)
+local function buildBack(folder: Folder, skin: Instance, face: CFrame)
 	for _, side in { -1, 1 } do
 		local base = face * CFrame.new(side * 10.2, 1, -0.35)
-		Kit.part(folder, Vector3.new(9.4, 1.6, 0.7), base, Kit.METAL, PLATE)
+		Kit.part(skin, Vector3.new(9.4, 1.6, 0.7), base, Kit.METAL, PLATE)
 		local line = base * CFrame.new(0, 0.95, -0.3)
 		Kit.trim(folder, Vector3.new(9.4, 0.2, 0.2), line, ORANGE, NEON)
 		local plate = face * CFrame.new(side * 10.2, 7.6, -0.25)
-		Kit.part(folder, Vector3.new(7.8, 9.4, 0.5), plate, Kit.METAL, METAL)
+		Kit.part(skin, Vector3.new(7.8, 9.4, 0.5), plate, Kit.METAL, METAL)
 		local stripe = plate * CFrame.new(0, 1.2, -0.3) * CFrame.Angles(0, 0, math.rad(side * 50))
 		Kit.trim(folder, Vector3.new(0.4, 6, 0.15), stripe, Kit.CYAN, NEON)
 		local post = face * CFrame.new(side * 5, 5.2, -0.6)
-		Kit.part(folder, Vector3.new(1, 8.6, 1.2), post, Kit.DARK, METAL)
+		Kit.part(skin, Vector3.new(1, 8.6, 1.2), post, Kit.DARK, METAL)
 	end
 
 	-- Shutter, half open: warm light comes out below it.
-	Kit.part(folder, Vector3.new(11, 1.1, 1.4), face * CFrame.new(0, 9.9, -0.7), Kit.DARK, METAL)
+	Kit.part(skin, Vector3.new(11, 1.1, 1.4), face * CFrame.new(0, 9.9, -0.7), Kit.DARK, METAL)
 	local glow = face * CFrame.new(0, 3, -0.06)
 	Kit.light(Kit.trim(folder, Vector3.new(9, 3.8, 0.1), glow, ORANGE, NEON), ORANGE, 18, 1)
 	for i = 0, 3 do
@@ -209,8 +203,9 @@ function ShopHouse.build(
 	wallGuns: { Types.GunDef },
 	windowGuns: { Types.GunDef }
 )
-	buildShell(folder, at)
-	buildCounter(folder, at)
+	local skin = Kit.skin(folder, "shop", at)
+	buildShell(folder, skin, at)
+	buildCounter(folder, skin, at)
 	buildGunWall(folder, at, wallGuns)
 	local half = ShopHouse.WINDOW_GUNS / 2
 	for index, side in { -1, 1 } do
@@ -222,9 +217,9 @@ function ShopHouse.build(
 			end
 		end
 		local face = at * CFrame.new(side * 15, 0, 0) * CFrame.Angles(0, math.rad(side * -90), 0)
-		buildFlank(folder, face, guns)
+		buildFlank(folder, skin, face, guns)
 	end
-	buildBack(folder, at * CFrame.new(0, 0, 8) * CFrame.Angles(0, math.pi, 0))
+	buildBack(folder, skin, at * CFrame.new(0, 0, 8) * CFrame.Angles(0, math.pi, 0))
 end
 
 return ShopHouse

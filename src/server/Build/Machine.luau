@@ -78,9 +78,9 @@ function Machine.build(folder: Folder, at: CFrame, panelAt: CFrame, color: Color
 		local up = Vector3.new(0, height, 0)
 		Kit.beam(model, back.Position + up, inside + up, thickness, tint, material)
 	end
-	join(1.1, 2.6, Kit.DARK, Enum.Material.Metal)
+	join(1.1, 2.6, Kit.DARK, Enum.Material.SmoothPlastic)
 	join(2.3, 0.35, color, Enum.Material.Neon)
-	join(3.6, 0.9, Kit.METAL, Enum.Material.Metal)
+	join(3.6, 0.9, Kit.METAL, Enum.Material.SmoothPlastic)
 
 	local machine: Machine = {
 		model = model,

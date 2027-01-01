@@ -11,6 +11,7 @@ local IceFortress = require(script.Parent.IceFortress)
 local IceMap = require(ReplicatedStorage.Shared.Util.IceMap)
 local IceShapes = require(script.Parent.IceShapes)
 local IceWonders = require(script.Parent.IceWonders)
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local Kit = require(script.Parent.Kit)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 
@@ -239,7 +240,8 @@ function IcePlanet.build(parent: Instance)
 		if at then
 			local tint = if i % 3 == 0 then PALE else SHADE:Lerp(GROUND, rng:NextNumber(0, 0.6))
 			local material = if i % 3 == 0 then CLEAR else POWDER
-			ghost(disc(root, rng:NextNumber(8, 19), 0.1, up(at, -0.03 + i * 0.002), tint, material))
+			ghost(disc(root, rng:NextNumber(8, 19), 0.1, up(at, -0.03 + i * 0.002), tint, material)).Name =
+				Contract.GROUND_PATCH
 		end
 	end
 	table.clear(taken)

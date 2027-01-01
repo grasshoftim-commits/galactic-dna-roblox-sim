@@ -10,35 +10,29 @@ local ShopProps = require(script.Parent.ShopProps)
 
 local SellStand = {}
 
-local METAL = Enum.Material.Metal
+local METAL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
-local PLATE = Enum.Material.DiamondPlate
+local PLATE = Enum.Material.SmoothPlastic
 local GREEN = Color3.fromRGB(70, 255, 130)
 local GOLD, DARK = Kit.GOLD, Kit.DARK
 local WIDTH, DEPTH, HEIGHT = 16, 10, 8.4
 local FLOOR = 0.3
 
-local function buildHouse(folder: Instance, at: CFrame)
-	Kit.part(
-		folder,
-		Vector3.new(WIDTH, FLOOR, DEPTH),
-		at * CFrame.new(0, 0.15, 0),
-		Kit.METAL,
-		PLATE
-	)
+local function buildHouse(folder: Instance, skin: Instance, at: CFrame)
+	Kit.part(skin, Vector3.new(WIDTH, FLOOR, DEPTH), at * CFrame.new(0, 0.15, 0), Kit.METAL, PLATE)
 	local rim = Vector3.new(WIDTH + 0.3, 0.16, DEPTH + 0.3)
 	Kit.neon(folder, rim, at * CFrame.new(0, 0.14, 0), GREEN)
 	local back = at * CFrame.new(0, HEIGHT / 2, DEPTH / 2 - 0.4)
-	Kit.part(folder, Vector3.new(WIDTH, HEIGHT, 0.8), back, DARK, METAL)
+	Kit.part(skin, Vector3.new(WIDTH, HEIGHT, 0.8), back, DARK, METAL)
 	for _, side in { -1, 1 } do
 		local wall = at * CFrame.new(side * (WIDTH / 2 - 0.4), HEIGHT / 2, 1.6)
-		Kit.part(folder, Vector3.new(0.8, HEIGHT, DEPTH - 3.2), wall, DARK, METAL)
+		Kit.part(skin, Vector3.new(0.8, HEIGHT, DEPTH - 3.2), wall, DARK, METAL)
 		local pillar = at * CFrame.new(side * (WIDTH / 2 - 0.6), HEIGHT / 2, -DEPTH / 2 + 0.7)
-		Kit.part(folder, Vector3.new(1.2, HEIGHT, 1.2), pillar, Kit.METAL, METAL)
+		Kit.part(skin, Vector3.new(1.2, HEIGHT, 1.2), pillar, Kit.METAL, METAL)
 		Kit.neon(folder, Vector3.new(0.4, HEIGHT - 1, 0.2), pillar * CFrame.new(0, 0, -0.65), GREEN)
 	end
 	local roof = at * CFrame.new(0, HEIGHT + 0.4, 0)
-	Kit.part(folder, Vector3.new(WIDTH + 1, 0.8, DEPTH + 1), roof, DARK, METAL)
+	Kit.part(skin, Vector3.new(WIDTH + 1, 0.8, DEPTH + 1), roof, DARK, METAL)
 	Kit.neon(folder, Vector3.new(WIDTH + 1.2, 0.25, DEPTH + 1.2), roof, GOLD)
 
 	-- Striped awning in front, lower at its edge.
@@ -78,16 +72,10 @@ local function buildHouse(folder: Instance, at: CFrame)
 	Kit.light(lamp, Color3.fromRGB(190, 255, 210), 18, 1)
 end
 
-local function buildCounter(folder: Instance, at: CFrame)
+local function buildCounter(folder: Instance, skin: Instance, at: CFrame)
 	local counter = at * CFrame.new(0, FLOOR, -DEPTH / 2 + 1.4)
-	Kit.part(folder, Vector3.new(12.6, 2.5, 1.8), counter * CFrame.new(0, 1.25, 0), DARK, METAL)
-	Kit.part(
-		folder,
-		Vector3.new(13.2, 0.3, 2.4),
-		counter * CFrame.new(0, 2.65, 0),
-		Kit.METAL,
-		METAL
-	)
+	Kit.part(skin, Vector3.new(12.6, 2.5, 1.8), counter * CFrame.new(0, 1.25, 0), DARK, METAL)
+	Kit.part(skin, Vector3.new(13.2, 0.3, 2.4), counter * CFrame.new(0, 2.65, 0), Kit.METAL, METAL)
 	Kit.neon(folder, Vector3.new(13.3, 0.14, 2.5), counter * CFrame.new(0, 2.55, 0), GOLD)
 	for i = 0, 4 do
 		local bar = counter * CFrame.new((i - 2) * 2.4, 1.2, -0.95)
@@ -210,8 +198,9 @@ function SellStand.build(root: Instance, at: CFrame): Vector3
 	local folder = Instance.new("Folder")
 	folder.Name = "SellStand"
 	folder.Parent = root
-	buildHouse(folder, at)
-	buildCounter(folder, at)
+	local skin = Kit.skin(folder, "stand", at)
+	buildHouse(folder, skin, at)
+	buildCounter(folder, skin, at)
 	buildSign(folder, at)
 	ShopProps.crate(folder, at * CFrame.new(-WIDTH / 2 - 1.8, 0, 0.5), 2.6, GREEN)
 	ShopProps.crate(folder, at * CFrame.new(WIDTH / 2 + 1.7, 0, 1.5), 2.2, GOLD)

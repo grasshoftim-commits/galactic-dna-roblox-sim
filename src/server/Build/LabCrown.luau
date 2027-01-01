@@ -11,11 +11,11 @@ local Reactor = require(script.Parent.Reactor)
 
 local LabCrown = {}
 
-local STEEL = Enum.Material.Metal
+local STEEL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
 local GLASS = Enum.Material.Glass
 local DARK, GOLD = Kit.DARK, Kit.GOLD
-local HULL = Color3.fromRGB(70, 75, 94)
+local HULL = Color3.fromRGB(74, 86, 152)
 local HALF, WALL, ROOF = Reactor.HALF_WIDTH, Reactor.WALL_HEIGHT, Reactor.ROOF_HEIGHT
 local SIDES = { -1, 1 }
 local TAU = math.pi * 2
@@ -44,6 +44,11 @@ local function gem(parent: Instance, at: CFrame, size: number, color: Color3)
 	trim(parent, Vector3.one * size, turned, color, NEON)
 end
 
+-- Turns the things of Blender, which look to +X, to one side.
+local function outwards(side: number): CFrame
+	return CFrame.Angles(0, if side < 0 then math.pi else 0, 0)
+end
+
 -- Bends outwards first and comes back at its tip. The farther back, the higher.
 local function claw(
 	parent: Instance,
@@ -58,18 +63,13 @@ local function claw(
 		local x = HALF + 7.5 * math.sin(share * math.pi * 0.8) - 5.4 * share ^ 2
 		return at * Vector3.new(side * (x - inwards), WALL + height * share, z)
 	end
-	trim(parent, Vector3.new(3, 2.4, 3), at * CFrame.new(side * HALF, WALL + 0.4, z), DARK, STEEL)
+	local foot = at * CFrame.new(side * HALF, WALL, z) * outwards(side)
+	local skin = Kit.skin(parent, "claw", foot, Vector3.new(1, height / 16, 1))
+	trim(skin, Vector3.new(3, 2.4, 3), at * CFrame.new(side * HALF, WALL + 0.4, z), DARK, STEEL)
 	for step = 1, CLAW_STEPS do
 		local from, to = (step - 1) / CLAW_STEPS, step / CLAW_STEPS
 		local thick = 2.5 - step * 0.4
-		beam(
-			parent,
-			point(from, 0),
-			point(to, 0),
-			thick,
-			if step % 2 == 0 then HULL else DARK,
-			STEEL
-		)
+		beam(skin, point(from, 0), point(to, 0), thick, if step % 2 == 0 then HULL else DARK, STEEL)
 		local inside = thick / 2 + 0.05
 		local tint = if step % 2 == 0 then tones.light else color
 		beam(parent, point(from, inside), point(to, inside), 0.4, tint, NEON)
@@ -94,12 +94,13 @@ local function wing(
 	end
 	local glass = trim(parent, Vector3.new(WING - 1, 0.3, width), out(WING / 2), color, GLASS)
 	glass.Transparency = 0.55
-	trim(parent, Vector3.new(1.2, 1, width), out(0.4), DARK, STEEL)
-	trim(parent, Vector3.new(1.4, 0.9, width), out(WING - 0.5), HULL, STEEL)
+	local skin = Kit.skin(parent, "wing", hinge * outwards(side), Vector3.new(1, 1, width / 10))
+	trim(skin, Vector3.new(1.2, 1, width), out(0.4), DARK, STEEL)
+	trim(skin, Vector3.new(1.4, 0.9, width), out(WING - 0.5), HULL, STEEL)
 	trim(parent, Vector3.new(0.35, 0.5, width), out(WING + 0.3), color, NEON)
 	for _, edge in SIDES do
 		local bar = out(WING / 2) * CFrame.new(0, 0, edge * (width / 2 - 0.4))
-		trim(parent, Vector3.new(WING, 0.8, 0.8), bar, HULL, STEEL)
+		trim(skin, Vector3.new(WING, 0.8, 0.8), bar, HULL, STEEL)
 	end
 	local foot = at * Vector3.new(side * (HALF + 0.5), WALL - 5, z)
 	beam(parent, foot, out(WING * 0.55).Position, 0.6, DARK, STEEL)
@@ -107,13 +108,14 @@ end
 
 -- Tall spikes on the back wall, the one in the middle is the highest.
 local function crest(parent: Instance, wall: CFrame, tones: Kit.Tones, color: Color3)
+	local skin = Kit.skin(parent, "crest", wall * CFrame.new(0, WALL, 0))
 	for i = -3, 3 do
 		local height = 15 - math.abs(i) * 3
 		local foot = wall * CFrame.new(i * 7, WALL, 0)
 		local low, high = height * 0.55, height * 0.45
-		trim(parent, Vector3.new(3, low, 1.6), foot * CFrame.new(0, low / 2, 0), DARK, STEEL)
+		trim(skin, Vector3.new(3, low, 1.6), foot * CFrame.new(0, low / 2, 0), DARK, STEEL)
 		trim(
-			parent,
+			skin,
 			Vector3.new(1.9, high, 1.2),
 			foot * CFrame.new(0, low + high / 2, 0),
 			HULL,

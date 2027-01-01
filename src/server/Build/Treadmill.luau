@@ -20,7 +20,7 @@ export type Treadmill = {
 
 local Treadmill = {}
 
-local METAL = Enum.Material.Metal
+local METAL = Enum.Material.SmoothPlastic
 
 -- Shows the look of a level, and the next price on the panel. Clients read the level to run the
 -- belt faster and to celebrate an upgrade.

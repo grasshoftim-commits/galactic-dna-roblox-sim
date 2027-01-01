@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local Kit = require(script.Parent.Kit)
 local MedievalCastle = require(script.Parent.MedievalCastle)
 local MedievalMap = require(ReplicatedStorage.Shared.Util.MedievalMap)
@@ -515,7 +516,8 @@ function MedievalPlanet.build(parent: Instance)
 			rng:NextNumber(0, math.pi * 2), math.sqrt(rng:NextNumber()) * (radius - 50)
 		local at = origin + V(math.cos(angle) * distance, 0, math.sin(angle) * distance)
 		local tint = MEADOW:Lerp(MEADOW_DARK, rng:NextNumber(0.5, 1))
-		ghost(disc(root, rng:NextNumber(14, 34), 0.1, up(at, -0.045 + i * 0.00225), tint, GRASS))
+		ghost(disc(root, rng:NextNumber(14, 34), 0.1, up(at, -0.045 + i * 0.00225), tint, GRASS)).Name =
+			Contract.GROUND_PATCH
 	end
 
 	buildRim(root, rng)

@@ -4,6 +4,7 @@
 
 local Blocks = require(script.Parent.Blocks)
 local Cliffs = require(script.Parent.Cliffs)
+local Ground = require(script.Parent.Ground)
 local Life = require(script.Parent.Life)
 local Models = require(script.Parent.Models)
 local Shapes = require(script.Parent.Shapes)
@@ -27,41 +28,30 @@ local function isWay(offset: Vector3): boolean
 	return math.abs(offset.X) < WAY
 end
 
--- The disc that carries the planet.
-local function floorOf(place: Place): BasePart?
-	for _, hit in
-		workspace:GetPartBoundsInRadius(
-			place.origin - Vector3.yAxis * 2,
-			1,
-			(function()
-				local params = OverlapParams.new()
-				params.FilterType = Enum.RaycastFilterType.Include
-				params.FilterDescendantsInstances = place.params.FilterDescendantsInstances
-				return params
-			end)()
-		)
-	do
-		if math.min(hit.Size.Y, hit.Size.Z) >= place.radius * 1.8 then
-			return hit
-		end
-	end
-	return nil
-end
-
 -- Yields between the pieces. Returns nothing before everything stands.
 function Meadow.build(
 	place: Place,
 	life: Life.Life,
 	lantern: Blocks.Shape,
-	plants: { Blocks.Shape }
+	plants: { Blocks.Shape },
+	pictures: { Vector3 }? -- in the ground, nothing grows there; nil if the ground is plain
 )
 	local theme, folder = place.theme, place.folder
-	local floor = floorOf(place)
+	local floor = Ground.floorOf(place)
 	if not floor then
 		return
 	end
 	local rng = Random.new(97)
 
+	local function onPicture(at: Vector3): boolean
+		for _, picture in pictures or {} do
+			local away = at - place.origin - picture
+			if Vector2.new(away.X, away.Z).Magnitude < Ground.PICTURE then
+				return true
+			end
+		end
+		return false
+	end
 	local function spot(): (Vector3?, BasePart?)
 		for _ = 1, TRIES do
 			local angle = rng:NextNumber(0, math.pi * 2)
@@ -78,6 +68,7 @@ function Meadow.build(
 				and on.Material == floor.Material
 				and math.min(on.Size.Y, on.Size.Z) >= 12
 				and hit.Position.Y < place.origin.Y + 14
+				and not onPicture(hit.Position)
 				and not isWay(hit.Position - place.origin)
 			then
 				return hit.Position, on
@@ -98,10 +89,10 @@ function Meadow.build(
 	end
 
 	local patches: { Blocks.Shape } = {}
-	for i = 1, PATCHES do
+	for i = 1, if pictures then 0 else PATCHES do
 		patches[i] = Models.shape(`{place.id}_patch{i}`, Shapes.patch(i * 17))
 	end
-	for i = 1, math.floor(theme.patches * place.share) do
+	for i = 1, if pictures then 0 else math.floor(theme.patches * place.share) do
 		local at, on = spot()
 		if at and on and isEven(at, on, 7) then
 			local size = rng:NextNumber(0.8, 1.7)
@@ -138,7 +129,12 @@ function Meadow.build(
 				local turn = CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
 				local from = middle + turn * Vector3.new(away, 5, 0)
 				local hit = workspace:Raycast(from, Vector3.yAxis * -9, place.params)
-				if hit and hit.Instance == on and not isWay(hit.Position - place.origin) then
+				if
+					hit
+					and hit.Instance == on
+					and not isWay(hit.Position - place.origin)
+					and not onPicture(hit.Position)
+				then
 					local size = prop.size * rng:NextNumber(0.9, 1.8)
 					local foot = CFrame.new(hit.Position) * turn
 					local part = Blocks.place(shape, folder, foot, Vector3.one * size)

@@ -11,7 +11,7 @@ local UpgradeButton = require(script.Parent.UpgradeButton)
 
 local ControlPanel = {}
 
-local METAL = Enum.Material.Metal
+local METAL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
 local DARK = Kit.DARK
 local BLACK = Color3.fromRGB(8, 9, 14)

@@ -15,7 +15,7 @@ RAYS = 26
 
 
 class Solid:
-    __slots__ = ("v", "f", "color", "tone", "convex", "planes")
+    __slots__ = ("v", "f", "color", "tone", "convex", "planes", "flat")
 
     def __init__(s, v, f, color, tone):
         s.v, s.f, s.color, s.tone = v, f, color, tone
@@ -32,6 +32,7 @@ class Solid:
             n = normal([v[i] for i in p])
             s.planes.append((n, n.dot(v[p[0]])))
         size = max((a - mid).length for a in v)
+        s.flat = False                  # a picture on the ground, throws no shade
         s.convex = all(n.dot(a) - d < size * 0.02 for n, d in s.planes for a in v)
 
     def inside(s, at):
@@ -130,6 +131,10 @@ class Model:
                     out.append((sx * x + ox + wx, y + wy, sz * z + oz + wz))
             return out
 
+        if bev == 0 and not edges:
+            with s.push(at, rot):
+                s.loft([ring(-hy, 0, 0, 0), ring(hy, 1, 0, 0)], color, tone)
+            return
         e = min(b, hy * 0.6)
         part = e / (2 * hy)
         with s.push(at, rot):
@@ -269,7 +274,12 @@ class Model:
         high = V([max(v[i] for v in verts) for i in range(3)])
         extent = (high - low).length
         reach = s.reach or min(extent * 0.3, 14)
-        tree = BVHTree.FromPolygons(verts, polys)
+        shady, sides = [], []
+        for so in s.solids:
+            if not so.flat:
+                sides += [tuple(len(shady) + i for i in f) for f in so.f]
+                shady += so.v
+        tree = BVHTree.FromPolygons(shady, sides)
         boxes = [(V([min(v[i] for v in so.v) for i in range(3)]), V([max(v[i] for v in so.v) for i in range(3)])) for so in s.solids]
         rng = random.Random(5)
         sky = []
@@ -294,7 +304,7 @@ class Model:
                 if poly_area(pts) < 1e-5:
                     continue
                 probes = [mid + n * 0.012] + [p.lerp(mid, 0.06) + n * 0.012 for p in pts]
-                if all(any(o.inside(p) for o in near) for p in probes) and (
+                if not so.flat and all(any(o.inside(p) for o in near) for p in probes) and (
                     any(all(o.inside(p) for p in probes) for o in near) or len(pts) < 5):
                     continue
                 if glows:

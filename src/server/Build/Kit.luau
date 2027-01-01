@@ -8,10 +8,10 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 
 local Kit = {}
 
-Kit.METAL = Color3.fromRGB(66, 72, 108)
+Kit.METAL = Color3.fromRGB(84, 98, 164)
 Kit.PANEL = Color3.fromRGB(225, 232, 245)
 Kit.FLOOR = Color3.fromRGB(104, 108, 150)
-Kit.DARK = Color3.fromRGB(30, 34, 50)
+Kit.DARK = Color3.fromRGB(36, 42, 86)
 Kit.CYAN = Color3.fromRGB(70, 225, 255)
 Kit.VIOLET = Color3.fromRGB(165, 95, 255)
 Kit.GOLD = Color3.fromRGB(255, 200, 70)
@@ -56,6 +56,14 @@ function Kit.look(parent: Instance, name: string, frame: CFrame, scale: Vector3?
 	model:SetAttribute("Scale", scale or Vector3.one)
 	CollectionService:AddTag(model, Contract.TAG_LOOK)
 	model.Parent = parent
+	return model
+end
+
+-- The same for the lobby, where many parts shine in the colour of a lab: neon, glass and everything
+-- with writing on it stays visible. Names begin with "lobby_".
+function Kit.skin(parent: Instance, name: string, frame: CFrame, scale: Vector3?): Model
+	local model = Kit.look(parent, `lobby_{name}`, frame, scale)
+	model:SetAttribute("KeepLight", true)
 	return model
 end
 
@@ -205,7 +213,7 @@ function Kit.cable(
 		local point = from:Lerp(to, share) - Vector3.new(0, sag * 4 * share * (1 - share), 0)
 		local lit = i % 2 == 0
 		local color = if lit then glow else Kit.DARK
-		local material = if lit then Enum.Material.Neon else Enum.Material.Metal
+		local material = if lit then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		local p = Kit.beam(parent, last, point, thickness, color, material)
 		p.CanCollide = false
 		p.CastShadow = false
@@ -219,10 +227,10 @@ function Kit.rail(parent: Instance, from: Vector3, to: Vector3, color: Color3)
 	local count = math.max(1, math.round((to - from).Magnitude / 12))
 	for i = 0, count do
 		local foot = from:Lerp(to, i / count)
-		Kit.beam(parent, foot, foot + up * 3, 0.5, Kit.DARK, Enum.Material.Metal)
+		Kit.beam(parent, foot, foot + up * 3, 0.5, Kit.DARK, Enum.Material.SmoothPlastic)
 	end
 	Kit.beam(parent, from + up * 3, to + up * 3, 0.3, color, Enum.Material.Neon)
-	Kit.beam(parent, from + up * 1.6, to + up * 1.6, 0.25, Kit.METAL, Enum.Material.Metal)
+	Kit.beam(parent, from + up * 1.6, to + up * 1.6, 0.25, Kit.METAL, Enum.Material.SmoothPlastic)
 	local barrier = Kit.beam(parent, from + up * 1.7, to + up * 1.7, 0.4, Kit.METAL)
 	barrier.Size = Vector3.new(0.4, 3.4, barrier.Size.Z)
 	barrier.Transparency = 1

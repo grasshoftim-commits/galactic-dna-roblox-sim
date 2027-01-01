@@ -20,7 +20,7 @@ export type Shop = {
 
 local Plaza = {}
 
-local METAL = Enum.Material.Metal
+local METAL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
 local ORANGE = Color3.fromRGB(255, 140, 40)
 local STANDS = 6 -- there is room for three on each side
@@ -163,7 +163,8 @@ local function chooseGuns(): { { Types.GunDef } }
 end
 
 -- Rings with a DNA symbol, flat on the floor.
-local function buildEmblem(folder: Folder, centre: Vector3)
+local function buildEmblem(root: Folder, centre: Vector3)
+	local folder = Kit.look(root, "lobby_emblem", CFrame.new(centre + Vector3.new(0, 0.3, 0)))
 	local rings = {
 		{ 15, Kit.DARK, METAL },
 		{ 14, Kit.CYAN, NEON },

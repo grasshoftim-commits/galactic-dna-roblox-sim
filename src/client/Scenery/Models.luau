@@ -21,6 +21,12 @@ local BUDGET = 0.006 -- seconds of work per frame
 local DARKEST, SHADE_STEP = 0.3, 0.025 -- as in tools/worlds/kit.py
 local NEON_SHADE = 0.14 -- neon is drawn brighter than its colour
 
+local BRIGHT: { [Enum.Material]: boolean } = {
+	[Enum.Material.Neon] = true,
+	[Enum.Material.Glass] = true,
+	[Enum.Material.ForceField] = true,
+}
+
 local Models = {}
 
 local texts: { [string]: string }? = nil
@@ -191,8 +197,16 @@ function Models.forget()
 	table.clear(built)
 end
 
-local function hide(thing: Instance)
+-- With KeepLight everything that shines, glass and signs stay visible.
+local function hide(thing: Instance, keepLight: boolean)
 	if thing:GetAttribute("Keep") then
+		return
+	end
+	if
+		keepLight
+		and thing:IsA("BasePart")
+		and (BRIGHT[thing.Material] or thing:FindFirstChildWhichIsA("SurfaceGui"))
+	then
 		return
 	end
 	if thing:IsA("BasePart") or thing:IsA("Decal") then
@@ -235,8 +249,14 @@ function Models.turn(time: number)
 end
 
 -- Puts the finished things over the simple parts that the server has built; those stay as the
--- shape that players bump into. Yields. See Contract.TAG_LOOK.
-function Models.dress(landscape: Instance, folder: Instance, alive: () -> boolean)
+-- shape that players bump into. Yields. See Contract.TAG_LOOK. `id`: names begin with it.
+function Models.dress(landscape: Instance, folder: Instance, id: string, alive: () -> boolean)
+	local function isOurs(wrapper: Instance): boolean
+		local name = wrapper:GetAttribute("Look")
+		return typeof(name) == "string"
+			and name:sub(1, #id + 1) == `{id}_`
+			and wrapper:IsDescendantOf(landscape)
+	end
 	local dressed: { [Instance]: BasePart } = {} -- far away things come and go
 	local function dress(wrapper: Instance)
 		local name = wrapper:GetAttribute("Look")
@@ -244,7 +264,7 @@ function Models.dress(landscape: Instance, folder: Instance, alive: () -> boolea
 		if
 			typeof(name) ~= "string"
 			or typeof(frame) ~= "CFrame"
-			or not wrapper:IsDescendantOf(landscape)
+			or not isOurs(wrapper)
 			or dressed[wrapper]
 		then
 			return
@@ -259,12 +279,13 @@ function Models.dress(landscape: Instance, folder: Instance, alive: () -> boolea
 		dressed[wrapper] = part
 		part.CastShadow = part.Size.Magnitude > 5
 		addTurning(wrapper, part, frame)
+		local keepLight = wrapper:GetAttribute("KeepLight") == true
 		for _, thing in wrapper:GetDescendants() do
-			hide(thing)
+			hide(thing, keepLight)
 		end
 		wrapper.DescendantAdded:Connect(function(thing)
 			if alive() and dressed[wrapper] then
-				hide(thing)
+				hide(thing, keepLight)
 			end
 		end)
 	end
@@ -285,7 +306,7 @@ function Models.dress(landscape: Instance, folder: Instance, alive: () -> boolea
 		table.clear(turning)
 		-- The simple parts are back.
 		for _, wrapper in CollectionService:GetTagged(Contract.TAG_LOOK) do
-			if wrapper:IsDescendantOf(landscape) then
+			if isOurs(wrapper) then
 				for _, thing in wrapper:GetDescendants() do
 					if thing:IsA("BasePart") or thing:IsA("Decal") then
 						thing.LocalTransparencyModifier = 0

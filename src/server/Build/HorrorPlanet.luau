@@ -12,6 +12,7 @@ local HorrorMap = require(ReplicatedStorage.Shared.Util.HorrorMap)
 local HorrorShapes = require(script.Parent.HorrorShapes)
 local HorrorVillage = require(script.Parent.HorrorVillage)
 local HorrorWonders = require(script.Parent.HorrorWonders)
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local Kit = require(script.Parent.Kit)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 
@@ -409,7 +410,8 @@ function HorrorPlanet.build(parent: Instance)
 		local out = radius * (0.15 + i * 0.045)
 		local at = origin + V(math.cos(i * 2.4) * out, -0.06 + i * 0.006, math.sin(i * 2.4) * out)
 		local tint = if i % 3 == 0 then MOSS:Lerp(GROUND, 0.4) else GROUND_DARK
-		ghost(disc(root, rng:NextNumber(18, 34), 0.2, at, tint, if i % 2 == 0 then GRIT else GRASS))
+		ghost(disc(root, rng:NextNumber(18, 34), 0.2, at, tint, if i % 2 == 0 then GRIT else GRASS)).Name =
+			Contract.GROUND_PATCH
 	end
 
 	buildRim(root, rng)

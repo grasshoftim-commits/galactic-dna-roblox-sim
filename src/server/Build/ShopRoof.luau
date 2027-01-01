@@ -12,7 +12,7 @@ local ShopSign = require(script.Parent.ShopSign)
 
 local ShopRoof = {}
 
-local METAL = Enum.Material.Metal
+local METAL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
 local ORANGE = Color3.fromRGB(255, 140, 40)
 local TOP = 15.1 -- upper side of the roof

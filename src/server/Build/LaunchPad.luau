@@ -9,9 +9,9 @@ local Reactor = require(script.Parent.Reactor)
 
 local LaunchPad = {}
 
-local STEEL = Enum.Material.Metal
+local STEEL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
-local GRATE = Enum.Material.DiamondPlate
+local GRATE = Enum.Material.SmoothPlastic
 local DARK, METAL, PANEL = Kit.DARK, Kit.METAL, Kit.PANEL
 local WHITE = Color3.new(1, 1, 1)
 local RED = Color3.fromRGB(255, 60, 50)

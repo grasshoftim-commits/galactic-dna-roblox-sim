@@ -14,6 +14,7 @@ local Hub = {}
 Hub.STAGE = CFrame.new(0, 8, 165) -- floor below the leaderboard at the end of the avenue
 
 local AVENUE_END = 140
+local AVENUE_PIECES = 7
 local METAL, PANEL, DARK = Kit.METAL, Kit.PANEL, Kit.DARK
 local CYAN, VIOLET = Kit.CYAN, Kit.VIOLET
 local BLUE = Color3.fromRGB(60, 120, 255)
@@ -27,7 +28,7 @@ local TOWER = Vector3.new(0, 10, -150) -- stands on two steps, above everything 
 
 -- Steps with glowing edges and side walls. `top` is the middle of the upper edge, they lead down to
 -- the -Z side of it.
-local function buildStairs(folder: Folder, top: CFrame, width: number, color: Color3)
+local function buildStairs(folder: Instance, top: CFrame, width: number, color: Color3)
 	local height = math.round(top.Y)
 	local run = 1.7
 	for i = 1, height do
@@ -47,7 +48,8 @@ local function buildStairs(folder: Folder, top: CFrame, width: number, color: Co
 end
 
 -- Podium that carries the leaderboard, with wide stairs towards the avenue.
-local function buildStage(folder: Folder)
+local function buildStage(root: Folder)
+	local folder = Kit.look(root, "lobby_stage", Hub.STAGE * CFrame.new(0, -Hub.STAGE.Y, 0))
 	local gold = Kit.GOLD
 	local width, depth, height = 60, 26, Hub.STAGE.Y
 	local middle = Hub.STAGE * CFrame.new(0, -height / 2, 0)
@@ -85,12 +87,13 @@ local function buildStage(folder: Folder)
 		local function at(x: number, z: number): Vector3
 			return front * Vector3.new(side * x, 0, z)
 		end
-		Kit.rail(folder, at(stairs / 2 + 1.5, 0.5), at(width / 2 - 0.5, 0.5), gold)
-		Kit.rail(folder, at(width / 2 - 0.5, 0.5), at(width / 2 - 0.5, depth), gold)
+		Kit.rail(root, at(stairs / 2 + 1.5, 0.5), at(width / 2 - 0.5, 0.5), gold)
+		Kit.rail(root, at(width / 2 - 0.5, 0.5), at(width / 2 - 0.5, depth), gold)
 	end
 end
 
-local function buildPlanter(folder: Folder, at: CFrame, color: Color3)
+local function buildPlanter(root: Folder, at: CFrame, color: Color3)
+	local folder = Kit.look(root, `lobby_planter{if color == VIOLET then 2 else 1}`, at)
 	Kit.part(folder, Vector3.new(4.4, 2.2, 11), at * CFrame.new(0, 1.1, 0), DARK, STEEL)
 	Kit.part(folder, Vector3.new(4.8, 0.4, 11.4), at * CFrame.new(0, 2.3, 0), METAL, STEEL)
 	Kit.neon(folder, Vector3.new(4.6, 0.35, 11.2), at * CFrame.new(0, 0.7, 0), color)
@@ -113,9 +116,18 @@ end
 local function buildAvenue(folder: Folder)
 	local from, to = -14, AVENUE_END
 	local length, middle = to - from, (from + to) / 2
-	Kit.part(folder, Vector3.new(26, 0.14, length), CFrame.new(0, 0, middle), DARK, STEEL)
+	-- Seven pieces with pictures; the first one holds all the simple plates.
+	local road: Instance = folder
+	for i = 1, AVENUE_PIECES do
+		local z = from + (i - 0.5) * length / AVENUE_PIECES
+		local piece = Kit.look(folder, `lobby_avenue{(i - 1) % 2 + 1}`, CFrame.new(0, 0.13, z))
+		if i == 1 then
+			road = piece
+		end
+	end
+	Kit.part(road, Vector3.new(26, 0.14, length), CFrame.new(0, 0, middle), DARK, STEEL)
 	local paving = Paving.glowing(Paving.AVENUE, CYAN)
-	Paving.lay(folder, CFrame.new(0, 0.14, from), 26, length, paving, 5)
+	Paving.lay(road, CFrame.new(0, 0.14, from), 26, length, paving, 5)
 	-- Broken light lines on both sides; the speed lanes run between them and the middle.
 	for i = 0, 8 do
 		local z = from + 9 + i * 16
@@ -134,7 +146,9 @@ local function buildAvenue(folder: Folder)
 end
 
 -- Glass cylinder with a turning helix, ring-shaped roof and light arcs.
-local function buildTower(folder: Folder)
+local function buildTower(root: Folder)
+	local ground = CFrame.new(TOWER.X, 0, TOWER.Z)
+	local folder = Kit.look(root, "lobby_tower", ground)
 	local function at(y: number): Vector3
 		return TOWER + Vector3.new(0, y, 0)
 	end
@@ -144,7 +158,7 @@ local function buildTower(folder: Folder)
 	Kit.disc(folder, 38, 5, at(-2.5), METAL, STEEL)
 	Kit.disc(folder, 38.1, 0.4, at(-0.5), CYAN, NEON)
 	local front = CFrame.new(at(0)) * CFrame.Angles(0, math.pi, 0) * CFrame.new(0, 0, -37)
-	buildStairs(folder, front, 20, CYAN)
+	buildStairs(Kit.look(root, "lobby_towerstairs", ground), front, 20, CYAN)
 	Kit.disc(folder, 30, 2, at(1), DARK, STEEL)
 	Kit.disc(folder, 30.2, 0.4, at(1.2), VIOLET, NEON)
 	Kit.disc(folder, 24, 4, at(3), METAL, STEEL)
@@ -153,20 +167,20 @@ local function buildTower(folder: Folder)
 	Kit.disc(folder, 18.2, 0.6, at(9), BLUE, NEON)
 	Kit.disc(folder, 13, 1, at(10.4), CYAN, NEON)
 
-	local glass =
-		Kit.disc(folder, 14, 44, at(32), Color3.fromRGB(90, 170, 255), Enum.Material.Glass)
+	local glass = Kit.disc(root, 14, 44, at(32), Color3.fromRGB(90, 170, 255), Enum.Material.Glass)
 	glass.Transparency = 0.82
 	glass.CastShadow = false
-	local spinner = Kit.taggedModel(folder, "TowerHelix", Contract.TAG_SPINNER)
+	local spinner = Kit.taggedModel(root, "TowerHelix", Contract.TAG_SPINNER)
 	local helix = Instance.new("Model")
 	helix.Name = "Helix"
 	helix.WorldPivot = CFrame.new(at(32))
 	Kit.helix(helix, at(12), 40, 8, 34, 1.5, Color3.fromRGB(90, 215, 255), BLUE)
 	helix.Parent = spinner
-	local glow = Kit.neon(folder, Vector3.one, CFrame.new(at(30)), CYAN)
+	local glow = Kit.neon(root, Vector3.one, CFrame.new(at(30)), CYAN)
 	glow.Transparency = 1
 	Kit.light(glow, Color3.fromRGB(90, 180, 255), 60, 1.6)
 
+	folder = Kit.look(root, "lobby_towertop", ground)
 	for i = 0, 5 do
 		local pillar = CFrame.new(TOWER) * CFrame.Angles(0, math.rad(i * 60 + 30), 0)
 		Kit.part(folder, Vector3.new(3, 46, 3), pillar * CFrame.new(0, 32, -16), DARK, STEEL)
@@ -184,10 +198,11 @@ local function buildTower(folder: Folder)
 		local spoke = CFrame.new(at(55)) * CFrame.Angles(0, math.rad(i * 60), 0)
 		Kit.part(folder, Vector3.new(3, 2, 12), spoke * CFrame.new(0, 0, -25), METAL, STEEL)
 	end
-	Kit.ring(folder, at(64), 64, 60, 2, 2.4, DARK, STEEL)
-	Kit.ring(folder, at(62.8), 64, 60, 0.6, 1.2, VIOLET, NEON)
-	Kit.ring(folder, at(14), 34, 44, 0.7, 0.7, VIOLET, NEON)
-	Kit.ring(folder, at(20), 38, 44, 0.5, 0.5, CYAN, NEON)
+	local halo = Kit.look(root, "lobby_halo", CFrame.new(at(64)))
+	Kit.ring(halo, at(64), 64, 60, 2, 2.4, DARK, STEEL)
+	Kit.ring(halo, at(62.8), 64, 60, 0.6, 1.2, VIOLET, NEON)
+	Kit.ring(root, at(14), 34, 44, 0.7, 0.7, VIOLET, NEON)
+	Kit.ring(root, at(20), 38, 44, 0.5, 0.5, CYAN, NEON)
 end
 
 -- Continents: smaller balls that stick out of the surface a little. Every patch of the coast looks
@@ -311,7 +326,9 @@ function Hub.build(root: Folder)
 	for _, side in { -1, 1 } do
 		for _, z in { -92, -104 } do
 			local crate = CFrame.new(side * 47, 1.6, z) * CFrame.Angles(0, side * 0.3, 0)
-			Kit.part(folder, Vector3.new(4, 3.2, 4), crate, PANEL:Lerp(DARK, 0.7), STEEL)
+			local size = Vector3.new(4, 3.2, 4)
+			local skin = Kit.skin(folder, "crate", crate * CFrame.new(0, -1.6, 0), size)
+			Kit.part(skin, size, crate, PANEL:Lerp(DARK, 0.7), STEEL)
 			Kit.neon(folder, Vector3.new(4.1, 0.3, 4.1), crate, ORANGE)
 		end
 	end

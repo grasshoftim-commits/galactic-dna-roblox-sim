@@ -13,9 +13,9 @@ local Types = require(ReplicatedStorage.Shared.Types)
 
 local ShopProps = {}
 
-local METAL = Enum.Material.Metal
+local METAL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
-local PLATE = Enum.Material.DiamondPlate
+local PLATE = Enum.Material.SmoothPlastic
 local ORANGE = Color3.fromRGB(255, 140, 40)
 local LIME = Color3.fromRGB(150, 255, 70)
 local OLIVE = Color3.fromRGB(62, 78, 74)
@@ -48,7 +48,8 @@ end
 
 function ShopProps.crate(parent: Instance, at: CFrame, size: number, glow: Color3)
 	local middle = at * CFrame.new(0, size / 2, 0)
-	Kit.part(parent, Vector3.one * size, middle, Kit.METAL, PLATE)
+	local skin = Kit.skin(parent, "crate", at, Vector3.one * size)
+	Kit.part(skin, Vector3.one * size, middle, Kit.METAL, PLATE)
 	Kit.trim(parent, Vector3.new(size + 0.1, 0.25, size + 0.1), middle, glow, NEON)
 end
 

@@ -17,13 +17,13 @@ local WINDOW_FROM, WINDOW_TO = 3, 8.5
 local RIB_STEP = 7
 local STRIPE_STEP = 1.5
 
-local STEEL = Enum.Material.Metal
+local STEEL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
 local GLASS = Enum.Material.Glass
-local DIAMOND = Enum.Material.DiamondPlate
+local DIAMOND = Enum.Material.SmoothPlastic
 local DARK = Kit.DARK
-local PLATE = Color3.fromRGB(104, 110, 132)
-local HULL = Color3.fromRGB(70, 75, 94) -- walls and roof
+local PLATE = Color3.fromRGB(106, 122, 200)
+local HULL = Color3.fromRGB(74, 86, 152) -- walls and roof
 local BLACK = Color3.fromRGB(18, 19, 24)
 local YELLOW = Color3.fromRGB(240, 180, 25)
 local WHITE = Color3.new(1, 1, 1)
@@ -154,8 +154,9 @@ function Reactor.sparks(parent: Instance, position: Vector3)
 	})
 end
 
--- Both side walls: steel with a band of windows, ribs and pipes on the inside.
-function Reactor.walls(parent: Instance, at: CFrame, length: number, color: Color3)
+-- Both side walls: steel with a band of windows, ribs and pipes on the inside. `skin` holds what the
+-- blocks of Lab.buildWalls replace.
+function Reactor.walls(parent: Instance, skin: Instance, at: CFrame, length: number, color: Color3)
 	local middle = at * CFrame.new(0, 0, length / 2)
 	local ribs = math.max(1, math.round(length / RIB_STEP))
 	local step = length / ribs
@@ -164,7 +165,7 @@ function Reactor.walls(parent: Instance, at: CFrame, length: number, color: Colo
 		local inside = -side
 		local function slab(thickness: number, from: number, to: number, tint: Color3): BasePart
 			local size = Vector3.new(thickness, to - from, length)
-			return shell(part(parent, size, wall * CFrame.new(0, (from + to) / 2, 0), tint, STEEL))
+			return shell(part(skin, size, wall * CFrame.new(0, (from + to) / 2, 0), tint, STEEL))
 		end
 		slab(1.4, 0, WINDOW_FROM, HULL)
 		slab(1, WINDOW_TO, WALL, HULL)
@@ -184,11 +185,9 @@ function Reactor.walls(parent: Instance, at: CFrame, length: number, color: Colo
 		for i = 1, ribs do
 			local z = -length / 2 + (i - 0.5) * step
 			local rib = Vector3.new(1.9, WALL, 1)
-			shell(
-				part(parent, rib, wall * CFrame.new(0, WALL / 2, z - step / 2 + 0.5), DARK, STEEL)
-			)
+			shell(part(skin, rib, wall * CFrame.new(0, WALL / 2, z - step / 2 + 0.5), DARK, STEEL))
 			local sheet = wall * CFrame.new(inside * 0.55, 11.4, z + 0.5)
-			ghost(part(parent, Vector3.new(0.15, 4, step - 2), sheet, PLATE, DIAMOND))
+			ghost(part(skin, Vector3.new(0.15, 4, step - 2), sheet, PLATE, DIAMOND))
 		end
 
 		-- Thick pipe with a piece of liquid, and a thin one below it.
@@ -230,7 +229,8 @@ function Reactor.roof(
 		if side == glassSide then
 			shell(part(parent, size, frame, color, GLASS)).Transparency = 0.8
 		else
-			shell(part(parent, size, frame, HULL, STEEL))
+			local skin = Kit.skin(parent, "roof", frame, Vector3.new(1, 1, length / 24))
+			shell(part(skin, size, frame, HULL, STEEL))
 		end
 		local frameBar = middle * CFrame.new(side * SKYLIGHT, ROOF, 0)
 		shell(part(parent, Vector3.new(0.9, 1, length), frameBar, DARK, STEEL))

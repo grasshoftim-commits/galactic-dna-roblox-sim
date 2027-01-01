@@ -101,6 +101,7 @@ return table.freeze({
 	LEAVES_AT = "LeavesAt",
 	TAG_THROWER = "Thrower",
 	TAG_LOOK = "WorldLook",
+	GROUND_PATCH = "GroundPatch",
 	HARM = "Harm",
 	UFO_STARTED = "UfoStarted",
 	UFO_CHANGES_AT = "UfoChangesAt",

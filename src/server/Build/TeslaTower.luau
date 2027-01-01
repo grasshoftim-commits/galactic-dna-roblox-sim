@@ -63,6 +63,7 @@ local function tip(site: Site, size: number)
 	local middle = site.at * CFrame.new(0, site.height, 0)
 	local ball = Kit.ellipsoid(site.model, Vector3.one * size, middle, site.glow, NEON)
 	ball.Name = "Tip"
+	ball:SetAttribute("Keep", true)
 	ball.CastShadow = false
 	TeslaCoil.sparks(ball, 8, 1.4, 14)
 	Kit.light(ball, site.glow, 56, 1.8)
@@ -296,16 +297,16 @@ function TeslaTower.build(
 	index: number
 )
 	local design = (index - 1) % #DESIGNS + 1
-	local model = Instance.new("Model")
-	model.Name = "TeslaTower"
+	local at = CFrame.lookAt(foot, Vector3.new(0, foot.Y, 0))
+	-- As the towers in tools/worlds/lobby.py: radius 10, height 60.
+	local scale = Vector3.new(radius / 10, height / 60, radius / 10)
 	DESIGNS[design]({
-		model = model,
-		at = CFrame.lookAt(foot, Vector3.new(0, foot.Y, 0)),
+		model = Kit.look(root, `lobby_tesla{design}`, at, scale),
+		at = at,
 		radius = radius,
 		height = height,
 		glow = GLOWS[design],
 	})
-	model.Parent = root
 end
 
 return TeslaTower

@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DesertShapes = require(script.Parent.DesertShapes)
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local Kit = require(script.Parent.Kit)
 local MapKit = require(ReplicatedStorage.Shared.Util.MapKit)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
@@ -55,7 +56,8 @@ function WildShapes.patches(
 			local kind = kinds[i % #kinds + 1]
 			local radius = rng:NextNumber(9, 21)
 			local y = -0.03 + i * 0.002
-			ghost(Kit.disc(root, radius, 0.1, up(at, y), kind.tint, kind.material))
+			ghost(Kit.disc(root, radius, 0.1, up(at, y), kind.tint, kind.material)).Name =
+				Contract.GROUND_PATCH
 		end
 	end
 end

@@ -16,7 +16,7 @@ export type Button = {
 
 local UpgradeButton = {}
 
-local METAL = Enum.Material.Metal
+local METAL = Enum.Material.SmoothPlastic
 local GREEN = Color3.fromRGB(70, 255, 100)
 local WHITE = Color3.new(1, 1, 1)
 local LEG = 2.7 -- free height below the sign

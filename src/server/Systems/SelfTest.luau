@@ -1397,15 +1397,30 @@ local tests: { [string]: () -> () } = {
 			end
 		end
 		for _, planet in Planets.LIST do
-			local sum = 0
+			local sum, ground = 0, 0
 			for name, count in triangles do
 				if name:sub(1, #planet.id + 1) == `{planet.id}_` then
-					sum += count
+					if name:find("_ground") then
+						ground += count
+					else
+						sum += count
+					end
 				end
 			end
 			assert(sum > 0 and sum <= 26000, `{planet.id} has {sum} triangles`)
+			assert(ground > 0 and ground <= 4200, `{planet.id}: {ground} triangles on the ground`)
+			for _, slab in { "1", "2", "3", "x", "r" } do
+				assert(triangles[`{planet.id}_ground{slab}`], `{planet.id} has no ground{slab}`)
+			end
 			assert(triangles[`{planet.id}_cliff1`], `{planet.id} has no cliffs`)
 		end
+		local lobby = 0
+		for name, count in triangles do
+			if name:sub(1, 6) == "lobby_" then
+				lobby += count
+			end
+		end
+		assert(lobby > 0 and lobby <= 32500 + 4200, `the lobby has {lobby} triangles`)
 		local looks = CollectionService:GetTagged(Contract.TAG_LOOK)
 		assert(#looks > 500, "there are too few things")
 		for _, look in looks do

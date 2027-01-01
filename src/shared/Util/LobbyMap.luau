@@ -71,6 +71,13 @@ local PAD_MARGIN = 0.4
 -- "Chase" | "Blink", Index: number = place in the sequence.
 LobbyMap.TAG_SHOP_LIGHT = "ShopLight"
 
+-- Names in the folder of the island: clients lay blocks over these parts, see client/Scenery/Lobby.
+LobbyMap.TURF = "Turf"
+LobbyMap.CLIFF = "Cliff"
+LobbyMap.RIM = "Rim"
+LobbyMap.STRATA = "Strata"
+LobbyMap.DECK = "Deck"
+
 local function smooth(from: number, to: number, value: number): number
 	local t = math.clamp((value - from) / (to - from), 0, 1)
 	return t * t * (3 - 2 * t)

@@ -12,8 +12,8 @@ export type Workstation = {
 
 local Workstation = {}
 
-local STEEL, NEON, GLASS = Enum.Material.Metal, Enum.Material.Neon, Enum.Material.Glass
-local WHITE = Color3.fromRGB(236, 240, 252)
+local STEEL, NEON, GLASS = Enum.Material.SmoothPlastic, Enum.Material.Neon, Enum.Material.Glass
+local WHITE = Color3.fromRGB(150, 164, 214)
 local BLACK = Color3.fromRGB(24, 26, 38)
 local GREY = Color3.fromRGB(52, 56, 78)
 local SCREEN = Color3.fromRGB(10, 14, 36)

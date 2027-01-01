@@ -11,6 +11,7 @@ local DesertPyramid = require(script.Parent.DesertPyramid)
 local DesertRelics = require(script.Parent.DesertRelics)
 local DesertShapes = require(script.Parent.DesertShapes)
 local DesertStatues = require(script.Parent.DesertStatues)
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local Kit = require(script.Parent.Kit)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 
@@ -268,7 +269,8 @@ function DesertPlanet.build(parent: Instance)
 		local at = spot(26)
 		if at then
 			local tint = if i % 2 == 0 then SAND_LIGHT else SAND_DEEP:Lerp(SAND, 0.35)
-			ghost(disc(root, rng:NextNumber(9, 20), 0.1, up(at, -0.03 + i * 0.002), tint, GRAIN))
+			ghost(disc(root, rng:NextNumber(9, 20), 0.1, up(at, -0.03 + i * 0.002), tint, GRAIN)).Name =
+				Contract.GROUND_PATCH
 		end
 	end
 	table.clear(taken)

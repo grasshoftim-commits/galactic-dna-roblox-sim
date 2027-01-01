@@ -27,7 +27,7 @@ local STROKES: { [string]: { Stroke } } = {
 -- `at` is the middle of the sign, which is read from its -Z side.
 function ShopSign.build(parent: Instance, at: CFrame, color: Color3, border: Color3)
 	local size = Vector3.new(ShopSign.WIDTH, ShopSign.HEIGHT, 0.6)
-	Kit.part(parent, size, at, Kit.DARK, Enum.Material.Metal)
+	Kit.part(parent, size, at, Kit.DARK, Enum.Material.SmoothPlastic)
 
 	for index = 1, #TEXT do
 		local centre = (index - (#TEXT + 1) / 2) * STEP

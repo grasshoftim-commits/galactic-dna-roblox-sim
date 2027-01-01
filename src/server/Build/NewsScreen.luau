@@ -11,7 +11,7 @@ local ShopProps = require(script.Parent.ShopProps)
 
 local NewsScreen = {}
 
-local METAL = Enum.Material.Metal
+local METAL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
 local WIDTH, HEIGHT = 80, 45 -- 16:9
 local CENTRE = Vector3.new(0, 69, 9) -- from the floor below the middle leaderboard
@@ -66,10 +66,11 @@ function NewsScreen.build(root: Instance, stage: CFrame)
 	CollectionService:AddTag(screen, NewsStories.TAG_SCREEN)
 
 	-- Case with bevelled corners and two bright edges.
-	Kit.part(model, Vector3.new(WIDTH + 6, HEIGHT + 2, 2.4), at, DARK, METAL)
-	Kit.part(model, Vector3.new(WIDTH + 1, HEIGHT + 7, 2.4), at, DARK, METAL)
+	local skin = Kit.skin(model, "news", at)
+	Kit.part(skin, Vector3.new(WIDTH + 6, HEIGHT + 2, 2.4), at, DARK, METAL)
+	Kit.part(skin, Vector3.new(WIDTH + 1, HEIGHT + 7, 2.4), at, DARK, METAL)
 	Kit.part(
-		model,
+		skin,
 		Vector3.new(WIDTH - 8, HEIGHT - 8, 3),
 		at * CFrame.new(0, 0, 2.4),
 		Kit.METAL,
