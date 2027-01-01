@@ -29,6 +29,9 @@ export type Kind =
 	| "camp"
 	| "targets"
 	| "rack"
+	| "wizard"
+	| "helm"
+	| "mimic"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 -- `crew` is the number of archers on a wooden tower, one if it is missing.
 export type Thing = {
@@ -110,6 +113,10 @@ local THINGS: { Thing } = {
 	{ kind = "hay", at = v(-52, 28), radius = 5, height = 8, turn = 0 },
 	{ kind = "hay", at = v(-104, 62), radius = 5, height = 9, turn = 0 },
 	{ kind = "hay", at = v(-70, 72), radius = 5, height = 7, turn = 0 },
+	-- To marvel at: a crooked tower, the helmet of a giant and a chest that bites.
+	{ kind = "wizard", at = v(-176, 78), radius = 13, height = 62, turn = 215 },
+	{ kind = "helm", at = v(102, 118), radius = 14, height = 22, turn = 135 },
+	{ kind = "mimic", at = v(158, -62), radius = 12, height = 18, turn = 140 },
 }
 
 local GATE = { at = v(0, 226), half = 32, height = 36, radius = 6 } -- the first thing one sees

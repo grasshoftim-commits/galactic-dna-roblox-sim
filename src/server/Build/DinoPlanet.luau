@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DinoMap = require(ReplicatedStorage.Shared.Util.DinoMap)
+local DinoRelics = require(script.Parent.DinoRelics)
 local DinoShapes = require(script.Parent.DinoShapes)
 local DinoThings = require(ReplicatedStorage.Shared.Util.DinoThings)
 local DinoVolcano = require(script.Parent.DinoVolcano)
@@ -114,12 +115,14 @@ local function buildTar(root: Instance, pit: MapKit.Circle, index: number)
 	ghost(disc(root, pit.radius, 0.2, up(at, 0.04), RED:Lerp(TAR, 0.5), SOIL))
 	local tar = ghost(disc(root, pit.radius * 0.88, 0.2, up(at, 0.09), TAR, Enum.Material.Glass))
 	tar.Reflectance = 0.18
+	local stand = CFrame.new(at) * CFrame.Angles(0, index * 1.3, 0)
+	local group = Kit.look(root, "dino_tar", stand, Vector3.one * pit.radius / 22)
 	for i = 1, 3 do
 		local angle = i * 2.2 + index
 		local place = at + V(math.sin(angle), 0, math.cos(angle)) * pit.radius * (0.2 + i * 0.13)
 		local size = 2 + i % 3 * 1.4
 		local bubble = Kit.ellipsoid(
-			root,
+			group,
 			V(size, size * 0.8, size),
 			CFrame.new(up(place, 0.2)),
 			TAR:Lerp(rgb(110, 70, 160), 0.35),
@@ -128,7 +131,7 @@ local function buildTar(root: Instance, pit: MapKit.Circle, index: number)
 		ghost(bubble).Reflectance = 0.2
 		ghost(
 			disc(
-				root,
+				group,
 				size * 0.8,
 				0.1,
 				up(place, 0.18 + i * 0.01),
@@ -143,9 +146,9 @@ local function buildTar(root: Instance, pit: MapKit.Circle, index: number)
 		* CFrame.new(pit.radius * 0.45, 0, 0)
 	for i = -1, 1 do
 		local knee = frame * V(i * 0.6, 6.4 - math.abs(i) * 1.4, i * 4)
-		ghost(Kit.beam(root, frame * V(3, -0.5, i * 4), knee, 1.1, BONE, CHALK))
+		ghost(Kit.beam(group, frame * V(3, -0.5, i * 4), knee, 1.1, BONE, CHALK))
 		ghost(
-			Kit.beam(root, knee, knee + frame:VectorToWorldSpace(V(-4, 0.6, 0)), 0.8, BONE, CHALK)
+			Kit.beam(group, knee, knee + frame:VectorToWorldSpace(V(-4, 0.6, 0)), 0.8, BONE, CHALK)
 		)
 	end
 end
@@ -154,7 +157,13 @@ local function buildThing(root: Instance, thing: DinoThings.Thing, index: number
 	local foot = DinoMap.ORIGIN + thing.at
 	local turn = math.rad(thing.turn)
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
-	if thing.kind == "grove" then
+	if thing.kind == "hatchling" then
+		DinoRelics.hatchling(root, frame)
+	elseif thing.kind == "camp" then
+		DinoRelics.camp(root, frame)
+	elseif thing.kind == "stego" then
+		DinoRelics.stego(root, frame)
+	elseif thing.kind == "grove" then
 		DinoShapes.grove(root, foot, thing.radius, thing.height, turn, rng)
 	elseif thing.kind == "monkeytail" then
 		DinoShapes.monkeytail(root, foot, thing.height, turn)
@@ -187,6 +196,7 @@ end
 
 -- Footprint of a giant with three toes; it leads to the skull.
 local function buildFootprint(root: Instance, frame: CFrame, size: number)
+	root = Kit.look(root, "dino_footprint", frame, Vector3.one * size / 14)
 	ghost(
 		part(root, V(size * 0.62, 0.2, size * 0.7), frame * CFrame.new(0, 0, size * 0.2), RED, SOIL)
 	)
@@ -223,7 +233,8 @@ function DinoPlanet.build(parent: Instance)
 			DinoMap,
 			hill,
 			tints,
-			if index % 2 == 0 then STONE else Enum.Material.Grass
+			if index % 2 == 0 then STONE else Enum.Material.Grass,
+			"dino"
 		)
 	end
 	for index, thing in DinoThings.OBSTACLES do
@@ -235,7 +246,10 @@ function DinoPlanet.build(parent: Instance)
 		DinoShapes.ribs(root, origin + rib.at, rib.span, rib.height, rib.radius * 1.5)
 		local top = up(origin + rib.at, rib.height + 1) - V(0, 0, 4)
 		if last then
-			Kit.beam(root, last, top, 6, BONE, CHALK)
+			local middle, long = (last + top) / 2, (top - last).Magnitude
+			local frame = CFrame.lookAt(middle, top)
+			local spine = Kit.look(root, "dino_spine", frame, V(1, 1, long / 28))
+			Kit.beam(spine, last, top, 6, BONE, CHALK)
 		end
 		last = top
 	end
@@ -253,10 +267,12 @@ function DinoPlanet.build(parent: Instance)
 	for i = 1, 16 do
 		local at = spot(20)
 		if at then
+			local size = rng:NextNumber(4, 8)
+			local frame = CFrame.new(at) * CFrame.Angles(0, i, 0)
 			WildShapes.fern(
-				root,
+				Kit.look(root, "dino_fern", frame, Vector3.one * size / 2.5),
 				at,
-				rng:NextNumber(4, 8),
+				size,
 				i,
 				4,
 				if i % 2 == 0 then { JADE, FERN } else { OLIVE, LIME }
@@ -274,8 +290,10 @@ function DinoPlanet.build(parent: Instance)
 		if at then
 			local size = rng:NextNumber(3, 7)
 			local frame = CFrame.new(up(at, size * 0.2)) * CFrame.Angles(0.2, i, 0.3)
+			local stand = CFrame.new(at) * CFrame.Angles(0, i, 0)
+			local group = Kit.look(root, "dino_boulder", stand, Vector3.one * size / 5.4)
 			part(
-				root,
+				group,
 				V(size * 1.2, size * 0.9, size),
 				frame,
 				if i % 2 == 0 then RUST else BASALT,
@@ -284,7 +302,7 @@ function DinoPlanet.build(parent: Instance)
 			if i % 4 == 0 then
 				-- Steams from a hot crack.
 				local crack =
-					ghost(part(root, V(size * 0.3, size * 0.94, size * 1.04), frame, LAVA, NEON))
+					ghost(part(group, V(size * 0.3, size * 0.94, size * 1.04), frame, LAVA, NEON))
 				DinoShapes.smoke(crack, 2, 3, rgb(210, 195, 185), 6)
 			end
 		end
@@ -294,9 +312,13 @@ function DinoPlanet.build(parent: Instance)
 		if at then
 			-- Lost bones.
 			local frame = CFrame.new(up(at, 0.8)) * CFrame.Angles(0.1, i * 1.7, 0)
-			ghost(part(root, V(1.2, 1.2, 8), frame, BONE, CHALK))
+			local stand = CFrame.new(at) * CFrame.Angles(0, i * 1.7, 0)
+			local group = Kit.look(root, "dino_bones", stand)
+			ghost(part(group, V(1.2, 1.2, 8), frame, BONE, CHALK))
 			for _, side in { -1, 1 } do
-				ghost(part(root, V(2.8, 1.5, 1.7), frame * CFrame.new(0, 0, side * 4), BONE, CHALK))
+				ghost(
+					part(group, V(2.8, 1.5, 1.7), frame * CFrame.new(0, 0, side * 4), BONE, CHALK)
+				)
 			end
 		end
 	end
@@ -304,10 +326,12 @@ function DinoPlanet.build(parent: Instance)
 		local at = spot(18)
 		if at then
 			-- Splinters of meteorites, still hot.
-			ghost(disc(root, 3.4, 0.2, up(at, 0.09), ASH, SLATE))
+			local stand = CFrame.new(at) * CFrame.Angles(0, i * 2, 0)
+			local group = Kit.look(root, "dino_meteor", stand, Vector3.one * (0.9 + i % 4 * 0.15))
+			ghost(disc(group, 3.4, 0.2, up(at, 0.09), ASH, SLATE))
 			local frame = CFrame.new(up(at, 0.8)) * CFrame.Angles(i, i * 2, 0.4)
-			ghost(part(root, V(2.4, 2.4, 2.4), frame, BASALT, Enum.Material.Basalt))
-			ghost(part(root, V(2.7, 1, 1), frame, if i % 2 == 0 then HOT else AMBER, NEON))
+			ghost(part(group, V(2.4, 2.4, 2.4), frame, BASALT, Enum.Material.Basalt))
+			ghost(part(group, V(2.7, 1, 1), frame, if i % 2 == 0 then HOT else AMBER, NEON))
 		end
 	end
 	root.Parent = parent

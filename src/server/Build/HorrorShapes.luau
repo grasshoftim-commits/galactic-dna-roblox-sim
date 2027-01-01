@@ -128,6 +128,7 @@ end
 -- Large letters on a board; it is read from where the frame looks to.
 function HorrorShapes.sign(root: Instance, size: Vector3, frame: CFrame, text: string)
 	local board = trim(root, size, frame, PLANK_DARK, PLANKS)
+	board:SetAttribute("Keep", true) -- because of its letters
 	local label = Kit.text(board, text, GLOW)
 	-- Scaled letters are 100 pixels high at most, so large boards need coarse ones.
 	local surface = label.Parent :: SurfaceGui
@@ -135,7 +136,8 @@ function HorrorShapes.sign(root: Instance, size: Vector3, frame: CFrame, text: s
 	label.Font = Enum.Font.Creepster
 end
 
-function HorrorShapes.crow(root: Instance, frame: CFrame, s: number)
+function HorrorShapes.crow(parent: Instance, frame: CFrame, s: number)
+	local root = Kit.look(parent, "horror_crow", frame, Vector3.one * s)
 	local body = frame * CFrame.new(0, 1.6 * s, 0) * CFrame.Angles(0.35, 0, 0)
 	trim(root, V(1.5, 1.5, 3) * s, body, NIGHT)
 	trim(root, V(1.1, 0.4, 2) * s, body * CFrame.new(0, 0.1 * s, 2 * s), IRON)
@@ -146,7 +148,8 @@ function HorrorShapes.crow(root: Instance, frame: CFrame, s: number)
 end
 
 -- Bat with open wings, high in the air.
-function HorrorShapes.bat(root: Instance, frame: CFrame, s: number)
+function HorrorShapes.bat(parent: Instance, frame: CFrame, s: number)
+	local root = Kit.look(parent, "horror_bat", frame, Vector3.one * s)
 	trim(root, V(1.7, 1.7, 2.6) * s, frame, NIGHT)
 	for _, side in { -1, 1 } do
 		local wing = frame * CFrame.Angles(0, 0, side * 0.42) * CFrame.new(side * 3.2 * s, 0, 0)
@@ -155,15 +158,16 @@ function HorrorShapes.bat(root: Instance, frame: CFrame, s: number)
 end
 
 -- Giant carved pumpkin out of ribs. Its light comes from the face.
-function HorrorShapes.pumpkin(root: Instance, frame: CFrame, radius: number, height: number)
+function HorrorShapes.pumpkin(parent: Instance, frame: CFrame, radius: number, height: number)
+	local size = V(radius / 10, height / 18, radius / 10)
+	local root = Kit.look(parent, "horror_pumpkin", frame, size)
 	local r = radius * 0.94
 	local h = height * 0.86 -- the stem stands on top
 	local rib = r * 0.83
 	for i = 0, 3 do
 		local turn = frame * CFrame.Angles(0, i * math.pi / 4, 0)
 		local tint = if i % 2 == 0 then PUMPKIN else PUMPKIN_DARK
-		local size = V(rib - i % 2 * 0.1, h * 0.68, r * 2)
-		part(root, size, turn * CFrame.new(0, h * 0.5, 0), tint)
+		part(root, V(rib - i % 2 * 0.1, h * 0.68, r * 2), turn * CFrame.new(0, h * 0.5, 0), tint)
 		local inner = turn * CFrame.Angles(0, math.pi / 8, 0)
 		local shade = if i % 2 == 0 then PUMPKIN_DARK else PUMPKIN
 		local tall = h * (0.98 + i * 0.006)
@@ -192,7 +196,8 @@ function HorrorShapes.pumpkin(root: Instance, frame: CFrame, radius: number, hei
 end
 
 -- Pumpkin of the size of a football, with a face.
-function HorrorShapes.lamp(root: Instance, frame: CFrame, s: number)
+function HorrorShapes.lamp(parent: Instance, frame: CFrame, s: number)
+	local root = Kit.look(parent, "horror_lamp", frame, Vector3.one * s)
 	trim(root, V(1.9, 1.5, 1.5) * s, frame * CFrame.new(0, 0.75 * s, 0), PUMPKIN)
 	trim(root, V(1.4, 1.7, 1.9) * s, frame * CFrame.new(0, 0.85 * s, 0), PUMPKIN_DARK)
 	trim(root, V(0.3, 0.7, 0.3) * s, frame * CFrame.new(0.1 * s, 1.9 * s, 0), STEM)
@@ -204,24 +209,26 @@ function HorrorShapes.lamp(root: Instance, frame: CFrame, s: number)
 end
 
 -- Hangs below `top`.
-function HorrorShapes.hanging(root: Instance, top: Vector3, drop: number, s: number, glow: Color3)
+function HorrorShapes.hanging(parent: Instance, top: Vector3, drop: number, s: number, glow: Color3)
 	local low = top - V(0, drop, 0)
-	ghost(beam(root, top, low, 0.24, IRON, METAL))
+	ghost(beam(parent, top, low, 0.24, IRON, METAL)):SetAttribute("Keep", true)
 	local cage = CFrame.new(low) * CFrame.Angles(0.06, 0.5, 0.08)
+	local root = Kit.look(parent, "horror_cage", cage, Vector3.one * s)
 	trim(root, V(2.2, 0.7, 2.2) * s, cage, IRON, METAL)
 	trim(root, V(1.5, 2.2, 1.5) * s, cage * CFrame.new(0, -1.4 * s, 0), glow, NEON)
 	trim(root, V(2, 0.4, 2) * s, cage * CFrame.new(0, -2.6 * s, 0), IRON, METAL)
 end
 
 -- Crooked post, the lantern hangs over the road in front of it.
-function HorrorShapes.lantern(root: Instance, frame: CFrame, height: number, glow: Color3)
+function HorrorShapes.lantern(parent: Instance, frame: CFrame, height: number, glow: Color3)
+	local root = Kit.look(parent, "horror_lamppost", frame, V(1, height / 20, 1))
 	local bend = V(0.8, height * 0.6, 0.9)
 	local top = V(-0.3, height, 0.2)
 	beam(root, frame * V(0, -0.4, 0), frame * bend, 1.5, NIGHT, TIMBER)
 	beam(root, frame * bend, frame * top, 1.2, NIGHT, TIMBER)
 	local arm = V(0, height + 0.9, -5)
 	ghost(beam(root, frame * (top - V(0, 1, 0)), frame * arm, 0.8, NIGHT, TIMBER))
-	HorrorShapes.hanging(root, frame * (arm + V(0, 0, 0.5)), 2, 1.1, glow)
+	HorrorShapes.hanging(parent, frame * (arm + V(0, 0, 0.5)), 2, 1.1, glow)
 	-- A stone foot and a curl of iron at the end of the arm.
 	trim(root, V(3.4, 1.8, 3.4), frame * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0.4, 0.05), STONE)
 	local curl = frame * CFrame.new(arm + V(0, 0.8, -0.5)) * CFrame.Angles(math.pi / 4, 0, 0)
@@ -229,8 +236,9 @@ function HorrorShapes.lantern(root: Instance, frame: CFrame, height: number, glo
 end
 
 -- Dead twisted tree with a face and, by turns, a lantern or a crow.
-function HorrorShapes.tree(root: Instance, frame: CFrame, height: number, index: number)
+function HorrorShapes.tree(parent: Instance, frame: CFrame, height: number, index: number)
 	local h = height
+	local root = Kit.look(parent, "horror_tree", frame, Vector3.one * h / 60)
 	local trunk =
 		{ V(0, -0.03, 0), V(0.07, 0.17, 0.02), V(-0.06, 0.36, -0.02), V(0.05, 0.56, 0.02) }
 	for i = 2, #trunk do
@@ -244,7 +252,7 @@ function HorrorShapes.tree(root: Instance, frame: CFrame, height: number, index:
 	end
 	local perch = Vector3.zero
 	for i = 1, 4 do
-		local way = CFrame.Angles(0, i * 1.62 + index, 0).LookVector
+		local way = CFrame.Angles(0, i * 1.62, 0).LookVector
 		local start = trunk[4]:Lerp(trunk[3], i % 3 * 0.45)
 		local knee = start + way * (0.2 + i % 2 * 0.06) + V(0, 0.03 + i % 3 * 0.05, 0)
 		local tip = knee + way * 0.09 + V(0, if i % 2 == 0 then 0.2 else 0.13, 0)
@@ -255,9 +263,9 @@ function HorrorShapes.tree(root: Instance, frame: CFrame, height: number, index:
 		end
 	end
 	if index % 2 == 0 then
-		HorrorShapes.hanging(root, perch, h * 0.1, 1.7, if index % 4 == 0 then GLOW else EMBER)
+		HorrorShapes.hanging(parent, perch, h * 0.1, 1.7, if index % 4 == 0 then GLOW else EMBER)
 	else
-		HorrorShapes.crow(root, CFrame.new(perch) * frame.Rotation, 1.5)
+		HorrorShapes.crow(parent, CFrame.new(perch) * frame.Rotation, 1.5)
 	end
 	-- The face looks out of the second piece of the trunk.
 	for _, side in { -1, 1 } do
@@ -270,7 +278,7 @@ end
 
 -- Slanted tombstone of one of three kinds; only the large ones are solid.
 function HorrorShapes.tomb(
-	root: Instance,
+	parent: Instance,
 	frame: CFrame,
 	height: number,
 	kind: number,
@@ -279,6 +287,7 @@ function HorrorShapes.tomb(
 	local build = if solid then part else trim
 	local h = height
 	local lean = frame * CFrame.Angles(0.08 - kind % 3 * 0.09, 0, 0.1 - kind % 2 * 0.2)
+	local root = Kit.look(parent, `horror_tomb{kind % 3 + 1}`, lean, Vector3.one * h / 10)
 	build(root, V(h * 0.66, h * 0.14, h * 0.32), frame * CFrame.new(0, h * 0.05, 0), STONE_DARK)
 	if kind % 3 == 0 then
 		build(root, V(h * 0.5, h * 0.8, h * 0.17), lean * CFrame.new(0, h * 0.42, 0), STONE, COBBLE)
@@ -308,10 +317,19 @@ function HorrorShapes.tomb(
 end
 
 -- Fence of iron spears, some of them bent.
-function HorrorShapes.fence(root: Instance, from: Vector3, to: Vector3, rng: Random)
+function HorrorShapes.fence(parent: Instance, from: Vector3, to: Vector3, rng: Random)
 	local count = math.max(2, math.round((to - from).Magnitude / 9))
 	local along = CFrame.lookAt(from, to).Rotation
+	local field = (to - from).Magnitude / count
+	local root = parent
 	for i = 0, count do
+		if i < count then
+			-- The thing reaches along +X to the next spear.
+			local foot = CFrame.new(from:Lerp(to, i / count))
+				* along
+				* CFrame.Angles(0, math.pi / 2, 0)
+			root = Kit.look(parent, "horror_fence", foot, V(field / 9, 1, 1))
+		end
 		local tall = rng:NextNumber(6, 8)
 		local spear = CFrame.new(from:Lerp(to, i / count))
 			* along
@@ -326,7 +344,7 @@ end
 
 -- Iron gate between two pillars, its wings stand open.
 function HorrorShapes.gate(
-	root: Instance,
+	parent: Instance,
 	frame: CFrame,
 	half: number,
 	height: number,
@@ -335,14 +353,20 @@ function HorrorShapes.gate(
 )
 	for _, side in { -1, 1 } do
 		local foot = frame * CFrame.new(side * half, 0, 0) * CFrame.Angles(0, 0, -side * 0.05)
-		part(root, V(wide, height, wide), foot * CFrame.new(0, height / 2 - 0.5, 0), STONE, COBBLE)
-		part(root, V(wide + 1.6, 1.6, wide + 1.6), foot * CFrame.new(0, height, 0), STONE_DARK)
-		HorrorShapes.lamp(root, foot * CFrame.new(0, height + 0.8, 0), wide * 0.55)
+		local size = V(wide / 7, height / 30, wide / 7)
+		local pillar = Kit.look(parent, "horror_gatepost", foot, size)
+		local middle = foot * CFrame.new(0, height / 2 - 0.5, 0)
+		part(pillar, V(wide, height, wide), middle, STONE, COBBLE)
+		part(pillar, V(wide + 1.6, 1.6, wide + 1.6), foot * CFrame.new(0, height, 0), STONE_DARK)
+		HorrorShapes.lamp(parent, foot * CFrame.new(0, height + 0.8, 0), wide * 0.55)
 		-- A wing of the gate hangs crooked in its hinges.
 		local wing = foot
 			* CFrame.new(-side * wide / 2, 0, 0)
 			* CFrame.Angles(0, side * 1.05, side * 0.06)
 		local reach = half - wide / 2 - 1
+		-- The thing reaches along +X.
+		local way = if side > 0 then wing * CFrame.Angles(0, math.pi, 0) else wing
+		local root = Kit.look(parent, "horror_gatewing", way, V(reach / 10, height / 24, 1))
 		for i = 1, 4 do
 			local tall = height * (0.62 + i * 0.04)
 			local bar = wing * CFrame.new(-side * reach * (i - 0.5) / 4, tall / 2 + 0.6, 0)
@@ -353,11 +377,11 @@ function HorrorShapes.gate(
 			trim(root, V(reach, 0.8, 0.9), rail, IRON, METAL)
 		end
 		local a, b = V(side * (half - 1), height * 0.92, 0), V(0, height * 1.22, 0)
-		ghost(beam(root, frame * a, frame * b, 1.2, IRON, METAL))
+		ghost(beam(parent, frame * a, frame * b, 1.2, IRON, METAL))
 	end
 	local board = frame * CFrame.new(0, height * 0.98, 0) * CFrame.Angles(0, 0, 0.05)
-	HorrorShapes.sign(root, V(half * 1.5, height * 0.2, 0.8), board, text)
-	HorrorShapes.crow(root, frame * CFrame.new(0, height * 1.22, 0), 1.3)
+	HorrorShapes.sign(parent, V(half * 1.5, height * 0.2, 0.8), board, text)
+	HorrorShapes.crow(parent, frame * CFrame.new(0, height * 1.22, 0), 1.3)
 end
 
 -- Thin fog that crawls over the ground, out of an invisible plate.

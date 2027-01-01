@@ -70,8 +70,9 @@ local function sail(root: Instance, frame: CFrame, width: number, height: number
 	end
 end
 
-local function buildShip(root: Instance)
+local function buildShip(parent: Instance)
 	local frame = CFrame.new(HorrorMap.ORIGIN) * SHIP * SHIP_LEAN
+	local root = Kit.look(parent, "horror_ship", frame)
 	local function box(size: Vector3, at: CFrame, color: Color3, material: Enum.Material?): Part
 		return trim(root, size, frame * at, color, material)
 	end
@@ -95,7 +96,7 @@ local function buildShip(root: Instance)
 			box(V(0.8, 3.4, 3.4), CFrame.new(side * 13.5, 19, -24 + i * 15), WINDOW, NEON)
 		end
 		box(V(0.8, 5, 9), CFrame.new(side * 10, 11, 12) * CFrame.Angles(0.3, 0, 0), GLOW, NEON)
-		HorrorShapes.hanging(root, frame * V(side * 12, 46, 40), 3, 2, GLOW)
+		HorrorShapes.hanging(parent, frame * V(side * 12, 56, 42), 1.5, 2, GLOW)
 	end
 	box(V(3, 30, 4), CFrame.new(0, 15.5, -58) * CFrame.Angles(-0.67, 0, 0), NIGHT, TIMBER)
 	box(V(28, 20, 22), CFrame.new(0, 33, 34), PLANK_DARK, PLANKS)
@@ -150,7 +151,8 @@ local function buildShip(root: Instance)
 end
 
 -- It hangs on a chain from the ship and has dug itself into the ground.
-local function buildAnchor(root: Instance, frame: CFrame, height: number)
+local function buildAnchor(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "horror_anchor", frame)
 	local lean = frame * CFrame.Angles(0.16, 0, 0.14)
 	part(root, V(2, height, 2), lean * CFrame.new(0, height * 0.5, 0), IRON, METAL)
 	part(root, V(8, 1.6, 1.6), lean * CFrame.new(0, height * 0.86, 0), IRON, METAL)
@@ -169,15 +171,16 @@ local function buildAnchor(root: Instance, frame: CFrame, height: number)
 	for i = 0, 7 do
 		-- Every second link is turned.
 		local a, b = from:Lerp(to, i / 8), from:Lerp(to, (i + 0.86) / 8)
-		local link = beam(root, a, b, 0.9, if i % 2 == 0 then IRON else NIGHT, METAL)
+		local link = beam(parent, a, b, 0.9, if i % 2 == 0 then IRON else NIGHT, METAL)
 		link.Size = V(if i % 2 == 0 then 2 else 0.7, if i % 2 == 0 then 0.7 else 2, link.Size.Z)
 		ghost(link)
 	end
 end
 
 -- Giant bony hand that reaches out of the ground, with a ring on one finger.
-local function buildHand(root: Instance, frame: CFrame, height: number)
+local function buildHand(parent: Instance, frame: CFrame, height: number)
 	local s = height / 24
+	local root = Kit.look(parent, "horror_hand", frame, Vector3.one * s)
 	local mound = frame * CFrame.new(0, 0.4, 0) * CFrame.Angles(0.04, 0.5, 0)
 	part(root, V(13, 2.4, 11) * s, mound, EARTH, Enum.Material.Ground)
 	part(root, V(3, 8, 2.4) * s, frame * CFrame.new(-1.5 * s, 3 * s, 0), BONE)
@@ -200,7 +203,8 @@ local function buildHand(root: Instance, frame: CFrame, height: number)
 	ghost(beam(root, frame * (thumb * s), frame * (V(8.6, 16.6, -4) * s), 1.5 * s, BONE))
 end
 
-local function buildWeb(root: Instance, frame: CFrame, height: number)
+local function buildWeb(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "horror_web", frame)
 	for _, side in { -1, 1 } do
 		local foot, top = frame * V(side * 10, -1, 0), frame * V(side * 9, height, 0)
 		Kit.beam(root, foot, top, 2.6, NIGHT, TIMBER)
@@ -236,7 +240,8 @@ local function buildWeb(root: Instance, frame: CFrame, height: number)
 end
 
 -- Three coffins, one of them is open and shines.
-local function buildCoffins(root: Instance, frame: CFrame)
+local function buildCoffins(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "horror_coffins", frame)
 	for i, place in
 		{
 			CFrame.new(-3, 1.6, 0),
@@ -258,8 +263,78 @@ local function buildCoffins(root: Instance, frame: CFrame)
 	end
 end
 
+-- A monster that has swallowed the rails of the ghost train. Its mouth leads to a tunnel, and that
+-- to the other side.
+local function buildGhostTrain(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "horror_ghosttrain", frame)
+	for _, side in { -1, 1 } do
+		part(root, V(8, 15, 28), frame * CFrame.new(side * 11.4, 7, 1), MOSS, PLANKS)
+		part(root, V(7, 9, 5), frame * CFrame.new(side * 11.2, 9, -14), MOSS)
+		trim(root, V(8, 7, 2), frame * CFrame.new(side * 7.2, 24.4, -14), WINDOW, NEON)
+	end
+	part(root, V(30, 14, 11), frame * CFrame.new(0, 21.4, -8), MOSS)
+	part(root, V(30, 7, 18), frame * CFrame.new(0, 17.6, 6), PLANK_DARK, PLANKS)
+	part(root, V(19, 4, 18), frame * CFrame.new(0, 22.8, 6), PLANK, PLANKS)
+	local glow = trim(root, V(2, 1, 12), frame * CFrame.new(0, 13, 5), GLOW, NEON)
+	Kit.light(glow, GLOW, 36, 2.2)
+	local board = frame * CFrame.new(0, 38, -8) * CFrame.Angles(0.06, 0, 0.05)
+	HorrorShapes.sign(root, V(23, 5, 0.8), board, "GEISTERBAHN")
+	for _, side in { -1, 1 } do
+		local foot, top = frame * V(side * 8, 27, -6), board * V(side * 8, 2, 0.8)
+		ghost(beam(root, foot, top, 1, NIGHT, TIMBER)):SetAttribute("Keep", true)
+	end
+end
+
+-- A giant toy whose jester has jumped out.
+local function buildJackBox(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "horror_jackbox", frame)
+	part(root, V(16, 14.8, 16), frame * CFrame.new(0, 7.4, 0), PLANK, PLANKS)
+	local lid = frame * CFrame.new(0, 21.2, 10.4) * CFrame.Angles(math.rad(-68), 0, 0)
+	part(root, V(16, 1.6, 15.4), lid, PLANK_DARK, PLANKS)
+	local spring = frame * CFrame.new(0, 20, 0)
+	trim(root, V(6, 11, 6), spring, IRON, METAL)
+	local head = frame * CFrame.new(0.9, 31, 0)
+	trim(root, V(10, 10, 9), head, BONE)
+	local lamp = trim(root, Vector3.one, frame * CFrame.new(0, 32, -9), WINDOW)
+	lamp.Transparency = 1
+	Kit.light(lamp, EMBER, 36, 1.8)
+end
+
+-- The hut of the witch stands on the legs of a chicken; one can walk below it.
+local function buildWitchHut(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "horror_witchhut", frame)
+	for _, side in { -1, 1 } do
+		local hip, knee = frame * V(side * 4.6, 18, 0), frame * V(side * 6, 10.6, 4.4)
+		beam(root, hip, knee, 3.4, EMBER)
+		beam(root, knee, frame * V(side * 5.4, 0, -0.4), 2.2, EMBER)
+	end
+	local hut = frame * CFrame.new(0, 17, 0) * CFrame.Angles(0, 0, -0.07)
+	part(root, V(18, 2, 16), hut, PLANK_DARK, PLANKS)
+	part(root, V(16.4, 12, 14.4), hut * CFrame.new(0, 7, 0), PLANK, PLANKS)
+	WonderShapes.peak(root, hut * CFrame.new(0, 12.6, 0), 24, 24, ROOF, PLANKS)
+	local door = trim(root, V(4, 7, 0.6), hut * CFrame.new(-2.8, 4.6, -8), GLOW, NEON)
+	Kit.light(door, GLOW, 32, 1.8)
+	local chimney = trim(root, V(3, 1, 3), frame * CFrame.new(8.4, 41, 3), GLOW)
+	chimney.Transparency = 1
+	Kit.emitter(chimney, {
+		Name = "Smoke",
+		Texture = Kit.SMOKE,
+		Rate = 4,
+		Lifetime = NumberRange.new(3, 5),
+		Speed = NumberRange.new(4, 7),
+		SpreadAngle = Vector2.new(12, 12),
+		Rotation = NumberRange.new(0, 360),
+		Size = NumberSequence.new(2.4, 8),
+		Transparency = NumberSequence.new(0.5, 1),
+		Color = ColorSequence.new(GLOW, rgb(40, 110, 90)),
+		LightInfluence = 0,
+	})
+	HorrorShapes.hanging(parent, hut * V(8.6, 12.4, -8.6), 2.4, 1.1, EMBER)
+end
+
 -- A little ghost that means no harm, it floats over the ground.
-local function buildGhost(root: Instance, frame: CFrame, s: number)
+local function buildGhost(parent: Instance, frame: CFrame, s: number)
+	local root = Kit.look(parent, "horror_ghost", frame, Vector3.one * s)
 	local function box(size: Vector3, at: CFrame, color: Color3, material: Enum.Material): Part
 		return trim(
 			root,
@@ -278,7 +353,8 @@ local function buildGhost(root: Instance, frame: CFrame, s: number)
 	box(V(0.8, 1, 0.3), CFrame.new(0, 5.4, -1.45), NIGHT, SMOOTH)
 end
 
-local function buildScarecrow(root: Instance, frame: CFrame)
+local function buildScarecrow(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "horror_scarecrow", frame)
 	trim(root, V(0.9, 13, 0.9), frame * CFrame.new(0, 6.5, 0), PLANK_DARK, TIMBER)
 	trim(root, V(12, 0.9, 0.9), frame * CFrame.new(0, 9, 0) * CFrame.Angles(0, 0, 0.1), PLANK_DARK)
 	trim(root, V(4, 5.4, 2.2), frame * CFrame.new(0, 7.6, 0), rgb(120, 70, 130), CLOTH)
@@ -289,17 +365,18 @@ local function buildScarecrow(root: Instance, frame: CFrame)
 		MOSS,
 		CLOTH
 	)
-	HorrorShapes.lamp(root, frame * CFrame.new(0, 10.8, 0), 2)
+	HorrorShapes.lamp(parent, frame * CFrame.new(0, 10.8, 0), 2)
 	trim(root, V(6, 0.5, 6), frame * CFrame.new(0, 14, 0) * CFrame.Angles(0.1, 0, 0.1), NIGHT)
 	trim(root, V(2.8, 3, 2.8), frame * CFrame.new(0.2, 15.4, 0) * CFrame.Angles(0.1, 0, 0.1), NIGHT)
-	HorrorShapes.crow(root, frame * CFrame.new(4.6, 9.9, 0), 1)
+	HorrorShapes.crow(parent, frame * CFrame.new(4.6, 9.9, 0), 1)
 end
 
 -- Winged beasts of stone at both sides of the stairs to the mansion.
-local function buildGargoyles(root: Instance)
+local function buildGargoyles(parent: Instance)
 	local look = CFrame.new(HorrorMap.ORIGIN + HorrorMap.MANSION.at) * CFrame.Angles(0, math.pi, 0)
 	for _, side in { -1, 1 } do
 		local frame = look * CFrame.new(side * 42, 8, -117)
+		local root = Kit.look(parent, "horror_gargoyle", frame)
 		part(root, V(8, 14, 8), frame * CFrame.new(0, 7, 0), STONE_DARK, COBBLE)
 		local body = frame * CFrame.new(0, 14, 0)
 		trim(root, V(5, 6, 6), body * CFrame.new(0, 3, 0.6) * CFrame.Angles(-0.4, 0, 0), STONE)
@@ -314,7 +391,7 @@ local function buildGargoyles(root: Instance)
 end
 
 -- Black, crooked towers far behind the cliffs, with a light in each.
-local function buildHorizon(root: Instance)
+local function buildHorizon(parent: Instance)
 	for i, place in
 		{
 			{ 40, 440, 150 },
@@ -327,6 +404,7 @@ local function buildHorizon(root: Instance)
 		local lean = CFrame.Angles(0, i, 0) * CFrame.Angles(0, 0, i % 2 * 0.14 - 0.07)
 		local at = WonderShapes.outside(HorrorMap.ORIGIN, place[1], place[2])
 		local height = place[3]
+		local root = Kit.look(parent, "horror_fartower", at, V(1, height / 150, 1))
 		WonderShapes.peak(root, at * CFrame.new(0, -10, 0), 150, height * 0.8, FAR, SMOOTH)
 		local tower = at * CFrame.new(0, 0, -8) * lean
 		trim(root, V(17, height, 17), tower * CFrame.new(0, height / 2, 0), NIGHT)
@@ -377,6 +455,12 @@ function HorrorWonders.build(root: Instance)
 			buildHand(root, frame, extra.height)
 		elseif extra.kind == "web" then
 			buildWeb(root, frame, extra.height)
+		elseif extra.kind == "ghosttrain" then
+			buildGhostTrain(root, frame)
+		elseif extra.kind == "jackbox" then
+			buildJackBox(root, frame)
+		elseif extra.kind == "witchhut" then
+			buildWitchHut(root, frame)
 		else
 			buildCoffins(root, frame)
 		end

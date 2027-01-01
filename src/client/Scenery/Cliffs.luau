@@ -4,6 +4,7 @@
 
 local Blocks = require(script.Parent.Blocks)
 local Life = require(script.Parent.Life)
+local Models = require(script.Parent.Models)
 local Shapes = require(script.Parent.Shapes)
 local Themes = require(script.Parent.Themes)
 
@@ -18,6 +19,7 @@ local FALLS = 4
 local FALL_WALL = 14
 
 export type Place = {
+	id: string, -- of the planet
 	origin: Vector3,
 	radius: number,
 	folder: Folder,
@@ -120,7 +122,7 @@ function Cliffs.build(
 	end
 	local cliffs: { Blocks.Shape } = {}
 	for i = 1, VARIANTS do
-		cliffs[i] = Blocks.shape(Shapes.cliff(theme, i * 31))
+		cliffs[i] = Models.shape(`{place.id}_cliff{i}`, Shapes.cliff(theme, i * 31))
 		task.wait()
 	end
 	if not place.alive() then
@@ -175,8 +177,8 @@ function Cliffs.build(
 		end
 	end
 
-	local ledge = Blocks.shape(Shapes.ledge(theme, 3))
-	local basket = Blocks.shape(Shapes.basket(theme))
+	local ledge = Models.shape(`{place.id}_ledge`, Shapes.ledge(theme, 3))
+	local basket = Models.shape(`{place.id}_basket`, Shapes.basket(theme))
 	if not place.alive() then
 		return
 	end
@@ -204,7 +206,9 @@ function Cliffs.build(
 			local hook = wall.foot * CFrame.new(rng:NextNumber(-7, 7), wall.height - 0.5, -7)
 			local size = rng:NextNumber(1, 1.5)
 			local part = Blocks.place(basket, folder, hook, Vector3.one * size)
-			Life.swing(life, hook, { part }, 0.07)
+			if #(basket.more or {}) == 0 then
+				Life.swing(life, hook, { part }, 0.07)
+			end
 		end
 		if i % 8 == 0 then
 			task.wait()

@@ -2,7 +2,7 @@
 -- The pyramid planet: golden dunes between canyon walls, an avenue of obelisks from the rockets
 -- to the colossal pyramid, a sphinx, a broken temple and oases. DesertMap decides where the large
 -- things are, small ones are scattered around them. Sand and dust devils are drawn by the
--- clients, see SandFx.
+-- clients, see SandFx. Players see the things of tools/worlds/desert.py, see Kit.look.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -105,7 +105,10 @@ local function buildDune(root: Instance, hill: PlanetMap.Hill, index: number)
 			tint = tint:Lerp(TERRACOTTA, 0.16)
 		end
 		local y = (layer - 0.5) * PlanetMap.HILL_STEP
-		disc(root, radius, PlanetMap.HILL_STEP, up(at, y), tint, GRAIN)
+		local foot = CFrame.new(up(at, (layer - 1) * PlanetMap.HILL_STEP))
+			* CFrame.Angles(0, layer * 1.3 + index, 0)
+		local group = Kit.look(root, "desert_step", foot, Vector3.new(radius / 20, 1, radius / 20))
+		disc(group, radius, PlanetMap.HILL_STEP, up(at, y), tint, GRAIN)
 	end
 end
 
@@ -117,12 +120,10 @@ local function buildAvenue(root: Instance)
 	for i = 1, count do
 		local z = from - (i - 0.5) * step
 		local tint = if i % 2 == 0 then PALE else SAND_DEEP
-		local slab = CFrame.new(origin + Vector3.new(0, 0.06, z))
-		ghost(part(root, Vector3.new(22, 0.2, step - 1.2), slab, tint, STONE))
-	end
-	for _, side in { -1, 1 } do
-		local line = CFrame.new(origin + Vector3.new(side * 12, 0.08, (from + to) / 2))
-		ghost(part(root, Vector3.new(0.8, 0.2, from - to), line, TURQUOISE, NEON))
+		local foot = CFrame.new(origin + Vector3.new(0, 0, z))
+		local group = Kit.look(root, "desert_slab", foot, Vector3.new(1, 1, step / 20))
+		local slab = foot * CFrame.new(0, 0.06, 0)
+		ghost(part(group, Vector3.new(22, 0.2, step - 1.2), slab, tint, STONE))
 	end
 end
 
@@ -141,23 +142,32 @@ local function buildOasis(root: Instance, foot: Vector3, radius: number, turn: n
 		-- Palms bend over the water.
 		local angle = turn + i / palms * math.pi * 2 + rng:NextNumber(-0.25, 0.25)
 		local out = Vector3.new(math.sin(angle), 0, math.cos(angle)) * radius * 0.72
-		DesertShapes.palm(root, foot + out, rng:NextNumber(17, 25), angle)
+		local height = rng:NextNumber(17, 25)
+		local frame = CFrame.new(foot + out) * CFrame.Angles(0, angle, 0)
+		local group = Kit.look(root, "desert_palm", frame, Vector3.one * height / 20)
+		DesertShapes.palm(group, foot + out, height, angle)
 	end
+	local shore = Kit.look(
+		root,
+		"desert_oasis",
+		CFrame.new(foot) * CFrame.Angles(0, turn, 0),
+		Vector3.new(radius / 30, 1, radius / 30)
+	)
 	for i = 1, 10 do
 		local angle = turn + i * 2.4
 		local out = Vector3.new(math.sin(angle), 0, math.cos(angle)) * radius * 0.58
 		if i % 3 == 0 then
-			local size = rng:NextNumber(3, 5)
-			local rock = CFrame.new(foot + out) * CFrame.Angles(0.3, angle, 0.2)
-			part(root, Vector3.new(size, size * 0.7, size), rock, TERRACOTTA, STONE)
+			local rock = CFrame.new(up(foot + out, 1)) * CFrame.Angles(0, angle, 0)
+			part(shore, Vector3.new(4.4, 3.4, 4), rock, TERRACOTTA, STONE)
 		else
 			local reed = CFrame.new(up(foot + out, 2)) * CFrame.Angles(0.12, angle, 0.1)
-			ghost(part(root, Vector3.new(0.5, rng:NextNumber(4, 7), 0.5), reed, LEAF, grass))
+			ghost(part(shore, Vector3.new(0.5, 5, 0.5), reed, LEAF, grass))
 		end
 	end
 end
 
-local function buildColumns(root: Instance, frame: CFrame, height: number)
+local function buildColumns(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "desert_columns", frame, Vector3.new(1, height / 24, 1))
 	local base = Vector3.new(17, 0.8, 17)
 	part(root, base, frame * CFrame.new(0, 0.4, 0), TERRACOTTA, STONE)
 	for i = 0, 3 do
@@ -178,10 +188,24 @@ local function buildThing(root: Instance, thing: DesertMap.Thing, index: number,
 	if DesertRelics.thing(root, frame, thing, index) then
 		return
 	elseif thing.kind == "obelisk" then
-		DesertShapes.obelisk(root, foot, thing.height, index % 4 < 2)
+		-- The signs look towards the landing zone.
+		local group = Kit.look(
+			root,
+			"desert_obelisk",
+			frame * CFrame.Angles(0, math.pi, 0),
+			Vector3.new(1, thing.height / 47.5, 1)
+		)
+		DesertShapes.obelisk(group, foot, thing.height, index % 4 < 2)
 	elseif thing.kind == "pyramid" then
 		local side = if thing.at.X > 0 then -1 else 1
-		DesertShapes.smallPyramid(root, foot, thing.radius, thing.height, side)
+		local wide = (thing.radius * math.sqrt(2) - 2) / 64
+		local group = Kit.look(
+			root,
+			"desert_pyramid",
+			CFrame.new(foot) * CFrame.Angles(0, -side * math.pi / 2, 0),
+			Vector3.new(wide, thing.height / 50, wide)
+		)
+		DesertShapes.smallPyramid(group, foot, thing.radius, thing.height, side)
 	elseif thing.kind == "sphinx" then
 		DesertStatues.sphinx(root, frame)
 	elseif thing.kind == "temple" then
@@ -191,13 +215,13 @@ local function buildThing(root: Instance, thing: DesertMap.Thing, index: number,
 	elseif thing.kind == "head" then
 		DesertStatues.head(root, frame, thing.height, SAND)
 	elseif thing.kind == "ribs" then
-		DesertShapes.ribs(root, frame, thing.height)
+		DesertShapes.ribs(Kit.look(root, "desert_ribs", frame), frame, thing.height)
 	elseif thing.kind == "columns" then
 		buildColumns(root, frame, thing.height)
 	elseif thing.kind == "guardian" then
 		DesertStatues.guardian(root, frame)
 	else
-		DesertShapes.brazier(root, foot, thing.height)
+		DesertShapes.brazier(Kit.look(root, "desert_brazier", frame), foot, thing.height)
 	end
 end
 
@@ -232,6 +256,12 @@ function DesertPlanet.build(parent: Instance)
 		return nil
 	end
 
+	-- The parts in it are only what players bump into, see Kit.look.
+	local function look(name: string, at: Vector3, scale: Vector3): Model
+		local turn = CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+		return Kit.look(root, `desert_{name}`, CFrame.new(at) * turn, scale)
+	end
+
 	disc(root, radius, 6, origin - Vector3.new(0, 3, 0), SAND, GRAIN)
 	-- Patches of other sand; each a little higher than the last, so that none of them flicker.
 	for i = 1, 26 do
@@ -257,7 +287,10 @@ function DesertPlanet.build(parent: Instance)
 	for i = 1, 12 do
 		local at = spot(30)
 		if at then
-			DesertShapes.cactus(root, at, rng:NextNumber(6, 12), i * 1.7)
+			local height = rng:NextNumber(6, 12)
+			local frame = CFrame.new(at) * CFrame.Angles(0, i * 1.7, 0)
+			local group = Kit.look(root, "desert_cactus", frame, Vector3.one * height / 10)
+			DesertShapes.cactus(group, at, height, i * 1.7)
 		end
 	end
 	-- Ripples that the wind has left behind.
@@ -267,7 +300,9 @@ function DesertPlanet.build(parent: Instance)
 			local size = Vector3.new(rng:NextNumber(12, 24), 1.4, rng:NextNumber(2.4, 4.4))
 			local frame = CFrame.new(at) * CFrame.Angles(0, 0.5 + rng:NextNumber(-0.25, 0.25), 0)
 			local tint = if i % 2 == 0 then SAND_LIGHT else SAND_DEEP
-			ghost(Kit.ellipsoid(root, size, frame, tint, GRAIN))
+			local scale = Vector3.new(size.X / 18, 1, size.Z / 3.2)
+			local group = Kit.look(root, "desert_ripple", frame, scale)
+			ghost(Kit.ellipsoid(group, size, frame, tint, GRAIN))
 		end
 	end
 	for _ = 1, 24 do
@@ -277,14 +312,16 @@ function DesertPlanet.build(parent: Instance)
 			local frame = CFrame.new(up(at, size * 0.2))
 				* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), 0.2)
 			local tint = CANYON:Lerp(SAND_DEEP, rng:NextNumber(0, 0.7))
-			part(root, Vector3.new(size * 1.2, size * 0.8, size), frame, tint, STONE)
+			local group = look("rock", at, Vector3.one * size / 5.6)
+			part(group, Vector3.new(size * 1.1, size * 0.8, size), frame, tint, STONE)
 		end
 	end
 	local vases = { TERRACOTTA, TURQUOISE, PALE }
 	for i = 1, 8 do
 		local at = spot(16)
 		if at then
-			buildVase(root, at, rng:NextNumber(2.2, 3.8), vases[i % 3 + 1])
+			local size = rng:NextNumber(2.2, 3.8)
+			buildVase(look("vase", at, Vector3.one * size / 3), at, size, vases[i % 3 + 1])
 		end
 	end
 	root.Parent = parent

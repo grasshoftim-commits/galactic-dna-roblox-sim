@@ -30,6 +30,9 @@ export type Kind =
 	| "bamboo"
 	| "slim"
 	| "banana"
+	| "facegate"
+	| "serpent"
+	| "plane"
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- Fallen trunk on two rocks; `span` lies between their middles, `radius` is the size of a rock.
 export type Log = { at: Vector3, span: number, height: number, radius: number, turn: number }
@@ -223,6 +226,10 @@ JungleThings.TREES = {
 } :: { Tree }
 
 JungleThings.OBSTACLES = {
+	-- Over the way to the temple; everybody walks through its mouth.
+	{ kind = "facegate", at = v(3, -126), radius = 18, height = 40, turn = 180 },
+	{ kind = "serpent", at = v(50, -158), radius = 20, height = 40, turn = 140 },
+	{ kind = "plane", at = v(-38, 196), radius = 18, height = 20, turn = -60 },
 	{ kind = "flower", at = v(-46, 144), radius = 4, height = 17, turn = 150 },
 	{ kind = "flower", at = v(116, 156), radius = 4, height = 19, turn = 200 },
 	{ kind = "flower", at = v(-244, 6), radius = 4, height = 16, turn = 160 },

@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local DetailKit = require(script.Parent.DetailKit)
 local Kit = require(script.Parent.Kit)
 local MedievalMap = require(ReplicatedStorage.Shared.Util.MedievalMap)
 local MedievalShapes = require(script.Parent.MedievalShapes)
@@ -23,6 +24,7 @@ local SCALES, SCALES_DARK = rgb(196, 40, 56), rgb(122, 26, 58)
 local BELLY, WING = rgb(255, 178, 74), rgb(240, 104, 44)
 local ROCK, FAR = rgb(112, 108, 120), rgb(126, 142, 172)
 local WHITE = rgb(255, 250, 238)
+local ROYAL, FEY = rgb(92, 50, 190), rgb(120, 255, 170)
 
 local COBBLE = Enum.Material.Cobblestone
 local PLANKS = Enum.Material.WoodPlanks
@@ -37,7 +39,7 @@ local CRAG = 98 -- height of its rock
 
 local V = Vector3.new
 local part, trim, disc = Kit.part, Kit.trim, Kit.disc
-local ghost, up = MedievalShapes.ghost, MedievalShapes.up
+local ghost = MedievalShapes.ghost
 
 local function smoke(at: Instance, rate: number, size: number, speed: number, tint: Color3)
 	Kit.emitter(at, {
@@ -58,6 +60,7 @@ MedievalWonders.smoke = smoke
 
 -- About 90 studs high with a span of 150; it sits on its hind legs and spreads its wings.
 local function dragon(root: Instance, frame: CFrame)
+	root = Kit.look(root, "medieval_dragon", frame)
 	local function box(size: Vector3, at: CFrame, color: Color3, material: Enum.Material?): Part
 		return trim(root, size, frame * at, color, material)
 	end
@@ -135,24 +138,25 @@ local function buildDragon(root: Instance)
 	-- It looks to the rockets.
 	local target = MedievalMap.ORIGIN + MedievalMap.LANDING
 	local look = CFrame.lookAt(frame.Position, V(target.X, frame.Position.Y, target.Z))
+	local crag = Kit.look(root, "medieval_crag", look)
 	for i = 0, 3 do
 		local wide = 104 - i * 13
 		local at = look * CFrame.new(i % 2 * 4 - 2, CRAG * (i + 0.5) / 4 - 6 + i * 2, 4)
 		local turned = at * CFrame.Angles(0, i * 0.5, 0)
-		part(root, V(wide, CRAG / 4 + 4, wide * 0.8), turned, ROCK:Lerp(STONE, i * 0.16), ROUGH)
+		part(crag, V(wide, CRAG / 4 + 4, wide * 0.8), turned, ROCK:Lerp(STONE, i * 0.16), ROUGH)
 	end
 	for _, side in { -1, 1 } do
 		local slab = look * CFrame.new(side * 40, 34, -22) * CFrame.Angles(0.1, 0.5, side * 0.2)
-		part(root, V(24, 84, 22), slab, ROCK, ROUGH)
+		part(crag, V(24, 84, 22), slab, ROCK, ROUGH)
 		MedievalShapes.pine(root, look * V(side * 48, 70, -20), 30, side)
 	end
 	local top = look * CFrame.new(0, CRAG, 0)
 	dragon(root, top)
 	for i = 0, 4 do
 		local at = top * CFrame.new(i * 9 - 18, 1.6, -31 + i % 2 * 3) * CFrame.Angles(0.2, i, 0.2)
-		trim(root, V(7, 4 + i % 3 * 1.6, 6), at, GOLD, METAL)
+		trim(crag, V(7, 4 + i % 3 * 1.6, 6), at, GOLD, METAL)
 	end
-	trim(root, V(3, 3, 3), top * CFrame.new(-6, 5, -32) * CFrame.Angles(0.7, 0.6, 0), MAGIC, NEON)
+	trim(crag, V(3, 3, 3), top * CFrame.new(-6, 5, -32) * CFrame.Angles(0.7, 0.6, 0), MAGIC, NEON)
 end
 
 -- Blue mountains far away, some with a castle on them.
@@ -173,17 +177,19 @@ local function buildHorizon(root: Instance)
 		local height = place[3]
 		local foot = at * CFrame.new(0, -10, 0) * CFrame.Angles(0, i, 0)
 		local tint = FAR:Lerp(ROCK, i % 3 * 0.25)
-		WonderShapes.peak(root, foot, height * 1.3, height + 10, tint, ROUGH)
+		local size = V(height * 1.3, height + 10, height * 1.3) / 100
+		local mountain = Kit.look(root, "medieval_mountain", foot, size)
+		WonderShapes.peak(mountain, foot, height * 1.3, height + 10, tint, ROUGH)
 		if i % 3 == 0 then
-			-- Towers in front of it, with light in the windows.
+			-- Towers in front of it.
 			for k = -1, 1 do
 				local high = height * (0.72 + (1 - math.abs(k)) * 0.3)
 				local tower = at * CFrame.new(k * 17, 0, -46)
-				trim(root, V(12, high, 12), tower * CFrame.new(0, high / 2, 0), STONE, COBBLE)
+				local spire = Kit.look(root, "medieval_spire", tower, V(0.75, high / 80, 0.75))
+				trim(spire, V(12, high, 12), tower * CFrame.new(0, high / 2, 0), STONE, COBBLE)
 				local roof = tower * CFrame.new(0, high, 0)
-				WonderShapes.peak(root, roof, 17, 26, if k == 0 then RED else BLUE, ROUGH)
+				WonderShapes.peak(spire, roof, 17, 26, if k == 0 then RED else BLUE, ROUGH)
 			end
-			trim(root, V(3, 8, 1), at * CFrame.new(0, height * 0.9, -52.2), WARM, NEON)
 		end
 	end
 end
@@ -193,14 +199,15 @@ local function buildLions(root: Instance)
 	for _, side in { -1, 1 } do
 		local frame = CFrame.new(MedievalMap.ORIGIN + V(side * 18, 0, -257))
 			* CFrame.Angles(0, math.pi, 0)
-		part(root, V(8, 6, 11), frame * CFrame.new(0, 3, 0), STONE_DARK, COBBLE)
-		trim(root, V(9, 1.2, 12), frame * CFrame.new(0, 6.2, 0), STONE_PALE, COBBLE)
+		local lion = Kit.look(root, "medieval_lion", frame)
+		part(lion, V(8, 6, 11), frame * CFrame.new(0, 3, 0), STONE_DARK, COBBLE)
+		trim(lion, V(9, 1.2, 12), frame * CFrame.new(0, 6.2, 0), STONE_PALE, COBBLE)
 		local body = frame * CFrame.new(0, 10.6, 0.8) * CFrame.Angles(0.5, 0, 0)
-		trim(root, V(5, 6, 8), body, GOLD, METAL)
-		trim(root, V(5.4, 5, 2), frame * CFrame.new(0, 8.6, -3.6), GOLD, METAL)
-		trim(root, V(7, 7.4, 4), frame * CFrame.new(0, 15.4, -2), rgb(226, 140, 40), METAL)
-		trim(root, V(4.4, 4.4, 4), frame * CFrame.new(0, 15.2, -4), GOLD, METAL)
-		trim(root, V(3.4, 0.8, 0.4), frame * CFrame.new(0, 16, -6.1), MAGIC, NEON)
+		trim(lion, V(5, 6, 8), body, GOLD, METAL)
+		trim(lion, V(5.4, 5, 2), frame * CFrame.new(0, 8.6, -3.6), GOLD, METAL)
+		trim(lion, V(7, 7.4, 4), frame * CFrame.new(0, 15.4, -2), rgb(226, 140, 40), METAL)
+		trim(lion, V(4.4, 4.4, 4), frame * CFrame.new(0, 15.2, -4), GOLD, METAL)
+		trim(lion, V(3.4, 0.8, 0.4), frame * CFrame.new(0, 16, -6.1), MAGIC, NEON)
 	end
 end
 
@@ -222,6 +229,7 @@ local function buildPennants(root: Instance)
 end
 
 function MedievalWonders.roundTable(root: Instance, frame: CFrame)
+	root = Kit.look(root, "medieval_table", frame)
 	disc(root, 12, 0.6, frame * V(0, 0.2, 0), STONE_PALE, COBBLE)
 	disc(root, 3, 4, frame * V(0, 2.4, 0), WOOD_DARK, TIMBER)
 	disc(root, 7.6, 1.2, frame * V(0, 5, 0), WOOD, PLANKS)
@@ -242,6 +250,7 @@ function MedievalWonders.roundTable(root: Instance, frame: CFrame)
 end
 
 function MedievalWonders.camp(root: Instance, frame: CFrame)
+	root = Kit.look(root, "medieval_camp", frame)
 	for i = 0, 5 do
 		local stone = frame * CFrame.Angles(0, i * 1.05, 0) * CFrame.new(0, 0.6, -3)
 		part(root, V(2, 1.6, 1.6), stone, STONE_DARK, ROUGH)
@@ -252,7 +261,7 @@ function MedievalWonders.camp(root: Instance, frame: CFrame)
 		local bench = frame * CFrame.Angles(0, i * 2.4 + 0.5, 0) * CFrame.new(0, 1, -6)
 		Kit.tube(root, 6, 1, bench, WOOD, TIMBER)
 	end
-	MedievalShapes.torch(root, frame * CFrame.new(0, 0.4, 0), 0, true)
+	MedievalShapes.fire(trim(root, V(1.6, 2.4, 1.6), frame * CFrame.new(0, 2.6, 0), WARM, NEON))
 	for i = 0, 2 do
 		-- Three poles carry the kettle.
 		local foot = frame * CFrame.Angles(0, i * 2.1, 0) * V(0, 0, -3.8)
@@ -264,6 +273,7 @@ end
 
 -- Three targets of straw; somebody has already practised.
 function MedievalWonders.targets(root: Instance, frame: CFrame)
+	root = Kit.look(root, "medieval_targets", frame)
 	for i = -1, 1 do
 		local stand = frame * CFrame.new(i * 8, 0, math.abs(i) * 2) * CFrame.Angles(0, i * -0.25, 0)
 		local plate = stand * CFrame.new(0, 5, 0) * CFrame.Angles(0.14, math.pi / 2, 0)
@@ -280,6 +290,7 @@ function MedievalWonders.targets(root: Instance, frame: CFrame)
 end
 
 function MedievalWonders.rack(root: Instance, frame: CFrame)
+	root = Kit.look(root, "medieval_rack", frame)
 	for _, x in { -6, 6 } do
 		part(root, V(1, 7, 1), frame * CFrame.new(x, 3.5, 0), WOOD_DARK, TIMBER)
 	end
@@ -297,6 +308,7 @@ function MedievalWonders.rack(root: Instance, frame: CFrame)
 end
 
 function MedievalWonders.sheep(root: Instance, frame: CFrame, index: number)
+	root = Kit.look(root, "medieval_sheep", frame)
 	local wool = if index % 4 == 0 then rgb(70, 62, 66) else WHITE
 	trim(root, V(3.6, 3, 5), frame * CFrame.new(0, 3, 0), wool, Enum.Material.Fabric)
 	-- Some of them eat.
@@ -310,8 +322,48 @@ end
 
 -- Smoke over the roof of a house of this height, see MedievalShapes.house.
 function MedievalWonders.chimney(root: Instance, frame: CFrame, height: number)
-	local mouth = trim(root, V(2.4, 0.4, 2.4), frame * CFrame.new(5, height + 4.6, 5), Kit.DARK)
+	local mouth = trim(root, V(2.4, 0.4, 2.4), frame * CFrame.new(5, height * 1.157, 5), Kit.DARK)
 	smoke(mouth, 2, 2, 6, rgb(214, 210, 214))
+end
+
+-- Crooked tower of a wizard; crystals float around it.
+function MedievalWonders.wizard(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_wizard", frame, V(1, height / 62, 1))
+	disc(root, 9, height * 0.55, frame * V(0, height * 0.275, 0), STONE, COBBLE)
+	part(root, V(18, height * 0.17, 18), frame * CFrame.new(-1, height * 0.63, 0), WHITE)
+	disc(root, 11.6, height * 0.16, frame * V(-1.4, height * 0.79, 0), ROYAL)
+	disc(root, 6, height * 0.2, frame * V(-1, height * 0.96, 0), ROYAL)
+	local kettle = trim(root, V(3.6, 4, 3.6), frame * CFrame.new(-7.4, 3.6, -9), IRON, METAL)
+	DetailKit.sparkle(kettle, FEY, WHITE, 1.2, 6, 5, -1, 20)
+	Kit.light(kettle, FEY, 18, 1)
+	for _, at in { V(-12.7, 23, -5), V(-11.3, 35, -8), V(13.9, 18, -7) } do
+		local crystal = trim(root, V(2, 6, 2), frame * CFrame.new(at), MAGIC, NEON)
+		DetailKit.sparkle(crystal, MAGIC, WHITE, 1, 3, 3, 1, 180)
+	end
+	local lamp = trim(root, Vector3.one, frame * CFrame.new(0, height * 0.64, -11), MAGIC)
+	lamp.Transparency = 1
+	Kit.light(lamp, MAGIC, 30, 1.4)
+end
+
+-- Helmet that a giant has lost; something still looks out of it.
+function MedievalWonders.helm(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_helm", frame, V(1, height / 22, 1))
+	disc(root, 11.5, height * 0.55, frame * V(0, height * 0.275, 0), IRON, METAL)
+	disc(root, 8.5, height * 0.25, frame * V(0, height * 0.67, 0), IRON, METAL)
+	local eyes = trim(root, V(8, 2, 1), frame * CFrame.new(0, height * 0.5, -11), MAGIC, NEON)
+	Kit.light(eyes, MAGIC, 24, 1.4)
+end
+
+-- Treasure chest with teeth and a long tongue.
+function MedievalWonders.mimic(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_mimic", frame, V(1, height / 18, 1))
+	part(root, V(18, 8.4, 12), frame * CFrame.new(0, 4.2, 1), WOOD, PLANKS)
+	local lid = frame * CFrame.new(0, 14.6, 2.4) * CFrame.Angles(0.63, 0, 0)
+	part(root, V(18, 6, 12), lid, WOOD_DARK, PLANKS)
+	trim(root, V(5, 2, 11), frame * CFrame.new(1.6, 2, -10), RED)
+	local gold = trim(root, V(14, 1, 8), frame * CFrame.new(0, 9, 1), GOLD, METAL)
+	DetailKit.sparkle(gold, GOLD, WHITE, 1.3, 7, 6, 2, 50)
+	Kit.light(gold, WARM, 24, 1.4)
 end
 
 function MedievalWonders.build(root: Instance)
@@ -319,16 +371,6 @@ function MedievalWonders.build(root: Instance)
 	buildHorizon(root)
 	buildLions(root)
 	buildPennants(root)
-	-- Ivy climbs up the gate towers.
-	for _, side in { -1, 1 } do
-		local foot = MedievalMap.ORIGIN
-			+ MedievalMap.GATE.at
-			+ V(side * MedievalMap.GATE.half, 0, 0)
-		for i = 0, 2 do
-			local at = CFrame.new(up(foot, 5 + i * 6) + V(side * (i - 3), 0, 4.6))
-			trim(root, V(5 - i, 8, 0.6), at, GREEN, GRASS)
-		end
-	end
 end
 
 return table.freeze(MedievalWonders)

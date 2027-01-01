@@ -1,7 +1,8 @@
 --!strict
 -- The Greek gods planet: a plateau of bright clouds with a golden path, columns, small temples and
 -- heroes of marble. OlympusMap decides where the large things are, small ones are scattered around
--- them. OlympusMount adds the mountain with Zeus.
+-- them. OlympusMount adds the mountain with Zeus. Players see the things of
+-- tools/worlds/olympus.py, see Kit.look.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -49,22 +50,29 @@ local function buildRim(root: Instance, rng: Random)
 			part(root, Vector3.new(width, 22, 12), wall, if columns then MARBLE else LILAC, STONE)
 			if columns then
 				local ledge = wall * CFrame.new(0, 11.4, 0)
-				ghost(part(root, Vector3.new(width + 1, 1.6, 13.4), ledge, GOLD, STEEL))
+				-- It looks inwards.
+				local group = Kit.look(
+					root,
+					if i % 5 == 1 then "olympus_arcade2" else "olympus_arcade1",
+					ledge * CFrame.Angles(0, math.pi, 0),
+					Vector3.new(width / 65, 1, 1)
+				)
+				ghost(part(group, Vector3.new(width + 1, 1.6, 13.4), ledge, GOLD, STEEL))
 				local tall = 34
 				for x = -1, 1 do
 					local foot = (ledge * CFrame.new(x * width / 3, 0.6, 0)).Position
 					local broken = i % 5 == 1 and x == 1
 					local high = if broken then tall * 0.55 else tall
-					OlympusShapes.column(root, foot, high, 2.4, broken, true)
+					OlympusShapes.column(group, foot, high, 2.4, broken, true)
 				end
 				local long = if i % 5 == 1 then width * 0.66 else width
 				local shift = if i % 5 == 1 then -width * 0.17 else 0
 				local beam = ledge * CFrame.new(shift, tall + 2.4, 0)
-				part(root, Vector3.new(long, 4, 7), beam, WHITE, STONE)
-				ghost(part(root, Vector3.new(long + 0.4, 1.2, 7.6), beam, ROYAL, SMOOTH))
-				OlympusWonders.banner(root, ledge * CFrame.new(-width / 6, tall - 9, 0), i)
+				part(group, Vector3.new(long, 4, 7), beam, WHITE, STONE)
+				ghost(part(group, Vector3.new(long + 0.4, 1.2, 7.6), beam, ROYAL, SMOOTH))
+				OlympusWonders.banner(group, ledge * CFrame.new(-width / 6, tall - 9, 0), i)
 				if i % 5 == 0 then
-					OlympusWonders.banner(root, ledge * CFrame.new(width / 6, tall - 9, 0), i + 1)
+					OlympusWonders.banner(group, ledge * CFrame.new(width / 6, tall - 9, 0), i + 1)
 				end
 				if WATERFALLS[i] then
 					OlympusWonders.waterfall(root, turn * CFrame.new(0, 0, -(radius - 7)))
@@ -93,7 +101,10 @@ local function buildHill(root: Instance, hill: PlanetMap.Hill, index: number)
 		local radius = PlanetMap.layerRadius(hill, layer)
 		local y = (layer - 0.5) * PlanetMap.HILL_STEP
 		local tint = LILAC:Lerp(rosy, layer / hill.layers)
-		disc(root, radius, PlanetMap.HILL_STEP, up(at, y), tint, SMOOTH)
+		local foot = CFrame.new(up(at, (layer - 1) * PlanetMap.HILL_STEP))
+			* CFrame.Angles(0, layer * 1.3 + index, 0)
+		local group = Kit.look(root, "olympus_step", foot, Vector3.new(radius / 20, 1, radius / 20))
+		disc(group, radius, PlanetMap.HILL_STEP, up(at, y), tint, SMOOTH)
 	end
 	-- Something stands on top, flat enough to walk over.
 	local peak = up(at, hill.layers * PlanetMap.HILL_STEP)
@@ -108,36 +119,38 @@ local function buildPool(root: Instance, pool: MapKit.Circle, rng: Random)
 	ghost(disc(root, pool.radius * 0.9, 0.2, up(at, 0.06), deep, Enum.Material.Glass)).Reflectance =
 		0.12
 	ghost(disc(root, pool.radius * 0.6, 0.2, up(at, 0.09), SKY, NEON)).Transparency = 0.55
+	local banks = Kit.look(
+		root,
+		"olympus_pool",
+		CFrame.new(at) * CFrame.Angles(0, rng:NextNumber(0, 6), 0),
+		Vector3.new(pool.radius / 20, 1, pool.radius / 20)
+	)
 	for i = 1, 5 do
 		local angle = i / 5 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
 		local spot = up(at, 0.2) + Vector3.new(math.cos(angle), 0, math.sin(angle)) * pool.radius
 		local size = Vector3.new(rng:NextNumber(7, 12), rng:NextNumber(2, 3.6), 5)
 		local puff = CFrame.new(spot) * CFrame.Angles(0, -angle + math.pi / 2, 0)
-		ghost(Kit.ellipsoid(root, size, puff, WHITE, SMOOTH))
+		ghost(Kit.ellipsoid(banks, size, puff, WHITE, SMOOTH))
 	end
 end
 
 -- Slabs of marble with golden borders; it runs around the fountain in the middle.
-local function buildPath(root: Instance, rng: Random)
+local function buildPath(root: Instance)
 	local origin = OlympusMap.ORIGIN
-	local function border(from: Vector3, to: Vector3)
-		local frame = CFrame.lookAt(origin + (from + to) / 2, origin + to)
-		for _, side in { -1, 1 } do
-			local size = Vector3.new(1.3, 0.4, (to - from).Magnitude + 0.5)
-			ghost(part(root, size, frame * CFrame.new(side * 6.8, 0.04, 0), GOLD, STEEL))
-		end
-	end
 	local function slab(from: Vector3, to: Vector3, index: number)
 		local length = (to - from).Magnitude
 		local frame = CFrame.lookAt(origin + (from + to) / 2, origin + to)
 		local lift = 0.05 + index % 2 * 0.03
 		local tint = if index % 3 == 0 then CREAM elseif index % 3 == 1 then MARBLE else SHADE
-		local size = Vector3.new(11, 0.3, length - 0.7)
-		ghost(part(root, size, frame * CFrame.new(rng:NextNumber(-0.4, 0.4), lift, 0), tint, STONE))
+		-- In the bend they overlap a little, the next one always lies higher or lower.
+		local long = if length < 15 then length + 1.6 else length
+		local foot = frame * CFrame.new(0, lift, 0) * CFrame.Angles(0, index % 2 * math.pi, 0)
+		local group = Kit.look(root, "olympus_slab", foot, Vector3.new(1, 1, long / 19))
+		ghost(
+			part(group, Vector3.new(14, 0.3, length), frame * CFrame.new(0, lift, 0), tint, STONE)
+		)
 	end
 	local index = 0
-	border(Vector3.new(0, 0, 238), Vector3.new(0, 0, 69))
-	border(Vector3.new(0, 0, 2), Vector3.new(0, 0, -245))
 	for z = 238, 85, -19 do
 		index += 1
 		slab(Vector3.new(0, 0, z), Vector3.new(0, 0, z - 19), index)
@@ -154,7 +167,6 @@ local function buildPath(root: Instance, rng: Random)
 		end
 		index += 1
 		slab(point(i - 1), point(i), index)
-		border(point(i - 1), point(i))
 	end
 end
 
@@ -179,7 +191,10 @@ local function buildThing(root: Instance, thing: OlympusMap.Thing, index: number
 			local wide = radius * (1.9 - i * 0.36)
 			local size = Vector3.new(wide, 7, wide)
 			local at = frame * CFrame.new(i % 2 * 2 - 1, 1 + i * 4.6, 0)
-			ghost(Kit.ellipsoid(root, size, at, if i % 2 == 0 then WHITE else ROSE, SMOOTH))
+			local name = if i % 2 == 0 then "olympus_cloud1" else "olympus_cloud2"
+			local puff = at * CFrame.Angles(0, i * 1.3, 0)
+			local group = Kit.look(root, name, puff, Vector3.new(wide / 21, 0.9, wide / 15))
+			ghost(Kit.ellipsoid(group, size, at, if i % 2 == 0 then WHITE else ROSE, SMOOTH))
 		end
 		disc(root, radius * 0.62, 14, up(foot, 6), SHADE, SMOOTH)
 		local pool = frame * CFrame.new(radius * 1.02, 0.1, -radius * 1.42)
@@ -194,7 +209,10 @@ local function buildThing(root: Instance, thing: OlympusMap.Thing, index: number
 		for i = 1, 3 do
 			local angle = math.rad(thing.turn) + i / 3 * math.pi * 2
 			local at = foot + Vector3.new(math.sin(angle), 0, math.cos(angle)) * radius * 0.58
-			OlympusShapes.tree(root, at, height * (1.1 - i * 0.13), angle)
+			local tall = height * (1.1 - i * 0.13)
+			local trunk = CFrame.new(at) * CFrame.Angles(0, angle, 0)
+			local group = Kit.look(root, "olympus_tree", trunk, Vector3.one * tall / 21)
+			OlympusShapes.tree(group, at, tall, angle)
 		end
 	elseif kind == "chariot" then
 		OlympusShapes.chariot(root, frame, radius)
@@ -207,7 +225,12 @@ local function buildThing(root: Instance, thing: OlympusMap.Thing, index: number
 			OlympusShapes.cloud(root, at, size, 4, if i == 1 then ROSE else WHITE, rng)
 		end
 	elseif kind == "column" then
-		OlympusShapes.column(root, foot, height, 2.4, height < 28, height < 28)
+		local broken = height < 28
+		local name = if broken then "olympus_stump" else "olympus_column"
+		local scale = Vector3.new(1, height / (if broken then 14 else 28), 1)
+		local turned = CFrame.new(foot) * CFrame.Angles(0, index * math.pi / 2, 0)
+		local group = Kit.look(root, name, turned, scale)
+		OlympusShapes.column(group, foot, height, 2.4, broken, true)
 	elseif kind == "theatre" then
 		OlympusWonders.theatre(root, frame)
 	elseif kind == "oracle" then
@@ -218,6 +241,12 @@ local function buildThing(root: Instance, thing: OlympusMap.Thing, index: number
 		OlympusWonders.sundial(root, frame)
 	elseif kind == "altar" then
 		OlympusWonders.altar(root, frame)
+	elseif kind == "medusa" then
+		OlympusWonders.medusa(root, frame)
+	elseif kind == "labyrinth" then
+		OlympusWonders.labyrinth(root, frame)
+	elseif kind == "pegasus" then
+		OlympusWonders.pegasus(root, frame)
 	else
 		OlympusShapes.brazier(root, foot, height)
 	end
@@ -262,7 +291,7 @@ function OlympusPlanet.build(parent: Instance)
 	buildRim(root, rng)
 	OlympusMount.build(root)
 	OlympusWonders.build(root, rng)
-	buildPath(root, rng)
+	buildPath(root)
 	for _, pool in OlympusMap.POOLS do
 		buildPool(root, pool, rng)
 	end
@@ -294,6 +323,9 @@ function OlympusPlanet.build(parent: Instance)
 		end
 	end
 	-- What is left of old temples, coins of the gods and laurel bushes.
+	local function look(name: string, frame: CFrame, scale: Vector3?): Model
+		return Kit.look(root, `olympus_{name}`, frame, scale)
+	end
 	for i = 1, 26 do
 		local at = spot(18)
 		if at then
@@ -301,28 +333,30 @@ function OlympusPlanet.build(parent: Instance)
 			local frame = CFrame.new(at) * CFrame.Angles(0, turn, 0)
 			local kind = i % 4
 			if kind == 0 then
-				OlympusShapes.drum(root, at, rng:NextNumber(1.3, 2), rng:NextNumber(4, 8), turn)
+				local thick, long = rng:NextNumber(1.3, 2), rng:NextNumber(4, 8)
+				local scale = Vector3.new(long / 6, thick / 1.6, thick / 1.6)
+				OlympusShapes.drum(look("drum", frame, scale), at, thick, long, turn)
 			elseif kind == 1 then
+				local group = look("coins", frame)
 				for k = 0, 2 do
 					local coin = frame
 						* CFrame.new(k * 1.7 - 1.7, 0.4 + k % 2 * 0.5, k % 2 * 1.4)
 						* CFrame.Angles(0, k, math.pi / 2 - k * 0.3)
-					ghost(Kit.tube(root, 0.5, 1.4, coin, if k == 1 then AMBER else GOLD, STEEL))
+					ghost(Kit.tube(group, 0.5, 1.4, coin, if k == 1 then AMBER else GOLD, STEEL))
 				end
 			elseif kind == 2 then
+				local group = look("laurel", frame)
 				for k = 0, 2 do
 					local size = Vector3.new(3, 2.4, 3) * (1 - k * 0.18)
 					local bush = frame
 						* CFrame.new(k * 2 - 2, 0.9, k % 2 * 1.6)
 						* CFrame.Angles(0.2, k, 0.15)
 					local tint = Color3.fromRGB(112, 158, 88):Lerp(CREAM, k * 0.14)
-					ghost(part(root, size, bush, tint, Enum.Material.Grass))
+					ghost(part(group, size, bush, tint, Enum.Material.Grass))
 				end
-				ghost(part(root, Vector3.one * 0.8, frame * CFrame.new(0, 2.6, 0.6), AMBER, NEON))
 			else
 				local slab = frame * CFrame.new(0, 0.7, 0) * CFrame.Angles(0.16, 0, 0.1)
-				part(root, Vector3.new(5, 1.5, 3.4), slab, MARBLE, STONE)
-				ghost(part(root, Vector3.new(5.1, 0.5, 3.5), slab, GOLD, STEEL))
+				part(look("shard", frame), Vector3.new(5, 1.5, 3.4), slab, MARBLE, STONE)
 			end
 		end
 	end

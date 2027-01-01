@@ -33,11 +33,11 @@ local function buildWalls(root: Instance)
 		local flat = math.abs(tower.angle) < 60 -- archers stand on these
 		local look = math.pi + math.rad(tower.angle)
 		local roof = if flat then nil else BLUE
-		MedievalShapes.tower(root, foot, wall.tower, tower.height, look, roof)
+		local parts = MedievalShapes.tower(root, foot, wall.tower, tower.height, look, roof)
 		if flat then
 			local front = CFrame.new(foot) * CFrame.Angles(0, look, 0)
 			local cloth = front * CFrame.new(0, tower.height * 0.72, -wall.tower - 1)
-			MedievalShapes.banner(root, cloth, 9, 26, if i % 2 == 0 then RED else BLUE)
+			MedievalShapes.banner(parts, cloth, 9, 26, if i % 2 == 0 then RED else BLUE)
 			local pole = front * CFrame.new(0, tower.height, wall.tower - 4)
 			MedievalShapes.flag(root, pole, 26, if i % 2 == 0 then RED else BLUE)
 		end
@@ -55,6 +55,7 @@ local function buildGate(root: Instance)
 	local out = wall.radius * math.cos(math.rad(16))
 	local frame = CFrame.new(MedievalMap.ORIGIN + MedievalMap.castleSpot(0, out, 0))
 		* CFrame.Angles(0, math.pi, 0)
+	root = Kit.look(root, "medieval_castlegate", frame)
 	local high = wall.height + 14
 	local half, open = 21, 11 -- of the whole gate house, and of its passage
 	for _, side in { -1, 1 } do
@@ -124,21 +125,22 @@ end
 local function buildKeep(root: Instance)
 	local centre = MedievalMap.ORIGIN + MedievalMap.CASTLE.at
 	local look = CFrame.new(centre) * CFrame.Angles(0, math.pi, 0)
+	local keep = Kit.look(root, "medieval_keep", look)
 	-- The rock.
 	for i = 0, 3 do
 		local rock = look * CFrame.Angles(0, i * 0.4, 0) * CFrame.new(0, 12 + i * 9, 0)
 		local size = 150 - i * 20
-		part(root, V(size, 24 - i * 2, size), rock, ROCK:Lerp(STONE, i * 0.2), ROUGH)
+		part(keep, V(size, 24 - i * 2, size), rock, ROCK:Lerp(STONE, i * 0.2), ROUGH)
 	end
 	local base = 48
 	local body = look * CFrame.new(0, base, 0)
-	part(root, V(72, 92, 64), body * CFrame.new(0, 46, 0), STONE, COBBLE)
-	part(root, V(77, 8, 69), body * CFrame.new(0, 90, 0), STONE_PALE, COBBLE)
-	trim(root, V(74, 3, 66), body * CFrame.new(0, 40, 0), STONE_DARK, COBBLE)
+	part(keep, V(72, 92, 64), body * CFrame.new(0, 46, 0), STONE, COBBLE)
+	part(keep, V(77, 8, 69), body * CFrame.new(0, 90, 0), STONE_PALE, COBBLE)
+	trim(keep, V(74, 3, 66), body * CFrame.new(0, 40, 0), STONE_DARK, COBBLE)
 	for i = -4, 4 do
 		if i ~= 0 then
 			local tooth = body * CFrame.new(i * 8.4, 97, -33)
-			part(root, V(5, 6, 3), tooth, STONE_PALE, COBBLE)
+			part(keep, V(5, 6, 3), tooth, STONE_PALE, COBBLE)
 		end
 	end
 	-- Rows of bright windows and a large round one.
@@ -146,16 +148,16 @@ local function buildKeep(root: Instance)
 		for i = -2, 2 do
 			if row == 0 or i ~= 0 then
 				local window = body * CFrame.new(i * 13, 22 + row * 34, -32.3)
-				trim(root, V(4.4, 13, 1.2), window, WARM, NEON)
+				trim(keep, V(4.4, 13, 1.2), window, WARM, NEON)
 			end
 		end
 	end
 	local rose = body * CFrame.new(0, 63, -32.4) * CFrame.Angles(0, math.pi / 2, 0)
-	ghost(Kit.tube(root, 1.2, 10.5, rose, STONE_PALE, COBBLE))
-	ghost(Kit.tube(root, 1.8, 8.8, rose, Color3.fromRGB(255, 90, 160), NEON))
+	ghost(Kit.tube(keep, 1.2, 10.5, rose, STONE_PALE, COBBLE))
+	ghost(Kit.tube(keep, 1.8, 8.8, rose, Color3.fromRGB(255, 90, 160), NEON))
 	for i = 0, 3 do
 		local bar = body * CFrame.new(0, 63, -33.5) * CFrame.Angles(0, 0, i * math.pi / 4)
-		trim(root, V(1.1, 17.6, 0.6), bar, STONE_PALE)
+		trim(keep, V(1.1, 17.6, 0.6), bar, STONE_PALE)
 	end
 
 	-- Towers around it, higher and higher towards the middle.
@@ -174,12 +176,12 @@ local function buildKeep(root: Instance)
 		MedievalShapes.tower(root, foot, tower.radius, high, math.pi, tower.roof)
 	end
 	local main = look * V(0, base + 86, 6)
-	MedievalShapes.tower(root, main, 20, 74, math.pi, ROYAL)
+	MedievalShapes.tower(keep, main, 20, 74, math.pi, ROYAL, true)
 	local tip = look * CFrame.new(0, base + 86 + 74 + 8 + 54, 6)
 	MedievalShapes.flag(root, tip, 34, RED)
 	for _, side in { -1, 1 } do
 		local cloth = body * CFrame.new(side * 26, 62, -33)
-		MedievalShapes.banner(root, cloth, 10, 44, if side < 0 then RED else BLUE)
+		MedievalShapes.banner(keep, cloth, 10, 44, if side < 0 then RED else BLUE)
 	end
 	local lamp = trim(root, Vector3.one, body * CFrame.new(0, 60, -44), WARM)
 	lamp.Transparency = 1

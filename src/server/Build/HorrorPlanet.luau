@@ -85,11 +85,12 @@ local function buildRim(root: Instance, rng: Random)
 			if i % 2 == 0 then
 				local foot = ridge * CFrame.new(rng:NextNumber(-10, 10), tall / 2 - 3, 0)
 				local size = rng:NextNumber(34, 52)
-				pyramid(root, foot, size * 0.5, size * 0.7, PINE, GRASS)
+				local pine = Kit.look(root, "horror_pine", foot, Vector3.one * size / 46)
+				pyramid(pine, foot, size * 0.5, size * 0.7, PINE, GRASS)
 				local upper = foot
 					* CFrame.new(0, size * 0.42, 0)
 					* CFrame.Angles(0.04, 0.6, rng:NextNumber(-0.14, 0.14))
-				pyramid(root, upper, size * 0.34, size * 0.62, NIGHT, GRASS)
+				pyramid(pine, upper, size * 0.34, size * 0.62, NIGHT, GRASS)
 			else
 				local slab = ridge * CFrame.new(0, tall * 0.42, -4) * CFrame.Angles(0.1, 0.5, 0.34)
 				part(root, V(20, tall * 0.7, 14), slab, CLIFF, BASALT)
@@ -134,7 +135,10 @@ local function buildHill(root: Instance, hill: PlanetMap.Hill, index: number)
 		local radius = PlanetMap.layerRadius(hill, layer)
 		local y = (layer - 0.5) * PlanetMap.HILL_STEP
 		local tint = if layer % 2 == 0 then MOSS else GROUND_DARK
-		disc(root, radius, PlanetMap.HILL_STEP, at + V(0, y, 0), tint, GRASS)
+		local foot = CFrame.new(at + V(0, (layer - 1) * PlanetMap.HILL_STEP, 0))
+			* CFrame.Angles(0, layer * 1.3, 0)
+		local group = Kit.look(root, "horror_step", foot, V(radius / 20, 1, radius / 20))
+		disc(group, radius, PlanetMap.HILL_STEP, at + V(0, y, 0), tint, GRASS)
 	end
 	-- Something small on top that everybody can walk through, turned to the rockets.
 	local top = CFrame.new(at + V(0, hill.layers * PlanetMap.HILL_STEP, 0))
@@ -152,9 +156,10 @@ local function buildHill(root: Instance, hill: PlanetMap.Hill, index: number)
 	else
 		-- A dead stump whose cracks still glow.
 		local stump = top * CFrame.new(0, 3, 0) * CFrame.Angles(0.1, 0, 0.14)
-		trim(root, V(4, 8, 4), stump, PLANK_DARK, TIMBER)
-		trim(root, V(3, 6, 3), stump * CFrame.new(0, 5, 0) * CFrame.Angles(0.3, 0.5, 0.3), NIGHT)
-		trim(root, V(0.6, 6, 4.2), stump * CFrame.Angles(0, 0, 0.16), GLOW, NEON)
+		local group = Kit.look(root, "horror_stump", top)
+		trim(group, V(4, 8, 4), stump, PLANK_DARK, TIMBER)
+		trim(group, V(3, 6, 3), stump * CFrame.new(0, 5, 0) * CFrame.Angles(0.3, 0.5, 0.3), NIGHT)
+		trim(group, V(0.6, 6, 4.2), stump * CFrame.Angles(0, 0, 0.16), GLOW, NEON)
 	end
 end
 
@@ -211,9 +216,12 @@ local function buildField(root: Instance, rng: Random)
 			local x = k * 25 + rng:NextNumber(-6, 6)
 			local at = row * CFrame.new(x, 0, 0)
 			if not HorrorMap.isBlocked(field.at + V(x, 0, z), 5) then
-				trim(root, V(12, 0.8, 1), at * CFrame.new(0, 0.5, 1.4), MOSS, GRASS)
+				local foot = at * CFrame.new(0, 0, 1.4) * CFrame.Angles(0, i + k, 0)
+				local vine =
+					Kit.look(root, "horror_gourd", foot, Vector3.one * (1.8 + (i + k) % 3 * 0.4))
+				trim(vine, V(12, 0.8, 1), at * CFrame.new(0, 0.5, 1.4), MOSS, GRASS)
 				trim(
-					root,
+					vine,
 					V(3.4, 0.4, 3),
 					at * CFrame.new(4.4, 1.6, 1) * CFrame.Angles(0.2, 0.5, 0),
 					MOSS
@@ -278,21 +286,27 @@ local function buildArch(root: Instance)
 		local foot = frame * V(side * arch.half, -1, 0)
 		local knee = frame * V(side * (arch.half + 3), arch.height * 0.5, 0)
 		local top = frame * V(side * (arch.half - 1), arch.height * 0.92, 0)
-		Kit.beam(root, foot, knee + V(0, 1, 0), 8, NIGHT, TIMBER)
-		Kit.beam(root, knee, top, 7, PLANK_DARK, TIMBER)
+		-- Both legs are the same thing, turned to the middle.
+		local turned = frame
+			* CFrame.new(side * arch.half, 0, 0)
+			* CFrame.Angles(0, if side < 0 then math.pi else 0, 0)
+		local leg = Kit.look(root, "horror_archleg", turned)
+		Kit.beam(leg, foot, knee + V(0, 1, 0), 8, NIGHT, TIMBER)
+		Kit.beam(leg, knee, top, 7, PLANK_DARK, TIMBER)
 		for i = 0, 2 do
 			local way = CFrame.Angles(0, i * 2.1, 0).LookVector
 			local tip = frame * (V(side * arch.half, 0, 0) + way * 9)
-			ghost(Kit.beam(root, foot + V(0, 6, 0), tip, 3, NIGHT, TIMBER))
+			ghost(Kit.beam(leg, foot + V(0, 6, 0), tip, 3, NIGHT, TIMBER))
 		end
 		-- Both faces look at whoever comes from the rockets.
 		HorrorShapes.pumpkin(root, CFrame.new(top) * frame.Rotation, 9, 17)
 		local arm = frame * V(side * (arch.half - 17), arch.height * 0.95, 0)
-		ghost(Kit.beam(root, knee, arm, 2.6, NIGHT, TIMBER))
+		ghost(Kit.beam(leg, knee, arm, 2.6, NIGHT, TIMBER))
 		HorrorShapes.hanging(root, arm - V(0, 3, 0), 7, 2, if side < 0 then GLOW else EMBER)
 	end
 	local board = frame * CFrame.new(0, arch.height * 0.94, 0) * CFrame.Angles(0, 0, 0.04)
-	part(root, V(arch.half * 2 - 10, 3, 3), board * CFrame.new(0, 7, 0), NIGHT, TIMBER)
+	local group = Kit.look(root, "horror_archboard", frame * CFrame.new(0, arch.height * 0.94, 0))
+	part(group, V(arch.half * 2 - 10, 3, 3), board * CFrame.new(0, 7, 0), NIGHT, TIMBER)
 	for _, side in { -1, 1 } do
 		local face = board * CFrame.Angles(0, if side < 0 then 0 else math.pi, 0)
 		local text = if side < 0 then "SPUKDORF" else "TRAU DICH!"
@@ -337,28 +351,31 @@ local function buildSmallThings(root: Instance, rng: Random)
 		HorrorShapes.lamp(root, turned, rng:NextNumber(2, 3.6))
 	end)
 	each(9, 26, function(frame, i)
+		local group = Kit.look(root, "horror_shroom", frame, Vector3.one * (1.5 + i % 3 * 0.3))
 		for k = 0, 2 do
 			local tall = 1.6 + (i + k) % 3 * 1.1
 			local stem = frame * CFrame.new(k * 1.8 - 1.8, tall / 2, k % 2 * 1.8)
-			trim(root, V(0.6, tall, 0.6), stem, BONE)
+			trim(group, V(0.6, tall, 0.6), stem, BONE)
 			local cap = stem * CFrame.new(0, tall / 2, 0) * CFrame.Angles(0.12, k, 0.12)
-			trim(root, V(2.4, 0.9, 2.4), cap, if k == 1 then EMBER else GLOW, NEON)
+			trim(group, V(2.4, 0.9, 2.4), cap, if k == 1 then EMBER else GLOW, NEON)
 		end
 	end)
 	each(7, 28, function(frame)
+		local group = Kit.look(root, "horror_candles", frame, Vector3.one * 1.3)
 		for k = 0, 2 do
 			local tall = 1.4 + k * 0.9
 			local candle = frame * CFrame.Angles(0, k * 2.1, 0) * CFrame.new(0, tall / 2, -1.1)
-			trim(root, V(1, tall, 1), candle, BONE)
+			trim(group, V(1, tall, 1), candle, BONE)
 			local flame = candle * CFrame.new(0, tall / 2 + 0.5, 0) * CFrame.Angles(0, 0.8, 0.1)
-			trim(root, V(0.5, 1, 0.5), flame, WINDOW, NEON)
+			trim(group, V(0.5, 1, 0.5), flame, WINDOW, NEON)
 		end
 	end)
 	each(8, 20, function(frame)
+		local group = Kit.look(root, "horror_tuft", frame, Vector3.one * 2.1)
 		for k = 0, 2 do
 			local blade = frame * CFrame.Angles(0, k * 2.1, 0) * CFrame.new(0, 1.8, -0.8)
 			local tint = if k == 0 then MOSS else GROUND_DARK
-			trim(root, V(0.8, 4.6, 0.8), blade * CFrame.Angles(-0.4, 0, 0.1), tint, GRASS)
+			trim(group, V(0.8, 4.6, 0.8), blade * CFrame.Angles(-0.4, 0, 0.1), tint, GRASS)
 		end
 	end)
 	each(7, 30, function(frame)
@@ -366,11 +383,17 @@ local function buildSmallThings(root: Instance, rng: Random)
 	end)
 	each(6, 44, function(frame)
 		-- A forgotten piece of fence.
+		local group = Kit.look(root, "horror_fence", frame * CFrame.new(-4.5, 0, 0))
 		for k = -1, 1 do
 			local post = frame * CFrame.new(k * 3.4, 2.4, 0) * CFrame.Angles(k * 0.12, 0, k * 0.1)
-			trim(root, V(1, 6 - math.abs(k), 0.7), post, PLANK_DARK, TIMBER)
+			trim(group, V(1, 6 - math.abs(k), 0.7), post, PLANK_DARK, TIMBER)
 		end
-		trim(root, V(9.6, 0.9, 0.6), frame * CFrame.new(0, 3, 0) * CFrame.Angles(0, 0, 0.14), NIGHT)
+		trim(
+			group,
+			V(9.6, 0.9, 0.6),
+			frame * CFrame.new(0, 3, 0) * CFrame.Angles(0, 0, 0.14),
+			NIGHT
+		)
 	end)
 end
 

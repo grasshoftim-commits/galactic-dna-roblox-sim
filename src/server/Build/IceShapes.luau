@@ -56,7 +56,7 @@ end
 
 -- Bunch of spikes that lean outwards, with a glowing heart between them.
 function IceShapes.spikes(
-	root: Instance,
+	parent: Instance,
 	foot: Vector3,
 	radius: number,
 	height: number,
@@ -64,6 +64,8 @@ function IceShapes.spikes(
 	glow: Color3
 )
 	local base = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	local wide = radius / 14
+	local root = Kit.look(parent, "ice_spikes", base, Vector3.new(wide, height / 66, wide))
 	local sunk = CFrame.new(0, -1.5, 0)
 	local main = base * CFrame.Angles(0.05, 0, 0.04) * sunk
 	IceShapes.spike(root, main, radius * 0.95, height, PALE, CLEAR)
@@ -97,9 +99,18 @@ function IceShapes.icicle(root: Instance, top: Vector3, length: number, width: n
 	ghost(Kit.wedge(root, Vector3.new(width, length, width), frame, PALE, CLEAR))
 end
 
-function IceShapes.arch(root: Instance, arch: IceMap.Arch)
+function IceShapes.arch(parent: Instance, arch: IceMap.Arch)
 	local left, right = IceMap.archFeet(arch)
 	local middle = IceMap.ORIGIN + arch.at
+	-- The large one is a gate of ice, the small ones are two tusks tied together.
+	local large = arch.span > 80
+	local span, top = if large then 112 else 56, if large then 64 else 39
+	local root = Kit.look(
+		parent,
+		if large then "ice_gate" else "ice_tusks",
+		CFrame.new(middle) * CFrame.Angles(0, math.rad(arch.turn), 0),
+		Vector3.new(arch.span / span, arch.height / top, 1)
+	)
 	local side = (right - left) / 2
 	local pieces = 12
 	local function point(i: number): Vector3
@@ -133,7 +144,9 @@ function IceShapes.arch(root: Instance, arch: IceMap.Arch)
 	end
 end
 
-function IceShapes.pine(root: Instance, foot: Vector3, height: number, turn: number)
+function IceShapes.pine(parent: Instance, foot: Vector3, height: number, turn: number)
+	local base = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	local root = Kit.look(parent, "ice_pine", base, Vector3.one * height / 24)
 	disc(root, 0.9, height * 0.3, up(foot, height * 0.15), BARK, Enum.Material.Wood)
 	for i = 0, 2 do
 		local frame = CFrame.new(up(foot, height * (0.18 + i * 0.24)))
@@ -157,7 +170,8 @@ function IceShapes.pine(root: Instance, foot: Vector3, height: number, turn: num
 end
 
 -- Skeleton of a mammoth, half buried in snow.
-function IceShapes.skeleton(root: Instance, frame: CFrame, height: number)
+function IceShapes.skeleton(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "ice_skeleton", frame, Vector3.one * height / 20)
 	local function bone(a: Vector3, b: Vector3, thick: number)
 		Kit.beam(root, frame * a, frame * b, thick, BONE, Enum.Material.Limestone)
 	end
@@ -199,7 +213,8 @@ function IceShapes.skeleton(root: Instance, frame: CFrame, height: number)
 end
 
 -- Woolly mammoth; `s` is its scale, about 20 studs tall at 1. Its tusks glow a little.
-function IceShapes.mammoth(root: Instance, frame: CFrame, s: number)
+function IceShapes.mammoth(parent: Instance, frame: CFrame, s: number): Model
+	local root = Kit.look(parent, "ice_mammoth", frame, Vector3.one * s)
 	local function lump(x: number, y: number, z: number, size: Vector3, tint: Color3)
 		local at = frame * CFrame.new(Vector3.new(x, y, z) * s)
 		ghost(Kit.ellipsoid(root, size * s, at, tint, Enum.Material.Fabric))
@@ -234,10 +249,12 @@ function IceShapes.mammoth(root: Instance, frame: CFrame, s: number)
 	for i = 2, #trunk do
 		bar(trunk[i - 1], trunk[i], 2.8 - i * 0.4, FUR, fur)
 	end
+	return root
 end
 
 -- Something from the ice age, asleep in a clear block.
-function IceShapes.frozen(root: Instance, frame: CFrame, height: number)
+function IceShapes.frozen(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "ice_frozen", frame, Vector3.new(1, height / 17, 1))
 	local body = Enum.Material.Fabric
 	local function lump(x: number, y: number, z: number, size: Vector3, tint: Color3)
 		ghost(Kit.ellipsoid(root, size, frame * CFrame.new(x, y, z), tint, body))
@@ -265,6 +282,7 @@ function IceShapes.frozen(root: Instance, frame: CFrame, height: number)
 	)
 	block.Transparency = 0.55
 	block.Reflectance = 0.08
+	block:SetAttribute("Keep", true) -- one looks through it at the new cat
 	block.CastShadow = false
 	ghost(
 		Kit.ellipsoid(
@@ -279,7 +297,11 @@ function IceShapes.frozen(root: Instance, frame: CFrame, height: number)
 end
 
 -- Bowl of ice with a cold flame.
-function IceShapes.brazier(root: Instance, foot: Vector3, height: number)
+function IceShapes.brazier(parent: Instance, foot: Vector3, height: number)
+	local size = Vector3.new(1, height / 14, 1)
+	-- The sign on it looks to the rockets.
+	local base = CFrame.new(foot) * CFrame.Angles(0, math.pi, 0)
+	local root = Kit.look(parent, "ice_brazier", base, size)
 	part(root, Vector3.new(5, 1.6, 5), CFrame.new(up(foot, 0.8)), ROCK, Enum.Material.Slate)
 	disc(root, 1.5, height - 3, up(foot, height / 2), DEEP, GLACIER)
 	disc(root, 3.4, 1.8, up(foot, height - 1.4), PALE, CLEAR)

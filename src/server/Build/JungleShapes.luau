@@ -55,7 +55,7 @@ function JungleShapes.vine(
 	end
 end
 
--- Two or three layers of leaves, the upper ones smaller and lighter.
+-- Two or three layers of leaves, the upper ones smaller and lighter; for trees and temples.
 function JungleShapes.pad(
 	root: Instance,
 	at: Vector3,
@@ -75,9 +75,22 @@ function JungleShapes.pad(
 		p.CanQuery = false
 		p.CanTouch = false
 		p.CastShadow = i == 1
-		CollectionService:AddTag(p, Contract.TAG_CROWN)
 		y += thick * 0.86
 	end
+end
+
+-- Top of a tree that stands behind something.
+function JungleShapes.crown(
+	parent: Instance,
+	at: Vector3,
+	radius: number,
+	layers: number,
+	low: Color3,
+	high: Color3
+)
+	local frame = CFrame.new(at) * CFrame.Angles(0, at.X + at.Z, 0)
+	local root = Kit.look(parent, "jungle_crown", frame, Vector3.one * radius / 18)
+	JungleShapes.pad(root, at, radius, layers, low, high)
 end
 
 -- Sits on a branch and lifts a coconut; `frame` is the middle of its seat. The tag lets the clients
@@ -141,22 +154,25 @@ function JungleShapes.monkey(root: Instance, frame: CFrame)
 end
 
 -- Giant tree: a trunk on roots like walls, a crown in layers and a branch for the monkey.
-function JungleShapes.tree(root: Instance, tree: JungleThings.Tree, index: number, rng: Random)
+function JungleShapes.tree(parent: Instance, tree: JungleThings.Tree, index: number, rng: Random)
 	local foot = JungleMap.ORIGIN + tree.at
 	local height = tree.height
+	local stand = CFrame.new(foot) * CFrame.Angles(0, index, 0)
+	local root = Kit.look(parent, `jungle_{tree.style}`, stand, V(1, height / 60, 1))
 	local bark = if tree.style == "fig" then BARK_DARK else BARK
 	local wide = if tree.style == "palm" then 3 else 4
 	disc(root, wide, height * 0.55, up(foot, height * 0.275), bark, WOOD)
 	disc(root, wide * 0.78, height * 0.5, up(foot, height * 0.75), bark, WOOD)
 	-- Roots like walls, steep at the trunk and flat at their end.
-	local roots = if tree.style == "palm" then 3 else 4
+	local roots = if tree.style == "palm" then 3 elseif tree.style == "fig" then 6 else 5
 	for i = 1, roots do
 		local high = height * (0.24 + i % 2 * 0.1)
-		local out = CFrame.new(foot) * CFrame.Angles(0, i / roots * math.pi * 2 + index, 0)
+		local first = if tree.style == "kapok" then -math.rad(20) else 0
+		local out = stand * CFrame.Angles(0, i / roots * math.pi * 2 + first, 0)
 		local tint = bark:Lerp(BARK_DARK, i % 2 * 0.6)
 		local steep = out * CFrame.new(0, high / 2 - 0.4, -wide * 0.7 - 2.2)
 		Kit.wedge(root, V(1.8, high, 4.6), steep, tint, WOOD)
-		if tree.style == "palm" then
+		if tree.style ~= "kapok" then
 			continue
 		end
 		local flat = out * CFrame.new(0, high * 0.16 - 0.4, -wide * 0.7 - 4.6)
@@ -201,9 +217,11 @@ function JungleShapes.tree(root: Instance, tree: JungleThings.Tree, index: numbe
 	local out = CFrame.Angles(0, math.rad(tree.turn), 0).LookVector
 	local from = up(foot, tree.branch - 3)
 	local under = seat.Position - V(0, 1, 0)
-	Kit.beam(root, from, under, 2, bark, WOOD)
-	Kit.beam(root, under - out, under + out * 6, 1.7, bark, WOOD)
-	ghost(disc(root, 3.6, 1.6, under + out * 7.4, LIME, GRASS))
+	local neck = CFrame.new(up(foot, tree.branch)) * CFrame.Angles(0, math.rad(tree.turn), 0)
+	local branch = Kit.look(parent, "jungle_branch", neck)
+	Kit.beam(branch, from, under, 2, bark, WOOD)
+	Kit.beam(branch, under - out, under + out * 6, 1.7, bark, WOOD)
+	ghost(disc(branch, 3.6, 1.6, under + out * 7.4, LIME, GRASS))
 	-- Moss creeps up the trunk.
 	local shag = CFrame.new(foot) * CFrame.Angles(0, index * 2, 0)
 	ghost(
@@ -215,11 +233,15 @@ function JungleShapes.tree(root: Instance, tree: JungleThings.Tree, index: numbe
 			GRASS
 		)
 	)
-	JungleShapes.monkey(root, seat)
+	JungleShapes.monkey(parent, seat)
 end
 
 -- Two curtains of lianas grow together over the way to the temple.
-function JungleShapes.gate(root: Instance, a: Vector3, b: Vector3, sag: number)
+function JungleShapes.gate(parent: Instance, a: Vector3, b: Vector3, sag: number)
+	-- The mask in its middle looks to the rockets.
+	local right = (a - b).Unit
+	local frame = CFrame.fromMatrix((a + b) / 2, right, right:Cross(Vector3.zAxis).Unit)
+	local root = Kit.look(parent, "jungle_gate", frame, V((b - a).Magnitude / 152, 1, 1))
 	local pieces = 6
 	for strand = 0, 1 do
 		local last = a
@@ -247,7 +269,8 @@ function JungleShapes.gate(root: Instance, a: Vector3, b: Vector3, sag: number)
 	end
 end
 
-function JungleShapes.flower(root: Instance, frame: CFrame, height: number, index: number)
+function JungleShapes.flower(parent: Instance, frame: CFrame, height: number, index: number)
+	local root = Kit.look(parent, "jungle_flower", frame, Vector3.one * height / 17)
 	local tint = if index % 3 == 0 then MAGENTA elseif index % 3 == 1 then ORANGE else VIOLET
 	local bend = frame * V(0, height * 0.55, 1.6)
 	local neck = frame * V(0, height * 0.92, -0.8)
@@ -268,7 +291,9 @@ function JungleShapes.flower(root: Instance, frame: CFrame, height: number, inde
 	ghost(tube(root, 1.8, height * 0.13, up1 * CFrame.Angles(0, 0, math.pi / 2), GOLD, NEON))
 end
 
-function JungleShapes.shrooms(root: Instance, frame: CFrame, height: number, index: number)
+function JungleShapes.shrooms(parent: Instance, frame: CFrame, height: number, index: number)
+	local size = height / 18
+	local root = Kit.look(parent, "jungle_shrooms", frame, V(size, size, 1))
 	local tint = if index % 2 == 0 then VIOLET else rgb(236, 62, 88)
 	for i = 1, 2 do
 		local high = height * (1.24 - i * 0.34)
@@ -284,7 +309,8 @@ function JungleShapes.shrooms(root: Instance, frame: CFrame, height: number, ind
 	end
 end
 
-function JungleShapes.ruin(root: Instance, frame: CFrame, height: number, index: number)
+function JungleShapes.ruin(parent: Instance, frame: CFrame, height: number, index: number)
+	local root = Kit.look(parent, "jungle_ruin", frame, V(1, height / 20, 1))
 	part(root, V(22, 1.4, 14), frame * CFrame.new(0, 0.7, 0), STONE_DARK, COBBLE)
 	for _, side in { -1, 1 } do
 		local high = if side < 0 then height else height * 0.94
@@ -337,7 +363,8 @@ function JungleShapes.ruin(root: Instance, frame: CFrame, height: number, index:
 end
 
 -- Pillar of stone faces.
-function JungleShapes.totem(root: Instance, frame: CFrame, height: number)
+function JungleShapes.totem(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "jungle_totem", frame, V(1, height / 26, 1))
 	part(root, V(8.6, 1.6, 8.6), frame * CFrame.new(0, 0.8, 0), STONE_DARK, COBBLE)
 	local step = (height - 5) / 2
 	for i = 0, 1 do
@@ -367,12 +394,18 @@ function JungleShapes.totem(root: Instance, frame: CFrame, height: number)
 end
 
 function JungleShapes.rocks(
-	root: Instance,
+	parent: Instance,
 	foot: Vector3,
 	radius: number,
 	height: number,
 	turn: number
 )
+	local root = Kit.look(
+		parent,
+		"jungle_rocks",
+		CFrame.new(foot) * CFrame.Angles(0, turn, 0),
+		V(radius / 11, height / 15, radius / 11)
+	)
 	WildShapes.rock(
 		root,
 		foot,
@@ -387,7 +420,8 @@ function JungleShapes.rocks(
 end
 
 -- Two jaws with teeth on a stem.
-function JungleShapes.trap(root: Instance, frame: CFrame, height: number)
+function JungleShapes.trap(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "jungle_trap", frame, V(1, height / 19, 1))
 	local red, white = rgb(214, 36, 80), rgb(250, 244, 214)
 	Kit.beam(root, frame.Position, frame * V(0, height * 0.4, 2.6), 2, EMERALD, GRASS)
 	Kit.beam(
@@ -415,12 +449,14 @@ function JungleShapes.trap(root: Instance, frame: CFrame, height: number)
 end
 
 function JungleShapes.bamboo(
-	root: Instance,
+	parent: Instance,
 	foot: Vector3,
 	radius: number,
 	height: number,
 	rng: Random
 )
+	local look = V(radius / 9, height / 36, radius / 9)
+	local root = Kit.look(parent, "jungle_bamboo", CFrame.new(foot), look)
 	for i = 1, 6 do
 		local angle = i * 2.4
 		local out = V(math.sin(angle), 0, math.cos(angle)) * radius * (0.2 + i / 6 * 0.7)
@@ -438,18 +474,21 @@ function JungleShapes.bamboo(
 end
 
 -- Fallen trunk on two rocks.
-function JungleShapes.log(root: Instance, log: JungleThings.Log)
+function JungleShapes.log(parent: Instance, log: JungleThings.Log)
 	local left, right = JungleThings.logFeet(log)
 	local origin = JungleMap.ORIGIN
 	local a, b = up(origin + left, log.height), up(origin + right, log.height + 1.6)
 	local way = (b - a).Unit
 	local frame = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0)
 	local long = (b - a).Magnitude + 20
+	local root = Kit.look(parent, "jungle_log", frame, V(long / 77, 1, 1))
 	tube(root, long, 3.4, frame, BARK, WOOD)
 	ghost(part(root, V(long * 0.8, 1, 4.6), frame * CFrame.new(0, 3.1, 0), MOSS, GRASS))
 	for i, foot in { left, right } do
+		local stand = CFrame.new(origin + foot) * CFrame.Angles(0, i, 0)
+		local size = log.radius / 10
 		WildShapes.rock(
-			root,
+			Kit.look(parent, "jungle_rocks", stand, V(size, (log.height - 1) / 15, size)),
 			origin + foot,
 			log.radius * 1.9,
 			log.height,

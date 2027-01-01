@@ -29,14 +29,19 @@ local RINGS: { Ring } = {
 	{ radius = 46, gap = 20, step = 42, count = 3, low = 128, high = 150 },
 }
 
--- Tower with a sharp roof and lights in its front; `frame` stands on the ground.
+-- Tower with a sharp roof and lights in its front; `frame` stands on the ground. Returns the group
+-- of its parts. `look` is its finished shape, 30 wide and 100 high unless it is the spire.
 local function buildTower(
-	root: Instance,
+	parent: Instance,
+	look: string,
 	frame: CFrame,
 	width: number,
 	height: number,
 	index: number
-)
+): Model
+	local wide = width / 30
+	local size = if look == "ice_spire" then Vector3.one else Vector3.new(wide, height / 100, wide)
+	local root = Kit.look(parent, look, frame, size)
 	local tint = if index % 3 == 0 then DEEP elseif index % 3 == 1 then ICE else PALE
 	local body = CFrame.new(0, height / 2 - 3, 0)
 	part(root, Vector3.new(width, height + 6, width * 0.84), frame * body, tint, GLACIER)
@@ -51,9 +56,10 @@ local function buildTower(
 		local slit = frame * CFrame.new(i * width * 0.2, height * 0.66, front)
 		ghost(part(root, Vector3.new(1.8, tall, 0.5), slit, glow, NEON))
 	end
+	return root
 end
 
-local function buildRings(root: Instance, middle: Vector3, rng: Random)
+local function buildRings(parent: Instance, middle: Vector3, rng: Random)
 	local index = 0
 	for _, ring in RINGS do
 		local width = 2 * ring.radius * math.tan(math.rad(ring.step) / 2) + 4
@@ -66,7 +72,8 @@ local function buildRings(root: Instance, middle: Vector3, rng: Random)
 					* CFrame.Angles(0, math.pi + angle, 0)
 					* CFrame.new(0, 0, -ring.radius)
 				buildTower(
-					root,
+					parent,
+					if index % 2 == 0 then "ice_tower2" else "ice_tower1",
 					frame,
 					math.min(width, 38),
 					rng:NextNumber(ring.low, ring.high),
@@ -77,7 +84,7 @@ local function buildRings(root: Instance, middle: Vector3, rng: Random)
 	end
 	-- The spire, with a crystal floating above it.
 	local look = CFrame.new(middle) * CFrame.Angles(0, math.pi, 0)
-	buildTower(root, look, 50, 158, 2)
+	local root = buildTower(parent, "ice_spire", look, 50, 158, 2)
 	for i = 1, 4 do
 		local corner = look
 			* CFrame.Angles(0, (i + 0.5) * math.pi / 2, 0)
@@ -121,8 +128,11 @@ local function buildRib(
 	end
 end
 
-local function buildCave(root: Instance, rng: Random)
+-- On the clients it is the mouth of a frost giant with a helmet.
+local function buildCave(parent: Instance, rng: Random)
 	local cave, origin = IceMap.CAVE, IceMap.ORIGIN
+	local front = CFrame.new(origin + Vector3.new(0, 0, cave.front)) * CFrame.Angles(0, math.pi, 0)
+	local root = Kit.look(parent, "ice_cave", front)
 	local depth = cave.front - cave.back
 	local centre = (cave.front + cave.back) / 2
 	local function at(x: number, y: number, z: number): CFrame
@@ -169,13 +179,13 @@ local function buildCave(root: Instance, rng: Random)
 		local length = 13 - math.abs(i) * 1.6 + rng:NextNumber(0, 4)
 		IceShapes.icicle(root, origin + Vector3.new(x, y, cave.front - 3), length, 3.4, i)
 	end
-	ghost(part(root, Vector3.new(cave.half * 2, 0.2, depth), at(0, 0.04, centre), ICE, CLEAR))
+	ghost(part(parent, Vector3.new(cave.half * 2, 0.2, depth), at(0, 0.04, centre), ICE, CLEAR))
 
 	-- The sleeping giant, its tusks have already broken through the ice.
 	local bed = at(0, 0, cave.back + 23) * CFrame.Angles(0, math.pi, 0)
-	IceShapes.mammoth(root, bed * CFrame.new(0, 2, 0), 1.5)
+	IceShapes.mammoth(parent, bed * CFrame.new(0, 2, 0), 1.5)
 	local size = Vector3.new(30, 38, 37)
-	local block = part(root, size, bed * CFrame.new(0, 18, 0), ICE, Enum.Material.Glass)
+	local block = part(parent, size, bed * CFrame.new(0, 18, 0), ICE, Enum.Material.Glass)
 	block.Transparency = 0.62
 	block.Reflectance = 0.06
 	block.CastShadow = false

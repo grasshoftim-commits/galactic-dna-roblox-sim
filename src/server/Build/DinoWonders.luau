@@ -36,6 +36,7 @@ local ghost, up = WildShapes.ghost, WildShapes.up
 -- Living long-necked giant; its head is about 118 * `s` above the frame. `bend` moves the head
 -- to one side.
 local function titan(root: Instance, frame: CFrame, s: number, bend: number, skin: Color3)
+	root = Kit.look(root, "dino_titan", frame, Vector3.one * s)
 	local dark, pale = skin:Lerp(BASALT, 0.4), skin:Lerp(CREAM, 0.6)
 	local function box(size: Vector3, at: CFrame, color: Color3, material: Enum.Material?)
 		trim(root, size * s, frame * (CFrame.new(at.Position * s) * at.Rotation), color, material)
@@ -80,6 +81,7 @@ local function titan(root: Instance, frame: CFrame, s: number, bend: number, ski
 end
 
 local function flyer(root: Instance, frame: CFrame, s: number, tint: Color3)
+	root = Kit.look(root, "dino_flyer", frame, Vector3.one * s)
 	local function box(size: Vector3, at: CFrame, color: Color3)
 		trim(root, size * s, frame * (CFrame.new(at.Position * s) * at.Rotation), color)
 	end
@@ -130,13 +132,15 @@ local function buildHorizon(root: Instance)
 	do
 		local at = WonderShapes.outside(origin, place[1], place[2])
 		local height = place[3]
+		local far = at * CFrame.Angles(0, i, 0)
+		local mesa = Kit.look(root, "dino_mesa", far, V(1 - i % 2 * 0.1, height / 120, 1))
 		for k = 0, 2 do
 			local wide = 150 - k * 30 - i % 2 * 16
 			local step = at
 				* CFrame.new(k * 5, height * (k + 0.5) / 3 - 6, 0)
 				* CFrame.Angles(0, i + k * 0.3, 0)
 			local tint = ({ RUST, CLAY, CREAM })[k + 1]:Lerp(rgb(216, 160, 150), 0.45)
-			trim(root, V(wide, height / 3 + 1, wide * 0.7), step, tint, STONE)
+			trim(mesa, V(wide, height / 3 + 1, wide * 0.7), step, tint, STONE)
 		end
 	end
 end
@@ -168,6 +172,8 @@ end
 
 -- Horsetails: jointed stalks with a cone on top.
 function DinoWonders.horsetail(root: Instance, foot: Vector3, height: number, turn: number)
+	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	root = Kit.look(root, "dino_horsetail", frame, V(1, height / 34, 1))
 	for i = 0, 3 do
 		local out = if i == 0 then 0 else 4
 		local angle = turn + i * 2.1
@@ -185,6 +191,7 @@ end
 
 -- Giant snail shell of stone that stands on its edge; its chambers still shine.
 function DinoWonders.ammonite(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "dino_ammonite", frame, Vector3.one * height / 20)
 	part(
 		root,
 		V(13, 4, 9),
@@ -210,6 +217,7 @@ end
 
 -- Researchers have dug here, half of a skeleton is still in the ground.
 function DinoWonders.dig(root: Instance, frame: CFrame)
+	root = Kit.look(root, "dino_dig", frame)
 	trim(root, V(24, 0.2, 18), frame * CFrame.new(0, 0.02, 0), RUST:Lerp(BASALT, 0.4), SOIL)
 	trim(root, V(20, 0.2, 14), frame * CFrame.new(0, 0.1, 0), CLAY, SOIL)
 	for i = 0, 5 do
@@ -247,6 +255,8 @@ end
 
 -- Warm mud that bubbles between bright rings.
 function DinoWonders.mudspring(root: Instance, foot: Vector3, radius: number, turn: number)
+	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	root = Kit.look(root, "dino_mudspring", frame, Vector3.one * radius / 9)
 	ghost(disc(root, radius, 0.2, up(foot, 0.06), rgb(255, 176, 70), STONE))
 	ghost(disc(root, radius * 0.84, 0.2, up(foot, 0.1), rgb(110, 200, 170), STONE))
 	local mud = ghost(disc(root, radius * 0.66, 0.2, up(foot, 0.14), rgb(150, 96, 92), GLASS))
@@ -281,6 +291,7 @@ end
 
 -- Hollow trunk with moss and mushrooms, and a dragonfly as large as a bird above it.
 function DinoWonders.log(root: Instance, frame: CFrame, height: number, index: number)
+	root = Kit.look(root, "dino_log", frame, Vector3.one * height / 12)
 	local trunk = frame * CFrame.new(0, 2.4, 0) * CFrame.Angles(0, 0.1, 0.04)
 	Kit.tube(root, 16, 2.8, trunk, WOOD_DARK, TIMBER)
 	ghost(Kit.tube(root, 16.2, 2, trunk, HOLE))

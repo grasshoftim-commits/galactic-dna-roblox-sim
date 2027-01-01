@@ -1,7 +1,8 @@
 --!strict
 -- Riddles of the shadow planet: tentacles of something huge that lives below the world, stairs to
--- a door in the air, books that read themselves, a game of chess that nobody has finished, masks
--- and cages with captured lights. ShadowMap says where the solid ones are.
+-- a door in the air, books that read themselves, a game of chess that nobody has finished, masks,
+-- cages with captured lights, a cube that has burst, a whale that swims through the air and a
+-- cursed hourglass. ShadowMap says where the solid ones are.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -138,7 +139,7 @@ local function buildBooks(pen: Pen, index: number)
 	local y = 0
 	for i = 1, 4 do
 		local wide, tall = 11.5 - i * 1.2, 2.2 + i % 2 * 0.7
-		local at = C(i % 2 - 0.5, y + tall / 2, 0) * turn(0, i * 1.1 + index, 0)
+		local at = C(i % 2 - 0.5, y + tall / 2, 0) * turn(0, i * 1.1, 0)
 		pen.solid(V(wide, tall, wide * 0.74), at, covers[(i + index) % 4 + 1], SMOOTH)
 		-- Pages show on three sides.
 		pen.block(V(wide - 0.4, tall * 0.62, wide * 0.76), at * C(0.6, 0, 0), IVORY, SMOOTH)
@@ -216,9 +217,9 @@ local function buildChess(pen: Pen)
 end
 
 -- Mask of an old theatre, half of it smiles and half of it is dark.
-local function buildMask(pen: Pen, height: number, index: number)
+local function buildMask(pen: Pen, height: number)
 	local s = height / 17
-	local face = C(0, 7.4 * s, 0) * turn(-0.24, 0, if index % 2 == 0 then 0.2 else -0.16)
+	local face = C(0, 7.4 * s, 0) * turn(-0.24, 0, -0.16)
 	local function at(x: number, y: number, z: number): CFrame
 		return face * C(V(x, y, z) * s)
 	end
@@ -284,6 +285,85 @@ local function buildCage(pen: Pen, height: number)
 	DetailKit.sparkle(soul, IVORY, GHOST, 0.7, 5, 4, -1, 180)
 end
 
+-- A riddle as large as a house: a cube that has burst and floats on its corner. One can walk below.
+local function buildCube(pen: Pen)
+	pen.drum(11.2, 1.9, C(0, 0.95, 0), ROCK, BASALT).CanCollide = true
+	for i = 0, 2 do
+		-- Thorns around it.
+		pen.solid(
+			V(2.6, 8, 2.6),
+			turn(0, -math.rad(i * 120 + 30), 0) * C(0, 4, -10.4),
+			NIGHT,
+			BASALT
+		)
+	end
+	local cube = C(0, 23, 0) * turn(math.pi / 4, 0, 0) * turn(0, 0, 0.6155)
+	pen.solid(V(16, 16, 16), cube, NIGHT, BASALT)
+	local core = pen.glow(V(9, 9, 9), cube, MAGENTA)
+	Kit.light(core, MAGENTA, 46, 2.2)
+	DetailKit.sparkle(core, IVORY, MAGENTA, 1.2, 9, 8, -1, 180)
+end
+
+-- A whale swims through the air and carries a tower. Floating stones lead up to its back.
+local function buildWhale(pen: Pen)
+	local body = C(0, 20, 0) * turn(-0.105, 0, 0)
+	pen.solid(V(14, 11, 20), body * C(0, 0, -7), ROCK, SMOOTH)
+	pen.solid(V(9, 8, 10), body * C(0, 1.8, 8), ROCK, SMOOTH)
+	pen.solid(V(4, 4, 9), body * C(0, 3.6, 17), NIGHT, SMOOTH)
+	pen.solid(V(4, 7, 4), body * C(0, 9.6, -3.4), NIGHT, BASALT)
+	local steps =
+		{ V(11, 2, -7), V(13.4, 6.4, -1), V(12.6, 11, 5), V(10.4, 16, 10), V(8, 20.6, 14) }
+	for _, step in steps do
+		pen.drum(2.8, 1.2, C(step), STONE, SLATE).CanCollide = true
+	end
+	local belly = pen.glow(V(6, 0.6, 10), body * C(0, -6.8, -7), VIOLET)
+	Kit.light(belly, VIOLET, 40, 2)
+	DetailKit.sparkle(belly, IVORY, GHOST, 1, 7, 5, -1, 60)
+end
+
+-- Cursed hourglass: its sand runs upwards.
+local function buildHourglass(pen: Pen)
+	for _, y in { 1.9, 40.1 } do
+		pen.drum(9.2, 3.8, C(0, y, 0), ROCK, BASALT).CanCollide = true
+	end
+	for i = 0, 2 do
+		local side = turn(0, -math.rad(i * 120 + 10), 0)
+		pen.solid(V(2.4, 17, 2.4), side * C(0, 12, -8.4), NIGHT, BASALT)
+	end
+	pen.drum(5, 34, C(0, 21, 0), SKIN, SMOOTH).CanCollide = true
+	for _, y in { 12.2, 29.8 } do
+		local glass = pen.ball(V(13, 18, 13), C(0, y, 0), PALE, Enum.Material.Glass)
+		glass.Transparency = 0.78
+		glass:SetAttribute("Keep", true)
+	end
+	local stream = pen.glow(V(1, 15, 1), C(0, 19, 0), MAGENTA)
+	Kit.light(stream, MAGENTA, 38, 2)
+	DetailKit.sparkle(stream, IVORY, MAGENTA, 0.8, 8, 6, -1, 20)
+end
+
+-- Kinds of ShadowMap that are built here.
+local BUILDERS: { [string]: (pen: Pen, thing: ShadowMap.Thing, index: number) -> () } = {
+	tentacle = function(pen, thing)
+		buildBreach(pen, thing.radius, thing.height)
+	end,
+	stairs = function(pen, thing)
+		buildStairs(pen, thing.radius, thing.height)
+	end,
+	books = function(pen, _, index)
+		buildBooks(pen, index)
+	end,
+	chess = buildChess,
+	mask = function(pen, thing)
+		buildMask(pen, thing.height)
+	end,
+	cage = function(pen, thing)
+		buildCage(pen, thing.height)
+	end,
+	cube = buildCube,
+	whale = buildWhale,
+	hourglass = buildHourglass,
+}
+
 -- The largest tentacles rise behind the cliffs, far outside.
 local function buildHorizon(root: Instance)
 	local origin, radius = ShadowMap.map.ORIGIN, ShadowMap.map.RADIUS
@@ -298,7 +378,9 @@ local function buildHorizon(root: Instance)
 		local at = turn(0, math.rad(arm.angle), 0)
 			* C(0, -10, -(radius + 70))
 			* turn(0, math.pi + math.rad(arm.angle * 0.4), 0)
-		local pen = DetailKit.pen(root, C(origin) * at)
+		local frame = C(origin) * at
+		local size = V(arm.thick / 48, arm.long / 370, arm.long / 370)
+		local pen = DetailKit.pen(Kit.look(root, "shadow_arm", frame, size), frame)
 		buildTentacle(pen, arm.long, arm.thick, 11, arm.curl, false)
 	end
 end
@@ -307,6 +389,9 @@ function ShadowWonders.build(root: Instance)
 	buildHorizon(root)
 end
 
+-- How tall the things out of Shared.WorldPlates are; the others keep their size.
+local HEIGHTS: { [string]: number } = { tentacle = 46, mask = 17, cage = 20 }
+
 -- Returns whether it knows this kind of thing.
 function ShadowWonders.thing(
 	root: Instance,
@@ -314,22 +399,13 @@ function ShadowWonders.thing(
 	thing: ShadowMap.Thing,
 	index: number
 ): boolean
-	local pen = DetailKit.pen(root, frame)
-	if thing.kind == "tentacle" then
-		buildBreach(pen, thing.radius, thing.height)
-	elseif thing.kind == "stairs" then
-		buildStairs(pen, thing.radius, thing.height)
-	elseif thing.kind == "books" then
-		buildBooks(pen, index)
-	elseif thing.kind == "chess" then
-		buildChess(pen)
-	elseif thing.kind == "mask" then
-		buildMask(pen, thing.height, index)
-	elseif thing.kind == "cage" then
-		buildCage(pen, thing.height)
-	else
+	local build = BUILDERS[thing.kind]
+	if not build then
 		return false
 	end
+	local scale = thing.height / (HEIGHTS[thing.kind] or thing.height)
+	local look = Kit.look(root, `shadow_{thing.kind}`, frame, Vector3.one * scale)
+	build(DetailKit.pen(look, frame), thing, index)
 	return true
 end
 

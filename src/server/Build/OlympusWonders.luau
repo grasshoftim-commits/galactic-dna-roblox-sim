@@ -1,11 +1,13 @@
 --!strict
 -- What makes the Greek gods planet rich: the chariot of the sun in the sky, far golden peaks, a
--- theatre, the oracle, owls of Athena, a sundial, an altar, banners and waterfalls at the rim.
+-- theatre, the oracle, owls of Athena, a sundial, an altar, Medusa, the labyrinth of the bull,
+-- Pegasus, banners and waterfalls at the rim.
 -- What looks somewhere looks along -Z of its frame; every frame stands on the ground.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DesertShapes = require(script.Parent.DesertShapes)
+local DetailKit = require(script.Parent.DetailKit)
 local Kit = require(script.Parent.Kit)
 local OlympusMap = require(ReplicatedStorage.Shared.Util.OlympusMap)
 local OlympusShapes = require(script.Parent.OlympusShapes)
@@ -45,7 +47,8 @@ local function vapour(at: Instance, size: number, rate: number, tint: Color3)
 end
 
 -- Galloping horse with wings, about 20 * `s` long.
-local function wingedHorse(root: Instance, frame: CFrame, s: number, beat: number)
+local function wingedHorse(parent: Instance, frame: CFrame, s: number, beat: number)
+	local root = Kit.look(parent, "olympus_pegasus", frame, Vector3.one * s)
 	local function box(size: Vector3, at: CFrame, color: Color3, material: Enum.Material?)
 		trim(root, size * s, frame * (CFrame.new(at.Position * s) * at.Rotation), color, material)
 	end
@@ -131,9 +134,11 @@ local function buildHorizon(root: Instance)
 		local height = place[3]
 		local foot = at * CFrame.new(0, -14, 0) * CFrame.Angles(0, i, 0)
 		local tint = FAR:Lerp(ROSE, i % 3 * 0.3)
-		WonderShapes.peak(root, foot, height * 1.1, height, tint, Enum.Material.Slate)
+		local scale = V(height * 1.1 / 112, height / 100, height * 1.1 / 112)
+		local group = Kit.look(root, "olympus_farpeak", foot, scale)
+		WonderShapes.peak(group, foot, height * 1.1, height, tint, Enum.Material.Slate)
 		local tip = foot * CFrame.new(0, height * 0.72, 0)
-		WonderShapes.peak(root, tip, height * 0.33, height * 0.3, GOLD, STEEL)
+		WonderShapes.peak(group, tip, height * 0.33, height * 0.3, GOLD, STEEL)
 	end
 end
 
@@ -159,7 +164,8 @@ function OlympusWonders.waterfall(root: Instance, frame: CFrame)
 end
 
 -- Half round theatre with a stage; the two masks laugh and wonder.
-function OlympusWonders.theatre(root: Instance, frame: CFrame)
+function OlympusWonders.theatre(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "olympus_theatre", frame)
 	disc(root, 17.6, 0.6, frame * V(0, 0.1, 0), SHADE, STONE)
 	disc(root, 7.4, 0.8, frame * V(0, 0.3, 0), WHITE, STONE)
 	ghost(disc(root, 4, 0.3, frame * V(0, 0.7, 0), AMBER, NEON))
@@ -192,7 +198,8 @@ function OlympusWonders.theatre(root: Instance, frame: CFrame)
 end
 
 -- Bowl on three legs over a crack from which coloured steam rises.
-function OlympusWonders.oracle(root: Instance, frame: CFrame)
+function OlympusWonders.oracle(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "olympus_oracle", frame)
 	disc(root, 7, 1.2, frame * V(0, 0.5, 0), SHADE, STONE)
 	disc(root, 5.4, 1.2, frame * V(0, 1.5, 0), WHITE, STONE)
 	local crack = frame * CFrame.new(0, 2.15, 0) * CFrame.Angles(0, 0.5, 0)
@@ -209,10 +216,13 @@ function OlympusWonders.oracle(root: Instance, frame: CFrame)
 end
 
 -- Owl of Athena on a column.
-function OlympusWonders.owl(root: Instance, frame: CFrame, height: number)
+function OlympusWonders.owl(parent: Instance, frame: CFrame, height: number)
 	local perch = height - 9
-	OlympusShapes.column(root, frame.Position, perch, 2, false, true)
+	local scale = V(2 / 2.4, perch / 28, 2 / 2.4)
+	local column = Kit.look(parent, "olympus_column", frame, scale)
+	OlympusShapes.column(column, frame.Position, perch, 2, false, true)
 	local foot = frame * CFrame.new(0, perch, 0)
+	local root = Kit.look(parent, "olympus_owl", foot)
 	trim(root, V(5, 6, 4.4), foot * CFrame.new(0, 3.4, 0), GOLD, STEEL)
 	trim(root, V(3.4, 4, 0.6), foot * CFrame.new(0, 3, -2.3), WHITE, STONE)
 	trim(root, V(5.6, 4, 4.6), foot * CFrame.new(0, 7.4, -0.2), GOLD, STEEL)
@@ -226,7 +236,8 @@ function OlympusWonders.owl(root: Instance, frame: CFrame, height: number)
 end
 
 -- Large sundial; its pointer throws no real shadow, but the hours glow.
-function OlympusWonders.sundial(root: Instance, frame: CFrame)
+function OlympusWonders.sundial(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "olympus_sundial", frame)
 	disc(root, 11, 0.8, frame * V(0, 0.2, 0), SHADE, STONE)
 	disc(root, 9.8, 0.8, frame * V(0, 0.6, 0), WHITE, STONE)
 	ghost(disc(root, 4, 0.3, frame * V(0, 1, 0), GOLD, STEEL))
@@ -239,7 +250,8 @@ function OlympusWonders.sundial(root: Instance, frame: CFrame)
 	Kit.wedge(root, V(1, 8, 8), frame * CFrame.new(0, 4.8, 0), GOLD, STEEL)
 end
 
-function OlympusWonders.altar(root: Instance, frame: CFrame)
+function OlympusWonders.altar(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "olympus_altar", frame)
 	part(root, V(13, 1.2, 9), frame * CFrame.new(0, 0.6, 0), SHADE, STONE)
 	part(root, V(9, 4.6, 5), frame * CFrame.new(0, 3.4, 0), MARBLE, STONE)
 	part(root, V(10.4, 1, 6), frame * CFrame.new(0, 6.2, 0), WHITE, STONE)
@@ -254,6 +266,80 @@ function OlympusWonders.altar(root: Instance, frame: CFrame)
 	trim(root, V(1.4, 2.4, 1.4), frame * CFrame.new(4.2, 7.8, 0), GOLD, STEEL)
 end
 
+-- Head of Medusa between rocks; who looked into her eyes stands in front of her, turned to stone.
+function OlympusWonders.medusa(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "olympus_medusa", frame)
+	disc(root, 11, 2.6, frame * V(0, 0.9, 0), SHADE, STONE)
+	part(root, V(14, 18, 11), frame * CFrame.new(0, 9, 0), LEAF, STONE)
+	part(root, V(20, 12, 7), frame * CFrame.new(0, 23, 1), LEAF, STONE)
+	local hero = frame * CFrame.new(-9.6, 4, -11) * CFrame.Angles(0, -0.5, 0)
+	part(root, V(3.4, 8, 3), hero, SHADE, STONE)
+	local eyes = trim(root, V(10, 2, 1), frame * CFrame.new(0, 12.6, -7), AMBER, NEON)
+	Kit.light(eyes, AMBER, 36, 2)
+	local glance = trim(root, V(12, 4, 1), frame * CFrame.new(0, 12, -8), AMBER)
+	glance.Transparency = 1
+	DetailKit.sparkle(glance, WHITE, AMBER, 0.9, 7, 4, 0, 50)
+end
+
+-- Labyrinth of the bull; players can walk through it. The same walls are in tools/worlds/olympus.py.
+-- Middle along X and Z, size along X and Z.
+local WALLS = {
+	{ -12.25, -21, 17.5, 2.4 },
+	{ 12.25, -21, 17.5, 2.4 },
+	{ 0, 21, 44.4, 2.4 },
+	{ -21, 0, 2.4, 39.6 },
+	{ 21, 0, 2.4, 39.6 },
+	{ 0, -13.5, 29.4, 2.4 },
+	{ -13.5, 0, 2.4, 24.6 },
+	{ 13.5, 0, 2.4, 24.6 },
+	{ -8.75, 13.5, 11.9, 2.4 },
+	{ 8.75, 13.5, 11.9, 2.4 },
+	{ -6, 0, 2.4, 14.4 },
+	{ 6, 0, 2.4, 14.4 },
+	{ 0, 6, 9.6, 2.4 },
+	{ 17.25, 0, 5.1, 2.4 },
+	{ -9.75, 0, 5.1, 2.4 },
+}
+
+function OlympusWonders.labyrinth(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "olympus_labyrinth", frame)
+	for _, wall in WALLS do
+		local at = frame * CFrame.new(wall[1], 3.35, wall[2])
+		part(root, V(wall[3], 6.7, wall[4]), at, LEAF, STONE)
+	end
+	for _, x in { -1, 1 } do
+		part(root, V(3.8, 8.4, 3.8), frame * CFrame.new(x * 4.6, 4.2, -21), WHITE, STONE)
+		for _, z in { -1, 1 } do
+			part(root, V(4, 7.6, 4), frame * CFrame.new(x * 21, 3.8, z * 21), SHADE, STONE)
+		end
+	end
+	part(root, V(4.8, 15, 4), frame * CFrame.new(0, 7.5, 2), GOLD, STEEL)
+	local eyes = trim(root, V(4, 1, 0.4), frame * CFrame.new(0, 13.9, -1.6), AMBER, NEON)
+	Kit.light(eyes, AMBER, 34, 1.8)
+	local breath = trim(root, V(2, 0.4, 0.4), frame * CFrame.new(0, 11.4, -3), WHITE)
+	breath.Transparency = 1
+	vapour(breath, 0.9, 3, WHITE)
+end
+
+-- Pegasus leaps from a cloud.
+function OlympusWonders.pegasus(parent: Instance, frame: CFrame)
+	local clouds = {
+		{ "olympus_cloud2", V(0, 4, 2), V(1.35, 1, 1.9), 0 },
+		{ "olympus_cloud1", V(0, 10.4, 3), V(0.95, 0.9, 1.4), 0.5 },
+	}
+	for i, puff in clouds :: { any } do
+		local at = frame * CFrame.new(puff[2]) * CFrame.Angles(0, puff[4], 0)
+		local group = Kit.look(parent, puff[1], at, puff[3])
+		disc(group, 12 - i * 3, 8, at.Position, if i == 1 then ROSE else WHITE, SMOOTH)
+	end
+	local leap = frame * CFrame.new(0, 11, 0) * CFrame.Angles(0.3, 0, 0)
+	wingedHorse(parent, leap, 1.5, 0.6)
+	local dust = trim(parent, V(20, 0.4, 16), frame * CFrame.new(0, 15, 2), GOLD)
+	dust.Transparency = 1
+	DetailKit.sparkle(dust, WHITE, AMBER, 0.9, 8, 3, 1, 50)
+	Kit.light(dust, AMBER, 34, 1.4)
+end
+
 function OlympusWonders.build(root: Instance, rng: Random)
 	buildSun(root, rng)
 	buildHorizon(root)
@@ -261,11 +347,10 @@ function OlympusWonders.build(root: Instance, rng: Random)
 	for i, z in { 118, -52, -124 } do
 		for _, side in { -1, 1 } do
 			local foot = CFrame.new(OlympusMap.ORIGIN + V(side * 11, 0, z)) * CFrame.Angles(0, i, 0)
-			trim(root, V(2.4, 1.6, 2.4), foot * CFrame.new(0, 0.8, 0), GOLD, STEEL)
-			trim(root, V(3.6, 2.6, 3.6), foot * CFrame.new(0, 2.8, 0), WHITE, STONE)
-			trim(root, V(4.2, 1.6, 4.2), foot * CFrame.new(0, 4.7, 0), LEAF, Enum.Material.Grass)
-			local bloom = foot * CFrame.new(0, 5.6, 0) * CFrame.Angles(0, 0.8, 0)
-			trim(root, V(2.6, 1, 2.6), bloom, if i % 2 == 0 then BERRY else ROSE)
+			local group = Kit.look(root, "olympus_urn", foot)
+			trim(group, V(2.4, 1.6, 2.4), foot * CFrame.new(0, 0.8, 0), GOLD, STEEL)
+			trim(group, V(3.6, 2.6, 3.6), foot * CFrame.new(0, 2.8, 0), WHITE, STONE)
+			trim(group, V(4.2, 1.6, 4.2), foot * CFrame.new(0, 4.7, 0), LEAF, Enum.Material.Grass)
 		end
 	end
 end

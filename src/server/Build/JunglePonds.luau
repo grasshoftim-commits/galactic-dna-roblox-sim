@@ -39,27 +39,32 @@ function JunglePonds.clear(root: Instance, pond: MapKit.Circle, index: number)
 	local water = ghost(disc(root, pond.radius * 0.88, 0.2, up(at, 0.09), SHALLOW, GLASS))
 	water.Reflectance = 0.1
 	ghost(disc(root, pond.radius * 0.66, 0.2, up(at, 0.12), WATER, GLASS)).Reflectance = 0.15
+	local size = pond.radius / 26
+	local frame = CFrame.new(at) * CFrame.Angles(0, index * 2, 0)
+	local group = Kit.look(root, "jungle_pond", frame, V(size, 1, size))
 	for i = 1, 5 do
 		local angle = i * 1.9 + index
 		local place = at + out(angle, pond.radius * (0.3 + i * 0.1))
 		ghost(
-			disc(root, 2 + i * 0.5, 0.3, up(place, 0.3), if i % 2 == 0 then LIME else LEAF, GRASS)
+			disc(group, 2 + i * 0.5, 0.3, up(place, 0.3), if i % 2 == 0 then LIME else LEAF, GRASS)
 		)
 		if i % 2 == 0 then
 			local bloom = CFrame.new(up(place, 1)) * CFrame.Angles(0.6, angle, 0.6)
 			local tint = if i == 2 then PINK else rgb(255, 236, 250)
-			ghost(part(root, V(1.7, 1.7, 1.7), bloom, tint, NEON))
+			ghost(part(group, V(1.7, 1.7, 1.7), bloom, tint, NEON))
 		end
 	end
 end
 
 -- Board with the skeleton of a fish. Looks along -Z.
-local function buildSign(root: Instance, frame: CFrame)
+local function buildSign(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "jungle_sign", frame)
 	ghost(part(root, V(0.9, 7, 0.9), frame * CFrame.new(0, 3.5, 0.6), JungleShapes.BARK, WOOD))
 	local board = frame * CFrame.new(0, 6.6, 0) * CFrame.Angles(0, 0, 0.07)
 	ghost(part(root, V(7.6, 5.8, 0.5), board * CFrame.new(0, 0, 0.1), DANGER, WOOD))
 	ghost(part(root, V(6.8, 5, 0.5), board, PLANK, WOOD))
 	local text = ghost(part(root, V(6.6, 1.3, 0.1), board * CFrame.new(0, -1.7, -0.3), HOLE))
+	text:SetAttribute("Keep", true)
 	Kit.text(text, "PIRANHAS!", rgb(255, 240, 210))
 	-- Head, open jaw, an eye and the spine with its bones.
 	local skull = board * CFrame.new(0, 0.75, -0.4)
@@ -94,24 +99,26 @@ function JunglePonds.piranhas(root: Instance, pond: MapKit.Circle, index: number
 	local water = ghost(disc(root, radius, 0.6, up(at, 0.25), MURKY, GLASS))
 	water.Reflectance = 0.05
 	ghost(disc(root, radius * 0.68, 0.6, up(at, 0.28), MURKY_DARK, GLASS))
-	for i = 1, 2 do
-		local place = up(at + out(index + i * 2.3, radius * (0.5 + i * 0.12)), 0.6)
-		ghost(disc(root, 1 + i * 0.5, 0.1, place, SCUM, GRASS))
-	end
 	-- Where the sign stands, seen from the landing zone.
 	local front = if pond.at.X > 0 then -0.5 else 0.5
+	local shore = CFrame.new(at) * CFrame.Angles(0, front + math.pi, 0)
+	local group = Kit.look(root, "jungle_mire", shore, V(radius / 10, 1, radius / 10))
+	for i = 1, 2 do
+		local place = up(at + out(index + i * 2.3, radius * (0.5 + i * 0.12)), 0.6)
+		ghost(disc(group, 1 + i * 0.5, 0.1, place, SCUM, GRASS))
+	end
 	local stones = 5
 	for i = 1, stones do
 		local angle = front + (i - 0.5) / stones * math.pi * 2
 		local size = radius * (0.24 + (i * 7 + index) % 4 * 0.05)
 		local frame = CFrame.new(up(at + out(angle, radius + 0.8), size * 0.2))
 			* CFrame.Angles(0.25, i * 1.3, 0.3)
-		ghost(part(root, V(size * 1.5, size * 0.9, size), frame, STONE, SLATE))
+		ghost(part(group, V(size * 1.5, size * 0.9, size), frame, STONE, SLATE))
 	end
 	local place = at + out(front, radius + 1.8)
 	buildSign(root, CFrame.new(place) * CFrame.Angles(0, math.pi + front * 0.6, 0))
 	local rest = at + out(front + 2.51, radius + 1.4)
-	buildBones(root, CFrame.new(rest) * CFrame.Angles(0, front + 2.51 + math.pi / 2, 0))
+	buildBones(group, CFrame.new(rest) * CFrame.Angles(0, front + 2.51 + math.pi / 2, 0))
 	Kit.emitter(water, {
 		Name = "Bubbles",
 		Texture = Kit.SPARKLE,

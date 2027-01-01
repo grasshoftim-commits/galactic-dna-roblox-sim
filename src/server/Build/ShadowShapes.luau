@@ -41,7 +41,7 @@ local V = Vector3.new
 
 -- Chain whose links stand on edge and lie flat by turns; it hangs down by `sag`.
 function ShadowShapes.chain(
-	root: Instance,
+	parent: Instance,
 	from: Vector3,
 	to: Vector3,
 	sag: number,
@@ -55,9 +55,11 @@ function ShadowShapes.chain(
 	for i = 1, links do
 		local a, b = point(i - 1), point(i)
 		local reach = (b - a).Unit * thick * 0.35
-		local link = ghost(beam(root, a - reach, b + reach, thick, IRON, STEEL))
+		local link = ghost(beam(parent, a - reach, b + reach, thick, IRON, STEEL))
 		local flat = V(thick, thick * 0.4, link.Size.Z)
 		link.Size = if i % 2 == 0 then flat else V(flat.Y, flat.X, flat.Z)
+		local turned = link.CFrame * CFrame.Angles(0, 0, i % 2 * math.pi / 2)
+		link.Parent = Kit.look(parent, "shadow_link", turned, V(thick, thick, flat.Z))
 	end
 end
 
@@ -93,7 +95,7 @@ end
 
 -- Dead tree that reaches out like a hand; some have a face.
 function ShadowShapes.tree(
-	root: Instance,
+	parent: Instance,
 	foot: Vector3,
 	height: number,
 	turn: number,
@@ -101,6 +103,7 @@ function ShadowShapes.tree(
 )
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
 	local h = height
+	local root = Kit.look(parent, "shadow_tree", frame, Vector3.one * h / 36)
 	local trunk = { V(0, -0.03, 0), V(0.05, 0.16, 0.02), V(-0.05, 0.34, -0.03), V(0.03, 0.54, 0) }
 	for i = 2, #trunk do
 		local a, b = frame * (trunk[i - 1] * h), frame * (trunk[i] * h)
@@ -136,7 +139,8 @@ function ShadowShapes.tree(
 	end
 end
 
-function ShadowShapes.obelisk(root: Instance, frame: CFrame, height: number, glow: Color3)
+function ShadowShapes.obelisk(parent: Instance, frame: CFrame, height: number, glow: Color3)
+	local root = Kit.look(parent, "shadow_obelisk", frame, V(1, height / 40, 1))
 	part(root, V(10, 2, 10), frame * CFrame.new(0, 1, 0), ROCK, BASALT)
 	part(root, V(8, 2, 8), frame * CFrame.new(0, 3, 0) * CFrame.Angles(0, 0.2, 0), STONE, SLATE)
 	local lean = frame * CFrame.new(0, 3, 0) * CFrame.Angles(0.04, 0, 0.05)
@@ -158,7 +162,8 @@ function ShadowShapes.obelisk(root: Instance, frame: CFrame, height: number, glo
 end
 
 -- Giant eye that looks out of a rock.
-function ShadowShapes.eye(root: Instance, frame: CFrame, radius: number, height: number)
+function ShadowShapes.eye(parent: Instance, frame: CFrame, radius: number, height: number)
+	local root = Kit.look(parent, "shadow_eye", frame, Vector3.one * height / 30)
 	local y = height * 0.52
 	local r = height * 0.33
 	for i = 1, 5, 2 do
@@ -197,8 +202,9 @@ function ShadowShapes.eye(root: Instance, frame: CFrame, radius: number, height:
 end
 
 -- Hand of stone that breaks out of the ground and holds an orb.
-function ShadowShapes.hand(root: Instance, frame: CFrame, height: number)
+function ShadowShapes.hand(parent: Instance, frame: CFrame, height: number)
 	local s = height / 40
+	local root = Kit.look(parent, "shadow_hand", frame, Vector3.one * s)
 	local function bar(a: Vector3, b: Vector3, thick: number, tint: Color3)
 		return beam(root, frame * (a * s), frame * (b * s), thick * s, tint, SLATE)
 	end
@@ -240,7 +246,9 @@ function ShadowShapes.hand(root: Instance, frame: CFrame, height: number)
 end
 
 -- Wall of a ruined hall with pointed windows, light still burns behind it.
-function ShadowShapes.ruin(root: Instance, frame: CFrame, radius: number, height: number)
+function ShadowShapes.ruin(parent: Instance, frame: CFrame, radius: number, height: number)
+	local size = V(radius / 17, height / 42, radius / 17)
+	local root = Kit.look(parent, "shadow_ruin", frame, size)
 	local wide = radius * 1.8
 	local bay = wide / 3
 	local tops = { 0.72, 1, 0.52 }
@@ -290,18 +298,21 @@ function ShadowShapes.ruin(root: Instance, frame: CFrame, radius: number, height
 end
 
 -- Piece of ground that has been torn out and hangs above its hole on chains.
-function ShadowShapes.floater(root: Instance, frame: CFrame, radius: number, height: number)
+function ShadowShapes.floater(parent: Instance, frame: CFrame, radius: number, height: number)
+	local scale = Vector3.one * radius / 12
+	local hole = Kit.look(parent, "shadow_pit", frame, scale)
 	for i = 1, 4 do
 		local at = frame
 			* CFrame.Angles(0, i * math.pi / 2, 0)
 			* CFrame.new(0, 0, -radius * 0.72)
 			* CFrame.Angles(0.42, 0.6, 0)
 		local tall = 9 + i % 3 * 5
-		DesertShapes.pyramid(root, at * CFrame.new(0, -2, 0), radius * 0.8, tall, ROCK, BASALT)
+		DesertShapes.pyramid(hole, at * CFrame.new(0, -2, 0), radius * 0.8, tall, ROCK, BASALT)
 	end
-	local pit = ghost(disc(root, radius * 0.6, 0.4, up(frame.Position, 0.2), MAGENTA, NEON))
+	local pit = ghost(disc(hole, radius * 0.6, 0.4, up(frame.Position, 0.2), MAGENTA, NEON))
 	Kit.light(pit, MAGENTA, 34, 1.6)
 	local block = frame * CFrame.new(0, height * 0.58, 0) * CFrame.Angles(0.07, 0.3, -0.09)
+	local root = Kit.look(parent, "shadow_isle", block, scale)
 	local flip = block * CFrame.Angles(math.pi, 0, 0)
 	DesertShapes.pyramid(root, flip, radius * 2, radius * 1.7, ROCK, BASALT)
 	part(root, V(radius * 2, 4, radius * 2), block * CFrame.new(0, 1.6, 0), STONE, SLATE)
@@ -320,17 +331,18 @@ function ShadowShapes.floater(root: Instance, frame: CFrame, radius: number, hei
 	DesertShapes.pyramid(root, roof, radius * 1.1, tall * 0.9, ROCK, SLATE)
 	local window = tower * CFrame.new(0, tall * 0.62, -radius * 0.41)
 	ghost(part(root, V(radius * 0.2, tall * 0.34, 0.5), window, AMBER, NEON))
-	ShadowShapes.tree(root, block * V(radius * 0.55, 3, -radius * 0.4), radius * 1.3, 1, false)
+	ShadowShapes.tree(parent, block * V(radius * 0.55, 3, -radius * 0.4), radius * 1.3, 1, false)
 	for i = 1, 3 do
 		local way = CFrame.Angles(0, i * math.pi * 2 / 3, 0).LookVector
 		local a = block * (way * radius * 0.9)
 		local b = frame * (way * radius * 0.8 + V(0, 2, 0))
-		ShadowShapes.chain(root, a, b, 0, 5, 1.9)
+		ShadowShapes.chain(parent, a, b, 0, 5, 1.9)
 	end
 end
 
 -- Heart of the shadow world: a crystal that four pillars keep in chains.
-function ShadowShapes.heart(root: Instance, foot: Vector3, radius: number, height: number)
+function ShadowShapes.heart(parent: Instance, foot: Vector3, radius: number, height: number)
+	local root = Kit.look(parent, "shadow_heart", CFrame.new(foot))
 	disc(root, radius, 1.4, up(foot, 0.7), ROCK, BASALT)
 	disc(root, radius * 0.72, 1.2, up(foot, 1.8), NIGHT, BASALT)
 	ghost(disc(root, radius * 0.5, 0.3, up(foot, 2.5), VIOLET, NEON))
@@ -353,7 +365,7 @@ function ShadowShapes.heart(root: Instance, foot: Vector3, radius: number, heigh
 		local front = pillar * CFrame.new(0, tall * 0.24, -2.4)
 		ShadowShapes.runes(root, front, 3, tall * 0.2, 3.4, MAGENTA)
 		local hook = pillar * V(0, tall * 0.9, 2)
-		ShadowShapes.chain(root, hook, middle * V(0, 2, 0), 1.5, 5, 1.7)
+		ShadowShapes.chain(parent, hook, middle * V(0, 2, 0), 1.5, 5, 1.7)
 	end
 	Kit.light(crystal[1], VIOLET, 60, 3)
 	Kit.emitter(crystal[1], {
@@ -371,10 +383,11 @@ function ShadowShapes.heart(root: Instance, foot: Vector3, radius: number, heigh
 end
 
 -- Broken mirror as tall as a house.
-function ShadowShapes.mirror(root: Instance, frame: CFrame, height: number)
+function ShadowShapes.mirror(parent: Instance, frame: CFrame, height: number)
 	local wide = height * 0.42
+	local root = Kit.look(parent, "shadow_mirror", frame, Vector3.one * height / 36)
 	part(root, V(wide * 1.5, 3, 8), frame * CFrame.new(0, 1.5, 0), ROCK, BASALT)
-	local lean = frame * CFrame.new(0, 3, 0) * CFrame.Angles(0.06, 0, -0.04)
+	local lean = frame * CFrame.new(0, height / 12, 0) * CFrame.Angles(0.06, 0, -0.04)
 	local tall = height * 0.72
 	for _, side in { -1, 1 } do
 		part(root, V(2.6, tall, 3), lean * CFrame.new(side * wide / 2, tall / 2, 0), IRON, STEEL)
@@ -394,6 +407,7 @@ function ShadowShapes.mirror(root: Instance, frame: CFrame, height: number)
 		Enum.Material.Glass
 	)
 	glass.Reflectance = 0.35
+	glass:SetAttribute("Keep", true)
 	local start = V(wide * 0.1, tall * 0.62, -0.2)
 	for i = 1, 6 do
 		local angle = i * math.pi / 3 + 0.3
@@ -414,13 +428,15 @@ end
 
 -- Bunch of dark crystals with a burning core.
 function ShadowShapes.crystals(
-	root: Instance,
+	parent: Instance,
 	foot: Vector3,
 	radius: number,
 	height: number,
 	turn: number
 )
 	local base = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	local size = V(radius / 13, height / 48, radius / 13)
+	local root = Kit.look(parent, "shadow_crystals", base, size)
 	local dark = Color3.fromRGB(84, 40, 140)
 	local main = base * CFrame.Angles(0.06, 0, 0.05) * CFrame.new(0, -2, 0)
 	DesertShapes.pyramid(root, main, radius * 0.95, height, dark, Enum.Material.Glacier)
@@ -439,7 +455,8 @@ function ShadowShapes.crystals(
 end
 
 -- Crooked tower whose clock has stopped.
-function ShadowShapes.clock(root: Instance, frame: CFrame, height: number)
+function ShadowShapes.clock(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "shadow_clock", frame, Vector3.one * height / 52)
 	part(root, V(17, 4, 17), frame * CFrame.new(0, 1, 0), ROCK, BASALT)
 	local lean = frame * CFrame.Angles(0.03, 0, 0.08)
 	local low, high = height * 0.44, height * 0.3
@@ -476,8 +493,9 @@ function ShadowShapes.clock(root: Instance, frame: CFrame, height: number)
 end
 
 -- Crooked lamp with a ghost light.
-function ShadowShapes.lantern(root: Instance, frame: CFrame, height: number, lit: boolean)
+function ShadowShapes.lantern(parent: Instance, frame: CFrame, height: number, lit: boolean)
 	local h = height
+	local root = Kit.look(parent, "shadow_lamp", frame, Vector3.one * h / 18)
 	part(root, V(3.6, 1.2, 3.6), frame * CFrame.new(0, 0.6, 0), ROCK, BASALT)
 	local points =
 		{ V(0, 0, 0), V(0.07, 0.42, 0), V(-0.04, 0.78, 0), V(0.1, 1, 0), V(0.3, 0.94, 0) }
@@ -496,7 +514,8 @@ function ShadowShapes.lantern(root: Instance, frame: CFrame, height: number, lit
 	end
 end
 
-function ShadowShapes.brazier(root: Instance, foot: Vector3, height: number)
+function ShadowShapes.brazier(parent: Instance, foot: Vector3, height: number)
+	local root = Kit.look(parent, "shadow_brazier", CFrame.new(foot), V(1, height / 17, 1))
 	part(root, V(6, 2, 6), CFrame.new(up(foot, 1)), ROCK, BASALT)
 	disc(root, 1.6, height - 4, up(foot, height / 2), NIGHT, BASALT)
 	disc(root, 3.8, 2, up(foot, height - 1.8), IRON, STEEL)
@@ -526,12 +545,13 @@ end
 
 -- Two huge thorns that bend towards each other and never meet, held by a chain.
 function ShadowShapes.thorns(
-	root: Instance,
+	parent: Instance,
 	frame: CFrame,
 	span: number,
 	height: number,
 	thick: number
 )
+	local root = Kit.look(parent, "shadow_thorngate", frame, V(span / 96, height / 66, 1))
 	local tips: { Vector3 } = {}
 	for _, side in { -1, 1 } do
 		local last = frame * V(side * span / 2, -3, 0)
@@ -562,7 +582,7 @@ function ShadowShapes.thorns(
 		table.insert(tips, last)
 	end
 	local a, b = tips[1], tips[2]
-	ShadowShapes.chain(root, a, b, 7, 9, 2)
+	ShadowShapes.chain(parent, a, b, 7, 9, 2)
 	-- An eye of light hangs in the middle.
 	local hang = CFrame.new((a + b) / 2 - V(0, 10, 0)) * frame.Rotation * CFrame.Angles(0, 0, 0.785)
 	local jewel = ghost(part(root, V(6, 6, 3), hang, GHOST, NEON))
@@ -572,12 +592,13 @@ end
 
 -- Ring of stone that has burst, a rest of the gate still shimmers in it.
 function ShadowShapes.portal(
-	root: Instance,
+	parent: Instance,
 	frame: CFrame,
 	span: number,
 	height: number,
 	thick: number
 )
+	local root = Kit.look(parent, "shadow_portal", frame, V(span / 40, height / 42, 1))
 	local middle = frame * CFrame.new(0, height / 2, 0)
 	local rx, ry = span / 2, height / 2
 	local pieces = 14
@@ -602,7 +623,7 @@ function ShadowShapes.portal(
 		local film = middle * CFrame.new(0, 0, i * 0.2 - 0.4) * CFrame.Angles(0, 0, i * 0.5)
 		local tint = if i == 1 then FOG_DARK elseif i == 2 then VIOLET else MAGENTA
 		local round =
-			ghost(Kit.ellipsoid(root, V(rx * 2, ry * 2, 0) * size + V(0, 0, 0.8), film, tint))
+			ghost(Kit.ellipsoid(parent, V(rx * 2, ry * 2, 0) * size + V(0, 0, 0.8), film, tint))
 		round.Material = NEON
 		round.Color = Kit.neonColor(tint)
 		round.Transparency = 0.3 + i * 0.1

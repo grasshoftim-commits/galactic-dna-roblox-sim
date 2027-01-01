@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local JungleGreens = require(script.Parent.JungleGreens)
 local JungleMap = require(ReplicatedStorage.Shared.Util.JungleMap)
 local JunglePonds = require(script.Parent.JunglePonds)
+local JungleRelics = require(script.Parent.JungleRelics)
 local JungleShapes = require(script.Parent.JungleShapes)
 local JungleTemple = require(script.Parent.JungleTemple)
 local JungleThings = require(ReplicatedStorage.Shared.Util.JungleThings)
@@ -60,7 +61,7 @@ local function buildRim(root: Instance, rng: Random)
 				-- A crown looks over the wall.
 				local crown = turn * V(rng:NextNumber(-8, 8), tall - 6, -(radius + 12))
 				local high = if i % 6 == 0 then PINK elseif i % 4 == 0 then LIME else LEAF
-				JungleShapes.pad(
+				JungleShapes.crown(
 					root,
 					crown,
 					rng:NextNumber(24, 32),
@@ -96,7 +97,13 @@ local function buildThing(root: Instance, thing: JungleThings.Thing, index: numb
 	local foot = JungleMap.ORIGIN + thing.at
 	local turn = math.rad(thing.turn)
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
-	if thing.kind == "flower" then
+	if thing.kind == "facegate" then
+		JungleRelics.faceGate(root, frame)
+	elseif thing.kind == "serpent" then
+		JungleRelics.serpent(root, frame)
+	elseif thing.kind == "plane" then
+		JungleRelics.plane(root, frame)
+	elseif thing.kind == "flower" then
 		JungleShapes.flower(root, frame, thing.height, index)
 	elseif thing.kind == "shrooms" then
 		JungleShapes.shrooms(root, frame, thing.height, index)
@@ -131,7 +138,9 @@ local function buildPath(root: Instance, rng: Random)
 				local frame = CFrame.new(JungleMap.ORIGIN + spot + V(0, 0.08, 0))
 					* CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0)
 				local size = V(rng:NextNumber(8, 12), 0.3, rng:NextNumber(7, 9))
-				ghost(part(root, size, frame, PATH, Enum.Material.Cobblestone))
+				local look = V(size.X / 10, 0.6, size.Z / 8)
+				local slab = Kit.look(root, "jungle_slab", frame * CFrame.new(0, -0.1, 0), look)
+				ghost(part(slab, size, frame, PATH, Enum.Material.Cobblestone))
 			end
 		end
 	end
@@ -161,7 +170,8 @@ function JunglePlanet.build(parent: Instance)
 			JungleMap,
 			hill,
 			{ CLIFF_DARK, SHADE, LEAF:Lerp(SHADE, 0.4), LEAF, LEAF:Lerp(top, 0.5) },
-			if index % 2 == 0 then GRASS else LEAFY
+			if index % 2 == 0 then GRASS else LEAFY,
+			"jungle"
 		)
 	end
 	for index, tree in JungleThings.TREES do
@@ -188,7 +198,7 @@ function JunglePlanet.build(parent: Instance)
 			elseif i % 3 == 1 then
 				JungleGreens.bigLeaf(root, at, rng:NextNumber(8, 11), i, 3, tints)
 			else
-				WildShapes.fern(root, at, rng:NextNumber(7, 12), i, 4, tints)
+				JungleGreens.fern(root, at, rng:NextNumber(7, 12), i, 4, tints)
 			end
 		end
 	end
@@ -197,18 +207,23 @@ function JunglePlanet.build(parent: Instance)
 		if at then
 			-- Flowers without a stem.
 			local tint = if i % 3 == 0 then VIOLET elseif i % 3 == 1 then PINK else ORANGE
-			WildShapes.fern(root, at, rng:NextNumber(3, 4.6), i, 4, { tint, tint:Lerp(GOLD, 0.35) })
-			ghost(disc(root, 0.9, 1, up(at, 0.8), GOLD, NEON))
+			local size = rng:NextNumber(3, 4.6)
+			local frame = CFrame.new(at) * CFrame.Angles(0, i, 0)
+			local group = Kit.look(root, "jungle_bloom", frame, Vector3.one * size / 2.3)
+			WildShapes.fern(group, at, size, i, 4, { tint, tint:Lerp(GOLD, 0.35) })
+			ghost(disc(group, 0.9, 1, up(at, 0.8), GOLD, NEON))
 		end
 	end
 	for i = 1, 7 do
 		local at = spot(16)
 		if at then
 			local high = rng:NextNumber(2.4, 5)
-			disc(root, high * 0.16, high, up(at, high / 2), rgb(240, 226, 200))
+			local frame = CFrame.new(at) * CFrame.Angles(0, i, 0)
+			local group = Kit.look(root, "jungle_shroom", frame, Vector3.one * high / 2.6)
+			disc(group, high * 0.16, high, up(at, high / 2), rgb(240, 226, 200))
 			ghost(
 				disc(
-					root,
+					group,
 					high * 0.56,
 					high * 0.3,
 					up(at, high),
@@ -223,8 +238,10 @@ function JunglePlanet.build(parent: Instance)
 		if at then
 			local size = rng:NextNumber(3, 7)
 			local frame = CFrame.new(up(at, size * 0.2)) * CFrame.Angles(0.2, i, 0.3)
+			local stand = CFrame.new(at) * CFrame.Angles(0, i, 0)
+			local group = Kit.look(root, "jungle_rocks", stand, Vector3.one * size / 20)
 			part(
-				root,
+				group,
 				V(size * 1.2, size * 0.9, size),
 				frame,
 				if i % 2 == 0 then CLIFF else CLIFF_WARM,
@@ -232,7 +249,7 @@ function JunglePlanet.build(parent: Instance)
 			)
 			ghost(
 				part(
-					root,
+					group,
 					V(size * 1.1, 0.6, size * 0.8),
 					frame * CFrame.new(0, size * 0.45, 0),
 					LEAF,

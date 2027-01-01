@@ -32,10 +32,11 @@ local function halfOf(layer: number): number
 	return DesertMap.PYRAMID.half * (1 - (layer - 1) / (LAYERS + 1.2))
 end
 
-local function buildBody(root: Instance, base: CFrame, rng: Random)
+local function buildBody(parent: Instance, base: CFrame)
 	-- Reaches down beside the plateau, so that nobody sees below it.
 	local width = DesertMap.PYRAMID.half * 2
-	part(root, Vector3.new(width, 40, width), base * CFrame.new(0, -20.2, 0), TERRACOTTA, STONE)
+	part(parent, Vector3.new(width, 40, width), base * CFrame.new(0, -20.2, 0), TERRACOTTA, STONE)
+	local root = Kit.look(parent, "desert_colossus", base * CFrame.Angles(0, math.pi, 0))
 	for layer = 1, LAYERS do
 		local half = halfOf(layer)
 		local y = (layer - 0.5) * LAYER_HEIGHT
@@ -52,26 +53,6 @@ local function buildBody(root: Instance, base: CFrame, rng: Random)
 		ghost(
 			part(root, edge, at, if glows then TURQUOISE else PALE, if glows then NEON else STONE)
 		)
-		-- Blocks that have slipped break up the straight lines. Only on the sides people see.
-		if layer < LAYERS - 2 then
-			for i = 1, 3 do
-				local bulk = rng:NextNumber(4, 8)
-				local along = rng:NextNumber(0.3, 0.92) * half * (if i % 2 == 0 then 1 else -1)
-				local spot = if i <= 2
-					then CFrame.new(along, 0, half + 1)
-					else CFrame.new(
-						half * (if layer % 2 == 0 then 1 else -1),
-						0,
-						math.abs(along)
-					)
-				local block = base
-					* spot
-					* CFrame.new(0, (layer - 1) * LAYER_HEIGHT + bulk * 0.4, 0)
-					* CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0)
-				local shade = SANDSTONE:Lerp(TERRACOTTA, rng:NextNumber(0, 0.6))
-				part(root, Vector3.new(bulk * 1.3, bulk, bulk), block, shade, STONE)
-			end
-		end
 	end
 	-- Lines of light run up the front edges to the tip.
 	for _, side in { -1, 1 } do
@@ -84,9 +65,11 @@ local function buildBody(root: Instance, base: CFrame, rng: Random)
 	end
 end
 
-local function buildStairs(root: Instance, origin: Vector3, landing: Vector3)
+local function buildStairs(parent: Instance, origin: Vector3, landing: Vector3)
 	local stairs = DesertMap.STAIRS
 	local bottom = Vector3.new(0, 0, stairs.front)
+	local foot = CFrame.new(origin + bottom) * CFrame.Angles(0, math.pi, 0)
+	local root = Kit.look(parent, "desert_stairs", foot)
 	local run = stairs.front - landing.Z
 	local rise = landing.Y
 	-- Players walk on a smooth ramp, the steps are only for the eye.
@@ -112,7 +95,8 @@ local function buildStairs(root: Instance, origin: Vector3, landing: Vector3)
 end
 
 -- Two mighty towers with a glowing gate between them; `frame` looks along -Z out of the gate.
-local function buildGate(root: Instance, frame: CFrame)
+local function buildGate(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "desert_gate", frame)
 	local tall = 46
 	for _, side in { -1, 1 } do
 		for i = 0, 2 do
@@ -157,6 +141,7 @@ local function buildGate(root: Instance, frame: CFrame)
 		local light = TURQUOISE:Lerp(Color3.new(1, 1, 1), i * 0.3)
 		local p = ghost(part(root, size, veil, light, NEON))
 		p.Transparency = 0.1 + i * 0.2
+		p:SetAttribute("Keep", true)
 		if i == 0 then
 			Kit.light(p, TURQUOISE, 60, 3)
 			Kit.emitter(p, {
@@ -177,9 +162,10 @@ local function buildGate(root: Instance, frame: CFrame)
 end
 
 -- The floating tip with rings and a beam of light into the sky.
-local function buildTip(root: Instance, base: CFrame)
+local function buildTip(parent: Instance, base: CFrame)
 	local y = LAYERS * LAYER_HEIGHT
 	local half = halfOf(LAYERS)
+	local root = Kit.look(parent, "desert_tip", base * CFrame.new(0, y + 7, 0))
 	part(
 		root,
 		Vector3.new(half * 2 - 3, 2, half * 2 - 3),
@@ -202,6 +188,7 @@ local function buildTip(root: Instance, base: CFrame)
 		local at = float * Vector3.new(0, 200, 0)
 		local beam = ghost(Kit.disc(root, 1.6 + i * 2.6, 380, at, TURQUOISE, NEON))
 		beam.Transparency = 0.55 + i * 0.3
+		beam:SetAttribute("Keep", true)
 	end
 	Kit.light(parts[1], TURQUOISE, 60, 4)
 end
@@ -209,7 +196,7 @@ end
 function DesertPyramid.build(root: Instance)
 	local origin, pyramid = DesertMap.ORIGIN, DesertMap.PYRAMID
 	local base = CFrame.new(origin + pyramid.at)
-	buildBody(root, base, Random.new(5))
+	buildBody(root, base)
 	local top = GATE_LAYER * LAYER_HEIGHT
 	local edge = pyramid.at.Z + halfOf(GATE_LAYER)
 	buildStairs(root, origin, Vector3.new(0, top, edge))

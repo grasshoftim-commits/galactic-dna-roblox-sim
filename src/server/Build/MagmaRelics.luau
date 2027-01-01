@@ -24,6 +24,7 @@ local BRASS = Color3.fromRGB(214, 150, 66)
 local WOOD = Color3.fromRGB(116, 70, 46)
 local GLASS = Color3.fromRGB(34, 26, 44)
 local PINK = Color3.fromRGB(255, 60, 130)
+local BONE = Color3.fromRGB(230, 212, 176)
 local ASH = Color3.fromRGB(70, 58, 62)
 
 local ROCK = Enum.Material.Basalt
@@ -42,7 +43,10 @@ local function buildTitan(parent: Instance)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local at = PlanetMap.ORIGIN + V(-184, 0, -258)
 	local home = PlanetMap.ORIGIN + PlanetMap.LANDING
-	local pen = DetailKit.pen(model, CFrame.lookAt(at, V(home.X, at.Y, home.Z)))
+	local pen = DetailKit.pen(
+		Kit.look(model, "magma_titan", CFrame.lookAt(at, V(home.X, at.Y, home.Z))),
+		CFrame.lookAt(at, V(home.X, at.Y, home.Z))
+	)
 	local block, glow, bar = pen.block, pen.glow, pen.bar
 
 	-- Hips, belly, chest and shoulders; cracks of lava run between the plates.
@@ -268,6 +272,34 @@ local function buildCart(pen: Pen)
 	end
 end
 
+-- Skull of a dragon as large as a house; embers still rise from its jaws.
+local function buildSkull(pen: Pen)
+	pen.solid(V(17, 17, 17), C(0, 8.5, 7), BONE)
+	pen.solid(V(11, 8, 16), C(0, 10.4, -8), BONE)
+	pen.solid(V(11, 3, 17), C(0, 1.4, -6), BONE)
+	for _, side in { -1, 1 } do
+		pen.bar(V(side * 8, 17, 9), V(side * 14, 25, 23), 3, COAL, ROCK)
+	end
+	local throat = pen.glow(V(6, 0.6, 12), C(0, 3.4, -5), LAVA)
+	DetailKit.sparkle(throat, HOT, EMBER, 0.8, 10, 8, 2, 30)
+	Kit.light(throat, LAVA, 34, 2.4)
+end
+
+-- Throne of their king, with two bowls of fire.
+local function buildThrone(pen: Pen)
+	pen.solid(V(26, 2, 22), C(0, 0.8, 0), COAL, ROCK)
+	pen.solid(V(20, 2, 17), C(0, 2.6, 1.4), BASALT, ROCK)
+	pen.solid(V(14, 7, 11), C(0, 7, 2), STONE, ROCK)
+	pen.solid(V(15, 24, 4), C(0, 19, 8), BASALT, ROCK)
+	for _, side in { -1, 1 } do
+		pen.solid(V(3.6, 10, 11), C(side * 8.4, 8, 1.6), COAL, ROCK)
+		pen.solid(V(4, 14, 4), C(side * 11.6, 8, 8), COAL, ROCK)
+		local bowl = pen.glow(V(4, 1, 4), C(side * 11.6, 16, 8), LAVA)
+		DetailKit.flame(bowl, HOT, EMBER, 5, 8)
+		Kit.light(bowl, LAVA, 30, 2)
+	end
+end
+
 -- Smoking cones far outside, so that the world does not end behind the rocks.
 local function buildHorizon(root: Instance)
 	local cones = {
@@ -276,7 +308,9 @@ local function buildHorizon(root: Instance)
 		{ x = 500, z = 40, wide = 290, tall = 215 },
 	}
 	for i, cone in cones do
-		local pen = DetailKit.pen(root, C(PlanetMap.ORIGIN + V(cone.x, -30, cone.z)))
+		local foot = C(PlanetMap.ORIGIN + V(cone.x, -30, cone.z)) * turn(0, i * 2, 0)
+		local size = V(cone.wide / 300, cone.tall / 230, cone.wide / 300)
+		local pen = DetailKit.pen(Kit.look(root, "magma_mountain", foot, size), foot)
 		local cut = 0.84 -- above this share it glows
 		pen.spike(cone.wide, cone.tall, turn(0, i, 0), COAL:Lerp(BASALT, i * 0.25), ROCK)
 		local rim = C(0, cone.tall * cut, 0) * turn(0, i, 0)
@@ -292,7 +326,7 @@ function MagmaRelics.build(root: Instance)
 	buildHorizon(root)
 	for index, relic in PlanetMap.RELICS do
 		local at = C(PlanetMap.ORIGIN + relic.at) * turn(0, math.rad(relic.turn), 0)
-		local pen = DetailKit.pen(root, at)
+		local pen = DetailKit.pen(Kit.look(root, `magma_{relic.kind}`, at), at)
 		if relic.kind == "smelter" then
 			buildSmelter(pen)
 		elseif relic.kind == "anvil" then
@@ -303,6 +337,10 @@ function MagmaRelics.build(root: Instance)
 			buildGeode(pen, index)
 		elseif relic.kind == "obsidian" then
 			buildObsidian(pen)
+		elseif relic.kind == "dragonskull" then
+			buildSkull(pen)
+		elseif relic.kind == "throne" then
+			buildThrone(pen)
 		else
 			buildCart(pen)
 		end

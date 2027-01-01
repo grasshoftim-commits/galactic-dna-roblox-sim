@@ -28,7 +28,9 @@ local ghost, pyramid = DesertShapes.ghost, DesertShapes.pyramid
 local gable, window, plate = HorrorShapes.gable, HorrorShapes.window, HorrorShapes.plate
 
 -- The upper floor leans over the lower one, and the roof leans the other way.
-function HorrorVillage.house(root: Instance, frame: CFrame, height: number, index: number)
+function HorrorVillage.house(parent: Instance, frame: CFrame, height: number, index: number)
+	local name = if index % 2 == 0 then "horror_house1" else "horror_house2"
+	local root = Kit.look(parent, name, frame, Vector3.one * height / 45)
 	local h = height
 	local side = if index % 2 == 0 then 1 else -1
 	local wide = h * 0.5
@@ -59,14 +61,15 @@ function HorrorVillage.house(root: Instance, frame: CFrame, height: number, inde
 	local dormer = top * CFrame.new(0, h * 0.09, -wide * 0.44)
 	trim(root, V(wide * 0.32, h * 0.15, wide * 0.4), dormer, wood, PLANKS)
 	plate(root, dormer * CFrame.new(0, 0, -wide * 0.21), wide * 0.1, 1, 6, EMBER, NEON)
-	HorrorShapes.lamp(root, frame * CFrame.new(side * wide * 0.36, 0, front - 2.4), 1.9)
+	HorrorShapes.lamp(parent, frame * CFrame.new(side * wide * 0.36, 0, front - 2.4), 1.9)
 	if index % 2 == 0 then
-		HorrorShapes.crow(root, top * CFrame.new(side * wide * 0.4, h * 0.355, 0), 1.4)
+		HorrorShapes.crow(parent, top * CFrame.new(side * wide * 0.4, h * 0.355, 0), 1.4)
 	end
 end
 
 -- Nave and a tower whose spire has bent; its clock stands still at midnight.
-function HorrorVillage.church(root: Instance, frame: CFrame, height: number)
+function HorrorVillage.church(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "horror_church", frame)
 	local h = height
 	local nave = frame * CFrame.new(0, 0, 9)
 	part(root, V(24, h * 0.24, 25), nave * CFrame.new(0, h * 0.12, 0), STONE_DARK, COBBLE)
@@ -97,7 +100,7 @@ function HorrorVillage.church(root: Instance, frame: CFrame, height: number)
 	pyramid(root, eaves, 24, h * 0.26, ROOF, PLANKS)
 	local bent = eaves * CFrame.new(0, h * 0.17, 0) * CFrame.Angles(0.05, 0, 0.16)
 	pyramid(root, bent, 9.6, h * 0.2, NIGHT, PLANKS)
-	HorrorShapes.crow(root, bent * CFrame.new(0, h * 0.195, 0), 1.7)
+	HorrorShapes.crow(parent, bent * CFrame.new(0, h * 0.195, 0), 1.7)
 
 	local face = tower * CFrame.new(0, h * 0.345, -8.8)
 	plate(root, face, 6.4, 0.8, 8, NIGHT, METAL)
@@ -111,7 +114,8 @@ function HorrorVillage.church(root: Instance, frame: CFrame, height: number)
 end
 
 -- Little house of stone in the graveyard; it glows through the gap of its door.
-function HorrorVillage.crypt(root: Instance, frame: CFrame, height: number)
+function HorrorVillage.crypt(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "horror_crypt", frame)
 	local h = height
 	part(root, V(28, 2, 24), frame * CFrame.new(0, 1, 0), STONE_DARK, COBBLE)
 	part(root, V(21, h * 0.62, 17), frame * CFrame.new(0, h * 0.31 + 2, 2), STONE, COBBLE)
@@ -127,15 +131,16 @@ function HorrorVillage.crypt(root: Instance, frame: CFrame, height: number)
 		local wing = frame * CFrame.new(side * 3.4, h * 0.25 + 2, -7.4)
 		local open = wing * CFrame.Angles(0, -side * 0.5, 0)
 		trim(root, V(5.4, h * 0.48, 1), open, NIGHT, METAL)
-		HorrorShapes.lamp(root, frame * CFrame.new(side * 13, 0, -13), 1.8)
+		HorrorShapes.lamp(parent, frame * CFrame.new(side * 13, 0, -13), 1.8)
 	end
 	trim(root, V(9.4, h * 0.48, 0.6), frame * CFrame.new(0, h * 0.25 + 2, -6.5), GLOW, NEON)
 	local gem = top * CFrame.new(0, h * 0.11, -11.8)
 	trim(root, V(3.4, 3.4, 1), gem * CFrame.Angles(0, 0, math.pi / 4), GLOW, NEON)
-	HorrorShapes.crow(root, top * CFrame.new(0, h * 0.28 + 1, -4), 1.6)
+	HorrorShapes.crow(parent, top * CFrame.new(0, h * 0.28 + 1, -4), 1.6)
 end
 
-function HorrorVillage.well(root: Instance, frame: CFrame, height: number)
+function HorrorVillage.well(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "horror_well", frame)
 	for i = 0, 7 do
 		local turn = frame * CFrame.Angles(0, i * math.pi / 4, 0) * CFrame.new(0, 0, -7.4)
 		local block = turn * CFrame.new(0, 2.6, 0) * CFrame.Angles(0.08, 0, i % 3 * 0.04 - 0.04)
@@ -178,11 +183,12 @@ function HorrorVillage.well(root: Instance, frame: CFrame, height: number)
 		PLANK,
 		PLANKS
 	)
-	HorrorShapes.crow(root, top * CFrame.new(-6, height * 0.275, 0), 1.4)
+	HorrorShapes.crow(parent, top * CFrame.new(-6, height * 0.275, 0), 1.4)
 end
 
 -- Kettle over a fire, somebody has just left it.
-function HorrorVillage.kettle(root: Instance, frame: CFrame, height: number)
+function HorrorVillage.kettle(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "horror_kettle", frame)
 	for i = 0, 2 do
 		local log = frame * CFrame.Angles(0, i * 1.05, 0) * CFrame.new(0, 0.6, 0)
 		trim(root, V(1.3, 1.3, 9), log, PLANK_DARK, TIMBER)
@@ -206,7 +212,8 @@ function HorrorVillage.kettle(root: Instance, frame: CFrame, height: number)
 	trim(root, V(0.7, 8, 0.7), frame * spoon, PLANK, TIMBER)
 end
 
-function HorrorVillage.signpost(root: Instance, frame: CFrame, height: number)
+function HorrorVillage.signpost(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "horror_signpost", frame)
 	local lean = frame * CFrame.Angles(0.04, 0, -0.07)
 	part(root, V(1.7, height, 1.7), lean * CFrame.new(0, height / 2 - 0.4, 0), NIGHT, TIMBER)
 	-- Seen from the rockets the graveyard is on the left and the carnival on the right.
@@ -225,11 +232,12 @@ function HorrorVillage.signpost(root: Instance, frame: CFrame, height: number)
 			HorrorShapes.spike(root, tip, V(2.4, 3.2, 0.6), -math.sign(board.x), GLOW)
 		end
 	end
-	HorrorShapes.crow(root, lean * CFrame.new(0, height - 0.4, 0), 1.3)
+	HorrorShapes.crow(parent, lean * CFrame.new(0, height - 0.4, 0), 1.3)
 end
 
 -- Striped tent out of two pyramids; its entrance is the mouth of a grinning face.
-function HorrorVillage.tent(root: Instance, frame: CFrame, radius: number, height: number)
+function HorrorVillage.tent(parent: Instance, frame: CFrame, radius: number, height: number)
+	local root = Kit.look(parent, "horror_tent", frame, V(radius / 30, height / 62, radius / 30))
 	local wall = height * 0.3
 	local side = radius * 0.94 * 0.83
 	for i = 0, 7 do
@@ -277,9 +285,16 @@ function HorrorVillage.tent(root: Instance, frame: CFrame, radius: number, heigh
 	HorrorShapes.sign(root, V(side * 0.96, wall * 0.26, 0.8), board, "GRUSEL-ZIRKUS")
 end
 
+local WHEEL_SPEED = 0.14 -- radians per second
+
 -- The wheel hangs crooked between its legs, some of the gondolas are lost.
-function HorrorVillage.ferris(root: Instance, frame: CFrame, height: number)
+function HorrorVillage.ferris(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "horror_ferris", frame)
 	local hub = frame * CFrame.new(0, height * 0.54, 0) * CFrame.Angles(0, 0.05, 0.07)
+	-- The clients let the wheel turn and the gondolas ride with it.
+	local wheel = Kit.look(parent, "horror_wheel", hub)
+	wheel:SetAttribute("Hub", hub)
+	wheel:SetAttribute("Turn", WHEEL_SPEED)
 	local radius = height * 0.4
 	for _, z in { -7, 7 } do
 		for _, x in { -1, 1 } do
@@ -291,12 +306,12 @@ function HorrorVillage.ferris(root: Instance, frame: CFrame, height: number)
 		trim(root, V(24, 1.8, 1.8), brace * CFrame.Angles(0, 0, z * 0.012), IRON, METAL)
 	end
 	local axle = hub * CFrame.Angles(0, math.pi / 2, 0)
-	ghost(Kit.tube(root, 19, 2.6, axle, IRON, METAL))
+	ghost(Kit.tube(wheel, 19, 2.6, axle, IRON, METAL))
 	for _, z in { -1, 1 } do
-		plate(root, hub * CFrame.new(0, 0, z * 5), 6, 1.6, 6, PUMPKIN)
-		HorrorShapes.spike(root, hub * CFrame.new(-2, 1, z * 6), V(2.6, 2, 1), -1, GLOW)
-		HorrorShapes.spike(root, hub * CFrame.new(2, 1, z * 6), V(2.6, 2, 1), 1, GLOW)
-		trim(root, V(5.4, 1.2, 1), hub * CFrame.new(0, -2.4, z * 6), GLOW, NEON)
+		plate(wheel, hub * CFrame.new(0, 0, z * 5), 6, 1.6, 6, PUMPKIN)
+		HorrorShapes.spike(wheel, hub * CFrame.new(-2, 1, z * 6), V(2.6, 2, 1), -1, GLOW)
+		HorrorShapes.spike(wheel, hub * CFrame.new(2, 1, z * 6), V(2.6, 2, 1), 1, GLOW)
+		trim(wheel, V(5.4, 1.2, 1), hub * CFrame.new(0, -2.4, z * 6), GLOW, NEON)
 	end
 	local count = 12
 	local edge = 2 * radius * math.tan(math.pi / count) + 1
@@ -306,13 +321,13 @@ function HorrorVillage.ferris(root: Instance, frame: CFrame, height: number)
 			-- One piece of the rim has slipped.
 			local slip = if i == 4 and z > 0 then CFrame.Angles(0, 0, 0.28) else CFrame.identity
 			local rim = turn * CFrame.new(0, radius, z) * slip
-			trim(root, V(edge, 2.2, 1.6), rim, if i % 2 == 0 then PUMPKIN_DARK else PLANK, METAL)
+			trim(wheel, V(edge, 2.2, 1.6), rim, if i % 2 == 0 then PUMPKIN_DARK else PLANK, METAL)
 		end
-		trim(root, V(1.3, radius, 1.3), turn * CFrame.new(0, radius / 2, 0), IRON, METAL)
+		trim(wheel, V(1.3, radius, 1.3), turn * CFrame.new(0, radius / 2, 0), IRON, METAL)
 		local lit = i % 5 ~= 3
 		local bulb = turn * CFrame.new(edge / 2, radius + 1, -4.2)
 		trim(
-			root,
+			wheel,
 			V(2.2, 2.2, 2.2),
 			bulb,
 			if lit then EMBER else NIGHT,
@@ -324,12 +339,16 @@ function HorrorVillage.ferris(root: Instance, frame: CFrame, height: number)
 			local sway = if i % 4 == 0 then 0.16 else -0.1
 			local box = CFrame.new(pin) * frame.Rotation * CFrame.Angles(0, 0, sway)
 			local tint = if i % 4 == 0 then PUMPKIN else MOSS
-			trim(root, V(10, 4.4, 7), box * CFrame.new(0, -9, 0), tint, METAL)
-			trim(root, V(11, 1.4, 8), box * CFrame.new(0, -1.6, 0), NIGHT, METAL)
+			local cabin = Kit.look(parent, "horror_gondola", box)
+			cabin:SetAttribute("Hub", hub)
+			cabin:SetAttribute("Turn", WHEEL_SPEED)
+			cabin:SetAttribute("Upright", true)
+			trim(cabin, V(10, 4.4, 7), box * CFrame.new(0, -9, 0), tint, METAL)
+			trim(cabin, V(11, 1.4, 8), box * CFrame.new(0, -1.6, 0), NIGHT, METAL)
 			for _, x in { -1, 1 } do
-				trim(root, V(0.6, 7, 0.6), box * CFrame.new(x * 4.4, -4.6, 0), IRON, METAL)
+				trim(cabin, V(0.6, 7, 0.6), box * CFrame.new(x * 4.4, -4.6, 0), IRON, METAL)
 			end
-			trim(root, V(4.6, 1, 0.5), box * CFrame.new(0, -8.4, -3.7), GLOW, NEON)
+			trim(cabin, V(4.6, 1, 0.5), box * CFrame.new(0, -8.4, -3.7), GLOW, NEON)
 		end
 	end
 	local lamp = trim(root, Vector3.one, hub * CFrame.new(0, 0, -9), EMBER)
@@ -337,7 +356,8 @@ function HorrorVillage.ferris(root: Instance, frame: CFrame, height: number)
 	Kit.light(lamp, EMBER, 60, 2)
 end
 
-function HorrorVillage.booth(root: Instance, frame: CFrame, height: number)
+function HorrorVillage.booth(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "horror_booth", frame)
 	local lean = frame * CFrame.Angles(0, 0, 0.06)
 	part(root, V(10, height * 0.4, 9), lean * CFrame.new(0, height * 0.2, 0), PLANK, PLANKS)
 	part(
@@ -364,12 +384,13 @@ function HorrorVillage.booth(root: Instance, frame: CFrame, height: number)
 	end
 	local board = lean * CFrame.new(0, height * 0.24, -4.9) * CFrame.Angles(0, 0, -0.08)
 	HorrorShapes.sign(root, V(9, 3.6, 0.6), board, "KASSE")
-	HorrorShapes.lamp(root, lean * CFrame.new(-2.6, height * 0.4, -2.4), 1.7)
-	HorrorShapes.crow(root, lean * CFrame.new(2.4, height * 0.4, -2), 1.1)
+	HorrorShapes.lamp(parent, lean * CFrame.new(-2.6, height * 0.4, -2.4), 1.7)
+	HorrorShapes.crow(parent, lean * CFrame.new(2.4, height * 0.4, -2), 1.1)
 end
 
 -- Cage on wheels, something looks out of the dark.
-function HorrorVillage.wagon(root: Instance, frame: CFrame, height: number)
+function HorrorVillage.wagon(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "horror_wagon", frame)
 	local bed = frame * CFrame.new(0, height * 0.24, 0) * CFrame.Angles(0, 0, 0.05)
 	part(root, V(19, 1.6, 10), bed, PLANK_DARK, PLANKS)
 	part(root, V(18, height * 0.5, 1), bed * CFrame.new(0, height * 0.27, 4), NIGHT, PLANKS)

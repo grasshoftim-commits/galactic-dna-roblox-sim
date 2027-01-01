@@ -100,7 +100,8 @@ local function buildRiver(root: Instance, path: PlanetMap.River, origin: Vector3
 end
 
 -- Arched stone bridge with parapets, piers in the lava and a lamp at each corner.
-local function buildBridge(root: Instance, frame: CFrame)
+local function buildBridge(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "magma_bridge", frame)
 	local halfWidth, halfLength = PlanetMap.BRIDGE_HALF_WIDTH, PlanetMap.BRIDGE_HALF_LENGTH
 	local steps = 8
 	local function deck(z: number): Vector3
@@ -133,16 +134,20 @@ local function buildBridge(root: Instance, frame: CFrame)
 	end
 end
 
-local function buildHill(root: Instance, hill: PlanetMap.Hill, origin: Vector3)
+local function buildHill(parent: Instance, hill: PlanetMap.Hill, origin: Vector3)
 	for layer = 1, hill.layers do
 		local tint = BASALT:Lerp(STONE, layer / hill.layers * 0.45)
 		local y = (layer - 0.5) * PlanetMap.HILL_STEP
 		local at = origin + hill.at + Vector3.new(0, y, 0)
-		Kit.disc(root, PlanetMap.layerRadius(hill, layer), PlanetMap.HILL_STEP, at, tint, ROCK)
+		local wide = PlanetMap.layerRadius(hill, layer)
+		local foot = CFrame.new(at - Vector3.new(0, PlanetMap.HILL_STEP / 2, 0))
+			* CFrame.Angles(0, layer * 1.3, 0)
+		local group = Kit.look(parent, "magma_step", foot, Vector3.new(wide / 20, 1, wide / 20))
+		Kit.disc(group, wide, PlanetMap.HILL_STEP, at, tint, ROCK)
 	end
 	-- Heat shines through between two layers.
 	local seam = origin + hill.at + Vector3.new(0, PlanetMap.HILL_STEP * 2 - 0.2, 0)
-	soft(Kit.disc(root, PlanetMap.layerRadius(hill, 2) + 0.1, 0.3, seam, LAVA, NEON))
+	soft(Kit.disc(parent, PlanetMap.layerRadius(hill, 2) + 0.1, 0.3, seam, LAVA, NEON))
 end
 
 local function buildFall(root: Instance, fall: PlanetMap.Fall, origin: Vector3)
@@ -190,9 +195,14 @@ function Planet.build(parent: Instance)
 		end
 		return nil
 	end
+	-- A simple part for the simple shape, see Kit.look.
+	local function look(name: string, at: Vector3, scale: Vector3): Model
+		local turn = CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+		return Kit.look(root, `magma_{name}`, CFrame.new(at) * turn, scale)
+	end
 	local function boulder(at: Vector3, size: number)
 		local rock = Kit.part(
-			root,
+			look("boulder", at, Vector3.one * size / 6),
 			Vector3.new(size, size * rng:NextNumber(0.7, 1.2), size * rng:NextNumber(0.7, 1.1)),
 			CFrame.new(at + Vector3.new(0, size * 0.2, 0))
 				* CFrame.Angles(
@@ -209,10 +219,11 @@ function Planet.build(parent: Instance)
 	local crystals =
 		{ Color3.fromRGB(255, 120, 50), Color3.fromRGB(255, 60, 110), Color3.fromRGB(255, 190, 70) }
 	local function crystal(at: Vector3, index: number)
+		local group = look("crystal", at, Vector3.one * rng:NextNumber(0.8, 1.35))
 		for i = 1, 5 do
 			local height = rng:NextNumber(3, 8)
 			local shard = Kit.part(
-				root,
+				group,
 				Vector3.new(height * 0.22, height, height * 0.22),
 				CFrame.new(at)
 					* CFrame.Angles(0, i / 5 * math.pi * 2, 0)
@@ -224,7 +235,6 @@ function Planet.build(parent: Instance)
 			shard.Transparency = 0.15
 			shard.CastShadow = false
 		end
-		boulder(at, 2.5)
 	end
 	Kit.disc(root, radius, 6, origin - Vector3.new(0, 3, 0), BASALT, ROCK)
 
@@ -346,15 +356,21 @@ function Planet.build(parent: Instance)
 		buildFall(root, fall, origin)
 		local foot = fall.foot + origin
 		local size = Vector3.new(fall.width + 16, fall.height, 20)
+		local group = Kit.look(
+			root,
+			"magma_falls",
+			foot,
+			Vector3.new((fall.width + 16) / 28, fall.height / 32, 1)
+		)
 		local cliff = foot * CFrame.new(0, fall.height / 2 - 0.3, 10.3)
-		Kit.part(root, size, cliff, shade(), ROCK)
+		Kit.part(group, size, cliff, shade(), ROCK)
 		for _, side in { -1, 1 } do
 			for step = 0, 2 do
 				local height = fall.height * rng:NextNumber(0.55, 1.15)
 				local x = side * (fall.width / 2 + 3 + step * 5)
 				local pillar = foot * CFrame.new(x, height / 2, 1.5 + step * 1.5 - index % 2)
 				local twist = CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0)
-				Kit.part(root, Vector3.new(6, height, 7), pillar * twist, shade(), ROCK)
+				Kit.part(group, Vector3.new(6, height, 7), pillar * twist, shade(), ROCK)
 			end
 		end
 	end
@@ -363,6 +379,7 @@ function Planet.build(parent: Instance)
 	for _ = 1, 9 do
 		local at = spot(46)
 		if at then
+			local group = look("splinter", at, Vector3.one * rng:NextNumber(0.9, 1.3))
 			for i = 1, 4 do
 				local height = if i == 1 then rng:NextNumber(20, 30) else rng:NextNumber(7, 15)
 				local size = height * 0.2 + 1
@@ -370,10 +387,10 @@ function Planet.build(parent: Instance)
 					* CFrame.Angles(0, i * 2.1 + height, 0)
 					* CFrame.Angles(if i == 1 then 0.05 else 0.3, 0, 0)
 				local body = lean * CFrame.new(0, height / 2 - 1, 0)
-				Kit.part(root, Vector3.new(size, height, size * 0.8), body, shade(), ROCK)
+				Kit.part(group, Vector3.new(size, height, size * 0.8), body, shade(), ROCK)
 				if i <= 2 then
 					local vein = Vector3.new(size * 0.22, height * 0.8, 0.3)
-					Kit.neon(root, vein, body * CFrame.new(size * 0.15, 0, -size * 0.4), LAVA)
+					Kit.neon(group, vein, body * CFrame.new(size * 0.15, 0, -size * 0.4), LAVA)
 				end
 			end
 		end
@@ -383,13 +400,14 @@ function Planet.build(parent: Instance)
 	for _ = 1, 18 do
 		local at = spot(18)
 		if at then
+			local group = look("pillars", at, Vector3.one * rng:NextNumber(0.95, 1.4))
 			for i = 1, 7 do
 				local angle = i / 6 * math.pi * 2
 				local reach = if i == 7 then 0 else 2.5
 				local height = rng:NextNumber(2, 8)
 				local offset =
 					Vector3.new(math.cos(angle) * reach, height / 2, math.sin(angle) * reach)
-				Kit.disc(root, 1.35, height, at + offset, shade(), ROCK)
+				Kit.disc(group, 1.35, height, at + offset, shade(), ROCK)
 			end
 		end
 	end
@@ -417,9 +435,10 @@ function Planet.build(parent: Instance)
 	for _ = 1, 14 do
 		local at = spot(22)
 		if at then
+			local cone = look("vent", at, Vector3.one)
 			for i = 0, 3 do
 				Kit.disc(
-					root,
+					cone,
 					4 - i * 0.8,
 					1.2,
 					at + Vector3.new(0, 0.6 + i * 1.1, 0),
@@ -428,7 +447,7 @@ function Planet.build(parent: Instance)
 				)
 			end
 			local mouth = Kit.part(
-				root,
+				cone,
 				Vector3.new(2, 0.2, 2),
 				CFrame.new(at + Vector3.new(0, 4.6, 0)),
 				LAVA,

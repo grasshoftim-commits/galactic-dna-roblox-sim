@@ -23,6 +23,9 @@ export type Kind =
 	| "dig"
 	| "mudspring"
 	| "log"
+	| "hatchling"
+	| "camp"
+	| "stego"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- Pair of giant ribs; `span` lies between their feet.
@@ -75,6 +78,9 @@ DinoThings.OBSTACLES = {
 	{ kind = "mudspring", at = v(166, 12), radius = 9, height = 4, turn = 70 },
 	{ kind = "log", at = v(-180, 6), radius = 9, height = 12, turn = 160 },
 	{ kind = "log", at = v(112, -82), radius = 9, height = 12, turn = 250 },
+	{ kind = "hatchling", at = v(32, -68), radius = 14, height = 29, turn = 170 },
+	{ kind = "camp", at = v(-74, -56), radius = 17, height = 15, turn = 217 },
+	{ kind = "stego", at = v(98, -234), radius = 26, height = 23, turn = 131 },
 } :: { Thing }
 
 -- What is left of a titan: the way from the rockets leads right through its chest.

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DetailKit = require(script.Parent.DetailKit)
 local ElectroMap = require(ReplicatedStorage.Shared.Util.ElectroMap)
+local ElectroWonders = require(script.Parent.ElectroWonders)
 local Kit = require(script.Parent.Kit)
 
 local ElectroGadgets = {}
@@ -58,6 +59,7 @@ local function buildGlobe(pen: Pen)
 		pen.glow(V(2.4, 2.4, 2.4), side * C(0, 31, -24.6) * turn(0.7, 0, 0.7), PINK)
 	end
 	local shell = pen.ball(V(47, 47, 47), heart, VIOLET, GLASS)
+	shell:SetAttribute("Keep", true) -- one sees the new bolts through it
 	shell.Transparency = 0.78
 	shell.Reflectance = 0.06
 	local core = pen.ball(V(9, 9, 9), heart, PINK, Enum.Material.Neon)
@@ -153,6 +155,7 @@ local function buildBulb(pen: Pen, index: number)
 	end
 	pen.drum(3.9, 1.6, lean * C(0, 6.3, 0), DARK, STEEL)
 	local glass = pen.ball(V(14, 16, 14), lean * C(0, 13.6, 0), tint, GLASS)
+	glass:SetAttribute("Keep", true)
 	glass.Transparency = 0.7
 	glass.CanCollide = true
 	pen.bar(lean * V(-1.6, 7, 0), lean * V(-3, 13, 0), 0.4, CHROME, STEEL)
@@ -243,8 +246,11 @@ local function buildSkyline(root: Instance)
 		local angle = math.rad(26 + (i - 1) * 38.5)
 		local out = ElectroMap.RADIUS + 90 + i % 3 * 46
 		local at = turn(0, angle, 0) * C(0, 0, -out)
-		local pen = DetailKit.pen(root, C(ElectroMap.ORIGIN) * at * turn(0, math.pi, 0))
 		local tall, wide = 120 + i * 53 % 90, 34 + i * 7 % 16
+		local foot = C(ElectroMap.ORIGIN) * at * turn(0, math.pi, 0)
+		local size = V(wide / 40, tall / 150, wide / 40)
+		local house = Kit.look(root, `electro_city{i % 2 + 1}`, foot, size)
+		local pen = DetailKit.pen(house, foot)
 		local tint = DARK:Lerp(IRON, i % 3 * 0.3)
 		pen.block(V(wide, tall, wide), C(0, tall / 2 - 10, 0), tint, STEEL)
 		pen.block(V(wide * 0.6, 36, wide * 0.6), C(0, tall + 6, 0), IRON, STEEL)
@@ -265,8 +271,8 @@ local function buildPipes(root: Instance)
 	local radius = ElectroMap.RADIUS - 13
 	local long = 2 * radius * math.tan(math.pi / pieces)
 	for i = 1, pieces do
-		local at = turn(0, i / pieces * math.pi * 2, 0) * C(0, 5, -radius)
-		local pen = DetailKit.pen(root, C(ElectroMap.ORIGIN) * at)
+		local at = C(ElectroMap.ORIGIN) * turn(0, i / pieces * math.pi * 2, 0) * C(0, 5, -radius)
+		local pen = DetailKit.pen(Kit.look(root, "electro_pipe", at), at)
 		pen.drum(1.6, long, turn(0, 0, math.pi / 2), if i % 4 == 0 then BRASS else COPPER, STEEL)
 		if i % 2 == 0 then
 			local joint = C(long / 2, 0, 0) * turn(0, 0, math.pi / 2)
@@ -280,7 +286,8 @@ function ElectroGadgets.build(root: Instance)
 	buildPipes(root)
 	for index, gadget in ElectroMap.GADGETS do
 		local at = C(ElectroMap.ORIGIN + gadget.at) * turn(0, math.rad(gadget.turn), 0)
-		local pen = DetailKit.pen(root, at)
+		local size = Vector3.one * (gadget.scale or 1)
+		local pen = DetailKit.pen(Kit.look(root, `electro_{gadget.kind}`, at, size), at)
 		if gadget.kind == "globe" then
 			buildGlobe(pen)
 		elseif gadget.kind == "battery" then
@@ -291,8 +298,10 @@ function ElectroGadgets.build(root: Instance)
 			buildBulb(pen, index)
 		elseif gadget.kind == "plug" then
 			buildPlug(pen)
-		else
+		elseif gadget.kind == "switch" then
 			buildSwitch(pen)
+		else
+			ElectroWonders.build(pen, gadget)
 		end
 	end
 end

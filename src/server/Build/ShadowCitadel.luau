@@ -35,9 +35,12 @@ local RINGS: { Ring } = {
 	{ radius = 46, gap = 48, step = 60, count = 2, low = 176, high = 214 },
 }
 
+-- How tall the three towers out of Shared.WorldPlates are, without their roofs.
+local HEIGHTS = { 80, 140, 200 }
+
 -- Crooked tower; its upper half is shifted, some have lost their roof.
 local function buildTower(
-	root: Instance,
+	parent: Instance,
 	frame: CFrame,
 	width: number,
 	height: number,
@@ -46,6 +49,10 @@ local function buildTower(
 )
 	local lean = frame * CFrame.Angles(rng:NextNumber(-0.04, 0.05), 0, rng:NextNumber(-0.05, 0.05))
 	local low = height * 0.56
+	-- Three designs: low ones, middle ones and needles.
+	local design = if height < 100 then 1 elseif height < 168 then 2 else 3
+	local size = V(width / 40, height / HEIGHTS[design], width / 40)
+	local root = Kit.look(parent, `shadow_tower{design}`, lean, size)
 	local tint = if index % 2 == 0 then NIGHT else ROCK
 	part(root, V(width, low + 8, width * 0.86), lean * CFrame.new(0, low / 2 - 4, 0), tint, BASALT)
 	part(root, V(width + 4, 4, width * 0.86 + 4), lean * CFrame.new(0, low, 0), STONE, SLATE)
@@ -134,6 +141,7 @@ local function buildPortal(root: Instance, origin: Vector3, rng: Random)
 		Color = ColorSequence.new(MAGENTA, VIOLET),
 	})
 	-- Frame of huge stones; two at the upper right have burst out.
+	local ring = Kit.look(root, "shadow_gate", middle)
 	local pieces = 20
 	for i = 1, pieces do
 		local angle = i / pieces * math.pi * 2
@@ -143,52 +151,54 @@ local function buildPortal(root: Instance, origin: Vector3, rng: Random)
 			* CFrame.new(0, r + (if lost then 26 else 8), if lost then -8 else 0)
 			* CFrame.Angles(0, 0, if lost then 0.5 else 0)
 		local size = V(2 * math.pi * (r + 8) / pieces + 2, 17, 20 + i % 2 * 4)
-		part(root, size, at, if i % 2 == 0 then ROCK else NIGHT, BASALT)
+		part(ring, size, at, if i % 2 == 0 then ROCK else NIGHT, BASALT)
 		local front = at * CFrame.new(0, -4, -12.4)
 		if i % 2 == 0 then
-			ShadowShapes.runes(root, front, 2, 7.4, 8, if i % 4 == 0 then MAGENTA else VIOLET)
+			ShadowShapes.runes(ring, front, 2, 7.4, 8, if i % 4 == 0 then MAGENTA else VIOLET)
 		else
-			ghost(part(root, V(1.8, 15, 1), front * CFrame.new(0, 4, 2), VIOLET, NEON))
+			ghost(part(ring, V(1.8, 15, 1), front * CFrame.new(0, 4, 2), VIOLET, NEON))
 		end
 		-- Thorns around the upper half.
 		if (i <= 5 or i >= 15) and not lost and i % 2 == 1 then
 			local thorn = at * CFrame.new(0, 7, 0)
-			DesertShapes.pyramid(root, thorn, 14, 30 - math.min(i, pieces - i) * 2, NIGHT, BASALT)
+			DesertShapes.pyramid(ring, thorn, 14, 30 - math.min(i, pieces - i) * 2, NIGHT, BASALT)
 		end
 	end
 	-- Broad steps in front of it.
+	local steps = Kit.look(root, "shadow_steps", CFrame.new(origin + V(0, 0, -262)))
 	for i = 0, 3 do
 		local size = V(96 - i * 11, 3, 12)
 		local at = CFrame.new(origin + V(0, i * 3 + 0.4, -262 - i * 8))
 		part(
-			root,
+			steps,
 			size,
 			at * CFrame.Angles(0, (i % 2 - 0.5) * 0.03, 0),
 			if i % 2 == 0 then STONE else ROCK,
 			SLATE
 		)
 		local edge = at * CFrame.new(0, 1.2, 6.1)
-		ghost(part(root, V(size.X, 0.6, 0.4), edge, VIOLET, NEON))
+		ghost(part(steps, V(size.X, 0.6, 0.4), edge, VIOLET, NEON))
 	end
 	for _, side in { -1, 1 } do
 		-- Guardians of stone with burning eyes.
 		local base = CFrame.new(origin + V(side * 74, 0, -282))
 			* CFrame.Angles(0, math.pi + side * 0.3, 0)
-		part(root, V(24, 12, 24), base * CFrame.new(0, 6, 0), ROCK, BASALT)
-		part(root, V(16, 28, 13), base * CFrame.new(0, 26, 0), NIGHT, BASALT)
-		part(root, V(26, 9, 15), base * CFrame.new(0, 40, 0), STONE, SLATE)
-		part(root, V(11, 12, 12), base * CFrame.new(0, 50, -2), NIGHT, BASALT)
+		local guard = Kit.look(root, "shadow_guardian", base)
+		part(guard, V(24, 12, 24), base * CFrame.new(0, 6, 0), ROCK, BASALT)
+		part(guard, V(16, 28, 13), base * CFrame.new(0, 26, 0), NIGHT, BASALT)
+		part(guard, V(26, 9, 15), base * CFrame.new(0, 40, 0), STONE, SLATE)
+		part(guard, V(11, 12, 12), base * CFrame.new(0, 50, -2), NIGHT, BASALT)
 		for _, x in { -1, 1 } do
 			local horn = base * CFrame.new(x * 5, 54, 0) * CFrame.Angles(0, 0, -x * 0.5)
-			DesertShapes.pyramid(root, horn, 5, 17, STONE, BASALT)
+			DesertShapes.pyramid(guard, horn, 5, 17, STONE, BASALT)
 			local eye = base * CFrame.new(x * 2.7, 51, -8.2) * CFrame.Angles(0, 0, x * 0.3)
-			ghost(part(root, V(3.6, 1.6, 0.8), eye, AMBER, NEON))
-			part(root, V(7, 26, 8), base * CFrame.new(x * 13, 26, -3), ROCK, BASALT)
+			ghost(part(guard, V(3.6, 1.6, 0.8), eye, AMBER, NEON))
+			part(guard, V(7, 26, 8), base * CFrame.new(x * 13, 26, -3), ROCK, BASALT)
 		end
 		-- They lean on swords of light.
-		ghost(part(root, V(3.4, 34, 1.6), base * CFrame.new(0, 20, -14), MAGENTA, NEON))
-		part(root, V(14, 3, 3), base * CFrame.new(0, 36, -14), STONE, SLATE)
-		part(root, V(3, 9, 3), base * CFrame.new(0, 41, -14), NIGHT, BASALT)
+		ghost(part(guard, V(3.4, 34, 1.6), base * CFrame.new(0, 20, -14), MAGENTA, NEON))
+		part(guard, V(14, 3, 3), base * CFrame.new(0, 36, -14), STONE, SLATE)
+		part(guard, V(3, 9, 3), base * CFrame.new(0, 41, -14), NIGHT, BASALT)
 		-- Chains from the towers hold the ring.
 		local hold = middle * CFrame.Angles(0, 0, -side * 1.05) * V(0, r + 14, 0)
 		local tower = origin + V(side * 96, 128, -346)
@@ -202,9 +212,10 @@ local function buildPortal(root: Instance, origin: Vector3, rng: Random)
 				r + rng:NextNumber(24, 66),
 				rng:NextNumber(-6, 24)
 			)
-			* CFrame.Angles(i, i * 2, 0)
+			* CFrame.Angles(0.1, i * 2, 0.14)
 		local bulk = rng:NextNumber(5, 12)
-		ghost(part(root, V(bulk * 1.3, bulk, bulk), at, if i % 2 == 0 then STONE else ROCK, SLATE))
+		local group = Kit.look(root, "shadow_drift", at, Vector3.one * bulk / 9)
+		ghost(part(group, V(bulk * 1.3, bulk, bulk), at, if i % 2 == 0 then STONE else ROCK, SLATE))
 	end
 end
 
@@ -215,7 +226,8 @@ local function buildMoon(root: Instance, middle: Vector3, rng: Random)
 	local halo = CFrame.new(middle - V(0, 0, 40)) * flat
 	ghost(Kit.tube(root, 1, r * 1.55, halo, VIOLET, NEON)).Transparency = 0.82
 	ghost(Kit.tube(root, 1.6, r * 1.22, halo, MAGENTA, NEON)).Transparency = 0.8
-	local ball = ghost(part(root, Vector3.one * r * 2, CFrame.new(middle), PALE, SLATE)) :: Part
+	local group = Kit.look(root, "shadow_moon", CFrame.new(middle) * CFrame.Angles(0, math.pi, 0))
+	local ball = ghost(part(group, Vector3.one * r * 2, CFrame.new(middle), PALE, SLATE)) :: Part
 	ball.Shape = Enum.PartType.Ball
 	-- Cracks run over its front.
 	local last = V(-r * 0.5, r * 0.75, 0)
@@ -225,13 +237,13 @@ local function buildMoon(root: Instance, middle: Vector3, rng: Random)
 			return middle
 				+ V(point.X, point.Y, math.sqrt(math.max(r * r - point.X ^ 2 - point.Y ^ 2, 1)))
 		end
-		ghost(Kit.beam(root, onBall(last), onBall(at), 4, MAGENTA, NEON))
+		ghost(Kit.beam(group, onBall(last), onBall(at), 4, MAGENTA, NEON))
 		last = at
 	end
 	for _ = 1, 6 do
 		local way = V(rng:NextNumber(-0.7, 0.5), rng:NextNumber(-0.7, 0.7), 1).Unit
 		local dent = CFrame.lookAt(middle + way * (r - 1), middle) * flat
-		ghost(Kit.tube(root, 4, rng:NextNumber(6, 13), dent, STONE, SLATE))
+		ghost(Kit.tube(group, 4, rng:NextNumber(6, 13), dent, STONE, SLATE))
 	end
 	-- A third of it has come off.
 	for i = 1, 9 do
@@ -243,7 +255,7 @@ local function buildMoon(root: Instance, middle: Vector3, rng: Random)
 		local bulk = rng:NextNumber(6, 20) * (2 - out / r)
 		ghost(
 			part(
-				root,
+				group,
 				V(bulk * 1.4, bulk, bulk * 1.1),
 				at,
 				if i % 3 == 0 then STONE else PALE,
@@ -273,11 +285,12 @@ function ShadowCitadel.build(root: Instance)
 	end
 	-- The keep behind the portal.
 	local keep = CFrame.new(middle + V(0, 0, 10)) * CFrame.Angles(0, math.pi, 0)
-	part(root, V(150, 118, 60), keep * CFrame.new(0, 55, 0), NIGHT, BASALT)
-	part(root, V(156, 5, 66), keep * CFrame.new(0, 114, 0), STONE, SLATE)
+	local hall = Kit.look(root, "shadow_keep", keep)
+	part(hall, V(150, 118, 60), keep * CFrame.new(0, 55, 0), NIGHT, BASALT)
+	part(hall, V(156, 5, 66), keep * CFrame.new(0, 114, 0), STONE, SLATE)
 	for i = -4, 4 do
 		local tooth = keep * CFrame.new(i * 17, 122, -30)
-		part(root, V(9, 12, 6), tooth, if i % 2 == 0 then ROCK else NIGHT, BASALT)
+		part(hall, V(9, 12, 6), tooth, if i % 2 == 0 then ROCK else NIGHT, BASALT)
 	end
 	buildTower(root, keep * CFrame.new(0, 0, 4), 46, 232, 1, rng)
 	-- Cliffs from which it all grows.
@@ -288,11 +301,12 @@ function ShadowCitadel.build(root: Instance)
 				* CFrame.Angles(0, math.pi + angle, 0)
 				* CFrame.new(0, -4, -122)
 				* CFrame.Angles(0.16, i, 0)
+			local tall = rng:NextNumber(34, 62)
 			DesertShapes.pyramid(
-				root,
+				Kit.look(root, "shadow_fang", at, V(1.1, tall / 70, 1.1)),
 				at,
 				38,
-				rng:NextNumber(34, 62),
+				tall,
 				if i % 2 == 0 then ROCK else NIGHT,
 				BASALT
 			)

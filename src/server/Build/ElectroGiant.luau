@@ -1,7 +1,8 @@
 --!strict
 -- The giant of the electric planet: a Tesla coil more than 220 studs high opposite the rockets,
 -- with a stepped base, copper windings, struts, a huge ring and a glowing ball on top.
--- Clients draw its arcs and the energy rings around the mast, see StormFx.
+-- Clients draw its arcs and the energy rings around the mast, see StormFx; on them it is a robot with
+-- a coil for a body and the ring for a hat.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -178,11 +179,13 @@ function ElectroGiant.build(parent: Instance)
 	model.Name = "Giant"
 	-- Must be there right after the landing, however far away it stands.
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	buildBase(model)
-	buildMast(model)
-	buildHead(model)
+	local front = CFrame.new(FOOT) * CFrame.Angles(0, math.pi, 0)
+	local simple = Kit.look(model, "electro_giant", front)
+	buildBase(simple)
+	buildMast(simple)
+	buildHead(simple)
 	for i = 1, 4 do
-		local lamp = ghost(disc(model, 1, 0.4, around(i / 4, 27, 13.4), ARC, NEON))
+		local lamp = ghost(disc(simple, 1, 0.4, around(i / 4, 27, 13.4), ARC, NEON))
 		Kit.light(lamp, ARC, 60, 3)
 	end
 	model.Parent = parent

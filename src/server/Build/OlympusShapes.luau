@@ -1,6 +1,7 @@
 --!strict
 -- Shapes for the Greek gods planet: clouds, columns, temples, trees, vases and golden things. The
--- figures are in OlympusFigures. What looks somewhere looks along -Z of its frame.
+-- figures are in OlympusFigures. What looks somewhere looks along -Z of its frame. Most of them are
+-- only what players bump into, they see the things of tools/worlds/olympus.py, see Kit.look.
 
 local DesertShapes = require(script.Parent.DesertShapes) -- has the smooth pyramid
 local Kit = require(script.Parent.Kit)
@@ -48,13 +49,15 @@ end
 
 -- Puffs of a cloud around `at`; `size` is that of the whole cloud. Nobody bumps into it.
 function OlympusShapes.cloud(
-	root: Instance,
+	parent: Instance,
 	at: CFrame,
 	size: Vector3,
 	puffs: number,
 	tint: Color3,
 	rng: Random
 )
+	local name = if tint == ROSE then "olympus_cloud2" else "olympus_cloud1"
+	local root = Kit.look(parent, name, at, size / Vector3.new(21, 9.4, 11))
 	local core = Vector3.new(size.X * 0.62, size.Y, size.Z * 0.8)
 	ghost(Kit.ellipsoid(root, core, at, tint, SMOOTH))
 	for i = 1, puffs do
@@ -240,7 +243,9 @@ function OlympusShapes.fire(root: Instance, at: Vector3, radius: number, range: 
 end
 
 -- Round temple with a golden dome and a holy fire.
-function OlympusShapes.tholos(root: Instance, foot: Vector3, radius: number, height: number)
+function OlympusShapes.tholos(parent: Instance, foot: Vector3, radius: number, height: number)
+	local scale = Vector3.new(radius / 17, height / 36, radius / 17)
+	local root = Kit.look(parent, "olympus_tholos", CFrame.new(foot), scale)
 	for i = 0, 2 do
 		local tint = if i % 2 == 0 then MARBLE else WHITE
 		disc(root, radius - i * 1.6, 1.1, up(foot, 0.55 + i * 1.1), tint, STONE)
@@ -266,7 +271,9 @@ function OlympusShapes.tholos(root: Instance, foot: Vector3, radius: number, hei
 	OlympusShapes.fire(root, up(foot, 6.4), 1.8, 24)
 end
 
-function OlympusShapes.brazier(root: Instance, foot: Vector3, height: number)
+function OlympusShapes.brazier(parent: Instance, foot: Vector3, height: number)
+	local scale = Vector3.new(1, height / 17, 1)
+	local root = Kit.look(parent, "olympus_brazier", CFrame.new(foot), scale)
 	OlympusShapes.column(root, foot, height - 3, 1.7, false, true)
 	disc(root, 2.6, 1.2, up(foot, height - 2.4), GOLD, STEEL)
 	disc(root, 3.8, 1.6, up(foot, height - 1), GOLD, STEEL)
@@ -274,7 +281,9 @@ function OlympusShapes.brazier(root: Instance, foot: Vector3, height: number)
 end
 
 -- Columns in a half circle, some still carry their beams; `frame` looks at the open side.
-function OlympusShapes.ruin(root: Instance, frame: CFrame, radius: number, height: number)
+function OlympusShapes.ruin(parent: Instance, frame: CFrame, radius: number, height: number)
+	local scale = Vector3.new(radius / 18, height / 32, radius / 18)
+	local root = Kit.look(parent, "olympus_ruin", frame, scale)
 	local foot = frame.Position
 	disc(root, radius, 0.8, up(foot, 0.2), SHADE, STONE)
 	disc(root, radius - 2, 0.8, up(foot, 0.5), MARBLE, STONE)
@@ -378,7 +387,8 @@ function OlympusShapes.amphora(root: Instance, frame: CFrame, height: number, pa
 end
 
 -- Two vases, one has fallen over and spills its gold.
-function OlympusShapes.vases(root: Instance, frame: CFrame, radius: number, height: number)
+function OlympusShapes.vases(parent: Instance, frame: CFrame, radius: number, height: number)
+	local root = Kit.look(parent, "olympus_amphora", frame, Vector3.one * height / 26)
 	OlympusShapes.amphora(root, frame * CFrame.new(radius * 0.25, 0, radius * 0.2), height, ROYAL)
 	local lying = height * 0.62
 	local at = frame
@@ -396,7 +406,8 @@ function OlympusShapes.vases(root: Instance, frame: CFrame, radius: number, heig
 end
 
 -- Lyre as tall as a house, its strings glow.
-function OlympusShapes.harp(root: Instance, frame: CFrame, height: number)
+function OlympusShapes.harp(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "olympus_harp", frame, Vector3.one * height / 38)
 	local foot = frame.Position
 	disc(root, height * 0.23, 1.6, up(foot, 0.8), MARBLE, STONE)
 	disc(root, height * 0.19, 1.4, up(foot, 2.3), WHITE, STONE)
@@ -430,7 +441,9 @@ function OlympusShapes.harp(root: Instance, frame: CFrame, height: number)
 end
 
 -- Basins on top of each other below the golden trident of Poseidon.
-function OlympusShapes.fountain(root: Instance, foot: Vector3, radius: number, height: number)
+function OlympusShapes.fountain(parent: Instance, foot: Vector3, radius: number, height: number)
+	local scale = Vector3.new(radius / 17, height / 32, radius / 17)
+	local root = Kit.look(parent, "olympus_fountain", CFrame.new(foot), scale)
 	disc(root, radius, 2.4, up(foot, 1.2), MARBLE, STONE)
 	ghost(disc(root, radius + 0.3, 0.7, up(foot, 1.7), GOLD, STEEL))
 	ghost(disc(root, radius - 1.6, 0.3, up(foot, 2.5), SKY, NEON))
@@ -447,6 +460,7 @@ function OlympusShapes.fountain(root: Instance, foot: Vector3, radius: number, h
 			local b = up(foot, before) + around(angle, wide + 1.2)
 			local water = ghost(beam(root, a, b, 1.1, SKY:Lerp(WHITE, 0.6), Enum.Material.Glass))
 			water.Transparency = 0.35
+			water:SetAttribute("Keep", true)
 		end
 	end
 	-- Trident.
@@ -478,7 +492,8 @@ function OlympusShapes.fountain(root: Instance, foot: Vector3, radius: number, h
 end
 
 -- Rock that floats on nothing, with a temple on it and maybe water that falls down to the ground.
-function OlympusShapes.island(root: Instance, frame: CFrame, radius: number, water: boolean)
+function OlympusShapes.island(parent: Instance, frame: CFrame, radius: number, water: boolean)
+	local root = Kit.look(parent, "olympus_island", frame, Vector3.one * radius / 24)
 	local rock = SHADE:Lerp(ROYAL, 0.16)
 	local flip = frame * CFrame.Angles(math.pi, 0, 0)
 	DesertShapes.pyramid(root, flip, radius * 1.7, radius * 1.7, rock, Enum.Material.Slate)
@@ -496,14 +511,18 @@ function OlympusShapes.island(root: Instance, frame: CFrame, radius: number, wat
 		local size = Vector3.new(radius * 0.36, drop + 1, 1)
 		local fall = ghost(part(root, size, at, SKY:Lerp(WHITE, 0.55), Enum.Material.Glass))
 		fall.Transparency = 0.3
+		fall:SetAttribute("Keep", true)
 		local core = Vector3.new(radius * 0.1, drop + 1, 1.3)
-		ghost(part(root, core, at, SKY, NEON)).Transparency = 0.3
+		local bright = ghost(part(root, core, at, SKY, NEON))
+		bright.Transparency = 0.3
+		bright:SetAttribute("Keep", true)
 	end
 end
 
 -- Horse of Troy: planks, wheels and a hatch from which light shines.
-function OlympusShapes.horse(root: Instance, frame: CFrame, height: number)
+function OlympusShapes.horse(parent: Instance, frame: CFrame, height: number)
 	local s = height / 46
+	local root = Kit.look(parent, "olympus_horse", frame, Vector3.one * s)
 	local function box(
 		x: number,
 		y: number,
@@ -551,8 +570,9 @@ function OlympusShapes.horse(root: Instance, frame: CFrame, height: number)
 end
 
 -- Chariot of the sun, the sun itself rides in it.
-function OlympusShapes.chariot(root: Instance, frame: CFrame, radius: number)
+function OlympusShapes.chariot(parent: Instance, frame: CFrame, radius: number)
 	local s = radius / 14
+	local root = Kit.look(parent, "olympus_chariot", frame, Vector3.one * s)
 	local function box(x: number, y: number, z: number, size: Vector3, tint: Color3, turn: number?)
 		local at = frame * CFrame.new(Vector3.new(x, y, z) * s) * CFrame.Angles(turn or 0, 0, 0)
 		return part(root, size * s, at, tint, STEEL)
@@ -593,7 +613,7 @@ end
 
 -- Golden gate with a gable; `frame` is the middle between its pillars on the ground.
 function OlympusShapes.gate(
-	root: Instance,
+	parent: Instance,
 	frame: CFrame,
 	span: number,
 	height: number,
@@ -601,8 +621,13 @@ function OlympusShapes.gate(
 	open: boolean? -- nothing between the pillars, so that it does not hide what is behind it
 )
 	local top = height * 0.74
+	local whole = Vector3.new(span / 50, height / 38, 1)
+	local root: Instance = if open then parent else Kit.look(parent, "olympus_gate", frame, whole)
 	for _, side in { -1, 1 } do
 		local foot = frame * CFrame.new(side * span / 2, 0, 0)
+		if open then
+			root = Kit.look(parent, "olympus_gatepost", foot, Vector3.new(1, height / 58, 1))
+		end
 		local wide = thick * 1.35
 		part(root, Vector3.new(wide + 3, 3, wide + 3), foot * CFrame.new(0, 1.5, 0), MARBLE, STONE)
 		part(root, Vector3.new(wide, top, wide), foot * CFrame.new(0, top / 2, 0), WHITE, STONE)
@@ -632,24 +657,17 @@ function OlympusShapes.gate(
 			local rail = hinge * CFrame.new(-side * reach / 2, top * y, 0)
 			ghost(part(root, Vector3.new(reach, 1.2, 0.8), rail, GOLD, STEEL))
 		end
-	end
-	if open then
-		for _, side in { -1, 1 } do
-			local head = frame * CFrame.new(side * span / 2, top, 0)
+		if open then
+			local head = foot * CFrame.new(0, top, 0)
 			local size = Vector3.new(thick * 2, 3, thick * 2)
 			part(root, size, head * CFrame.new(0, 1.5, 0), MARBLE, STONE)
-			OlympusShapes.gable(
-				root,
-				head * CFrame.new(0, 3, 0),
-				thick * 2.2,
-				5,
-				thick * 2.2,
-				ROYAL,
-				SMOOTH
-			)
+			local roof = head * CFrame.new(0, 3, 0)
+			OlympusShapes.gable(root, roof, thick * 2.2, 5, thick * 2.2, ROYAL, SMOOTH)
 			disc(root, thick * 0.8, 3, up(head.Position, 9), GOLD, STEEL)
 			OlympusShapes.fire(root, up(head.Position, 10.8), thick * 0.7, 40)
 		end
+	end
+	if open then
 		return
 	end
 	local wide = span + thick * 2.6

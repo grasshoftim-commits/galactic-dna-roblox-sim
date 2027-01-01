@@ -14,7 +14,15 @@ export type Lake = { at: Vector3, radius: number }
 export type Hill = { at: Vector3, radius: number, layers: number }
 -- What the old fire giants have left behind. `turn` is the direction something looks to, in
 -- degrees; 0 is away from the landing zone.
-export type RelicKind = "smelter" | "anvil" | "hammer" | "geode" | "obsidian" | "cart"
+export type RelicKind =
+	"dragonskull"
+	| "throne"
+	| "smelter"
+	| "anvil"
+	| "hammer"
+	| "geode"
+	| "obsidian"
+	| "cart"
 export type Relic = { kind: RelicKind, at: Vector3, radius: number, turn: number }
 -- `lava` is the height of the lava inside the crater; `crater` is its share of the whole cone.
 export type Volcano = {
@@ -137,6 +145,8 @@ PlanetMap.HILLS = {
 } :: { Hill }
 
 PlanetMap.RELICS = {
+	{ kind = "dragonskull", at = v(-75, 125), radius = 17, turn = 225 },
+	{ kind = "throne", at = v(-130, 145), radius = 15, turn = 250 },
 	{ kind = "smelter", at = v(62, 126), radius = 10, turn = 155 },
 	{ kind = "anvil", at = v(40, 108), radius = 6, turn = 130 },
 	{ kind = "hammer", at = v(-102, -168), radius = 11, turn = 210 },

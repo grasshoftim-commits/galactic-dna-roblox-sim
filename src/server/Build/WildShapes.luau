@@ -66,13 +66,18 @@ function WildShapes.hill(
 	map: MapKit.Map,
 	hill: PlanetMap.Hill,
 	tints: { Color3 },
-	material: Enum.Material
+	material: Enum.Material,
+	world: string -- its things begin with this name, see Kit.look
 )
 	for layer = 1, hill.layers do
-		local y = (layer - 0.5) * PlanetMap.HILL_STEP
+		local foot = up(map.ORIGIN + hill.at, (layer - 1) * PlanetMap.HILL_STEP)
 		local tint = tints[math.min(layer, #tints)]
 		local radius = PlanetMap.layerRadius(hill, layer)
-		Kit.disc(root, radius, PlanetMap.HILL_STEP, up(map.ORIGIN + hill.at, y), tint, material)
+		local frame = CFrame.new(foot) * CFrame.Angles(0, layer * 1.3, 0)
+		local group =
+			Kit.look(root, `{world}_step`, frame, Vector3.new(radius / 20, 1, radius / 20))
+		local middle = up(foot, PlanetMap.HILL_STEP / 2)
+		Kit.disc(group, radius, PlanetMap.HILL_STEP, middle, tint, material)
 	end
 end
 
@@ -178,14 +183,16 @@ end
 
 -- Bowl of fire on a pillar.
 function WildShapes.torch(
-	root: Instance,
+	parent: Instance,
 	foot: Vector3,
 	height: number,
 	stone: Color3,
 	flame: Color3,
-	tip: Color3
+	tip: Color3,
+	world: string
 )
 	local slate = Enum.Material.Slate
+	local root = Kit.look(parent, `{world}_torch`, CFrame.new(foot), Vector3.new(1, height / 15, 1))
 	Kit.part(root, Vector3.new(5, 1.6, 5), CFrame.new(up(foot, 0.8)), stone, slate)
 	Kit.part(root, Vector3.new(2.8, height, 2.8), CFrame.new(up(foot, height / 2)), stone, slate)
 	Kit.disc(root, 3.2, 1.6, up(foot, height), stone, slate)

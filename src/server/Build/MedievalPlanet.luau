@@ -97,8 +97,10 @@ local function buildRim(root: Instance, rng: Random)
 				MedievalShapes.pine(root, foot, rng:NextNumber(30, 48), angle)
 			elseif i % 4 == 1 and i ~= DRAGON_SEGMENT then
 				local peak = turn * CFrame.new(0, tall - 12, -(radius + 26))
-				local size = rng:NextNumber(46, 64)
-				MedievalShapes.spire(root, peak, size, rng:NextNumber(50, 90), ROCK)
+				local size, high = rng:NextNumber(46, 64), rng:NextNumber(50, 90)
+				local scale = V(size, high, size) / 100
+				local mountain = Kit.look(root, "medieval_mountain", peak, scale)
+				MedievalShapes.spire(mountain, peak, size, high, ROCK)
 			end
 		end
 	end
@@ -154,7 +156,10 @@ local function buildHill(root: Instance, hill: PlanetMap.Hill, index: number)
 		local radius = PlanetMap.layerRadius(hill, layer)
 		local y = (layer - 0.5) * PlanetMap.HILL_STEP
 		local tint = if layer % 2 == 0 then LEAF else GREEN:Lerp(LEAF, layer / hill.layers)
-		disc(root, radius, PlanetMap.HILL_STEP, up(at, y), tint, GRASS)
+		local foot = CFrame.new(up(at, (layer - 1) * PlanetMap.HILL_STEP))
+			* CFrame.Angles(0, layer * 1.3, 0)
+		local group = Kit.look(root, "medieval_step", foot, V(radius / 20, 1, radius / 20))
+		disc(group, radius, PlanetMap.HILL_STEP, up(at, y), tint, GRASS)
 	end
 	local top = up(at, hill.layers * PlanetMap.HILL_STEP)
 	if index % 3 == 0 then
@@ -162,8 +167,9 @@ local function buildHill(root: Instance, hill: PlanetMap.Hill, index: number)
 	elseif index % 3 == 1 then
 		-- Stones of a forgotten circle.
 		for i = 0, 4 do
-			local stone = CFrame.new(top) * CFrame.Angles(0, i * 1.257, 0) * CFrame.new(0, 2.6, -7)
-			trim(root, V(2.6, 6, 1.6), stone, STONE_DARK, ROUGH)
+			local foot = CFrame.new(top) * CFrame.Angles(0, i * 1.257, 0) * CFrame.new(0, 0, -7)
+			local stone = Kit.look(root, "medieval_menhir", foot)
+			trim(stone, V(2.6, 6, 1.6), foot * CFrame.new(0, 2.6, 0), STONE_DARK, ROUGH)
 		end
 	end
 end
@@ -176,14 +182,15 @@ local function buildTournament(root: Instance, rng: Random)
 	-- Barrier between the riders.
 	for i = -4, 4 do
 		local x = i * 9
+		local piece = Kit.look(root, "medieval_barrier", frame * CFrame.new(x, 0, 0))
 		part(
-			root,
+			piece,
 			V(9, 3.4, 1),
 			frame * CFrame.new(x, 3, 0),
 			if i % 2 == 0 then RED else rgb(255, 250, 238),
 			PLANKS
 		)
-		part(root, V(1.2, 6, 1.6), frame * CFrame.new(x - 4.5, 3, 0), WOOD_DARK, TIMBER)
+		part(piece, V(1.2, 6, 1.6), frame * CFrame.new(x - 4.5, 3, 0), WOOD_DARK, TIMBER)
 	end
 	for i, corner in { V(-1, 0, -1), V(1, 0, -1), V(-1, 0, 1), V(1, 0, 1) } do
 		local at = frame * CFrame.new(corner * V(field.width / 2, 0, field.length / 2))
@@ -192,13 +199,21 @@ local function buildTournament(root: Instance, rng: Random)
 	-- Two targets with a shield.
 	for _, side in { -1, 1 } do
 		local at = frame * CFrame.new(side * 40, 0, 15)
-		trim(root, V(1.2, 10, 1.2), at * CFrame.new(0, 5, 0), WOOD_DARK, TIMBER)
-		trim(root, V(8, 1, 1), at * CFrame.new(0, 9, 0), WOOD, TIMBER)
-		trim(root, V(1, 4.6, 4), at * CFrame.new(side * 3.6, 7, 0), if side < 0 then BLUE else RED)
-		trim(root, V(1.2, 1.4, 1.2), at * CFrame.new(side * 3.6, 7, 0), GOLD)
+		local turned = at * CFrame.Angles(0, if side < 0 then math.pi else 0, 0)
+		local target = Kit.look(root, "medieval_quintain", turned)
+		trim(target, V(1.2, 10, 1.2), at * CFrame.new(0, 5, 0), WOOD_DARK, TIMBER)
+		trim(target, V(8, 1, 1), at * CFrame.new(0, 9, 0), WOOD, TIMBER)
+		trim(
+			target,
+			V(1, 4.6, 4),
+			at * CFrame.new(side * 3.6, 7, 0),
+			if side < 0 then BLUE else RED
+		)
+		trim(target, V(1.2, 1.4, 1.2), at * CFrame.new(side * 3.6, 7, 0), GOLD)
 	end
 	-- The stand of the nobles.
 	local house = CFrame.new(MedievalMap.ORIGIN + stand.at)
+	root = Kit.look(root, "medieval_stand", house)
 	for row = 0, 2 do
 		local step = house * CFrame.new(0, 1.5 + row * 1.6, -4 + row * 5)
 		part(
@@ -240,17 +255,30 @@ local function buildField(root: Instance)
 	for i = 0, 6 do
 		local row = frame * CFrame.new(0, 0, (i - 3) * 7.2)
 		if i % 2 == 0 then
-			trim(root, V(field.width - 6, 2.6, 2.6), row * CFrame.new(0, 1.3, 0), STRAW, GRASS)
+			for k = 0, 3 do
+				local foot = row
+					* CFrame.new((k - 1.5) * 17, 0, 0)
+					* CFrame.Angles(0, k * math.pi, 0)
+				local wheat = Kit.look(root, "medieval_wheat", foot)
+				trim(wheat, V(17, 2.6, 2.6), foot * CFrame.new(0, 1.3, 0), STRAW, GRASS)
+			end
 		else
 			trim(root, V(field.width - 8, 0.7, 3), row * CFrame.new(0, 0.3, 0), WOOD, GROUND)
 			for k = -2, 2 do
-				local plant = row * CFrame.new(k * 13, 1.2, 0)
-				trim(root, V(2.4, 2, 2.4), plant, if k % 2 == 0 then rgb(240, 120, 30) else LEAF)
+				local foot = row * CFrame.new(k * 13, 0.6, 0) * CFrame.Angles(0, i + k * 2, 0)
+				local plant = Kit.look(root, "medieval_pumpkin", foot)
+				trim(
+					plant,
+					V(2.4, 2, 2.4),
+					foot * CFrame.new(0, 0.6, 0),
+					if k % 2 == 0 then rgb(240, 120, 30) else LEAF
+				)
 			end
 		end
 	end
 	-- Scarecrow.
 	local crow = frame * CFrame.new(10, 0, 7.2)
+	root = Kit.look(root, "medieval_scarecrow", crow)
 	trim(root, V(0.8, 10, 0.8), crow * CFrame.new(0, 5, 0), WOOD_DARK, TIMBER)
 	trim(root, V(9, 1.6, 1.6), crow * CFrame.new(0, 7, 0), BLUE, Enum.Material.Fabric)
 	trim(root, V(3.4, 4.6, 2), crow * CFrame.new(0, 6, 0), RED, Enum.Material.Fabric)
@@ -274,19 +302,21 @@ local function buildGraveyard(root: Instance, rng: Random)
 	for i = 0, 2 do
 		-- Dead trees and cold little lights.
 		local foot = frame * CFrame.new(30, 0, i * 24 - 26) * CFrame.Angles(0, i * 2, 0)
-		ghost(Kit.beam(root, foot * V(0, 0, 0), foot * V(1, 11, 0), 2, WOOD_DARK, TIMBER))
-		ghost(Kit.beam(root, foot * V(1, 10, 0), foot * V(6, 17, 1), 1.1, WOOD_DARK, TIMBER))
-		ghost(Kit.beam(root, foot * V(1, 8, 0), foot * V(-5, 15, -1), 1.1, WOOD_DARK, TIMBER))
+		local tree = Kit.look(root, "medieval_deadtree", foot)
+		ghost(Kit.beam(tree, foot * V(0, 0, 0), foot * V(1, 11, 0), 2, WOOD_DARK, TIMBER))
+		ghost(Kit.beam(tree, foot * V(1, 10, 0), foot * V(6, 17, 1), 1.1, WOOD_DARK, TIMBER))
+		ghost(Kit.beam(tree, foot * V(1, 8, 0), foot * V(-5, 15, -1), 1.1, WOOD_DARK, TIMBER))
 		local light = frame * CFrame.new(i * 18 - 14, 4 + i, i * 9 - 14)
 		trim(root, V(1.2, 1.8, 1.2), light, rgb(120, 255, 170), NEON)
 	end
 	for _, side in { -1, 1 } do
 		for i = -3, 3 do
-			local post = frame * CFrame.new(i * 11, 2.2, side * yard.length / 2)
-			trim(root, V(1, 4.4, 1), post, MedievalShapes.IRON, Enum.Material.Metal)
+			local foot = frame * CFrame.new(i * 11, 0, side * yard.length / 2)
+			local fence = Kit.look(root, "medieval_fence", foot)
+			local iron, metal = MedievalShapes.IRON, Enum.Material.Metal
+			trim(fence, V(1, 4.4, 1), foot * CFrame.new(0, 2.2, 0), iron, metal)
+			trim(fence, V(11, 0.5, 0.5), foot * CFrame.new(0, 3.2, 0), iron, metal)
 		end
-		local rail = frame * CFrame.new(0, 3.2, side * yard.length / 2)
-		trim(root, V(68, 0.5, 0.5), rail, MedievalShapes.IRON, Enum.Material.Metal)
 	end
 end
 
@@ -303,6 +333,7 @@ local function buildThing(root: Instance, thing: MedievalMap.Thing, index: numbe
 		MedievalShapes.forge(root, frame, height)
 	elseif kind == "mill" then
 		MedievalShapes.mill(root, frame, height)
+		MedievalShapes.sails(root, frame, height)
 	elseif kind == "well" then
 		MedievalShapes.well(root, frame, height)
 	elseif kind == "tent" then
@@ -343,6 +374,12 @@ local function buildThing(root: Instance, thing: MedievalMap.Thing, index: numbe
 		MedievalWonders.targets(root, frame)
 	elseif kind == "rack" then
 		MedievalWonders.rack(root, frame)
+	elseif kind == "wizard" then
+		MedievalWonders.wizard(root, frame, height)
+	elseif kind == "helm" then
+		MedievalWonders.helm(root, frame, height)
+	elseif kind == "mimic" then
+		MedievalWonders.mimic(root, frame, height)
 	else
 		MedievalShapes.hay(root, frame, height)
 	end
@@ -354,17 +391,19 @@ local function buildGate(root: Instance)
 	local frame = CFrame.new(MedievalMap.ORIGIN + gate.at) * CFrame.Angles(0, math.pi, 0)
 	for _, side in { -1, 1 } do
 		local foot = frame * CFrame.new(side * gate.half, 0, 0)
-		part(root, V(9, gate.height, 9), foot * CFrame.new(0, gate.height / 2, 0), STONE, COBBLE)
-		part(root, V(11, 4, 11), foot * CFrame.new(0, 2, 0), STONE_DARK, COBBLE)
-		part(root, V(11.6, 2.4, 11.6), foot * CFrame.new(0, gate.height, 0), STONE_PALE, COBBLE)
+		local tower = Kit.look(root, "medieval_gatetower", foot)
+		part(tower, V(9, gate.height, 9), foot * CFrame.new(0, gate.height / 2, 0), STONE, COBBLE)
+		part(tower, V(11, 4, 11), foot * CFrame.new(0, 2, 0), STONE_DARK, COBBLE)
+		part(tower, V(11.6, 2.4, 11.6), foot * CFrame.new(0, gate.height, 0), STONE_PALE, COBBLE)
 		local roof = foot * CFrame.new(0, gate.height + 1, 0)
-		MedievalShapes.spire(root, roof, 14, 15, if side < 0 then RED else BLUE)
+		MedievalShapes.spire(tower, roof, 14, 15, if side < 0 then RED else BLUE)
 		local cloth = foot * CFrame.new(0, gate.height * 0.58, -5)
-		MedievalShapes.banner(root, cloth, 6.4, 17, if side < 0 then RED else BLUE)
+		MedievalShapes.banner(tower, cloth, 6.4, 17, if side < 0 then RED else BLUE)
 		MedievalShapes.torch(root, foot * CFrame.new(-side * 6.4, 9, -2), 0, true)
 	end
 	local beam = frame * CFrame.new(0, gate.height * 0.86, 0)
-	part(root, V(gate.half * 2 - 9, 3, 4), beam, WOOD_DARK, TIMBER)
+	local bar = Kit.look(root, "medieval_gatebeam", beam)
+	part(bar, V(gate.half * 2 - 9, 3, 4), beam, WOOD_DARK, TIMBER)
 	local board = trim(root, V(42, 8, 1.4), beam * CFrame.new(0, -4, -2), WOOD, PLANKS)
 	local label = Kit.text(board, "KÖNIGREICH DER RITTER", rgb(255, 226, 150))
 	label.Font = Enum.Font.Fantasy
@@ -397,42 +436,47 @@ local function buildSmallThings(root: Instance, rng: Random)
 
 	-- Carts, barrels, bushes with flowers, signposts, stones and mushrooms.
 	each(4, 40, function(frame)
-		part(root, V(7, 1, 11), frame * CFrame.new(0, 3.4, 0), WOOD, PLANKS)
+		local group = Kit.look(root, "medieval_cart", frame)
+		part(group, V(7, 1, 11), frame * CFrame.new(0, 3.4, 0), WOOD, PLANKS)
 		for _, x in { -1, 1 } do
-			trim(root, V(0.7, 2.4, 11), frame * CFrame.new(x * 3.4, 4.8, 0), WOOD_DARK, PLANKS)
-			Kit.tube(root, 1, 2.6, frame * CFrame.new(x * 4.2, 2.6, 1.6), WOOD_DARK, PLANKS)
-			trim(root, V(0.6, 0.6, 8), frame * CFrame.new(x * 2.4, 3, -9), WOOD_DARK, TIMBER)
+			trim(group, V(0.7, 2.4, 11), frame * CFrame.new(x * 3.4, 4.8, 0), WOOD_DARK, PLANKS)
+			Kit.tube(group, 1, 2.6, frame * CFrame.new(x * 4.2, 2.6, 1.6), WOOD_DARK, PLANKS)
+			trim(group, V(0.6, 0.6, 8), frame * CFrame.new(x * 2.4, 3, -9), WOOD_DARK, TIMBER)
 		end
-		trim(root, V(6, 3, 9), frame * CFrame.new(0, 5.2, 0), STRAW, GRASS)
+		trim(group, V(6, 3, 9), frame * CFrame.new(0, 5.2, 0), STRAW, GRASS)
 	end)
 	each(7, 26, function(frame)
+		local group = Kit.look(root, "medieval_barrels", frame)
 		for i = 0, 2 do
 			local at = frame * CFrame.Angles(0, i * 2.1, 0) * V(0, 0, -2.3)
-			disc(root, 1.8, 4.2, up(at, 2.1), WOOD, PLANKS)
+			disc(group, 1.8, 4.2, up(at, 2.1), WOOD, PLANKS)
 		end
 	end)
 	each(12, 24, function(frame, i)
 		local size = rng:NextNumber(3.4, 6)
+		local group = Kit.look(root, "medieval_bush", frame, Vector3.one * (size / 2.9))
 		trim(
-			root,
+			group,
 			V(size * 1.4, size * 0.8, size),
 			frame * CFrame.new(0, size * 0.36, 0),
 			GREEN,
 			GRASS
 		)
 		local bloom = frame * CFrame.new(size * 0.2, size * 0.8, 0)
-		trim(root, V(size * 0.8, 0.8, size * 0.6), bloom, TINTS[i % #TINTS + 1])
+		trim(group, V(size * 0.8, 0.8, size * 0.6), bloom, TINTS[i % #TINTS + 1])
 	end)
 	each(5, 40, function(frame)
-		trim(root, V(0.9, 9, 0.9), frame * CFrame.new(0, 4.5, 0), WOOD_DARK, TIMBER)
-		trim(root, V(6, 1.8, 0.5), frame * CFrame.new(1.8, 7.6, -0.5), WOOD, PLANKS)
-		trim(root, V(5, 1.8, 0.5), frame * CFrame.new(-1.4, 5.4, -0.5), WOOD, PLANKS)
+		local group = Kit.look(root, "medieval_sign", frame)
+		trim(group, V(0.9, 9, 0.9), frame * CFrame.new(0, 4.5, 0), WOOD_DARK, TIMBER)
+		trim(group, V(6, 1.8, 0.5), frame * CFrame.new(1.8, 7.6, -0.5), WOOD, PLANKS)
+		trim(group, V(5, 1.8, 0.5), frame * CFrame.new(-1.4, 5.4, -0.5), WOOD, PLANKS)
 	end)
 	each(9, 24, function(frame)
 		local size = rng:NextNumber(3, 7)
+		local group = Kit.look(root, "medieval_boulder", frame, Vector3.one * (size / 6))
 		local lean = CFrame.Angles(rng:NextNumber(-0.4, 0.4), 0, 0.3)
 		part(
-			root,
+			group,
 			V(size * 1.1, size * 0.8, size),
 			frame * CFrame.new(0, size * 0.2, 0) * lean,
 			ROCK,
@@ -440,11 +484,12 @@ local function buildSmallThings(root: Instance, rng: Random)
 		)
 	end)
 	each(5, 40, function(frame)
+		local group = Kit.look(root, "medieval_shroom", frame, Vector3.one * 1.3)
 		for i = 0, 2 do
 			local high = 2.4 - i * 0.5
 			local at = frame * V(i * 1.8 - 1.8, 0, i % 2 * 1.4)
-			ghost(disc(root, 0.4, high, up(at, high / 2), rgb(255, 244, 224)))
-			ghost(disc(root, 1.2, 0.7, up(at, high), RED))
+			ghost(disc(group, 0.4, high, up(at, high / 2), rgb(255, 244, 224)))
+			ghost(disc(group, 1.2, 0.7, up(at, high), RED))
 		end
 	end)
 	each(5, 40, function(frame, i)

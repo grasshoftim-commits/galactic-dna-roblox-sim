@@ -4,8 +4,14 @@
 
 local AssetService = game:GetService("AssetService")
 
-export type Shape = { part: MeshPart, middle: Vector3 } -- `middle`: of the mesh, seen from its foot
-type Quad = { at: { Vector3 }, normal: Vector3, color: Color3 }
+-- `middle`: of the mesh, seen from its foot. `more`: what belongs to it, but shines.
+export type Shape = { part: MeshPart, middle: Vector3, more: { Shape }? }
+type Quad = {
+	at: { Vector3 }, -- three or four corners
+	normal: Vector3,
+	color: Color3,
+	colors: { Color3 }?, -- of every corner
+}
 export type Pen = { quads: { Quad } }
 
 local TRIES, PAUSE = 60, 0.5 -- the creatures may need all the memory for a moment
@@ -77,23 +83,39 @@ local function retry<T>(create: () -> T?): T
 	error("no memory for the scenery")
 end
 
-local function write(mesh: EditableMesh, pen: Pen, middle: Vector3)
+local function write(mesh: EditableMesh, pen: Pen, middle: Vector3, pause: (() -> ())?)
 	local colors: { [string]: number } = {}
-	for _, quad in pen.quads do
-		local key = quad.color:ToHex()
-		local color = colors[key]
-		if not color then
-			color = mesh:AddColor(gamma(quad.color), 1)
-			colors[key] = color
+	local function colorOf(color: Color3): number
+		local key = color:ToHex()
+		local id = colors[key]
+		if not id then
+			id = mesh:AddColor(gamma(color), 1)
+			colors[key] = id
+		end
+		return id
+	end
+	local corners: { [Vector3]: number } = {} -- shared by all faces that meet there
+	for number, quad in pen.quads do
+		if pause and number % 40 == 0 then
+			pause()
 		end
 		local normal = mesh:AddNormal(quad.normal)
-		local ids = {}
+		local ids: { number }, tints: { number } = {}, {}
 		for i, at in quad.at do
-			ids[i] = mesh:AddVertex(at - middle)
+			local id = corners[at]
+			if not id then
+				id = mesh:AddVertex(at - middle)
+				corners[at] = id
+			end
+			ids[i] = id
+			tints[i] = colorOf(if quad.colors then quad.colors[i] else quad.color)
 		end
-		for i = 2, 3 do
+		for i = 2, #ids - 1 do
+			if ids[1] == ids[i] or ids[i] == ids[i + 1] or ids[1] == ids[i + 1] then
+				continue -- the top of a pyramid is a single corner
+			end
 			local triangle = mesh:AddTriangle(ids[1], ids[i], ids[i + 1])
-			mesh:SetFaceColors(triangle, { color, color, color })
+			mesh:SetFaceColors(triangle, { tints[1], tints[i], tints[i + 1] })
 			mesh:SetFaceNormals(triangle, { normal, normal, normal })
 		end
 	end
@@ -103,6 +125,11 @@ end
 function Blocks.shape(draw: (pen: Pen) -> ()): Shape
 	local pen: Pen = { quads = {} }
 	draw(pen)
+	return Blocks.mesh(pen)
+end
+
+-- The same for finished faces. `pause` is called now and then, it may wait for the next frame.
+function Blocks.mesh(pen: Pen, pause: (() -> ())?): Shape
 	local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
 	for _, quad in pen.quads do
 		for _, at in quad.at do
@@ -116,7 +143,7 @@ function Blocks.shape(draw: (pen: Pen) -> ()): Shape
 			return nil
 		end
 		local ok, finished = pcall(function()
-			write(mesh, pen, middle)
+			write(mesh, pen, middle, pause)
 			-- The finished copy needs much less memory.
 			return AssetService:CreateEditableMeshAsync(Content.fromObject(mesh))
 		end)
@@ -145,6 +172,9 @@ function Blocks.place(shape: Shape, parent: Instance, foot: CFrame, scale: Vecto
 	part.Size = shape.part.Size * scale
 	part.CFrame = Blocks.stand(shape, foot, scale)
 	part.Parent = parent
+	for _, glow in shape.more or {} do
+		Blocks.place(glow, part, foot, scale).Name = "Glow"
+	end
 	return part
 end
 

@@ -26,6 +26,9 @@ export type Kind =
 	| "owl"
 	| "sundial"
 	| "altar"
+	| "medusa"
+	| "labyrinth"
+	| "pegasus"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- `span` lies between the middles of its two pillars, `radius` is the size of a pillar.
@@ -69,6 +72,9 @@ local THINGS: { Thing } = {
 	{ kind = "owl", at = v(-180, -28), radius = 4, height = 28, turn = 150 },
 	{ kind = "sundial", at = v(-84, 12), radius = 11, height = 9, turn = 0 },
 	{ kind = "altar", at = v(228, 28), radius = 7, height = 9, turn = 240 },
+	{ kind = "medusa", at = v(-100, -236), radius = 16, height = 33, turn = 230 },
+	{ kind = "labyrinth", at = v(-244, -88), radius = 31, height = 19, turn = 250 },
+	{ kind = "pegasus", at = v(104, -244), radius = 15, height = 46, turn = 130 },
 }
 -- Rows of columns lead to the mountain; most of them are broken.
 for index, z in { 134, 106, -34, -70, -106, -142, -178 } do

@@ -39,6 +39,7 @@ end
 
 local function buildCone(root: Instance, rng: Random)
 	local base = CFrame.new(DinoMap.ORIGIN + MIDDLE)
+	root = Kit.look(root, "dino_volcano", base * CFrame.Angles(0, math.pi, 0))
 	for i = 2, #EDGES do
 		local low, high = EDGES[i - 1], EDGES[i]
 		local height = high.y - low.y
@@ -127,12 +128,15 @@ local function buildShoulders(root: Instance, rng: Random)
 		for i, spot in { V(64, 0, -318), V(94, 0, -300), V(122, 0, -326), V(80, 0, -356) } do
 			local tall = ({ 74, 52, 88, 112 })[i]
 			local y = -4
+			local stand = at(side * spot.X, 0, spot.Z)
+				* CFrame.Angles(0, math.pi + side * 0.3 + i * 0.1, 0)
+			local tower = Kit.look(root, "dino_tower", stand, V(1, tall / 74, 1))
 			for k, tint in tints do
 				local step = tall * (0.28 - k * 0.03)
 				local wide = 38 - k * 3 + rng:NextNumber(-2, 3)
 				local place = at(side * spot.X, y + step / 2, spot.Z)
 					* CFrame.Angles(0, side * (0.3 + k * 0.09) + i, 0)
-				part(root, V(wide, step + 1, wide), place, tint, if k == 1 then SLATE else STONE)
+				part(tower, V(wide, step + 1, wide), place, tint, if k == 1 then SLATE else STONE)
 				y += step
 			end
 			if i < 3 then
@@ -145,13 +149,22 @@ local function buildShoulders(root: Instance, rng: Random)
 				)
 			end
 		end
-		WildShapes.torch(root, DinoMap.ORIGIN + V(side * 48, 0, -248), 14, BONE_DARK, LAVA, HOT)
+		WildShapes.torch(
+			root,
+			DinoMap.ORIGIN + V(side * 48, 0, -248),
+			14,
+			BONE_DARK,
+			LAVA,
+			HOT,
+			"dino"
+		)
 	end
 end
 
 -- The skull looks to the landing zone; players walk over the lower jaw into its throat.
 local function buildSkull(root: Instance)
 	local look = at(0, 0, -300) * CFrame.Angles(0, math.pi, 0)
+	root = Kit.look(root, "dino_trex", look)
 	local function block(size: Vector3, place: CFrame, tint: Color3, material: Enum.Material?): Part
 		return part(root, size, look * place, tint, material or CHALK)
 	end

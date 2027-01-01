@@ -32,8 +32,15 @@ local part, disc, tube = Kit.part, Kit.disc, Kit.tube
 local ghost, up, blade = WildShapes.ghost, WildShapes.up, WildShapes.blade
 
 -- Shaggy bush: a wide block, a tall one across it and a bright top.
-function JungleGreens.bush(root: Instance, foot: Vector3, size: number, turn: number, tint: Color3)
+function JungleGreens.bush(
+	parent: Instance,
+	foot: Vector3,
+	size: number,
+	turn: number,
+	tint: Color3
+)
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	local root = Kit.look(parent, "jungle_bush", frame, Vector3.one * size / 9)
 	local low = frame * CFrame.new(0, size * 0.24, 0) * CFrame.Angles(0.1, 0, 0.12)
 	ghost(part(root, V(size, size * 0.62, size * 0.74), low, tint:Lerp(DEEP, 0.45), GRASS))
 	local tall = frame * CFrame.new(size * 0.14, size * 0.4, size * 0.08)
@@ -43,15 +50,30 @@ function JungleGreens.bush(root: Instance, foot: Vector3, size: number, turn: nu
 	ghost(part(root, V(size * 0.46, size * 0.2, size * 0.5), top, tint:Lerp(LIME, 0.45), GRASS))
 end
 
--- Leaves as wide as a door on thin stalks.
-function JungleGreens.bigLeaf(
-	root: Instance,
+function JungleGreens.fern(
+	parent: Instance,
 	foot: Vector3,
 	size: number,
 	turn: number,
 	count: number,
 	tints: { Color3 }
 )
+	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	local root = Kit.look(parent, "jungle_fern", frame, Vector3.one * size / 2.4)
+	WildShapes.fern(root, foot, size, turn, count, tints)
+end
+
+-- Leaves as wide as a door on thin stalks.
+function JungleGreens.bigLeaf(
+	parent: Instance,
+	foot: Vector3,
+	size: number,
+	turn: number,
+	count: number,
+	tints: { Color3 }
+)
+	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	local root = Kit.look(parent, "jungle_bigleaf", frame, Vector3.one * size / 9.5)
 	for i = 1, count do
 		local out = CFrame.new(foot) * CFrame.Angles(0, turn + i / count * math.pi * 2, 0)
 		local high = size * (0.6 + i % 3 * 0.26)
@@ -63,7 +85,9 @@ function JungleGreens.bigLeaf(
 end
 
 -- A thick stem with a bunch of bananas; stands in a circle of 3 studs.
-function JungleGreens.banana(root: Instance, foot: Vector3, height: number, turn: number)
+function JungleGreens.banana(parent: Instance, foot: Vector3, height: number, turn: number)
+	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	local root = Kit.look(parent, "jungle_banana", frame, Vector3.one * height / 18)
 	disc(root, 1.5, height * 0.62, up(foot, height * 0.31), rgb(146, 168, 74), WOOD)
 	local crown = up(foot, height * 0.6)
 	for i = 1, 4 do
@@ -80,7 +104,8 @@ function JungleGreens.banana(root: Instance, foot: Vector3, height: number, turn
 end
 
 -- Two blossoms with a glowing middle on a bent stalk.
-function JungleGreens.orchid(root: Instance, frame: CFrame, tint: Color3)
+function JungleGreens.orchid(parent: Instance, frame: CFrame, tint: Color3)
+	local root = Kit.look(parent, "jungle_orchid", frame)
 	local neck = frame * V(0, 3, -1.8)
 	blade(root, frame.Position, neck, 0.35, 0.35, LEAF)
 	local bloom = CFrame.new(neck) * frame.Rotation * CFrame.Angles(-0.5, 0, 0)
@@ -91,12 +116,19 @@ end
 
 -- Slim tree on three roots like walls, with a crown in steps.
 function JungleGreens.slimTree(
-	root: Instance,
+	parent: Instance,
 	foot: Vector3,
 	height: number,
 	index: number,
 	roots: number
 )
+	local wide = (height / 50 + 1) / 2
+	local root = Kit.look(
+		parent,
+		"jungle_slim",
+		CFrame.new(foot) * CFrame.Angles(0, index * 1.7, 0),
+		V(wide, height / 50, wide)
+	)
 	local bark = if index % 3 == 0 then rgb(150, 128, 98) else BARK:Lerp(BARK_DARK, index % 2)
 	disc(root, 1.8, height, up(foot, height / 2), bark, WOOD)
 	for i = 1, roots do
@@ -116,7 +148,9 @@ function JungleGreens.slimTree(
 end
 
 -- Hangs from tree to tree, moss and blossoms hang from it.
-function JungleGreens.liana(root: Instance, a: Vector3, b: Vector3, sag: number, index: number)
+function JungleGreens.liana(parent: Instance, a: Vector3, b: Vector3, sag: number, index: number)
+	local frame = CFrame.lookAt((a + b) / 2, b)
+	local root = Kit.look(parent, "jungle_liana", frame, V(1, sag / 12, (b - a).Magnitude / 120))
 	local pieces = 5
 	local last = a
 	for i = 1, pieces do
@@ -142,7 +176,9 @@ function JungleGreens.shaft(root: Instance, foot: Vector3, radius: number)
 end
 
 -- Small rotten trunk with mushrooms.
-function JungleGreens.deadLog(root: Instance, foot: Vector3, long: number, turn: number)
+function JungleGreens.deadLog(parent: Instance, foot: Vector3, long: number, turn: number)
+	local stand = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	local root = Kit.look(parent, "jungle_deadlog", stand, Vector3.one * long / 12)
 	local frame = CFrame.new(up(foot, 1.1)) * CFrame.Angles(0, turn, 0.05)
 	ghost(tube(root, long, 1.6, frame, BARK_DARK, WOOD))
 	ghost(tube(root, long + 0.2, 1.05, frame, rgb(204, 156, 100), WOOD))
@@ -169,7 +205,7 @@ local function skirt(root: Instance, tree: JungleThings.Tree, index: number)
 	if index % 2 == 0 then
 		JungleGreens.bigLeaf(root, around(2.7, 6.5), 9, index, 3, { LIME, LEAF, TEAL })
 	else
-		WildShapes.fern(root, around(0.6, 7), 11, index, 5, { LIME, LEAF, EMERALD })
+		JungleGreens.fern(root, around(0.6, 7), 11, index, 5, { LIME, LEAF, EMERALD })
 	end
 	if index % 3 ~= 2 then
 		local flower = if index % 3 == 0 then VIOLET else PINK
@@ -193,6 +229,7 @@ local function buildRim(root: Instance, rng: Random)
 			continue
 		end
 		local turn = CFrame.new(at) * CFrame.Angles(0, angle, 0)
+		local hedge = Kit.look(root, "jungle_hedge", turn * CFrame.Angles(0, math.pi, 0))
 		for k = 0, 3 do
 			-- Shaggy blocks of all heights, the front ones lower and brighter.
 			local front = k % 2
@@ -202,19 +239,17 @@ local function buildRim(root: Instance, rng: Random)
 				* CFrame.Angles(0.14, rng:NextNumber(-0.5, 0.5), rng:NextNumber(-0.16, 0.16))
 			local tint = if (i + k) % 3 == 0 then TEAL else EMERALD
 			tint = tint:Lerp(if front == 1 then LEAF else DEEP, rng:NextNumber(0.2, 0.8))
-			ghost(part(root, V(rng:NextNumber(17, 24), high, 11), frame, tint, GRASS))
+			ghost(part(hedge, V(rng:NextNumber(17, 24), high, 11), frame, tint, GRASS))
 		end
 		local place, size = turn * V(rng:NextNumber(-14, 14), 0, 6), rng:NextNumber(12, 16)
 		if i % 2 == 0 then
 			continue
-		elseif i % 5 == 0 then
+		elseif i % 5 <= 1 then
 			JungleGreens.bigLeaf(root, place, size, angle, 4, { LIME, LEAF, EMERALD })
-		elseif i % 5 == 1 then
-			WildShapes.fronds(root, CFrame.new(up(place, 4)), 5, size * 1.2, 7, { LEAF, LIME })
 		elseif i % 5 == 2 then
 			JungleGreens.banana(root, place, size * 1.3, i)
 		else
-			WildShapes.fern(root, place, size, i, 6, { ORANGE, PINK, LIME })
+			JungleGreens.fern(root, place, size, i, 6, { ORANGE, PINK, LIME })
 		end
 	end
 	for index, tree in JungleThings.RIM_TREES do

@@ -1,6 +1,7 @@
 --!strict
 -- Mount Olympus at the far end of the Greek gods planet: white cliffs that rise out of the clouds,
 -- stairs up to the ledge of Zeus, the great temple on the summit behind him, and a rainbow over it.
+-- Zeus is built here out of parts, everything else is drawn in tools/worlds/olympus.py.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,7 +14,7 @@ local OlympusShapes = require(script.Parent.OlympusShapes)
 local OlympusMount = {}
 
 local WHITE, MARBLE, SHADE = OlympusShapes.WHITE, OlympusShapes.MARBLE, OlympusShapes.SHADE
-local GOLD, AMBER, SKY = OlympusShapes.GOLD, OlympusShapes.AMBER, OlympusShapes.SKY
+local GOLD, AMBER = OlympusShapes.GOLD, OlympusShapes.AMBER
 local ROCK = Color3.fromRGB(164, 172, 212)
 local STORM = Color3.fromRGB(92, 96, 158)
 
@@ -38,7 +39,7 @@ local RINGS: { Ring } = {
 	{ radius = 74, gap = 52, step = 26, count = 4, low = 118, high = 160 },
 }
 
-local function buildCliffs(root: Instance, middle: Vector3, rng: Random)
+local function buildCliffs(parent: Instance, middle: Vector3, rng: Random)
 	local index = 0
 	for number, ring in RINGS do
 		local width = 2 * ring.radius * math.tan(math.rad(ring.step) / 2) + 8
@@ -51,6 +52,10 @@ local function buildCliffs(root: Instance, middle: Vector3, rng: Random)
 				local frame = CFrame.new(middle)
 					* CFrame.Angles(0, math.pi + side * math.rad(ring.gap + i * ring.step), 0)
 					* CFrame.new(0, 0, -ring.radius)
+				local name = if number == 1 then "olympus_crag1" else "olympus_crag2"
+				local tall = if number == 1 then 50 else 120
+				local scale = Vector3.new(width / 42, height / tall, 1)
+				local root = Kit.look(parent, name, frame, scale)
 				local lean =
 					CFrame.Angles(0.05, rng:NextNumber(-0.2, 0.2), rng:NextNumber(-0.05, 0.05))
 				local tint = ROCK:Lerp(WHITE, rng:NextNumber(0.2, 0.8))
@@ -81,6 +86,8 @@ local function buildCliffs(root: Instance, middle: Vector3, rng: Random)
 	end
 	-- The summit that carries the temple, and sharp peaks at its sides.
 	local top = CFrame.new(middle + Vector3.new(0, 0, -40))
+	local front = CFrame.new(middle + Vector3.new(0, 0, -57)) * CFrame.Angles(0, math.pi, 0)
+	local root = Kit.look(parent, "olympus_summit", front)
 	part(root, Vector3.new(196, SUMMIT, 116), top * CFrame.new(0, SUMMIT / 2 - 4, 0), ROCK, CLIFF)
 	part(root, Vector3.new(204, 6, 124), top * CFrame.new(0, SUMMIT - 4, 0), WHITE, STONE)
 	for i = -3, 3 do
@@ -92,15 +99,17 @@ local function buildCliffs(root: Instance, middle: Vector3, rng: Random)
 		for i, tall in { 250, 205, 150 } do
 			local at = top * CFrame.new(side * (104 + i * 13), 0, 14 + i * 14 - 40)
 			local turned = at * CFrame.Angles(0, 0.4 * side + i, 0)
-			DesertShapes.pyramid(root, turned, 104 - i * 12, tall, ROCK:Lerp(WHITE, 0.55), CLIFF)
-			-- Snow on the tip: a slightly larger piece of the same pyramid.
-			local snow = turned * CFrame.new(0, tall * 0.66, 0)
-			DesertShapes.pyramid(root, snow, (104 - i * 12) * 0.37, tall * 0.36, WHITE, STONE)
+			local wide = 104 - i * 12
+			local scale = Vector3.new(wide / 90, tall / 206, wide / 90)
+			local peak = Kit.look(parent, "olympus_peak", turned, scale)
+			DesertShapes.pyramid(peak, turned, wide, tall, ROCK:Lerp(WHITE, 0.55), CLIFF)
 		end
 	end
 end
 
-local function buildLedge(root: Instance, origin: Vector3)
+local function buildLedge(parent: Instance, origin: Vector3)
+	local front = CFrame.new(origin + Vector3.new(0, 0, LEDGE_FRONT)) * CFrame.Angles(0, math.pi, 0)
+	local root = Kit.look(parent, "olympus_terrace", front)
 	local depth = LEDGE_FRONT - LEDGE_BACK
 	local centre = origin + Vector3.new(0, 0, (LEDGE_FRONT + LEDGE_BACK) / 2)
 	local wall = Vector3.new(96, LEDGE + 4, depth)
@@ -124,7 +133,7 @@ local function buildLedge(root: Instance, origin: Vector3)
 				end
 			end
 		end
-		OlympusShapes.brazier(root, origin + Vector3.new(side * 42, LEDGE, LEDGE_FRONT - 6), 15)
+		OlympusShapes.brazier(parent, origin + Vector3.new(side * 42, LEDGE, LEDGE_FRONT - 6), 15)
 	end
 	-- Stairs: players walk on a smooth ramp, the steps are only for the eye.
 	local run = STAIRS_FRONT - LEDGE_FRONT
@@ -179,7 +188,8 @@ function OlympusMount.build(root: Instance)
 
 	local summit = CFrame.new(middle + Vector3.new(0, SUMMIT - 1, -34))
 		* CFrame.Angles(0, math.pi, 0)
-	OlympusShapes.temple(root, summit, 172, 84, 104, 8)
+	local temple = Kit.look(root, "olympus_temple", summit)
+	OlympusShapes.temple(temple, summit, 172, 84, 104, 8)
 	-- Clouds cling to the mountain; those behind the summit are full of lightning.
 	for i = 1, 11 do
 		local side = if i % 2 == 0 then 1 else -1
@@ -195,13 +205,14 @@ function OlympusMount.build(root: Instance)
 	for _, side in { -1, 1 } do
 		for i = 0, 1 do
 			local at = middle + Vector3.new(side * (112 + i * 66), 236 - i * 42, -60 + i * 40)
-			OlympusShapes.cloud(root, CFrame.new(at), Vector3.new(120, 38, 44), 5, STORM, rng)
-			local flash = CFrame.new(at + Vector3.new(side * 10, -34, 14))
-			for step, y in { 12, 0, -14 } do
-				local turn = CFrame.Angles(0, 0, if step == 2 then 1.15 else -0.4)
-				local size = Vector3.new(2.6, if step == 2 then 12 else 24, 2)
-				ghost(part(root, size, flash * CFrame.new(0, y, 0) * turn, SKY, NEON))
-			end
+			-- Two bolts hang out of it.
+			local storm = Kit.look(
+				root,
+				"olympus_storm",
+				CFrame.new(at) * CFrame.Angles(0, if side < 0 then math.pi else math.pi - 0.3, 0),
+				Vector3.new(0.9, 0.85, 0.8)
+			)
+			ghost(Kit.ellipsoid(storm, Vector3.new(100, 38, 44), CFrame.new(at), STORM))
 		end
 	end
 	buildRainbow(root, middle + Vector3.new(0, -30, -130))

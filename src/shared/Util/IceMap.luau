@@ -18,6 +18,10 @@ export type Kind =
 	| "camp"
 	| "sledge"
 	| "totem"
+	| "longhall"
+	| "boreal" -- shrine of the northern lights
+	| "viking"
+	| "mammoth"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- `span` lies between the middles of its two feet, `radius` is the size of a foot.
@@ -72,6 +76,12 @@ IceMap.OBSTACLES = {
 	{ kind = "sledge", at = v(-56, 232), radius = 7, height = 6, turn = 230 },
 	{ kind = "totem", at = v(38, 140), radius = 5, height = 26, turn = 170 },
 	{ kind = "totem", at = v(258, 54), radius = 5, height = 26, turn = 120 },
+	{ kind = "longhall", at = v(168, 88), radius = 18, height = 22, turn = 110 },
+	{ kind = "boreal", at = v(-88, 8), radius = 16, height = 28, turn = 180 },
+	{ kind = "viking", at = v(56, -144), radius = 11, height = 22, turn = 159 },
+	{ kind = "mammoth", at = v(136, 192), radius = 13, height = 20, turn = 145 },
+	{ kind = "mammoth", at = v(112, -248), radius = 16, height = 25, turn = 155 },
+	{ kind = "mammoth", at = v(-128, 24), radius = 10, height = 14, turn = 230 },
 } :: { Thing }
 
 -- An old longship that the ice has caught. `half` is half of its length.

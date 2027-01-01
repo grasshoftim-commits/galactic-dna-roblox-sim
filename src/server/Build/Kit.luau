@@ -45,6 +45,20 @@ function Kit.tones(color: Color3): Tones
 	}
 end
 
+-- Folder for the simple parts of one thing. On the clients the thing `name` out of Shared.WorldPlates
+-- takes their place, with its foot at `frame`; players still bump into the parts. Parts that shall
+-- stay visible get the attribute Keep.
+function Kit.look(parent: Instance, name: string, frame: CFrame, scale: Vector3?): Model
+	local model = Instance.new("Model")
+	model.Name = name
+	model:SetAttribute("Look", name)
+	model:SetAttribute("Frame", frame)
+	model:SetAttribute("Scale", scale or Vector3.one)
+	CollectionService:AddTag(model, Contract.TAG_LOOK)
+	model.Parent = parent
+	return model
+end
+
 function Kit.part(
 	parent: Instance,
 	size: Vector3,

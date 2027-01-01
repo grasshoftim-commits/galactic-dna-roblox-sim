@@ -5,6 +5,7 @@
 local Blocks = require(script.Parent.Blocks)
 local Cliffs = require(script.Parent.Cliffs)
 local Life = require(script.Parent.Life)
+local Models = require(script.Parent.Models)
 local Shapes = require(script.Parent.Shapes)
 
 type Place = Cliffs.Place
@@ -98,7 +99,7 @@ function Meadow.build(
 
 	local patches: { Blocks.Shape } = {}
 	for i = 1, PATCHES do
-		patches[i] = Blocks.shape(Shapes.patch(i * 17))
+		patches[i] = Models.shape(`{place.id}_patch{i}`, Shapes.patch(i * 17))
 	end
 	for i = 1, math.floor(theme.patches * place.share) do
 		local at, on = spot()
@@ -141,7 +142,7 @@ function Meadow.build(
 					local size = prop.size * rng:NextNumber(0.9, 1.8)
 					local foot = CFrame.new(hit.Position) * turn
 					local part = Blocks.place(shape, folder, foot, Vector3.one * size)
-					if prop.kind ~= "Pebbles" and prop.kind ~= "Crystal" then
+					if prop.kind ~= "Pebbles" and prop.kind ~= "Crystal" and not shape.more then
 						Life.sway(life, foot, part, shape.middle * size)
 					end
 				end
@@ -155,7 +156,7 @@ function Meadow.build(
 		end
 	end
 
-	local post = Blocks.shape(Shapes.post(theme))
+	local post = Models.shape(`{place.id}_post`, Shapes.post(theme))
 	local lamps: { Vector3 } = {}
 	for _ = 1, LAMPS * 6 do
 		if #lamps >= math.ceil(LAMPS * place.share) then

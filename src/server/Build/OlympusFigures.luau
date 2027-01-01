@@ -124,7 +124,8 @@ local function hero(pen: Pen, dress: boolean)
 end
 
 -- `kind` 0 is a warrior, 1 a goddess with a laurel, 2 an athlete with his disc, 3 a messenger.
-function OlympusFigures.statue(root: Instance, frame: CFrame, height: number, kind: number)
+function OlympusFigures.statue(parent: Instance, frame: CFrame, height: number, kind: number)
+	local root = Kit.look(parent, `olympus_hero{kind}`, frame, Vector3.one * height / 30)
 	local base = height * 0.2
 	local scale = (height - base) / 23
 	local wide = 11 * scale
@@ -197,7 +198,8 @@ function OlympusFigures.statue(root: Instance, frame: CFrame, height: number, ki
 end
 
 -- Atlas kneels and carries the globe of the sky.
-function OlympusFigures.atlas(root: Instance, frame: CFrame, height: number)
+function OlympusFigures.atlas(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "olympus_atlas", frame, Vector3.new(1, height / 44, 1))
 	local scale = height / 40
 	Kit.disc(root, 11, 2.4, frame.Position + V(0, 1.2, 0), SHADE, STONE)
 	ghost(Kit.disc(root, 11.2, 0.6, frame.Position + V(0, 1.8, 0), GOLD, STEEL))

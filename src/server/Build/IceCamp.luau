@@ -43,7 +43,8 @@ local V, C, turn = Vector3.new, CFrame.new, CFrame.Angles
 local function buildShip(root: Instance)
 	local ship = IceMap.SHIP
 	local ground = C(IceMap.ORIGIN + ship.at) * turn(0, math.rad(ship.turn), 0)
-	local pen = DetailKit.pen(root, ground * C(0, 3, 0) * turn(0.07, 0, 0.17))
+	local deck = ground * C(0, 3, 0) * turn(0.07, 0, 0.17)
+	local pen = DetailKit.pen(Kit.look(root, "ice_ship", deck), deck)
 	local half = ship.half - 3
 
 	-- Outline of the hull, from the stern (1) to the bow (-1).
@@ -124,7 +125,7 @@ local function buildShip(root: Instance)
 	Kit.light(lamp, FIRE, 40, 2)
 
 	-- Ice that has grown up around the hull.
-	local flat = DetailKit.pen(root, ground)
+	local flat = DetailKit.pen(Kit.look(root, "ice_floe", ground), ground)
 	for i = 1, 7 do
 		local side = if i % 2 == 0 then 1 else -1
 		local z = -26 + i * 6.6
@@ -282,7 +283,8 @@ local function buildHorizon(root: Instance)
 	for i = 1, 6 do
 		local angle = math.rad(35 + (i - 1) * 56)
 		local wall = C(origin) * turn(0, angle, 0)
-		local pen = DetailKit.pen(root, wall * C(0, 0, -(radius - 13)) * turn(0, math.pi, 0))
+		local foot = wall * C(0, 0, -(radius - 13)) * turn(0, math.pi, 0)
+		local pen = DetailKit.pen(Kit.look(root, "ice_fall", foot), foot)
 		for k = -1, 1 do
 			local tall = 27 - math.abs(k) * 7 + (i + k) % 3 * 2
 			local sheet = C(k * 5, tall / 2 - 1, k % 2 * 0.8)
@@ -294,8 +296,11 @@ local function buildHorizon(root: Instance)
 		local far = angle + math.rad(24)
 		local out = radius + 170 + i % 3 * 40
 		if math.cos(far) < 0.7 then -- not behind the fortress
-			local peak = DetailKit.pen(root, C(origin) * turn(0, far, 0) * C(0, -20, -out))
 			local wide, tall = 200 + i % 3 * 50, 150 + i % 4 * 26
+			local base = C(origin) * turn(0, far, 0) * C(0, -20, -out)
+			local size = V(wide / 200, tall / 150, wide / 200)
+			local group = Kit.look(root, "ice_mountain", base * turn(0, i * 1.7, 0), size)
+			local peak = DetailKit.pen(group, base)
 			peak.spike(wide, tall, turn(0, i, 0), DEEP:Lerp(ICE, 0.35), GLACIER)
 			local cap = C(0, tall * 0.62, 0) * turn(0, i, 0)
 			peak.spike(wide * 0.38 + 5, tall * 0.38 + 4, cap, SNOW, POWDER)
@@ -307,21 +312,24 @@ function IceCamp.build(root: Instance)
 	buildShip(root)
 	buildHorizon(root)
 	for i, spot in { V(206, 0, 152), V(-14, 0, 26) } do
-		buildFishing(DetailKit.pen(root, C(IceMap.ORIGIN + spot) * turn(0, i * 2, 0)))
+		local at = C(IceMap.ORIGIN + spot) * turn(0, i * 2, 0)
+		buildFishing(DetailKit.pen(Kit.look(root, "ice_fishing", at), at))
 	end
 end
 
 -- Returns whether it knows this kind of thing.
 function IceCamp.thing(root: Instance, frame: CFrame, thing: IceMap.Thing): boolean
-	local pen = DetailKit.pen(root, frame)
+	local function pen(size: Vector3): Pen
+		return DetailKit.pen(Kit.look(root, `ice_{thing.kind}`, frame, size), frame)
+	end
 	if thing.kind == "geyser" then
-		buildGeyser(pen, thing.height)
+		buildGeyser(pen(V(1, thing.height / 30, 1)), thing.height)
 	elseif thing.kind == "camp" then
-		buildCamp(pen)
+		buildCamp(pen(Vector3.one))
 	elseif thing.kind == "sledge" then
-		buildSledge(pen)
+		buildSledge(pen(Vector3.one))
 	elseif thing.kind == "totem" then
-		buildTotem(pen, thing.height)
+		buildTotem(pen(Vector3.one * thing.height / 26), thing.height)
 	else
 		return false
 	end

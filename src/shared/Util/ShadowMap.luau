@@ -25,6 +25,9 @@ export type Kind =
 	| "chess"
 	| "mask"
 	| "cage"
+	| "cube"
+	| "whale"
+	| "hourglass"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- `span` lies between the middles of its two feet, `radius` is the size of a foot.
@@ -100,6 +103,9 @@ local THINGS: { Thing } = {
 	{ kind = "mask", at = v(-64, 236), radius = 8, height = 17, turn = 200 },
 	{ kind = "cage", at = v(-30, 6), radius = 4, height = 20, turn = 270 },
 	{ kind = "cage", at = v(168, 164), radius = 4, height = 20, turn = 140 },
+	{ kind = "cube", at = v(-102, -240), radius = 12, height = 40, turn = 150 },
+	{ kind = "whale", at = v(-210, 162), radius = 14, height = 41, turn = 200 },
+	{ kind = "hourglass", at = v(240, 24), radius = 10, height = 48, turn = 250 },
 }
 -- Crooked lanterns along the way to the citadel.
 for index, z in { 124, 74, -30, -78, -146, -192 } do

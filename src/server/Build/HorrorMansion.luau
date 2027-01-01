@@ -40,6 +40,11 @@ local function buildHill(root: Instance, look: CFrame)
 		local radius = 124 - (layer - 1) * 13
 		local edge = 2 * radius * math.tan(math.pi / 8)
 		local tint = if layer % 2 == 0 then MOSS:Lerp(EARTH, 0.4) else EARTH
+		local turned = look
+			* CFrame.new(0, (layer - 1) * STEP, 0)
+			* CFrame.Angles(0, (layer % 2) * 0.14, 0)
+		local size = V(radius / 124, 1, radius / 124)
+		local group = Kit.look(root, "horror_terrace", turned, size)
 		for i = 0, 3 do
 			-- Not quite the same height, so that none of the tops flicker.
 			local high = STEP + 1 + i * 0.06
@@ -47,7 +52,7 @@ local function buildHill(root: Instance, look: CFrame)
 				* CFrame.new(0, layer * STEP - high / 2 + i * 0.06, 0)
 				* CFrame.Angles(0, i * math.pi / 4 + (layer % 2) * 0.14, 0)
 			part(
-				root,
+				group,
 				V(edge, high, radius * 2),
 				at,
 				tint,
@@ -55,12 +60,13 @@ local function buildHill(root: Instance, look: CFrame)
 			)
 		end
 	end
+	local stairs = Kit.look(root, "horror_stairs", look * CFrame.new(0, 0, -128))
 	for i = 0, 13 do
 		local y = (i + 1) * TOP / 14
 		local step = look * CFrame.new(math.sin(i * 0.9) * 2, y / 2, -128 + i * 4.6)
 		local turned = step * CFrame.Angles(0, math.sin(i * 1.7) * 0.06, 0)
 		part(
-			root,
+			stairs,
 			V(26 - i * 0.5, y + 0.5, 6),
 			turned,
 			if i % 2 == 0 then STONE else STONE_DARK,
@@ -70,13 +76,14 @@ local function buildHill(root: Instance, look: CFrame)
 end
 
 local function buildTower(
-	root: Instance,
+	parent: Instance,
 	foot: CFrame,
 	wide: number,
 	tall: number,
 	spire: number,
 	glow: Color3
 )
+	local root = Kit.look(parent, "horror_tower", foot, V(wide / 20, tall / 90, wide / 20))
 	part(root, V(wide, tall * 0.6, wide), foot * CFrame.new(0, tall * 0.3, 0), PLANK, PLANKS)
 	-- The upper part has sunk to one side.
 	local upper = foot * CFrame.new(0.8, tall * 0.6, 0) * CFrame.Angles(0.02, 0, 0.06)
@@ -93,7 +100,8 @@ local function buildTower(
 	window(root, low, wide * 0.32, tall * 0.13, WINDOW)
 end
 
-local function buildHouse(root: Instance, foot: CFrame)
+local function buildHouse(parent: Instance, foot: CFrame)
+	local root = Kit.look(parent, "horror_mansion", foot)
 	part(root, V(68, 5, 46), foot * CFrame.new(0, 2, 0), STONE_DARK, COBBLE)
 	part(root, V(62, 34, 40), foot * CFrame.new(0, 21, 0), PLANK, PLANKS)
 	local upper = foot * CFrame.new(1, 38, 0) * CFrame.Angles(0, 0, -0.035)
@@ -134,7 +142,7 @@ local function buildHouse(root: Instance, foot: CFrame)
 	trim(root, V(1, 17, 0.6), door.CFrame * CFrame.new(0, 0, -0.6), NIGHT, TIMBER)
 	Kit.light(door, GLOW, 56, 2.4)
 	for _, side in { -1, 1 } do
-		HorrorShapes.lamp(root, foot * CFrame.new(side * 12, 4.5, -32), 3)
+		HorrorShapes.lamp(parent, foot * CFrame.new(side * 12, 4.5, -32), 3)
 	end
 
 	local chimney = eaves * CFrame.new(-20, 22, 10) * CFrame.Angles(0, 0, -0.1)
@@ -155,9 +163,16 @@ local function buildHouse(root: Instance, foot: CFrame)
 		LightInfluence = 0,
 	})
 
-	buildTower(root, foot * CFrame.new(-41, 0, -2) * CFrame.Angles(0, 0, 0.03), 23, 90, 50, GLOW)
-	buildTower(root, foot * CFrame.new(41, 0, 2) * CFrame.Angles(0, 0, -0.05), 20, 64, 46, WINDOW)
-	buildTower(root, foot * CFrame.new(12, 0, 24) * CFrame.Angles(0, 0, -0.03), 19, 128, 48, EMBER)
+	buildTower(parent, foot * CFrame.new(-41, 0, -2) * CFrame.Angles(0, 0, 0.03), 23, 90, 50, GLOW)
+	buildTower(parent, foot * CFrame.new(41, 0, 2) * CFrame.Angles(0, 0, -0.05), 20, 64, 46, WINDOW)
+	buildTower(
+		parent,
+		foot * CFrame.new(12, 0, 24) * CFrame.Angles(0, 0, -0.03),
+		19,
+		128,
+		48,
+		EMBER
+	)
 end
 
 -- Twelve corners, darker patches and two torn clouds in front of it.
@@ -167,11 +182,12 @@ local function buildMoon(root: Instance, look: CFrame)
 		-- Only a faint shine around it; the pieces overlap towards the middle.
 		piece.Transparency = 0.86
 	end
-	plate(root, moon, 86, 4, 12, MOON, NEON)
+	local face = Kit.look(root, "horror_moon", moon)
+	plate(face, moon, 86, 4, 12, MOON, NEON)
 	local craters =
 		{ V(-30, 26, 22), V(28, 38, 13), V(36, -14, 19), V(-14, -40, 15), V(-50, -14, 9) }
 	for _, crater in craters do
-		plate(root, moon * CFrame.new(crater.X, crater.Y, -2.6), crater.Z, 1.4, 6, CRATER, NEON)
+		plate(face, moon * CFrame.new(crater.X, crater.Y, -2.6), crater.Z, 1.4, 6, CRATER, NEON)
 	end
 	for i, cloud in { V(-46, -26, 96), V(34, 14, 74) } do
 		for k = 0, 1 do

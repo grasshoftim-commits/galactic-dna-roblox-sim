@@ -24,6 +24,9 @@ export type Kind =
 	| "dig"
 	| "well"
 	| "hoodoo"
+	| "sunboat"
+	| "cobra"
+	| "mummy"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 export type Circle = { at: Vector3, radius: number }
@@ -82,6 +85,9 @@ DesertMap.OBSTACLES = {
 	{ kind = "hoodoo", at = v(156, 60), radius = 7, height = 30, turn = 330 },
 	{ kind = "hoodoo", at = v(-150, 182), radius = 7, height = 34, turn = 270 },
 	{ kind = "hoodoo", at = v(246, -24), radius = 7, height = 36, turn = 160 },
+	{ kind = "sunboat", at = v(-222, 78), radius = 25, height = 29, turn = 250 },
+	{ kind = "cobra", at = v(210, 66), radius = 15, height = 36, turn = 112 },
+	{ kind = "mummy", at = v(168, -138), radius = 16, height = 33, turn = 135 },
 } :: { Thing }
 
 -- Temple of the four kings, cut into the canyon wall. `out` is where its front stands, seen from

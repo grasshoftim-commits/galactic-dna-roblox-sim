@@ -10,15 +10,18 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Client = script.Parent.Parent
+local BrickMesh = require(Client.BrickMesh)
 local Blocks = require(Client.Scenery.Blocks)
 local Cliffs = require(Client.Scenery.Cliffs)
 local ClientState = require(Client.ClientState)
 local Life = require(Client.Scenery.Life)
 local Meadow = require(Client.Scenery.Meadow)
+local Models = require(Client.Scenery.Models)
 local Planets = require(Shared.Planets)
 local Shapes = require(Client.Scenery.Shapes)
 local Themes = require(Client.Scenery.Themes)
 
+local ROOM_TIME = 2 -- seconds to wait for it
 local TOUCH_SHARE = 0.55 -- phones get fewer things
 
 local Scenery = {}
@@ -40,6 +43,7 @@ local function build(id: string, parent: Folder)
 	params.FilterDescendantsInstances = { landscape }
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local place: Cliffs.Place = {
+		id = id,
 		origin = planet.origin,
 		radius = planet.radius,
 		folder = parent,
@@ -51,13 +55,24 @@ local function build(id: string, parent: Folder)
 		end,
 		share = if touch then TOUCH_SHARE else 1,
 	}
+	-- The creatures leave some memory for the things of the planet.
+	BrickMesh.reserve(Models.triangles(id))
+	local patience = os.clock() + ROOM_TIME
+	while not BrickMesh.hasRoom() and os.clock() < patience and place.alive() do
+		task.wait(0.1)
+	end
 	local own = Life.new(theme, planet.origin.Y)
 	Life.addFlyers(own, parent, place.share)
 	life = own
-	local lantern = Blocks.shape(Shapes.lantern(theme))
+	Models.dress(landscape, parent, place.alive)
+	if not place.alive() then
+		return
+	end
+	local lantern = Models.shape(`{id}_lantern`, Shapes.lantern(theme))
 	local plants: { Blocks.Shape } = {}
 	for index, prop in theme.props do
-		plants[index] = Blocks.shape(Shapes.plant(prop.kind, prop.colors, index * 7))
+		plants[index] = Models.get(prop.kind)
+			or Blocks.shape(Shapes.plant(prop.kind, prop.colors or {}, index * 7))
 		task.wait()
 	end
 	if place.alive() then
@@ -80,6 +95,8 @@ local function update()
 		folder:Destroy()
 		folder = nil
 		Blocks.release()
+		Models.forget()
+		BrickMesh.reserve(0)
 	end
 	if planet then
 		local fresh = Instance.new("Folder")
@@ -102,6 +119,7 @@ function Scenery.start()
 		local camera, own = Workspace.CurrentCamera, life
 		if camera and own then
 			Life.update(own, camera.CFrame, os.clock(), dt)
+			Models.turn(Workspace:GetServerTimeNow())
 		end
 	end)
 end

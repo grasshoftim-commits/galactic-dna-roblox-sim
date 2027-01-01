@@ -1,6 +1,7 @@
 --!strict
 -- Checks the pure game rules at every start in Studio and reports to the Output window.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -9,6 +10,7 @@ local BrickGrid = require(ReplicatedStorage.Shared.BrickGrid)
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Collection = require(ReplicatedStorage.Shared.Collection)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local DnaModel = require(ReplicatedStorage.Shared.DnaModel)
 local ElectroMap = require(ReplicatedStorage.Shared.Util.ElectroMap)
@@ -1344,6 +1346,35 @@ local tests: { [string]: () -> () } = {
 			assert(slot.index ~= last and NewsStories.LIST[slot.index], `slot {number}`)
 			assert(slot.time == 3, "time in the story")
 			last = slot.index
+		end
+	end,
+
+	["planets: every thing is finished and there is room for all of them"] = function()
+		local triangles: { [string]: number } = {}
+		for _, module in ReplicatedStorage.Shared.WorldPlates:GetChildren() do
+			for name, text in (require :: any)(module) :: { [string]: string } do
+				local count = tonumber((text:match("^[^!]* ([%d.]+)!")))
+				assert(count and count <= 5000, `{name} has too many triangles`)
+				assert(#text:split("!") == 4, `{name} is broken`)
+				triangles[name] = count
+			end
+		end
+		for _, planet in Planets.LIST do
+			local sum = 0
+			for name, count in triangles do
+				if name:sub(1, #planet.id + 1) == `{planet.id}_` then
+					sum += count
+				end
+			end
+			assert(sum > 0 and sum <= 26000, `{planet.id} has {sum} triangles`)
+			assert(triangles[`{planet.id}_cliff1`], `{planet.id} has no cliffs`)
+		end
+		local looks = CollectionService:GetTagged(Contract.TAG_LOOK)
+		assert(#looks > 500, "there are too few things")
+		for _, look in looks do
+			local name = look:GetAttribute("Look")
+			assert(triangles[name], `there is no {name}`)
+			assert(typeof(look:GetAttribute("Frame")) == "CFrame", `{name} has no place`)
 		end
 	end,
 

@@ -10,6 +10,7 @@ local IceCamp = require(script.Parent.IceCamp)
 local IceFortress = require(script.Parent.IceFortress)
 local IceMap = require(ReplicatedStorage.Shared.Util.IceMap)
 local IceShapes = require(script.Parent.IceShapes)
+local IceWonders = require(script.Parent.IceWonders)
 local Kit = require(script.Parent.Kit)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
 
@@ -64,7 +65,7 @@ local function buildRim(root: Instance, rng: Random)
 					CFrame.Angles(0.04, rng:NextNumber(-0.4, 0.4), rng:NextNumber(-0.1, 0.1))
 				local high = rng:NextNumber(46, 80)
 				IceShapes.spike(
-					root,
+					Kit.look(root, "ice_peak", peak * lean, Vector3.new(1, high / 60, 1)),
 					peak * lean,
 					30,
 					high,
@@ -90,13 +91,18 @@ local function buildHill(root: Instance, hill: PlanetMap.Hill, index: number)
 		local y = (layer - 0.5) * PlanetMap.HILL_STEP
 		local icy = (layer + index) % 3 == 0
 		local tint = if icy then PALE else SHADE:Lerp(SNOW, layer / hill.layers)
-		disc(root, radius, PlanetMap.HILL_STEP, up(at, y), tint, if icy then GLACIER else POWDER)
+		local foot = CFrame.new(up(at, y - PlanetMap.HILL_STEP / 2))
+			* CFrame.Angles(0, layer * 1.3 + index, 0)
+		local group = Kit.look(root, "ice_step", foot, Vector3.new(radius / 20, 1, radius / 20))
+		disc(group, radius, PlanetMap.HILL_STEP, up(at, y), tint, if icy then GLACIER else POWDER)
 	end
 end
 
 local function buildLake(root: Instance, lake: IceMap.Circle, rng: Random)
 	local at = IceMap.ORIGIN + lake.at
-	ghost(disc(root, lake.radius, 0.2, up(at, 0.02), SNOW, POWDER))
+	local wide = lake.radius / 20
+	local edge = Kit.look(root, "ice_shelf", CFrame.new(at), Vector3.new(wide, 1, wide))
+	ghost(disc(edge, lake.radius, 0.2, up(at, 0.02), SNOW, POWDER))
 	ghost(disc(root, lake.radius * 0.94, 0.2, up(at, 0.06), DEEP, CLEAR))
 	local sheet = ghost(disc(root, lake.radius * 0.86, 0.2, up(at, 0.1), ICE, CLEAR))
 	sheet.Reflectance = 0.3
@@ -130,7 +136,8 @@ local function buildRiver(root: Instance, way: PlanetMap.River)
 	end
 end
 
-local function buildIgloo(root: Instance, frame: CFrame, height: number)
+local function buildIgloo(parent: Instance, frame: CFrame, height: number)
+	local root = Kit.look(parent, "ice_igloo", frame, Vector3.one * height / 9)
 	local dome = part(root, Vector3.one * height * 2, frame, SNOW, POWDER)
 	dome.Shape = Enum.PartType.Ball
 	for i = 1, 2 do
@@ -149,7 +156,7 @@ local function buildThing(root: Instance, thing: IceMap.Thing, index: number, rn
 	local foot = IceMap.ORIGIN + thing.at
 	local turn = math.rad(thing.turn)
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
-	if IceCamp.thing(root, frame, thing) then
+	if IceCamp.thing(root, frame, thing) or IceWonders.thing(root, frame, thing) then
 		return
 	elseif thing.kind == "spikes" then
 		local glow = if index % 2 == 0 then VIOLET else CYAN
@@ -174,7 +181,8 @@ local function buildThing(root: Instance, thing: IceMap.Thing, index: number, rn
 	end
 end
 
-local function buildSnowman(root: Instance, frame: CFrame)
+local function buildSnowman(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "ice_snowman", frame)
 	local function ball(size: number, y: number)
 		local p = part(root, Vector3.one * size, frame * CFrame.new(0, y, 0), SNOW, POWDER)
 		p.Shape = Enum.PartType.Ball
@@ -200,6 +208,11 @@ function IcePlanet.build(parent: Instance)
 	local root = Instance.new("Folder")
 	root.Name = "IcePlanet"
 	local rng = Random.new(31)
+	local looks = Random.new(5) -- only turns the finished shapes
+	local function look(name: string, at: CFrame, size: Vector3): Model
+		local turn = CFrame.Angles(0, looks:NextNumber(0, math.pi * 2), 0)
+		return Kit.look(root, `ice_{name}`, at * turn, size)
+	end
 
 	local taken: { Vector3 } = {}
 	local function spot(gap: number): Vector3?
@@ -260,6 +273,8 @@ function IcePlanet.build(parent: Instance)
 		local at = spot(26)
 		if at then
 			local glow = if index % 2 == 0 then VIOLET else CYAN
+			local size3 = Vector3.one * looks:NextNumber(0.8, 1.4)
+			local group = look("crystal", CFrame.new(at), size3)
 			for i = 1, 3 do
 				local height = rng:NextNumber(3, 8)
 				local frame = CFrame.new(at)
@@ -267,7 +282,7 @@ function IcePlanet.build(parent: Instance)
 					* CFrame.Angles(-rng:NextNumber(0.15, 0.5), 0, 0)
 					* CFrame.new(0, height * 0.4, 0)
 				local size = Vector3.new(height * 0.22, height, height * 0.22)
-				ghost(part(root, size, frame, glow, if i == 1 then NEON else CLEAR))
+				ghost(part(group, size, frame, glow, if i == 1 then NEON else CLEAR))
 			end
 		end
 	end
@@ -277,7 +292,10 @@ function IcePlanet.build(parent: Instance)
 		if at then
 			local size = Vector3.new(rng:NextNumber(12, 24), 2, rng:NextNumber(4, 8))
 			local frame = CFrame.new(at) * CFrame.Angles(0, 0.6 + rng:NextNumber(-0.3, 0.3), 0)
-			ghost(Kit.ellipsoid(root, size, frame, SNOW, POWDER))
+			local scale = Vector3.new(size.X / 20, 1, size.Z / 6.5)
+			ghost(
+				Kit.ellipsoid(Kit.look(root, "ice_drift", frame, scale), size, frame, SNOW, POWDER)
+			)
 		end
 	end
 	for i = 1, 24 do
@@ -288,7 +306,7 @@ function IcePlanet.build(parent: Instance)
 				* CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0, 6), 0.3)
 			local bulk = Vector3.new(size * 1.1, size * 0.9, size * 0.8)
 			part(
-				root,
+				look("boulder", CFrame.new(at), Vector3.one * size / 6),
 				bulk,
 				frame,
 				if i % 3 == 0 then ROCK else ICE,

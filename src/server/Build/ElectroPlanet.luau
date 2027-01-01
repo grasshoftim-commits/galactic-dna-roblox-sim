@@ -45,9 +45,10 @@ local function up(foot: Vector3, y: number): Vector3
 end
 
 -- The smaller tower: a lattice mast on eight legs that carries a huge dome.
-local function buildTower(root: Instance)
+local function buildTower(parent: Instance)
 	local tower = ElectroMap.TOWER
 	local foot = ElectroMap.ORIGIN + tower.at
+	local root = Kit.look(parent, "electro_tower", CFrame.new(foot))
 	local radius, height = tower.radius, tower.height
 	disc(root, radius, 2.4, up(foot, 1.2), IRON, PLATE)
 	ghost(disc(root, radius + 0.08, 0.5, up(foot, 1.6), ARC, NEON))
@@ -120,12 +121,16 @@ local function buildTower(root: Instance)
 	Kit.light(ghost(disc(root, 4, 0.4, up(foot, 5), ARC, NEON)), ARC, 60, 2)
 end
 
-local function buildHill(root: Instance, hill: PlanetMap.Hill, index: number)
+local function buildHill(parent: Instance, hill: PlanetMap.Hill, index: number)
 	for layer = 1, hill.layers do
 		local at = ElectroMap.ORIGIN + hill.at
 		local radius = PlanetMap.layerRadius(hill, layer)
 		local y = (layer - 0.5) * PlanetMap.HILL_STEP
 		local tint = ROCK:Lerp(IRON, layer / hill.layers)
+		local base = CFrame.new(up(at, y - PlanetMap.HILL_STEP / 2))
+			* CFrame.Angles(0, layer * 1.3 + index, 0)
+		local wide = Vector3.new(radius / 20, 1, radius / 20)
+		local root = Kit.look(parent, "electro_step", base, wide)
 		disc(
 			root,
 			radius,
@@ -186,8 +191,9 @@ local function buildCircuits(
 end
 
 -- Humming machine: a row of glass tubes with plasma on an iron block.
-local function buildGenerator(root: Instance, at: Vector3, turn: number)
+local function buildGenerator(parent: Instance, at: Vector3, turn: number)
 	local frame = CFrame.new(at) * CFrame.Angles(0, turn, 0)
+	local root = Kit.look(parent, "electro_generator", frame)
 	part(root, Vector3.new(10, 2.4, 5), frame * CFrame.new(0, 1.2, 0), IRON, PLATE)
 	neon(root, Vector3.new(10.1, 0.25, 5.1), frame * CFrame.new(0, 1.9, 0), ARC)
 	for i = -1, 1 do
@@ -211,7 +217,8 @@ local function buildGenerator(root: Instance, at: Vector3, turn: number)
 end
 
 -- Tall column of iron drums with plasma glowing in the gaps between them.
-local function buildColumn(root: Instance, at: Vector3, glow: Color3)
+local function buildColumn(parent: Instance, at: Vector3, glow: Color3)
+	local root = Kit.look(parent, "electro_column", CFrame.new(at))
 	disc(root, 5, 1.4, up(at, 0.7), IRON, PLATE)
 	ghost(disc(root, 2.4, 21, up(at, 11.5), glow, NEON))
 	for i = 0, 3 do
@@ -231,8 +238,9 @@ local function buildColumn(root: Instance, at: Vector3, glow: Color3)
 end
 
 -- Mast with cross arms and insulators.
-local function buildPylon(root: Instance, foot: Vector3, turn: number): { Vector3 }
+local function buildPylon(parent: Instance, foot: Vector3, turn: number): { Vector3 }
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	local root = Kit.look(parent, "electro_pylon", frame)
 	local hooks: { Vector3 } = {}
 	for _, x in { -1, 1 } do
 		for _, z in { -1, 1 } do
@@ -282,6 +290,11 @@ function ElectroPlanet.build(parent: Instance)
 	local root = Instance.new("Folder")
 	root.Name = "ElectroPlanet"
 	local rng = Random.new(11)
+	local looks = Random.new(5) -- only turns the finished shapes
+	local function look(name: string, at: Vector3, size: Vector3): Model
+		local turn = CFrame.Angles(0, looks:NextNumber(0, math.pi * 2), 0)
+		return Kit.look(root, `electro_{name}`, CFrame.new(at) * turn, size)
+	end
 
 	local function shade(): Color3
 		return ROCK:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.35))
@@ -312,7 +325,10 @@ function ElectroPlanet.build(parent: Instance)
 			local size = Vector3.new(rng:NextNumber(7, 15), 0.16, rng:NextNumber(7, 15))
 			local frame = CFrame.new(up(at, 0.02)) * CFrame.Angles(0, math.rad(45) * i, 0)
 			local tint = IRON:Lerp(GROUND, rng:NextNumber(0.2, 0.7))
-			part(root, size, frame, tint, PLATE).CastShadow = false
+			local wide = Vector3.new(size.X / 11, 1, size.Z / 11)
+			local base = CFrame.new(at) * frame.Rotation
+			local board = Kit.look(root, "electro_board", base, wide)
+			part(board, size, frame, tint, PLATE).CastShadow = false
 		end
 	end
 	table.clear(taken)
@@ -342,7 +358,10 @@ function ElectroPlanet.build(parent: Instance)
 	ElectroGadgets.build(root)
 	for index, coil in ElectroMap.COILS do
 		local glow = if index % 3 == 0 then VIOLET else ARC
-		TeslaCoil.build(root, origin + coil.at, coil.radius, coil.height, glow)
+		local name = if glow == VIOLET then "electro_coil2" else "electro_coil1"
+		local size = Vector3.new(coil.radius / 9, coil.height / 40, coil.radius / 9)
+		local group = Kit.look(root, name, CFrame.new(origin + coil.at), size)
+		TeslaCoil.build(group, origin + coil.at, coil.radius, coil.height, glow)
 	end
 	for index, hill in ElectroMap.HILLS do
 		buildHill(root, hill, index)
@@ -394,6 +413,7 @@ function ElectroPlanet.build(parent: Instance)
 	for index = 1, 48 do
 		local at = spot(18)
 		if at then
+			local group = look("crystal", at, Vector3.one * looks:NextNumber(0.8, 1.3))
 			for i = 1, 5 do
 				local height = rng:NextNumber(3, 11)
 				local frame = CFrame.new(at)
@@ -402,7 +422,7 @@ function ElectroPlanet.build(parent: Instance)
 					* CFrame.new(0, height * 0.4, 0)
 				local size = Vector3.new(height * 0.2, height, height * 0.2)
 				local shard = part(
-					root,
+					group,
 					size,
 					frame,
 					colors[index % 3 + 1],
@@ -413,7 +433,7 @@ function ElectroPlanet.build(parent: Instance)
 			end
 			if index % 4 == 0 then
 				local heart =
-					ghost(Kit.ellipsoid(root, Vector3.one * 1.6, CFrame.new(up(at, 1)), ARC, NEON))
+					ghost(Kit.ellipsoid(group, Vector3.one * 1.6, CFrame.new(up(at, 1)), ARC, NEON))
 				Kit.light(heart, colors[index % 3 + 1], 22, 1.6)
 				sparks(heart, 4, 0.5, 7)
 			end
@@ -430,12 +450,13 @@ function ElectroPlanet.build(parent: Instance)
 		local at = spot(18)
 		if at then
 			local height = rng:NextNumber(9, 17)
-			disc(root, 1.6, 0.8, up(at, 0.4), IRON, STEEL)
-			disc(root, 0.3, height, up(at, height / 2), COPPER, STEEL)
+			local rod = look("rod", at, Vector3.new(1, height / 13, 1))
+			disc(rod, 1.6, 0.8, up(at, 0.4), IRON, STEEL)
+			disc(rod, 0.3, height, up(at, height / 2), COPPER, STEEL)
 			for ring = 1, 3 do
-				ghost(disc(root, 0.9, 0.25, up(at, height * ring / 4), PORCELAIN))
+				ghost(disc(rod, 0.9, 0.25, up(at, height * ring / 4), PORCELAIN))
 			end
-			Kit.ellipsoid(root, Vector3.one * 1.5, CFrame.new(up(at, height)), VIOLET, NEON)
+			Kit.ellipsoid(rod, Vector3.one * 1.5, CFrame.new(up(at, height)), VIOLET, NEON)
 		end
 	end
 	for _ = 1, 46 do
@@ -448,7 +469,8 @@ function ElectroPlanet.build(parent: Instance)
 					rng:NextNumber(0, 6),
 					rng:NextNumber(-0.5, 0.5)
 				)
-			part(root, Vector3.new(size, size * 0.9, size * 0.8), frame, shade(), SLATE)
+			local group = look("boulder", at, Vector3.one * size / 6)
+			part(group, Vector3.new(size, size * 0.9, size * 0.8), frame, shade(), SLATE)
 		end
 	end
 

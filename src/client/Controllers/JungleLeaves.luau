@@ -1,23 +1,20 @@
 --!strict
--- Turns the jungle into a thicket: tall grass, ferns and broad leaves on the ground and hundreds of
--- leaves around every crown. Every plant is a single mesh, shaped once at the first visit, so a
--- whole jungle of them costs little. Only for the eye; nobody can touch any of it.
+-- Turns the jungle into a thicket: tall grass, ferns and broad leaves on the ground. Every plant is
+-- a single mesh, shaped once at the first visit, so a whole jungle of them costs little. Only for
+-- the eye; nobody can touch any of it.
 
 local AssetService = game:GetService("AssetService")
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientState = require(script.Parent.Parent.ClientState)
-local Contract = require(Shared.Contract)
 local JungleMap = require(Shared.Util.JungleMap)
 local JungleThings = require(Shared.Util.JungleThings)
 
 local TRIES = 3200
 local PATH_ROOM = 7 -- studs from the middle of the path
 local PER_FRAME = 40
-local CROWN_WIDE, CROWN_HIGH = 1.22, 3.5 -- of the crown, compared to the disc inside of it
 
 local V = Vector3.new
 local rgb = Color3.fromRGB
@@ -30,7 +27,7 @@ local GREENS = {
 }
 local BLOOMS = { rgb(255, 96, 170), rgb(255, 150, 60), rgb(180, 110, 255) }
 
-type Shape = "Grass" | "Fern" | "Broad" | "Crown"
+type Shape = "Grass" | "Fern" | "Broad"
 type Pen = {
 	mesh: EditableMesh,
 	shades: { [number]: number }, -- colours by their brightness in tenths
@@ -40,8 +37,7 @@ local JungleLeaves = {}
 
 local folder: Folder
 local shapes: { [Shape]: MeshPart } = {}
-local crowns: { [BasePart]: MeshPart } = {}
-local begun, ready = false, false
+local begun = false
 
 local function shade(pen: Pen, brightness: number): number
 	local key = math.round(brightness * 10)
@@ -128,24 +124,6 @@ local DRAW: { [Shape]: (Pen, Random) -> () } = {
 			leaf(pen, neck, bend, out * 1 + V(0, high * 0.62, 0), 0.42, light)
 		end
 	end,
-	-- Leaves in rings, the outer ones hang over the edge.
-	Crown = function(pen, rng)
-		for ring = 1, 5 do
-			local share = ring / 5
-			local count = 8 + ring * 7
-			for i = 1, count do
-				local angle = (i + ring * 0.37) / count * math.pi * 2 + rng:NextNumber(-0.1, 0.1)
-				local out = V(math.cos(angle), 0, math.sin(angle))
-				local radius = (share - 0.18) * 0.92
-				local root = out * radius + V(0, 1 - radius ^ 2 * 0.95, 0)
-				local long = rng:NextNumber(0.24, 0.36)
-				local down = -share * share * rng:NextNumber(0.5, 0.95)
-				local bend = root + out * long * 0.55 + V(0, 0.16 - share * 0.1, 0)
-				local tip = root + out * long + V(0, down, 0)
-				leaf(pen, root, bend, tip, rng:NextNumber(0.17, 0.26), rng:NextNumber(0.65, 1))
-			end
-		end
-	end,
 }
 
 local function shapeOf(name: Shape): MeshPart
@@ -177,20 +155,6 @@ local function shapeOf(name: Shape): MeshPart
 	part.DoubleSided = true
 	part.Material = Enum.Material.SmoothPlastic
 	return part
-end
-
-local function dress(disc: Instance)
-	if not ready or not disc:IsA("BasePart") or crowns[disc] then
-		return
-	end
-	local crown = shapes.Crown:Clone()
-	local wide, thick = disc.Size.Y, disc.Size.X -- the axis of a cylinder is X
-	crown.Size = V(wide * CROWN_WIDE, thick * CROWN_HIGH, wide * CROWN_WIDE)
-	crown.CFrame = CFrame.new(disc.Position + V(0, -thick * 0.25, 0))
-		* CFrame.Angles(0, disc.Position.X * 1.3 + disc.Position.Y, 0)
-	crown.Color = disc.Color:Lerp(Color3.new(1, 1, 1), 0.12)
-	crown.Parent = folder
-	crowns[disc] = crown
 end
 
 local function nearPath(spot: Vector3): boolean
@@ -246,16 +210,9 @@ local function plant()
 end
 
 local function grow()
-	for _, name in { "Grass", "Fern", "Broad", "Crown" } :: { Shape } do
+	for _, name in { "Grass", "Fern", "Broad" } :: { Shape } do
 		shapes[name] = shapeOf(name)
 		task.wait()
-	end
-	ready = true
-	for index, disc in CollectionService:GetTagged(Contract.TAG_CROWN) do
-		dress(disc)
-		if index % PER_FRAME == 0 then
-			task.wait()
-		end
 	end
 	plant()
 end
@@ -281,14 +238,6 @@ function JungleLeaves.init()
 end
 
 function JungleLeaves.start()
-	CollectionService:GetInstanceAddedSignal(Contract.TAG_CROWN):Connect(dress)
-	CollectionService:GetInstanceRemovedSignal(Contract.TAG_CROWN):Connect(function(disc)
-		local crown = crowns[disc :: BasePart]
-		if crown then
-			crown:Destroy()
-			crowns[disc :: BasePart] = nil
-		end
-	end)
 	ClientState.observe(update)
 	update()
 end

@@ -60,12 +60,14 @@ local function buildRim(root: Instance, rng: Random)
 			local claw = turn
 				* CFrame.new(rng:NextNumber(-8, 8), -4, -(radius + 16))
 				* CFrame.Angles(0, 0.4, rng:NextNumber(-0.12, 0.12))
+			local thing = if i % 2 == 0 then "shadow_claw" else "shadow_fang"
+			local group = Kit.look(root, thing, claw, V(1, tall / 70, 1))
 			if i % 2 == 0 then
-				part(root, V(17, tall, 17), claw * CFrame.new(0, tall / 2, 0), NIGHT, BASALT)
+				part(group, V(17, tall, 17), claw * CFrame.new(0, tall / 2, 0), NIGHT, BASALT)
 				local bend = claw * CFrame.new(0, tall - 3, 0) * CFrame.Angles(0.42, 0, 0)
-				ShadowShapes.thorn(root, bend, 21, tall * 0.75, ROCK)
+				ShadowShapes.thorn(group, bend, 21, tall * 0.75, ROCK)
 			else
-				DesertShapes.pyramid(root, claw, 34, tall, ROCK:Lerp(NIGHT, 0.4), BASALT)
+				DesertShapes.pyramid(group, claw, 34, tall, ROCK:Lerp(NIGHT, 0.4), BASALT)
 			end
 			if i % 5 == 0 then
 				-- Something looks out of the cliff.
@@ -86,8 +88,10 @@ local function buildHill(root: Instance, hill: PlanetMap.Hill, index: number)
 		local radius = PlanetMap.layerRadius(hill, layer)
 		local y = (layer - 0.5) * PlanetMap.HILL_STEP
 		local tint = ROCK:Lerp(MOSS, layer / hill.layers)
+		local foot = CFrame.new(up(at, (layer - 1) * PlanetMap.HILL_STEP))
+			* CFrame.Angles(0, layer * 1.3, 0)
 		disc(
-			root,
+			Kit.look(root, "shadow_step", foot, V(radius / 20, 1, radius / 20)),
 			radius,
 			PlanetMap.HILL_STEP,
 			up(at, y),
@@ -248,12 +252,13 @@ function ShadowPlanet.build(parent: Instance)
 		local out = 90 + i * 13
 		local at = origin + V(math.cos(angle) * out, rng:NextNumber(58, 118), math.sin(angle) * out)
 		local bulk = rng:NextNumber(6, 15)
-		local frame = CFrame.new(at) * CFrame.Angles(i, i * 0.7, 0.4)
+		local frame = CFrame.new(at) * CFrame.Angles(0.12, i * 0.7, 0.1)
+		local group = Kit.look(root, "shadow_drift", frame, Vector3.one * bulk / 9)
 		local tint = if i % 3 == 0 then STONE else ROCK
-		ghost(part(root, V(bulk * 1.5, bulk, bulk * 1.2), frame, tint, BASALT))
+		ghost(part(group, V(bulk * 1.5, bulk, bulk * 1.2), frame, tint, BASALT))
 		if i % 3 == 0 then
 			local seam = V(bulk * 1.54, bulk * 0.12, bulk * 1.24)
-			ghost(part(root, seam, frame, VIOLET, NEON))
+			ghost(part(group, seam, frame, VIOLET, NEON))
 		end
 	end
 
@@ -264,39 +269,48 @@ function ShadowPlanet.build(parent: Instance)
 			local frame = CFrame.new(at) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
 			local kind = i % 5
 			if kind == 0 then
+				local group =
+					Kit.look(root, "shadow_bloom", frame, Vector3.one * (1.4 + i % 3 * 0.3))
 				for k = 0, 2 do
 					local tall = 1.6 + k * 1.1
 					local stem = frame * CFrame.new(k * 1.5 - 1.5, tall / 2, k % 2 * 1.6)
-					ghost(part(root, V(0.5, tall, 0.5), stem, PALE))
+					ghost(part(group, V(0.5, tall, 0.5), stem, PALE))
 					local cap = stem * CFrame.new(0, tall / 2, 0) * CFrame.Angles(0.1, k, 0.1)
 					local glow = if k == 1 then GHOST else MAGENTA
-					ghost(part(root, V(2, 0.8, 2), cap, glow, NEON))
+					ghost(part(group, V(2, 0.8, 2), cap, glow, NEON))
 				end
 			elseif kind == 1 then
+				local group =
+					Kit.look(root, "shadow_thorns", frame, Vector3.one * (0.9 + i % 3 * 0.2))
 				for k = 1, 3 do
 					local thorn = frame
 						* CFrame.Angles(0, k * 2.1, 0)
 						* CFrame.new(0, -0.4, -1.2)
 						* CFrame.Angles(-0.5, 0, 0)
-					ShadowShapes.thorn(root, thorn, 1.7, rng:NextNumber(4, 8), NIGHT)
+					ShadowShapes.thorn(group, thorn, 1.7, rng:NextNumber(4, 8), NIGHT)
 				end
 			elseif kind == 2 then
+				local group = Kit.look(root, "shadow_runestone", frame)
 				local stone = frame * CFrame.new(0, 2.6, 0) * CFrame.Angles(0.14, 0, 0.12)
-				part(root, V(4.2, 6.4, 1.6), stone, STONE, SLATE)
+				part(group, V(4.2, 6.4, 1.6), stone, STONE, SLATE)
 				local sign = stone * CFrame.new(0, -0.8, -0.9)
-				ShadowShapes.runes(root, sign, 2, 2.4, 2.6, VIOLET)
+				ShadowShapes.runes(group, sign, 2, 2.4, 2.6, VIOLET)
 			elseif kind == 3 then
 				local bulk = rng:NextNumber(3, 6)
+				local group = Kit.look(root, "shadow_peeper", frame, Vector3.one * bulk / 3)
 				local rock = frame * CFrame.new(0, bulk * 0.3, 0) * CFrame.Angles(0.3, 0, 0.2)
-				part(root, V(bulk * 1.3, bulk, bulk), rock, ROCK, BASALT)
+				part(group, V(bulk * 1.3, bulk, bulk), rock, ROCK, BASALT)
 				for _, side in { -1, 1 } do
 					local eye = frame * CFrame.new(side * bulk * 0.2, bulk * 0.45, -bulk * 0.62)
-					ghost(part(root, V(0.9, 0.5, 0.6), eye, AMBER, NEON))
+					ghost(part(group, V(0.9, 0.5, 0.6), eye, AMBER, NEON))
 				end
 			else
+				local group = Kit.look(root, "shadow_glowshard", frame)
 				local shard = frame * CFrame.Angles(0.2, 0, 0.2) * CFrame.new(0, 1.6, 0)
-				ghost(part(root, V(1.2, 5, 1.2), shard, if i % 2 == 0 then VIOLET else GHOST, NEON))
-				part(root, V(4, 1.4, 3), frame * CFrame.new(0, 0.4, 0), NIGHT, BASALT)
+				ghost(
+					part(group, V(1.2, 5, 1.2), shard, if i % 2 == 0 then VIOLET else GHOST, NEON)
+				)
+				part(group, V(4, 1.4, 3), frame * CFrame.new(0, 0.4, 0), NIGHT, BASALT)
 			end
 		end
 	end

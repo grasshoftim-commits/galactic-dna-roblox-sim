@@ -60,6 +60,7 @@ function DinoShapes.palmFern(
 	index: number
 )
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	root = Kit.look(root, "dino_palm", frame, Vector3.one * height / 30)
 	local knee, top = frame * V(0, height * 0.5, -height * 0.06), frame * V(0, height, 0)
 	Kit.beam(root, foot, knee, 3, BARK_DARK, WOOD)
 	Kit.beam(root, knee, top, 2.4, BARK, WOOD)
@@ -88,6 +89,8 @@ end
 
 -- Cycad: a barrel with a stiff crown and a glowing cone.
 function DinoShapes.cycad(root: Instance, foot: Vector3, size: number, turn: number)
+	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	root = Kit.look(root, "dino_cycad", frame, Vector3.one * size / 10)
 	disc(root, size * 0.26, size * 0.5, up(foot, size * 0.25), BARK_DARK, WOOD)
 	WildShapes.fern(root, up(foot, size * 0.46), size * 0.95, turn, 5, { JADE, FERN, LIME })
 	local cone = CFrame.new(up(foot, size * 0.72))
@@ -112,6 +115,8 @@ end
 
 -- Monkey tail tree: bare trunk and flat umbrellas at the top.
 function DinoShapes.monkeytail(root: Instance, foot: Vector3, height: number, turn: number)
+	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	root = Kit.look(root, "dino_monkeytail", frame, Vector3.one * height / 68)
 	disc(root, 2.8, height * 0.5, up(foot, height * 0.25), BARK_DARK, WOOD)
 	disc(root, 2, height * 0.5, up(foot, height * 0.74), BARK, WOOD)
 	for i = 0, 3 do
@@ -140,6 +145,7 @@ end
 
 -- Skeleton of a long-necked dinosaur; its neck still stands upright.
 function DinoShapes.longneck(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "dino_longneck", frame, V(1, height / 30, 1))
 	local spine = {
 		V(0, height * 0.97, -21),
 		V(0, height * 0.72, -16),
@@ -186,6 +192,7 @@ end
 
 -- Skull of a horned giant that lies on the ground.
 function DinoShapes.skull(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "dino_skull", frame, Vector3.one * height / 23)
 	local head = frame * CFrame.new(0, height * 0.3, 0) * CFrame.Angles(0.1, 0, 0.05)
 	part(root, V(11, height * 0.5, 12), head, BONE, CHALK)
 	part(root, V(7, height * 0.34, 8), head * CFrame.new(0, -1.6, -8.6), BONE, CHALK)
@@ -221,6 +228,8 @@ end
 local SHELLS = { rgb(120, 220, 230), rgb(255, 170, 90), rgb(190, 130, 235), rgb(170, 220, 100) }
 
 function DinoShapes.nest(root: Instance, foot: Vector3, radius: number, turn: number)
+	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	root = Kit.look(root, "dino_nest", frame, Vector3.one * radius / 11)
 	disc(root, radius * 0.9, 2, up(foot, 1), BARK_DARK, Enum.Material.Ground)
 	for i = 1, 7 do
 		local at = CFrame.new(up(foot, 2.6))
@@ -260,6 +269,8 @@ function DinoShapes.nest(root: Instance, foot: Vector3, radius: number, turn: nu
 end
 
 function DinoShapes.geyser(root: Instance, foot: Vector3, radius: number, height: number)
+	local wide = radius / 8
+	root = Kit.look(root, "dino_geyser", CFrame.new(foot), V(wide, height / 8.6, wide))
 	for i = 0, 2 do
 		local tint = if i == 1 then rgb(240, 150, 60) else CREAM
 		disc(
@@ -287,6 +298,9 @@ function DinoShapes.hoodoo(
 	height: number,
 	turn: number
 )
+	local share = radius / 13
+	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	root = Kit.look(root, "dino_hoodoo", frame, V(share, height / 56, share))
 	local tints = { BASALT, RUST, CLAY, CREAM, RUST }
 	local y = 0
 	for i, tint in tints do
@@ -322,6 +336,8 @@ function DinoShapes.crater(
 	height: number,
 	turn: number
 )
+	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	root = Kit.look(root, "dino_crater", frame, Vector3.one * radius / 13)
 	ghost(disc(root, radius, 0.3, up(foot, 0.1), ASH, SLATE))
 	ghost(disc(root, radius * 0.66, 0.3, up(foot, 0.16), HOLE, SLATE))
 	ghost(disc(root, radius * 0.44, 0.3, up(foot, 0.22), LAVA, NEON))
@@ -367,6 +383,7 @@ function DinoShapes.amber(
 	height: number,
 	index: number
 )
+	root = Kit.look(root, "dino_amber", frame, V(radius / 8, height / 19, radius / 8))
 	local tint = if index % 2 == 0 then rgb(74, 150, 96) else rgb(150, 74, 150)
 	local function lump(size: Vector3, at: CFrame, color: Color3)
 		ghost(part(root, size, frame * CFrame.new(0, height * 0.36, 0) * at, color))
@@ -385,6 +402,7 @@ function DinoShapes.amber(
 		AMBER,
 		Enum.Material.Glass
 	)
+	block:SetAttribute("Keep", true) -- clear as glass, which the things cannot be
 	block.Transparency = 0.42
 	block.Reflectance = 0.06
 	block.CastShadow = false
@@ -407,6 +425,7 @@ end
 
 -- Two ribs that meet high above the way, with a vertebra on top. `lean` tips them backwards.
 function DinoShapes.ribs(root: Instance, foot: Vector3, span: number, height: number, thick: number)
+	root = Kit.look(root, "dino_rib", CFrame.new(foot), V(span / 100, height / 58, thick / 9))
 	local pieces = 5
 	local top = up(foot, height)
 	for _, side in { -1, 1 } do

@@ -1,6 +1,7 @@
 --!strict
 -- Shapes for the medieval planet: towers, half-timbered houses, tents, archers, siege engines and
 -- trees. What looks somewhere looks along -Z of its frame; every frame stands on the ground.
+-- The simple parts are only bumped into: players see the things of Shared.WorldPlates instead.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -83,6 +84,8 @@ end
 
 -- Cloth on a pole; the pole stands on the frame.
 function MedievalShapes.flag(root: Instance, frame: CFrame, height: number, color: Color3)
+	local look = if color.B > color.R then "medieval_flag2" else "medieval_flag1"
+	root = Kit.look(root, look, frame, Vector3.one * (height / 20))
 	trim(root, V(0.7, height, 0.7), frame * CFrame.new(0, height / 2, 0), WOOD_DARK, TIMBER)
 	local long = height * 0.62
 	local cloth = frame * CFrame.new(long / 2 + 0.3, height * 0.78, 0)
@@ -106,20 +109,30 @@ function MedievalShapes.banner(
 	trim(root, V(width * 0.7, width * 0.7, 0.36), tail, color, CLOTH)
 end
 
--- Round tower with battlements; with `roof` it gets a pointed one. Returns the height of its floor.
+-- Round tower with battlements; with `roof` it gets a pointed one. Returns its parts, `plain` ones
+-- belong to a larger thing.
 function MedievalShapes.tower(
 	root: Instance,
 	foot: Vector3,
 	radius: number,
 	height: number,
 	look: number,
-	roof: Color3?
-)
+	roof: Color3?,
+	plain: boolean?
+): Instance
+	local frame = CFrame.new(foot) * CFrame.Angles(0, look, 0)
+	if not plain then
+		local wide, high = radius / 13, height / 66
+		if roof then
+			wide, high = radius / 10, height / 80
+		end
+		local name = if roof then "medieval_spire" else "medieval_tower"
+		root = Kit.look(root, name, frame, V(wide, high, wide))
+	end
 	disc(root, radius, height, up(foot, height / 2), STONE, COBBLE)
 	disc(root, radius * 1.14, height * 0.1, up(foot, height * 0.05), STONE_DARK, COBBLE)
 	disc(root, radius * 1.18, 5, up(foot, height - 2.6), STONE_PALE, COBBLE)
 	ghost(disc(root, radius * 1.06, 2.4, up(foot, height * 0.55), STONE_DARK, COBBLE))
-	local frame = CFrame.new(foot) * CFrame.Angles(0, look, 0)
 	-- A roof hides most of them.
 	local count = if roof then 7 elseif radius > 11 then 10 else 8
 	for i = 1, count do
@@ -139,6 +152,7 @@ function MedievalShapes.tower(
 		local at = CFrame.new(up(foot, height + 8))
 		MedievalShapes.spire(root, at, radius * 2.1, radius * 2.7, roof, true)
 	end
+	return root
 end
 
 -- Straight wall with battlements on its outer side (-Z); `from` and `to` lie on the ground.
@@ -152,6 +166,7 @@ function MedievalShapes.wall(
 )
 	local long = (to - from).Magnitude
 	local frame = CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0)
+	root = Kit.look(root, "medieval_wall", frame, V(long / 62, height / 42, 1))
 	part(root, V(long, height, thick), frame * CFrame.new(0, height / 2, 0), STONE, COBBLE)
 	local foot = frame * CFrame.new(0, height * 0.07, 0)
 	part(root, V(long, height * 0.14, thick + 3), foot, STONE_DARK, COBBLE)
@@ -170,28 +185,34 @@ function MedievalShapes.wall(
 	end
 end
 
+-- Flames and light around a part.
+function MedievalShapes.fire(flame: BasePart)
+	Kit.emitter(flame, {
+		Name = "Flame",
+		Texture = Kit.FIRE,
+		Rate = 12,
+		Lifetime = NumberRange.new(0.4, 0.8),
+		Speed = NumberRange.new(4, 7),
+		SpreadAngle = Vector2.new(10, 10),
+		LightEmission = 1,
+		LightInfluence = 0,
+		Size = NumberSequence.new(2.6, 0.3),
+		Color = ColorSequence.new(rgb(255, 210, 120), rgb(255, 90, 30)),
+	})
+	Kit.light(flame, WARM, 28, 1.4)
+end
+
 -- Torch on a post, or on a wall without one.
 function MedievalShapes.torch(root: Instance, frame: CFrame, height: number, fire: boolean)
 	if height > 0 then
 		part(root, V(1.2, height, 1.2), frame * CFrame.new(0, height / 2, 0), WOOD_DARK, TIMBER)
 	end
+	root = Kit.look(root, "medieval_torch", frame * CFrame.new(0, height, 0))
 	local bowl = frame * CFrame.new(0, height + 0.6, 0)
 	trim(root, V(2.6, 1.4, 2.6), bowl, IRON, METAL)
 	local flame = trim(root, V(1.6, 2.4, 1.6), bowl * CFrame.new(0, 1.6, 0), WARM, NEON)
 	if fire then
-		Kit.emitter(flame, {
-			Name = "Flame",
-			Texture = Kit.FIRE,
-			Rate = 12,
-			Lifetime = NumberRange.new(0.4, 0.8),
-			Speed = NumberRange.new(4, 7),
-			SpreadAngle = Vector2.new(10, 10),
-			LightEmission = 1,
-			LightInfluence = 0,
-			Size = NumberSequence.new(2.6, 0.3),
-			Color = ColorSequence.new(rgb(255, 210, 120), rgb(255, 90, 30)),
-		})
-		Kit.light(flame, WARM, 28, 1.4)
+		MedievalShapes.fire(flame)
 	end
 end
 
@@ -246,6 +267,7 @@ end
 -- Wooden tower of the archers: four long posts with braces, a cabin below and a roof on top. Only
 -- its foot is stone.
 function MedievalShapes.watchTower(root: Instance, frame: CFrame, height: number, color: Color3)
+	root = Kit.look(root, "medieval_watch", frame, V(1, height / 44, 1))
 	local cabin = height * 0.34
 	part(root, V(13, 2.4, 13), frame * CFrame.new(0, 1.2, 0), STONE_DARK, COBBLE)
 	part(root, V(9.6, cabin, 9.6), frame * CFrame.new(0, cabin / 2 + 2, 0), WOOD, PLANKS)
@@ -278,6 +300,8 @@ end
 
 -- Half-timbered house with a steep roof.
 function MedievalShapes.house(root: Instance, frame: CFrame, height: number, index: number)
+	local look = if index % 2 == 0 then "medieval_house1" else "medieval_house2"
+	root = Kit.look(root, look, frame, V(1, height / 28, 1))
 	local roofs = { rgb(190, 70, 50), rgb(70, 96, 168), rgb(150, 60, 110), rgb(206, 128, 48) }
 	local roof = roofs[index % #roofs + 1]
 	local wide, deep, wall = 18, 21, height * 0.56
@@ -328,6 +352,7 @@ end
 function MedievalShapes.forge(root: Instance, frame: CFrame, height: number)
 	MedievalShapes.house(root, frame * CFrame.new(0, 0, 4), height, 3)
 	local yard = frame * CFrame.new(0, 0, -11)
+	root = Kit.look(root, "medieval_forge", yard)
 	trim(
 		root,
 		V(22, 0.8, 8),
@@ -343,6 +368,7 @@ function MedievalShapes.forge(root: Instance, frame: CFrame, height: number)
 end
 
 function MedievalShapes.mill(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_mill", frame, V(1, height / 56, 1))
 	for i = 0, 4 do
 		local y = height * 0.76 * (i + 0.5) / 5
 		local tint = if i == 0 then STONE_DARK else PLASTER
@@ -361,19 +387,38 @@ function MedievalShapes.mill(root: Instance, frame: CFrame, height: number)
 	MedievalShapes.spire(root, frame * CFrame.new(0, height * 0.76, 0), 17, height * 0.3, RED, true)
 	trim(root, V(5, 9, 1), frame * CFrame.new(0, 4.5, -11.3), WOOD, PLANKS)
 	trim(root, V(3, 4, 1), frame * CFrame.new(0, height * 0.42, -9.2), WARM, NEON)
-	local hub = frame * CFrame.new(0, height * 0.72, -11) * CFrame.Angles(0, 0, 0.35)
-	part(root, V(3, 3, 8), hub * CFrame.new(0, 0, 2), WOOD_DARK, TIMBER)
+end
+
+-- The sails of the mill, which the clients keep turning around its axle.
+function MedievalShapes.sails(root: Instance, frame: CFrame, height: number)
+	local holder = Kit.taggedModel(root, "Sails", Contract.TAG_SPINNER)
+	holder:SetAttribute("Range", 420)
+	holder:SetAttribute("Speed", 0.45)
+	local model = Instance.new("Model")
+	model.Name = "Sails"
+	local hub = frame * CFrame.new(0, height * 0.72, -15.4)
+	local long = height * 0.5
+	trim(model, V(2.4, 2.4, 7), hub * CFrame.new(0, 0, 3), WOOD_DARK)
+	trim(model, V(3.8, 3.8, 2), hub * CFrame.Angles(0, 0, math.pi / 4), WOOD)
+	trim(model, V(1.8, 1.8, 2.8), hub, GOLD)
 	for i = 0, 3 do
 		local sail = hub * CFrame.Angles(0, 0, i * math.pi / 2)
-		local long = height * 0.5
-		trim(root, V(1, long, 0.8), sail * CFrame.new(0, long / 2, -1), WOOD_DARK, TIMBER)
-		local cloth = sail * CFrame.new(2.6, long * 0.58, -0.8)
-		trim(root, V(4.6, long * 0.78, 0.3), cloth, rgb(255, 246, 226), CLOTH)
-		trim(root, V(5, 0.6, 0.5), cloth, WOOD)
+		trim(model, V(1.1, long, 1), sail * CFrame.new(0, long / 2, 0), WOOD_DARK)
+		local cloth = sail * CFrame.new(2.9, long * 0.6, 0.1)
+		local tint = if i % 2 == 0 then RED else rgb(255, 246, 226)
+		trim(model, V(4.8, long * 0.74, 0.35), cloth, tint)
+		trim(model, V(0.6, long * 0.78, 0.7), cloth * CFrame.new(2.5, 0, 0), WOOD)
+		for k = -1, 1 do
+			trim(model, V(5.6, 0.6, 0.8), cloth * CFrame.new(-0.1, k * long * 0.36, 0), WOOD)
+		end
 	end
+	-- It turns around the Y axis of its pivot.
+	model.WorldPivot = hub * CFrame.Angles(math.pi / 2, 0, 0)
+	model.Parent = holder
 end
 
 function MedievalShapes.well(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_well", frame, V(1, height / 13, 1))
 	disc(root, 4.4, 4, frame * V(0, 2, 0), STONE, COBBLE)
 	ghost(disc(root, 3.4, 0.2, frame * V(0, 4.05, 0), rgb(40, 130, 220)))
 	for _, x in { -3.6, 3.6 } do
@@ -386,6 +431,7 @@ end
 
 -- Stall of the market with a striped awning and its goods.
 function MedievalShapes.tent(root: Instance, frame: CFrame, height: number, index: number)
+	root = Kit.look(root, "medieval_stall", frame, V(1, height / 16, 1))
 	local tints = { RED, BLUE, rgb(60, 170, 90), rgb(240, 130, 40), rgb(150, 70, 210) }
 	local tint = tints[index % #tints + 1]
 	for _, x in { -6, 6 } do
@@ -410,6 +456,7 @@ end
 
 -- Round tent of a knight.
 function MedievalShapes.pavilion(root: Instance, frame: CFrame, height: number, tint: Color3)
+	root = Kit.look(root, "medieval_pavilion", frame, V(1, height / 24, 1))
 	disc(root, 8, height * 0.5, frame * V(0, height * 0.25, 0), rgb(255, 248, 234), CLOTH)
 	for i = 0, 3 do
 		local face = frame * CFrame.Angles(0, (i + 0.5) * math.pi / 2, 0)
@@ -423,11 +470,11 @@ function MedievalShapes.pavilion(root: Instance, frame: CFrame, height: number, 
 	end
 	trim(root, V(4, height * 0.4, 1), frame * CFrame.new(0, height * 0.2, -7.8), WOOD_DARK, CLOTH)
 	MedievalShapes.spire(root, frame * CFrame.new(0, height * 0.5, 0), 17, height * 0.5, tint, true)
-	MedievalShapes.flag(root, frame * CFrame.new(0, height, 0), 9, GOLD)
 end
 
 -- A knight on his pedestal, with a sword that glows.
 function MedievalShapes.statue(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_statue", frame, V(1, height / 40, 1))
 	disc(root, 14, 1.6, frame * V(0, 0.8, 0), STONE_DARK, COBBLE)
 	local pool =
 		ghost(disc(root, 12.6, 0.3, frame * V(0, 1.7, 0), rgb(60, 170, 235), Enum.Material.Glass))
@@ -462,6 +509,8 @@ function MedievalShapes.statue(root: Instance, frame: CFrame, height: number)
 end
 
 function MedievalShapes.pine(root: Instance, foot: Vector3, height: number, turn: number)
+	local stand = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	root = Kit.look(root, "medieval_pine", stand, Vector3.one * (height / 40))
 	disc(root, height * 0.035, height * 0.24, up(foot, height * 0.12), WOOD_DARK, TIMBER)
 	for i = 0, 2 do
 		local frame = CFrame.new(up(foot, height * (0.33 + i * 0.25)))
@@ -473,6 +522,7 @@ end
 
 -- Old tree with a crown out of large blocks.
 function MedievalShapes.oak(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_oak", frame, Vector3.one * (height / 46))
 	part(root, V(6, height * 0.56, 6), frame * CFrame.new(0, height * 0.28, 0), WOOD, TIMBER)
 	for i = 0, 3 do
 		local out = frame * CFrame.Angles(0, i * math.pi / 2 + 0.4, 0)
@@ -495,6 +545,7 @@ function MedievalShapes.oak(root: Instance, frame: CFrame, height: number)
 end
 
 function MedievalShapes.catapult(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_catapult", frame, V(1, height / 24, 1))
 	for _, x in { -5, 5 } do
 		part(root, V(1.8, 2.4, 24), frame * CFrame.new(x, 4, 0), WOOD, TIMBER)
 		Kit.beam(root, frame * V(x, 4, 7), frame * V(x, height * 0.62, -1), 1.8, WOOD_DARK, TIMBER)
@@ -530,6 +581,7 @@ end
 
 -- Rolling tower for storming a wall.
 function MedievalShapes.siegeTower(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_siege", frame, V(1, height / 52, 1))
 	for i = 0, 2 do
 		local size = 19 - i * 2.4
 		local y = 3 + (i + 0.5) * height * 0.3
@@ -562,6 +614,7 @@ end
 
 -- The sword that nobody could pull out so far.
 function MedievalShapes.swordInStone(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_sword", frame, V(1, height / 42, 1))
 	part(
 		root,
 		V(17, 9, 15),
@@ -616,6 +669,7 @@ end
 
 -- What is left of a dragon.
 function MedievalShapes.dragonBones(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_skeleton", frame, V(1, height / 22, 1))
 	local chalk = Enum.Material.Limestone
 	local function bone(a: Vector3, b: Vector3, thick: number)
 		Kit.beam(root, frame * a, frame * b, thick, BONE, chalk)
@@ -656,6 +710,7 @@ function MedievalShapes.dragonBones(root: Instance, frame: CFrame, height: numbe
 end
 
 function MedievalShapes.crypt(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_crypt", frame, V(1, height / 20, 1))
 	part(root, V(17, 2, 19), frame * CFrame.new(0, 1, 0), STONE_DARK, COBBLE)
 	part(root, V(13, height * 0.6, 15), frame * CFrame.new(0, height * 0.3 + 1, 1), STONE, COBBLE)
 	for _, x in { -5.6, 5.6 } do
@@ -673,6 +728,7 @@ end
 
 function MedievalShapes.tomb(root: Instance, frame: CFrame, index: number)
 	local lean = frame * CFrame.Angles(0.06, 0, index % 3 * 0.09 - 0.09)
+	root = Kit.look(root, if index % 3 == 0 then "medieval_cross" else "medieval_tomb", lean)
 	if index % 3 == 0 then
 		trim(root, V(1.2, 7, 1), lean * CFrame.new(0, 3.5, 0), STONE_PALE, COBBLE)
 		trim(root, V(4.4, 1.2, 1), lean * CFrame.new(0, 5, 0), STONE_PALE, COBBLE)
@@ -683,6 +739,7 @@ function MedievalShapes.tomb(root: Instance, frame: CFrame, index: number)
 end
 
 function MedievalShapes.ruin(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_ruin", frame, V(1, height / 34, 1))
 	for i = 0, 8 do
 		-- A round wall that has fallen down on one side.
 		local high = height * (0.25 + 0.75 * math.abs(math.cos(i / 9 * math.pi * 0.96)))
@@ -702,6 +759,7 @@ function MedievalShapes.ruin(root: Instance, frame: CFrame, height: number)
 end
 
 function MedievalShapes.hay(root: Instance, frame: CFrame, height: number)
+	root = Kit.look(root, "medieval_hay", frame, V(1, height / 8.5, 1))
 	disc(root, 4.8, height * 0.5, frame * V(0, height * 0.25, 0), STRAW, GRASS)
 	disc(root, 3.9, height * 0.26, frame * V(0, height * 0.62, 0), STRAW:Lerp(WOOD, 0.15), GRASS)
 	disc(root, 2.5, height * 0.25, frame * V(0, height * 0.86, 0), STRAW, GRASS)
@@ -711,6 +769,7 @@ end
 
 -- Stone bridge along Z: a flat way between two low walls with a lamp at each end.
 function MedievalShapes.bridge(root: Instance, frame: CFrame, width: number, length: number)
+	root = Kit.look(root, "medieval_bridge", frame, V(width / 20, 1, length / 34))
 	trim(root, V(width, 0.5, length), frame * CFrame.new(0, 0.1, 0), STONE_PALE, COBBLE)
 	for _, x in { -1, 1 } do
 		local side = frame * CFrame.new(x * width / 2, 0, 0)

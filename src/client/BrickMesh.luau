@@ -71,6 +71,9 @@ end
 -- Triangles that fit; shrinks when a device has less room. In Studio 138000 fit, and the unfinished
 -- mesh takes the room of 20000.
 local limit = 108000
+local reserved = 0 -- triangles of it that the planet needs, see BrickMesh.reserve
+local settledAt = 0 -- until then the planet builds its things, so a failure says nothing
+local SETTLE = 12 -- seconds
 local PICTURES = 0.65 -- share of it that pictures in the menus may use
 
 type Entry = { blocks: { Block }, meshes: { EditableMesh }, triangles: number }
@@ -680,14 +683,14 @@ end
 -- Throws away pieces that nobody wants until there is room for so many triangles.
 local function makeRoom(triangles: number): boolean
 	for name in cache do
-		if used + triangles <= limit then
+		if used + triangles <= BrickMesh.limit() then
 			break
 		end
 		if not isNeeded(name) then
 			drop(name)
 		end
 	end
-	return used + triangles <= limit
+	return used + triangles <= BrickMesh.limit()
 end
 
 -- After a failure: is there anything left that only takes up room?
@@ -722,7 +725,9 @@ local function work()
 				used += result.triangles
 				failures = 0
 			elseif not dropUnwanted() then
-				if before > 0 then
+				if os.clock() < settledAt then
+					task.wait(0.5)
+				elseif before > 0 then
 					limit = math.min(limit, before) * 0.9 -- this device has less room
 				else
 					-- The scenery of a planet may take the room for a moment, so it tries again.
@@ -765,7 +770,19 @@ function BrickMesh.skinOf(name: string): string
 end
 
 function BrickMesh.limit(): number
-	return limit
+	return limit - reserved
+end
+
+-- Keeps room free for the things of a planet; makes it at once, as far as nobody needs the pieces.
+function BrickMesh.reserve(triangles: number)
+	reserved = math.min(triangles, limit // 2)
+	settledAt = os.clock() + SETTLE
+	makeRoom(0)
+end
+
+-- Have the creatures given back the reserved room?
+function BrickMesh.hasRoom(): boolean
+	return makeRoom(0)
 end
 
 -- Names of all pieces that are needed now. Only the others may be thrown away, so nothing may
@@ -807,7 +824,7 @@ function BrickMesh.keep(names: { string }): boolean
 			cost += BrickMesh.triangles(name)
 		end
 	end
-	if cost > limit * PICTURES then
+	if cost > BrickMesh.limit() * PICTURES then
 		return false
 	end
 	for _, name in names do
