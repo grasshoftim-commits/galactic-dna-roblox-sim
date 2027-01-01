@@ -267,7 +267,7 @@ end
 
 -- Pipes with glowing joints along the foot of the rim.
 local function buildPipes(root: Instance)
-	local pieces = 28
+	local pieces = 22 -- the finished one is 78 long
 	local radius = ElectroMap.RADIUS - 13
 	local long = 2 * radius * math.tan(math.pi / pieces)
 	for i = 1, pieces do

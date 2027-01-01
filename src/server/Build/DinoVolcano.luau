@@ -22,6 +22,9 @@ local NEON, STONE = Enum.Material.Neon, Enum.Material.Sandstone
 
 local part, ghost = Kit.part, WildShapes.ghost
 
+-- The volcano was drawn on a planet with a landmark at -388; it moves with the edge.
+local HOME = DinoMap.ORIGIN + DinoMap.LANDMARK.at + V(0, 0, 388)
+
 -- Middle of the volcano and its slope: radius and height of the edges from the foot to the crater.
 local MIDDLE = V(0, 0, -500)
 local EDGES = {
@@ -34,11 +37,11 @@ local EDGES = {
 local SIDES = 16
 
 local function at(x: number, y: number, z: number): CFrame
-	return CFrame.new(DinoMap.ORIGIN + V(x, y, z))
+	return CFrame.new(HOME + V(x, y, z))
 end
 
 local function buildCone(root: Instance, rng: Random)
-	local base = CFrame.new(DinoMap.ORIGIN + MIDDLE)
+	local base = CFrame.new(HOME + MIDDLE)
 	root = Kit.look(root, "dino_volcano", base * CFrame.Angles(0, math.pi, 0))
 	for i = 2, #EDGES do
 		local low, high = EDGES[i - 1], EDGES[i]
@@ -109,9 +112,7 @@ local function buildCone(root: Instance, rng: Random)
 			local before = math.sin((i + 1) * 1.7 + index * 2) * 0.07
 			local function point(edge: { radius: number, y: number }, angle: number): Vector3
 				local far = edge.radius + 13
-				return DinoMap.ORIGIN
-					+ MIDDLE
-					+ V(math.sin(angle) * far, edge.y + 5, math.cos(angle) * far)
+				return HOME + MIDDLE + V(math.sin(angle) * far, edge.y + 5, math.cos(angle) * far)
 			end
 			local wide = 12 + (#EDGES - i) * 3
 			local from, to = point(high, turn + before), point(low, turn + sway)
@@ -140,24 +141,10 @@ local function buildShoulders(root: Instance, rng: Random)
 				y += step
 			end
 			if i < 3 then
-				DinoShapes.palmFern(
-					root,
-					DinoMap.ORIGIN + V(side * spot.X, y - 1, spot.Z),
-					20,
-					i,
-					i
-				)
+				DinoShapes.palmFern(root, HOME + V(side * spot.X, y - 1, spot.Z), 20, i, i)
 			end
 		end
-		WildShapes.torch(
-			root,
-			DinoMap.ORIGIN + V(side * 48, 0, -248),
-			14,
-			BONE_DARK,
-			LAVA,
-			HOT,
-			"dino"
-		)
+		WildShapes.torch(root, HOME + V(side * 48, 0, -248), 14, BONE_DARK, LAVA, HOT, "dino")
 	end
 end
 

@@ -15,7 +15,7 @@ WARM, MAGIC, FEY = "ffcb80*", "8ce6ff*", "a4ffc0*"
 # Up to which thickness the boxes of a thing are plain; the large things are seen from far away.
 THIN = {"medieval_keep": 9, "medieval_castlegate": 5, "medieval_wall": 5, "medieval_tower": 6, "medieval_spire": 5,
         "medieval_dragon": 5, "medieval_stand": 3, "medieval_gatetower": 3.1, "medieval_bridge": 2.45,
-        "medieval_sheep": 1.5, "medieval_poppy": 1, "medieval_bush": 1, "medieval_shroom": 1}
+        "medieval_sheep": 1.5, "medieval_poppy": 1, "medieval_jetty": 9, "medieval_arch": 5, "medieval_bush": 1, "medieval_shroom": 1}
 
 
 Plain = Model
@@ -87,7 +87,7 @@ def bar(m, size, at, color, rot=(0, 0, 0), top=1.0, lean=(0, 0), bev=None, tone=
     x, y, z = size[0] / 2, size[1] / 2, size[2] / 2
     kx, kz = top if isinstance(top, tuple) else (top, top)
     if bev is None:
-        bev = 0 if not wild and min(size) < THIN.get(m.name, 2.7) else max(min(size) * .13, .1)
+        bev = 0 if not wild and min(size) < THIN.get(m.name, 3.8) else max(min(size) * .13, .1)
     e = min(bev, y * 1.2)
     off = [(m.rng.uniform(-wild, wild) * x * 2, m.rng.uniform(-wild, wild) * y, m.rng.uniform(-wild, wild) * z * 2) for _ in range(4)]
 
@@ -123,7 +123,7 @@ def cone(m, radius, high, at, color, sides=8, tone=None):
                  for i in range(sides)], [(0, high, 0)]], color, tone)
 
 
-def wheel(m, at, radius, wide, color=WOOD, hub=IRON, sides=8):
+def wheel(m, at, radius, wide, color=WOOD, hub=IRON, sides=7):
     """Its axle lies along x."""
     m.drum(radius, wide, at, color, (0, 0, 90), sides=sides, bev=0)
     with m.push(at):
@@ -774,7 +774,7 @@ for k in range(2):
 m = Model("medieval_skeleton", 53)                                # what is left of a dragon
 bar(m, (8.4, 6, 8), (0, 5.4, -11), BONE, (-5, 0, 0), bev=1.2)
 bar(m, (6.2, 3.4, 9), (0, 4.9, -18), BONE, (6, 0, 0), bev=.9, top=.84)
-bar(m, (5.6, 1.5, 11), (0, .9, -16), "cdbb92", bev=.4)
+bar(m, (5.6, 1.5, 11), (0, .9, -16), "cdbb92", bev=0)
 for s in (-1, 1):
     bar(m, (2.2, 2, 2), (s * 3.2, 6, -14.6), "4a3a40", (0, s * -20, 0))
     bar(m, (1, 1, 1.4), (s * 3.3, 6, -15), FEY, (0, s * -20, 0))
@@ -837,7 +837,7 @@ for i in range(9):
             bar(m, (3.6, 3.4, 3), (-2.2 + i % 3 * 1.4, high + .8, 0), PALE, (0, 0, i % 3 * 5 - 5), bev=0)
         if i % 2 == 0:
             m.spike((3, high * .9, -2), (.4, high * .2, -2.2), 4.4, .9, [GREEN, LEAF][i // 2 % 2], belly=.2)
-for k, (w, y) in enumerate(((-30, 8), (8, 11), (52, 6), (-75, 12), (28, 24))):
+for k, (w, y) in enumerate(((-30, 8), (52, 6), (28, 24))):
     bar(m, (4, 2.2, 1.4), polar(w, 12.3, y), [PALE, "a69c94"][k % 2], (0, -w, 0))
 slit(m, polar(0, 12.6, 20), 2.4, 7)
 slit(m, polar(40, 12.6, 17), 2, 6, (0, -40, 0))
@@ -1132,14 +1132,14 @@ m = Model("medieval_castlegate", 93, ao=.7)                              # 42 wi
 for s in (-1, 1):
     bar(m, (11, 6, 22), (s * 16, 3, 0), SHADE, bev=.7)
     for i in range(5):
-        bar(m, (10.2, 10, 20), (s * 16, 10.4 + i * 10, 0), [STONE, PALE, "a69c94"][(i + (s > 0)) % 3], bev=.5)
+        bar(m, (10.2, 10, 20), (s * 16, 10.4 + i * 10, 0), [STONE, PALE, "a69c94"][(i + (s > 0)) % 3], bev=0)
         if i % 2:
             bar(m, (2.4, 4, 2.4), (s * 11.9, 8.6 + i * 9.4, -9.4), PALE)
     slit(m, (s * 16.6, 27, -10.2), 2.2, 7)
     banner(m, (s * 16.4, 51, -10.5), 7, 18, [BLUE, RED][s < 0], [NAVY, WINE][s < 0])
     pole(m, (s * 10, 31, -10), (s * 10, .6, -33), .7, IRON)        # chains of the drawbridge
-    for k in range(3):
-        t = (k + .5) / 3
+    for k in range(2):
+        t = (k + .5) / 2
         bar(m, (1.5, 2.4, 1.5), (s * 10, 31 - 30.4 * t, -10 - 23 * t), IRON, (37.5, 0, 0))
     bar(m, (3.4, 3.4, 2.4), (s * 10, 31.4, -10.2), IRON)
 bar(m, (22.4, 24, 19.6), (0, 42.8, 0), STONE, bev=.3)
@@ -1159,14 +1159,14 @@ shield(m, (0, 42, -11.2), 13, ROYAL, GOLD, rim=GOLD)
 for k in (-1, 0, 1):
     m.spike((k * 4, 49, -11), (k * 5, 54 - abs(k), -11.6), 3, 1.6, GOLD)
 for i in range(5):
-    bar(m, (20.4, .8, 4.6), (0, .16 + i % 2 * .05, -31.6 + i * 4.8), [WOOD, LIGHT][i % 2], bev=.14)
+    bar(m, (20.4, .8, 4.6), (0, .16 + i % 2 * .05, -31.6 + i * 4.8), [WOOD, LIGHT][i % 2], bev=0)
 for s in (-1, 1):
-    bar(m, (1.3, .7, 24.4), (s * 8, .5, -22), IRON, bev=.12)
+    bar(m, (1.3, .7, 24.4), (s * 8, .5, -22), IRON, bev=0)
 
 m = Model("medieval_keep", 94, reach=30, ao=.8)                          # on its rock, up to 208 and a roof to 262
 for i, w in enumerate((-112, -76, -40, 0, 40, 76, 112)):
     rock(m, (58, 30 + i % 2 * 9, 44), polar(w, 72, -3), ["8c8890", "7a7684", "9c968e"][i % 3], (0, -w, 0), top=.74, wild=.05, bev=3)
-    rock(m, (44, 50, 36), polar(w + 16, 48, -2), ["9c968e", "8c8890", "7a7684"][i % 3], (0, -w, 0), top=.8, bev=3)
+    rock(m, (44, 50, 36), polar(w + 16, 48, -2), ["9c968e", "8c8890", "7a7684"][i % 3], (0, -w, 0), top=.8, bev=0)
     if i % 2 == 0:
         bar(m, (28, 3.6, 18), polar(w + 4, 72, 28), [GREEN, LEAF][i % 4 // 2], (0, -w, 3), top=.8, bev=1)
 bar(m, (104, 8, 96), (0, 44.6, 2), "9c968e", bev=0)
@@ -1249,7 +1249,7 @@ for s in (-1, 1):
     bar(m, (1, 2.8, 4.4), (s * 6.1, 78.4, -31), "ffe48c*", (0, 0, s * 8))
     bar(m, (3, 2, 8), (s * 5.6, 81.2, -31.6), NIGHT, (14, 0, -s * 12), bev=.5)
     horn(m, BONE, [(s * 4, 80, -24, 3.6), (s * 8, 87, -17, 3), (s * 9, 93, -8, 2), (s * 7, 99, -4, 0)], "cdbb92")
-    for k in range(3):
+    for k in range(2):
         m.spike((s * 3.3, 73.4, -45.6 + k * 4.4), (s * 3.5, 69.6, -46 + k * 4.4), 2, color=WHITE, belly=.1)
         if k < 1:
             m.spike((s * 3, 66.8 - k, -43 + k * 3.4), (s * 3.1, 69.8 - k * .6, -43.4 + k * 3.4), 1.4, color=WHITE, belly=.1)
@@ -1257,7 +1257,7 @@ for s in (-1, 1):
     pole(m, (s * 13.6, 16.6, -17), (s * 11, 2, -22.4), 5.4, NIGHT)
     bar(m, (11, 14, 17), (s * 14, 9, 8), SKIN, (0, 0, s * 6), bev=3)           # legs
     bar(m, (10, 5, 15), (s * 15, 2.4, -1), NIGHT, bev=0)
-    for k in (0, 2):
+    for k in (1,):
         m.spike((s * 11 + (k - 1) * 2.7, 1.6, -23), (s * 11 + (k - 1) * 3.2, .3, -29), 2.4, color=BONE, belly=.1)
         m.spike((s * 15 + (k - 1) * 3, 2, -7.6), (s * 15 + (k - 1) * 3.4, .4, -13), 2.6, color=BONE, belly=.1)
     elbow, shoulder = (s * 30, 74, 10), (s * 9, 34, 4)                        # wings
@@ -1346,7 +1346,7 @@ with m.push((0, 0, 0), (-6, 0, 9)):
         w = i * 45
         if i == 0:
             continue
-        bar(m, (8.8, 15, 2.6), polar(w, 9.4, 5.6), STEEL if i % 2 else "a4b0c4", (0, -w, 0), bev=.5)
+        bar(m, (8.8, 15, 2.6), polar(w, 9.4, 5.6), STEEL if i % 2 else "a4b0c4", (0, -w, 0), bev=0)
     post(m, 11.4, 5, (0, 13, 0), STEEL, 8, .8, (0, 22.5, 0), 0)
     post(m, 9.1, 3.4, (0, 17.9, 0), "a4b0c4", 8, .5, (0, 22.5, 0), 0)
     m.drum(11.6, 1.7, (0, 13, 0), BRASS, (0, 22.5, 0), sides=8, bev=0)
@@ -1367,9 +1367,6 @@ with m.push((0, 0, 0), (-6, 0, 9)):
 for i in range(5):
     w = i * 72 + 36
     rock(m, (5.4, 2.8 + i % 2 * 1.4, 4), polar(w, 12, -.6), [GREEN, "a49684", LEAF][i % 3], (0, -w, 0))
-for s in (-1, 1):
-    m.spike((s * 8, .6, -13), (s * 8.6, 5, -13.4), 1.2, .5, LEAF)
-    m.drum(.9, .6, (s * 8.6, 5, -13.4), [RED, WHITE][s > 0], sides=5, top=1.5, bev=0)
 
 m = Model("medieval_mimic", 103)                                  # treasure chest that bites, 18 wide
 m.box((18, 8, 12), (0, 4.4, 1), WOOD, bev=.8, top=1.04)
@@ -1401,3 +1398,50 @@ for k in range(3):
     rock(m, (5, 2 + k % 2 * 1.4, 4), (-5 + k * 5, 8.6, 3 - k % 2), [GOLD, "ffd878"][k % 2], (0, k * 40, 0), top=.5)
 m.gem((2, 2.4, 2), (-5, 11, 1), RED, sides=6)
 m.gem((1.8, 2.4, 1.8), (5.4, 11, 1.4), "58d0f0", sides=6)
+
+# ---- at the river, in the abbey and around the pasture
+m = Model("medieval_boat", 104, ground=False)                     # 13 long, its bow is at the front, y = 0 is the water
+with m.push((0, 0, 0), (90, 0, 0)):                               # hull: rings from the bow to the stern
+    m.loft([[(x * w, z, -y0), (x * k, z, -y1), (-x * k, z, -y1), (-x * w, z, -y0)]
+            for x, z, w, k, y0, y1 in ((.4, -6.6, .5, 1, .8, 2.6), (1, -3.4, 1, 2.1, -.5, 1.5), (1, 2.6, 1.2, 2.4, -.5, 1.4), (1, 5.6, .8, 1.8, 0, 2))], WOOD)
+for s in (-1, 1):
+    pole(m, (s * .4, 2.7, -6.7), (s * 2.1, 1.8, -3.3), .6, LIGHT)
+    pole(m, (s * 2.1, 1.8, -3.5), (s * 2.4, 1.7, 2.7), .6, LIGHT)
+    pole(m, (s * 2.4, 1.7, 2.5), (s * 1.8, 2.3, 5.7), .6, LIGHT)
+m.spike((0, 1.6, -6.2), (0, 5, -7.8), 1.1, color=GOLD)
+bar(m, (4.2, .5, 1), (0, 2, 3.4), LIGHT)
+pole(m, (0, 1, -.6), (0, 11, -.6), .55, DARK)
+bar(m, (6.2, .5, .5), (0, 10, -.8), DARK)
+for i in range(3):
+    bar(m, (2, 5.8, .3), ((i - 1) * 2, 7, -1.5), [RED, WHITE, RED][i], (-9, 0, 0))
+bar(m, (1.7, 1.6, 1.7), (.2, 2.2, 1), STRAW, (0, 25, 0), top=.7)
+shield(m, (2.55, 1.4, 0), 2.1, BLUE, GOLD, (0, -90, 0))
+
+m = Model("medieval_jetty", 105, ground=False)                    # 12 long along z, 5 wide, flat at y = 1.2
+for i in range(4):
+    bar(m, (5.2 - i % 2 * .5, .6, 2.8), (i % 2 * .15, .9 + i % 2 * .04, -4.5 + i * 3), [LIGHT, WOOD][i % 2], (0, i % 2 * 3 - 1, 0))
+for s in (-1, 1):
+    for z in (-5, 4.6):
+        bar(m, (.9, 4.6, .9), (s * 2.5, .3 + (z < 0) * .5, z), DARK, (0, 0, s * 3), top=.8)
+bar(m, (1.9, 1.9, 1.9), (-1.2, 2.1, 3.6), WOOD, (0, 20, 0))
+m.drum(.9, .5, (1.3, 1.45, -3.6), STRAW, sides=6, bev=0)
+
+m = Model("medieval_arch", 106, ao=.6)                            # of a ruined nave, 18 wide, open 10 wide, 27 high
+for s in (-1, 1):
+    bar(m, (5.6, 2.4, 5.6), (s * 7, 1.1, 0), SHADE)
+    bar(m, (4, 12.4, 4), (s * 7, 8, 0), [STONE, "a69c94"][s > 0])
+    bar(m, (5.2, 1.5, 5.2), (s * 7, 14.6, 0), PALE)
+    points = [(7, 15), (6, 19.6), (3.4, 23.8), (.2, 26.6)]
+    for k in range(3 if s < 0 else 2):
+        pole(m, (s * points[k][0], points[k][1], 0), (s * points[k + 1][0], points[k + 1][1], 0), 3.2 - k * .2, [STONE, PALE, STONE][k])
+bar(m, (3, 3.4, 3.6), (.3, 26, 0), PALE, (0, 0, 20), top=.7)
+slit(m, (-7, 9, -2.1), 1.6, 5.4, glow=MAGIC)
+m.spike((7, 15, -2.4), (6.8, 5.6, -2.4), 2.6, .8, GREEN, belly=.3)
+m.spike((-5.4, 21.6, -1.8), (-6, 14.6, -2), 2, .7, LEAF, belly=.3)
+rock(m, (4, 2.6, 3.2), (2.6, -.2, -3), PALE, (0, 30, 8))
+rock(m, (2.6, 1.8, 2.4), (-2.4, -.2, 3.2), STONE, (0, 60, 0))
+
+m = Model("medieval_rail", 107)                                   # wooden fence, 11 long, the post is at its middle
+bar(m, (1, 4.6, 1), (0, 2.2, 0), DARK, top=.8)
+for y, a in ((1.6, 1.5), (3.3, -1.5)):
+    bar(m, (11.2, .7, .5), (0, y, -.55), LIGHT, (0, 0, a))

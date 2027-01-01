@@ -341,6 +341,37 @@ local function buildHourglass(pen: Pen)
 	DetailKit.sparkle(stream, IVORY, MAGENTA, 0.8, 8, 6, -1, 20)
 end
 
+-- Throne of a king whom nobody has ever seen; his crown floats over the seat.
+local function buildThrone(pen: Pen)
+	pen.solid(V(22, 2.4, 21), C(0, 1.2, 0), ROCK, BASALT)
+	pen.solid(V(17, 4, 16), C(0, 4.4, 1), STONE, SLATE)
+	pen.solid(V(10, 6, 8), C(0, 9, 1.4), NIGHT, BASALT)
+	pen.solid(V(11, 20, 2.6), C(0, 20, 5.4), ROCK, BASALT)
+	pen.glow(V(6, 1.2, 6), C(0, 22.4, -0.6), AMBER)
+end
+
+-- Model of a sky that is gone: its sun has burnt out, the planets still wait on broken rings.
+local function buildOrrery(pen: Pen)
+	pen.drum(10.6, 2.4, C(0, 1.2, 0), ROCK, BASALT).CanCollide = true
+	pen.drum(7.6, 2, C(0, 3.3, 0), STONE, SLATE).CanCollide = true
+	pen.drum(3, 20, C(0, 14, 0), NIGHT, BASALT).CanCollide = true
+	local sun = pen.ball(V(9, 9, 9), C(0, 29, 0), NIGHT, SMOOTH)
+	Kit.light(sun, MAGENTA, 40, 2)
+	DetailKit.sparkle(sun, MAGENTA, AMBER, 0.8, 6, 9, 0, 180)
+end
+
+-- Giant moth that drinks the light out of a crystal.
+local function buildMoth(pen: Pen)
+	pen.drum(4, 20, C(0, 10, 0), ROCK, BASALT).CanCollide = true
+	pen.drum(8, 5, C(0, 2.5, 0), STONE, SLATE).CanCollide = true
+	local drop = pen.ball(V(4, 5, 4), C(0, 22.4, -3.4), GHOST, NEON)
+	Kit.light(drop, GHOST, 36, 2)
+	DetailKit.sparkle(drop, GHOST, IVORY, 0.7, 6, 5, -1, 60)
+	for _, side in { -1, 1 } do
+		pen.block(V(16, 0.8, 16), C(side * 10, 28, 1) * turn(-0.66, 0, side * 0.35), SKIN, SMOOTH)
+	end
+end
+
 -- Kinds of ShadowMap that are built here.
 local BUILDERS: { [string]: (pen: Pen, thing: ShadowMap.Thing, index: number) -> () } = {
 	tentacle = function(pen, thing)
@@ -362,6 +393,9 @@ local BUILDERS: { [string]: (pen: Pen, thing: ShadowMap.Thing, index: number) ->
 	cube = buildCube,
 	whale = buildWhale,
 	hourglass = buildHourglass,
+	throne = buildThrone,
+	orrery = buildOrrery,
+	moth = buildMoth,
 }
 
 -- The largest tentacles rise behind the cliffs, far outside.
@@ -390,7 +424,14 @@ function ShadowWonders.build(root: Instance)
 end
 
 -- How tall the things out of Shared.WorldPlates are; the others keep their size.
-local HEIGHTS: { [string]: number } = { tentacle = 46, mask = 17, cage = 20 }
+local HEIGHTS: { [string]: number } = {
+	tentacle = 46,
+	mask = 17,
+	cage = 20,
+	throne = 41,
+	orrery = 40,
+	moth = 35,
+}
 
 -- Returns whether it knows this kind of thing.
 function ShadowWonders.thing(

@@ -311,7 +311,7 @@ end
 function IceCamp.build(root: Instance)
 	buildShip(root)
 	buildHorizon(root)
-	for i, spot in { V(206, 0, 152), V(-14, 0, 26) } do
+	for i, spot in { IceMap.LAKES[3].at + V(4, 0, 8), IceMap.LAKES[1].at + V(-13, 0, 11) } do
 		local at = C(IceMap.ORIGIN + spot) * turn(0, i * 2, 0)
 		buildFishing(DetailKit.pen(Kit.look(root, "ice_fishing", at), at))
 	end

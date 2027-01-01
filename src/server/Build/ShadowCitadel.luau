@@ -21,7 +21,8 @@ local BASALT = Enum.Material.Basalt
 local SLATE = Enum.Material.Slate
 local NEON = Enum.Material.Neon
 
-local PORTAL = Vector3.new(0, 72, -304) -- its middle
+local FRONT = 84 - (ShadowMap.map.RADIUS + 58) -- z of the portal; steps and guards stand before it
+local PORTAL = Vector3.new(0, 72, FRONT) -- its middle
 local PORTAL_RADIUS = 58
 local V = Vector3.new
 
@@ -165,10 +166,10 @@ local function buildPortal(root: Instance, origin: Vector3, rng: Random)
 		end
 	end
 	-- Broad steps in front of it.
-	local steps = Kit.look(root, "shadow_steps", CFrame.new(origin + V(0, 0, -262)))
+	local steps = Kit.look(root, "shadow_steps", CFrame.new(origin + V(0, 0, FRONT + 42)))
 	for i = 0, 3 do
 		local size = V(96 - i * 11, 3, 12)
-		local at = CFrame.new(origin + V(0, i * 3 + 0.4, -262 - i * 8))
+		local at = CFrame.new(origin + V(0, i * 3 + 0.4, FRONT + 42 - i * 8))
 		part(
 			steps,
 			size,
@@ -181,7 +182,7 @@ local function buildPortal(root: Instance, origin: Vector3, rng: Random)
 	end
 	for _, side in { -1, 1 } do
 		-- Guardians of stone with burning eyes.
-		local base = CFrame.new(origin + V(side * 74, 0, -282))
+		local base = CFrame.new(origin + V(side * 74, 0, FRONT + 22))
 			* CFrame.Angles(0, math.pi + side * 0.3, 0)
 		local guard = Kit.look(root, "shadow_guardian", base)
 		part(guard, V(24, 12, 24), base * CFrame.new(0, 6, 0), ROCK, BASALT)
@@ -201,7 +202,7 @@ local function buildPortal(root: Instance, origin: Vector3, rng: Random)
 		part(guard, V(3, 9, 3), base * CFrame.new(0, 41, -14), NIGHT, BASALT)
 		-- Chains from the towers hold the ring.
 		local hold = middle * CFrame.Angles(0, 0, -side * 1.05) * V(0, r + 14, 0)
-		local tower = origin + V(side * 96, 128, -346)
+		local tower = origin + V(side * 96, 128, FRONT - 42)
 		ShadowShapes.chain(root, hold, tower, 9, 9, 5)
 	end
 	-- Ruins of the ring drift in front of the sky.

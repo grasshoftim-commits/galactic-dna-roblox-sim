@@ -166,7 +166,7 @@ function MedievalShapes.wall(
 )
 	local long = (to - from).Magnitude
 	local frame = CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0)
-	root = Kit.look(root, "medieval_wall", frame, V(long / 62, height / 42, 1))
+	root = Kit.look(root, "medieval_wall", frame, V(long / 62, height / 42, thick / 12))
 	part(root, V(long, height, thick), frame * CFrame.new(0, height / 2, 0), STONE, COBBLE)
 	local foot = frame * CFrame.new(0, height * 0.07, 0)
 	part(root, V(long, height * 0.14, thick + 3), foot, STONE_DARK, COBBLE)

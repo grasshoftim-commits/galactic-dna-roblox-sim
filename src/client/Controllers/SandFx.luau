@@ -15,7 +15,7 @@ local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local SAND = Color3.fromRGB(244, 200, 124)
 
 -- Beside the pyramid, so that it does not hide the sun; Roblox draws nothing much farther away.
-local SUN_AT = Vector3.new(-290, 215, -470)
+local SUN_AT = Vector3.new(-290, 215, -(DesertMap.RADIUS + 110))
 local SUN_RADIUS = 58
 
 type Halo = { part: Part, radius: number, start: number }

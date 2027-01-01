@@ -32,8 +32,8 @@ local SOIL, GRASS = Enum.Material.Ground, Enum.Material.LeafyGrass
 local STONE, SLATE = Enum.Material.Sandstone, Enum.Material.Slate
 local CHALK, NEON = Enum.Material.Limestone, Enum.Material.Neon
 
-local RIM_SEGMENTS = 40
-local WATERFALLS = { [7] = true, [33] = true } -- pieces of the rim, left and right of the volcano
+local RIM_SEGMENTS = 50
+local WATERFALLS = { [9] = true, [41] = true } -- pieces of the rim, left and right of the volcano
 
 local part, disc = Kit.part, Kit.disc
 local ghost, up = WildShapes.ghost, WildShapes.up
@@ -75,6 +75,16 @@ local function buildRim(root: Instance, rng: Random)
 					STONE
 				)
 			)
+			-- The clients cover only the two lower walls with cliffs, see Cliffs.
+			local base = low + high - 4
+			local tallness = (tall - 5 - base) / 30
+			for side = -1, 1, 2 do
+				local hang = turn
+					* CFrame.new(side * (width - 5) / 4, base, -(radius + 7))
+					* CFrame.Angles(0, math.pi, 0)
+				local name = if (i * 2 + side) % 5 < 2 then "dino_high2" else "dino_high1"
+				Kit.look(root, name, hang, V(1, tallness, 1))
+			end
 			if WATERFALLS[i] then
 				DinoWonders.waterfall(root, turn, radius, low, high)
 			elseif i % 4 == 0 then
@@ -163,6 +173,14 @@ local function buildThing(root: Instance, thing: DinoThings.Thing, index: number
 		DinoRelics.camp(root, frame)
 	elseif thing.kind == "stego" then
 		DinoRelics.stego(root, frame)
+	elseif thing.kind == "trike" then
+		DinoRelics.trike(root, frame, thing.height / 16)
+	elseif thing.kind == "raptor" then
+		DinoRelics.raptor(root, frame, thing.height / 10)
+	elseif thing.kind == "lookout" then
+		DinoRelics.lookout(root, frame)
+	elseif thing.kind == "arch" then
+		DinoRelics.arch(root, frame)
 	elseif thing.kind == "grove" then
 		DinoShapes.grove(root, foot, thing.radius, thing.height, turn, rng)
 	elseif thing.kind == "monkeytail" then
@@ -194,6 +212,27 @@ local function buildThing(root: Instance, thing: DinoThings.Thing, index: number
 	end
 end
 
+-- The chest of the titan, joined by its spine.
+local function buildTitan(root: Instance)
+	local last: Vector3? = nil
+	local function joint(to: Vector3, wide: number)
+		if last then
+			local frame = CFrame.lookAt((last + to) / 2, to)
+			local scale = V(wide, wide, (to - last).Magnitude / 28)
+			Kit.beam(Kit.look(root, "dino_spine", frame, scale), last, to, 6 * wide, BONE, CHALK)
+		end
+		last = to
+	end
+	for _, rib in DinoThings.RIBS do
+		local foot = DinoMap.ORIGIN + rib.at
+		DinoShapes.ribs(root, foot, rib.span, rib.height, rib.radius * 1.5)
+		joint(up(foot, rib.height + 1) - V(0, 0, 4), 1)
+	end
+	for i, bone in DinoThings.TAIL do
+		joint(up(DinoMap.ORIGIN + bone.at, bone.height), 1 - i * 0.14)
+	end
+end
+
 -- Footprint of a giant with three toes; it leads to the skull.
 local function buildFootprint(root: Instance, frame: CFrame, size: number)
 	root = Kit.look(root, "dino_footprint", frame, Vector3.one * size / 14)
@@ -213,7 +252,7 @@ function DinoPlanet.build(parent: Instance)
 	local rng = Random.new(65)
 
 	disc(root, radius, 6, origin - V(0, 3, 0), GROUND, SOIL)
-	WildShapes.patches(root, DinoMap, rng, 20, {
+	WildShapes.patches(root, DinoMap, rng, 32, {
 		{ tint = GREEN, material = Enum.Material.Grass },
 		{ tint = DRY, material = Enum.Material.Sand },
 		{ tint = RED, material = SOIL },
@@ -240,21 +279,9 @@ function DinoPlanet.build(parent: Instance)
 	for index, thing in DinoThings.OBSTACLES do
 		buildThing(root, thing, index, rng)
 	end
-	-- The chest of the titan, joined by its spine.
-	local last: Vector3? = nil
-	for _, rib in DinoThings.RIBS do
-		DinoShapes.ribs(root, origin + rib.at, rib.span, rib.height, rib.radius * 1.5)
-		local top = up(origin + rib.at, rib.height + 1) - V(0, 0, 4)
-		if last then
-			local middle, long = (last + top) / 2, (top - last).Magnitude
-			local frame = CFrame.lookAt(middle, top)
-			local spine = Kit.look(root, "dino_spine", frame, V(1, 1, long / 28))
-			Kit.beam(spine, last, top, 6, BONE, CHALK)
-		end
-		last = top
-	end
-	for i = 0, 11 do
-		local z = 226 - i * 38
+	buildTitan(root)
+	for i = 0, math.floor((radius * 2 - 230) / 38) do
+		local z = radius - 104 - i * 38
 		local side = if i % 2 == 0 then -9 else 9
 		local spot = V(side + math.sin(i) * 5, 0.07, z)
 		if DinoMap.isFree(spot, 4) then
@@ -264,7 +291,7 @@ function DinoPlanet.build(parent: Instance)
 
 	-- Small things.
 	local spot = WildShapes.scatter(DinoMap, rng)
-	for i = 1, 16 do
+	for i = 1, 26 do
 		local at = spot(20)
 		if at then
 			local size = rng:NextNumber(4, 8)
@@ -279,13 +306,13 @@ function DinoPlanet.build(parent: Instance)
 			)
 		end
 	end
-	for i = 1, 8 do
+	for i = 1, 13 do
 		local at = spot(22)
 		if at then
 			DinoShapes.cycad(root, at, rng:NextNumber(6, 10), i)
 		end
 	end
-	for i = 1, 12 do
+	for i = 1, 20 do
 		local at = spot(16)
 		if at then
 			local size = rng:NextNumber(3, 7)
@@ -307,7 +334,7 @@ function DinoPlanet.build(parent: Instance)
 			end
 		end
 	end
-	for i = 1, 8 do
+	for i = 1, 13 do
 		local at = spot(16)
 		if at then
 			-- Lost bones.
@@ -322,7 +349,7 @@ function DinoPlanet.build(parent: Instance)
 			end
 		end
 	end
-	for i = 1, 10 do
+	for i = 1, 16 do
 		local at = spot(18)
 		if at then
 			-- Splinters of meteorites, still hot.

@@ -112,7 +112,7 @@ local function buildMoat(root: Instance)
 		local angle = math.rad(i * 9.5)
 		local out = V(math.sin(angle), 0, math.cos(angle)) * (castle.radius + 4)
 		local at = CFrame.new(origin + castle.at + out) * CFrame.Angles(0, angle, 0)
-		if out.Z + castle.at.Z > -330 then
+		if out.Z > 58 then -- the rest would lie in the rim
 			ghost(part(root, V(26, 0.2, 13), at * CFrame.new(0, -0.02, 0), STONE_DARK, COBBLE))
 			local water = Color3.fromRGB(38, 116, 200)
 			ghost(

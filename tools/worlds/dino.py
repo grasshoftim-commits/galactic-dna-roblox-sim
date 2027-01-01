@@ -818,6 +818,150 @@ for s in (-1, 1):
     for e in (-1, 1):
         m.box((.7, .7, .6), (s * 1.35, .45, e * .32 + s * .15), [BONE, BONE2][e > 0], edges=False, bev=.15)
 
+# ---- the upper half of the rim, above the cliffs: 28 wide, 30 high
+def height(name, seed, decor):
+    m = Model(name, seed, ground=False, open_back=True, reach=8)
+    r = m.rng
+    for k, (y, h, color, edge) in enumerate(((-1, 10, RUST, CLAY), (9, 9, CLAY, CREAM), (18, 9, mix(RUST, ASH, .35), CLAY))):
+        x = -14.0
+        for w in ((10, 8, 10), (8, 11, 9), (11, 9, 8))[(k + seed) % 3]:
+            deep = r.uniform(2.6, 5.4) + 1.5
+            m.box((w + 1.3, h + .2, deep), (x + w / 2, y + h / 2, 1.5 - deep / 2), mix(color, SAND, r.uniform(0, .2)), (r.uniform(-2, 2), r.uniform(-4, 4), 0), edges=False, bev=.8, wild=.02)
+            x += w
+        for s, w in ((-1, r.uniform(11, 17)),):
+            w2 = 28 - w
+            m.box((w + .3, 1.9, 7.4), (-14 + w / 2, y + h - .3, -2.2), edge, (0, r.uniform(-3, 3), 0), edges=False, bev=.45)
+            m.box((w2 + .3, 1.5, 6.2), (14 - w2 / 2, y + h - .6, -1.6), mix(edge, SAND, .5), (0, r.uniform(-3, 3), 0), edges=False, bev=.4)
+    for k, (w, c) in enumerate(((10, OLIVE), (9, FERN), (9, OLIVE))):
+        m.box((w + .3, 2.2 + k % 2 * .6, 7.6 - k % 2), (-14 + sum((10, 9, 9)[:k]) + w / 2, 28.8, -2), c, (0, r.uniform(-4, 4), 0), edges=False, bev=.6)
+    decor(m, r)
+
+
+def gardens(m, r):
+    """A cave with a nest and plants on every ledge."""
+    m.box((7, 6, 1.4), (-5, 13.4, -4.6), HOLE, edges=None, top=.75)
+    for s in (-.8, .8):
+        m.box((.9, 1.2, .5), (-5 + s, 13.6, -5.4), AMBER, (0, 0, s * 20), edges=None)
+    for k, (x, y, long) in enumerate(((-12, 29.6, 9), (-7.4, 29.6, 6), (1, 29.6, 11), (6, 29.6, 7), (11.6, 29.6, 9), (9, 18, 7), (3.4, 18, 5), (-11, 8.8, 6), (7, 8.8, 7))):
+        frond(m, [(x, y, -4), (x + .4, y + .7, -6.8), (x + r.uniform(-1, 1), y - long, -7.2)], 3.2, [FERN, LIME, JADE][k % 3], .5, .7)
+    star(m, (8.6, 18.4, -4), 5, 5, 3.4, 2.2, [JADE, LIME], 10, .1, .5)
+
+
+def leviathan(m, r):
+    """Something that swam here when all this was the sea."""
+    m.chain(BONE, [(-12, 7, -5.2, 1), (-7, 10.6, -5.4, 1.7), (-1, 12, -5.4, 2.2), (4.4, 15, -5.4, 2)], BONE2, edges=None)
+    for k in range(5):
+        x, y = -7.4 + k * 2.2, 10.6 + k * .7
+        for s in (-1, 1):
+            frond(m, [(x, y, -5.2), (x - .6, y + s * 3, -6.6), (x - 2, y + s * (5.4 - abs(k - 3) * .8), -5.4)], 1.1, BONE, .8, .8)
+    m.box((8, 5, 2.4), (8.2, 17.4, -5.2), BONE, (0, 0, 20), edges=False, bev=.8)
+    m.box((6, 1.5, 1.8), (9.6, 13.8, -5.2), BONE2, (0, 0, 8), edges=False, bev=.3)
+    m.box((1.9, 1.9, .8), (6.9, 18, -6.5), HOLE, (0, 0, 45), edges=None)
+    for k in range(4):
+        m.spike((8 + k * 1.4, 15.8 + k * .5, -5.6), (8.2 + k * 1.4, 13.9 + k * .4, -5.6), 1, color="fff6e0", belly=.1, sides=3)
+    for k, (x, long) in enumerate(((-12, 7), (-3, 9), (3, 6), (12, 9))):
+        frond(m, [(x, 29.6, -4), (x + .4, 30.3, -6.8), (x + r.uniform(-1, 1), 29.6 - long, -7.2)], 3.4, [LIME, FERN, JADE][k % 3], .5, .7)
+
+
+height("dino_high1", 3, gardens)
+def sunken(m, r):
+    with m.push((0, 0, -1.3)):                      # free of the blocks, or those count as hidden
+        leviathan(m, r)
+
+
+height("dino_high2", 8, sunken)
+
+# ---- who lives here today
+m = Model("dino_trike", 131)                        # three horns and a collar, 27 long, 15 high
+T1, T2, T3 = "b8674a", "8a4a44", "f0cf9a"
+m.box((11, 9.6, 14), (0, 7.6, 3.6), T1, bev=2.6)
+m.box((8, 2.6, 11), (0, 12.6, 3.6), T2, edges=False, bev=.9, top=.7)
+m.box((9, 2, 12), (0, 2.9, 3.4), T3, edges=False, bev=.4)
+for k in range(3):
+    m.box((8.4 - k, .9, 1.3), (0, 13.6, .6 + k * 3.2), GOLD, edges=None)
+for s in (-1, 1):
+    for z in (-1, 8):
+        m.box((3.8, 5.6, 4), (s * 3.8, 2.5, z), T2, edges=False, bev=.6, top=1.1)
+        m.box((3.4, 1, 1), (s * 3.8, .5, z - 2.2), T3, edges=None)
+m.chain(T1, [(0, 8.4, 10, 5), (1, 6, 14, 3.2), (3, 4.4, 17, 0)], T2, edges=False)
+with m.push((0, 8.4, -6), (5, 0, 0)):
+    for i in range(-2, 3):                          # collar
+        with m.push((0, 0, .6), (0, 0, i * 36)):
+            m.box((5.2, 8, 1.8), (0, 4.4, 0), [T2, T1][i % 2], edges=False, bev=.6, top=1.15)
+            m.box((2.6, 3.6, .5), (0, 5.4, -1), [GOLD, T3][i % 2], edges=None, top=1.15)
+            m.spike((0, 8, 0), (0, 10.4, .3), 1.9, color=T3, sides=4, belly=.1)
+    m.box((7.4, 6.6, 7), (0, 0, -3.2), T1, bev=1.5, top=.85)
+    m.box((5, 4.4, 4.4), (0, -1.1, -7.8), T3, edges=False, bev=1, top=.8)
+    m.spike((0, .2, -9), (0, -3.4, -11.6), 3, color=T2, belly=.1, foot=1)
+    m.spike((0, .9, -8.4), (0, 4.4, -9.6), 1.9, color=BONE, belly=.1)
+    for s in (-1, 1):
+        m.chain(BONE, [(s * 2.3, 2.6, -4, 1.8), (s * 3, 5, -7.6, 1.3), (s * 3.2, 7.6, -10.6, 0)], edges=None)
+        m.box((.6, 1.9, 1.9), (s * 3.6, .8, -4.6), "fff8e6", edges=None)
+        m.box((.6, 1.2, 1.1), (s * 3.8, .8, -5), HOLE, edges=None)
+        m.box((.9, .7, 2.4), (s * 3.6, 2.1, -4.6), T2, (0, 0, -s * 14), edges=None)
+
+m = Model("dino_raptor", 133)                       # thief on two legs, 15 long, 10 high
+R1, R2, R3 = "4b8fb0", "2f5f86", "f3e3ac"
+m.box((3.4, 3.6, 6), (0, 5.4, .4), R1, (8, 0, 0), edges=False, bev=.9)
+m.box((2.6, 1.2, 5), (0, 3.7, .2), R3, (8, 0, 0), edges=None)
+m.chain(R1, [(0, 5.8, 3, 2.4), (0, 6.4, 6, 1.6), (.8, 7.6, 10, 0)], R2, edges=None)
+m.beam((0, 6, -1.8), (0, 8.6, -3.6), 2, color=R1, edges=None)
+m.box((2.8, 2.6, 3.4), (0, 9, -4.4), R1, edges=False, bev=.6)
+m.box((2.1, 1.1, 3), (0, 8.8, -7), R1, edges=False, bev=.3)
+m.box((1.9, .6, 3.2), (0, 7.5, -6.2), R3, (-14, 0, 0), edges=None)
+for s in (-1, 1):
+    m.box((.4, 1.1, 1.1), (s * 1.42, 9.5, -5), GOLD, edges=None)
+    m.box((.4, .8, .4), (s * 1.5, 9.5, -5.2), HOLE, edges=None)
+    m.chain(R2, [(s * 1.6, 5, 1, 1.9), (s * 1.9, 2.6, -.6 + s, 1.2), (s * 1.9, .8, 1.2 + s, .9)], R1, edges=None)
+    m.box((1.5, .6, 2.4), (s * 1.9, .3, .3 + s), R2, edges=None)
+    m.spike((s * 1.6, .5, -.6 + s), (s * 1.6, 1.1, -2 + s), .7, color=BONE, sides=3)
+    m.beam((s * 1.6, 5.4, -1.8), (s * 2, 4, -4), .7, color=R2, edges=None)
+    m.spike((s * .6, 8.3, -8.2), (s * .6, 7.3, -8.3), .5, color=FANG, sides=3)
+for k in range(5):
+    m.spike((0, (10, 8.6, 7, 7, 6.8)[k], -3.6 + k * 1.5), (0, (12.6, 11, 9.4, 9, 8.4)[k], -2 + k * 1.6), 1.1, .5, [RED, GOLD][k % 2], belly=.2)
+
+m = Model("dino_lookout", 135)                      # the hunters watch the herds from here, 27 high
+for a in (45, 135, 225, 315):
+    m.beam(polar(a, 7.4, -.3), polar(a, 4.6, 16), 1.5, color=BONE, edges=None)
+    m.rock((3, 1.6, 3), polar(a, 7.4, -.2), BASALT, (0, a, 0), edges=None)
+for k, y in enumerate((5.4, 10.8)):
+    f = 4.9 - k * .8
+    for s in (-1, 1):
+        m.beam((-f - .8, y, s * f), (f + .8, y + .5 * s, s * f), .7, color=WOOD, edges=None)
+        m.beam((s * f, y + .7, -f - .8), (s * f, y + .7 - .5 * s, f + .8), .7, color=BARK, edges=None)
+for k in range(5):
+    m.box((2.3, .8, 11.6 + k % 2), (-4.8 + k * 2.4, 16.3, 0), [WOOD, BARK][k % 2], edges=None)
+for a in (45, 135, 225, 315):
+    m.beam(polar(a, 6.6, 16.6), polar(a, 6, 22.6), .7, color=BARK2, edges=None)
+for s in (-1, 1):
+    m.box((9.6, 2.6, .5), (0, 18.3, s * 4.9), HIDE if s < 0 else CLAY, edges=None)
+    m.box((.5, 2.6, 9.6), (s * 4.9, 18.3, 0), CLAY, edges=None)
+m.box((3.4, 1.2, .3), (0, 18.4, -5.2), RED, (0, 0, 8), edges=None)
+for a, c in ((0, HIDE), (90, "8d5233"), (180, HIDE), (270, "8d5233")):
+    with m.push((0, 23.6, 0), (0, a, 0)):
+        m.box((13, .6, 7.4), (0, .2, -3.5), c, (-28, 0, 0), edges=None, top=1)
+with m.push((0, 27, -1), (8, 0, 0), .62):
+    snout(m)
+for k in range(5):                                  # ladder
+    m.box((2.6, .5, .5), (0, 2 + k * 3.2, -6.9 + k * .5), WOOD, edges=None)
+for s in (-1, 1):
+    m.beam((s * 1.4, -.2, -7.3), (s * 1.4, 17, -4.9), .5, color=BARK2, edges=None)
+m.box((1.2, 1.7, 1.2), (3.4, 21.4, -5), AMBER, edges=None)
+
+m = Model("dino_arch", 137)                         # wind has cut a gate into the rock: 15 wide, 16 high
+for s, h in ((-1, 0), (1, 1)):
+    for k, c in enumerate((BASALT, RUST, CLAY)):
+        m.box((11 - k * .8 + h, 6.2, 11 - k), (s * (13 - k * .9), 2.6 + k * 5.9, 0), c, (0, s * (8 + k * 9), 0), edges=False, bev=.8, wild=.02)
+        m.box((12 - k * .8 + h, 1.3, 11.8 - k), (s * (13 - k * .9), 5.6 + k * 5.9, 0), [CLAY, CREAM, RUST][k], (0, s * (5 + k * 9), 0), edges=False, bev=.35)
+m.box((20, 5.6, 9.4), (-6.4, 20, 0), CREAM, (0, 4, 7), edges=False, bev=1)
+m.box((18, 5.2, 9), (7.4, 20.4, 0), SAND, (0, -6, -6), edges=False, bev=1)
+m.box((24, 2.4, 10), (0, 23.8, 0), RUST, (0, 3, 1), edges=False, bev=.7)
+m.box((15, 1.8, 8.4), (-2, 25.6, 0), OLIVE, (0, -5, 0), edges=False, bev=.5)
+for k, (x, long) in enumerate(((-9, 7), (-5, 11), (1, 6), (5.4, 9))):
+    frond(m, [(x, 25, -3.6), (x + .4, 25.4, -6), (x, 25 - long, -6.4)], 2.6, [FERN, LIME, JADE][k % 3], .4, .7)
+star(m, (4, 26, 0), 5, 6, 4, 2.2, [FERN, LIME], 10, .1, .4)
+m.chain(BONE, [(-16, 6, -5.9, .9), (-12.6, 9.4, -5.9, 1.3), (-9.4, 13, -5.4, 1)], edges=None)
+
 # ---- on the walls and along the ways
 m = Model("dino_ledge", 121, ground=False, open_back=True)
 for i in range(-2, 3):

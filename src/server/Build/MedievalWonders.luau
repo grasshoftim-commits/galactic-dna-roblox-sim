@@ -34,7 +34,7 @@ local NEON = Enum.Material.Neon
 local ROUGH = Enum.Material.Slate
 local GRASS = Enum.Material.Grass
 
-local DRAGON_ANGLE, DRAGON_FAR = 47.4, 396 -- MedievalPlanet leaves a gap in the peaks there
+local DRAGON_ANGLE, DRAGON_FAR = 40.9, MedievalMap.RADIUS + 66 -- MedievalPlanet leaves a gap there
 local CRAG = 98 -- height of its rock
 
 local V = Vector3.new
@@ -163,17 +163,17 @@ end
 local function buildHorizon(root: Instance)
 	for i, place in
 		{
-			{ 24, 500, 150 },
-			{ 66, 480, 128 },
-			{ 88, 470, 104 },
-			{ 118, 460, 118 },
-			{ -28, 500, 160 },
-			{ -58, 480, 120 },
-			{ -84, 470, 140 },
-			{ -122, 460, 110 },
+			{ 19, 170, 150 },
+			{ 66, 150, 128 },
+			{ 88, 140, 104 },
+			{ 118, 130, 118 },
+			{ -28, 170, 160 },
+			{ -58, 150, 120 },
+			{ -84, 140, 140 },
+			{ -122, 130, 110 },
 		}
 	do
-		local at = WonderShapes.outside(MedievalMap.ORIGIN, place[1], place[2])
+		local at = WonderShapes.outside(MedievalMap.ORIGIN, place[1], MedievalMap.RADIUS + place[2])
 		local height = place[3]
 		local foot = at * CFrame.new(0, -10, 0) * CFrame.Angles(0, i, 0)
 		local tint = FAR:Lerp(ROCK, i % 3 * 0.25)
@@ -194,20 +194,24 @@ local function buildHorizon(root: Instance)
 	end
 end
 
--- Sitting lions of gold at both sides of the drawbridge.
+-- Sitting lion of gold.
+function MedievalWonders.lion(root: Instance, frame: CFrame)
+	local lion = Kit.look(root, "medieval_lion", frame)
+	part(lion, V(8, 6, 11), frame * CFrame.new(0, 3, 0), STONE_DARK, COBBLE)
+	trim(lion, V(9, 1.2, 12), frame * CFrame.new(0, 6.2, 0), STONE_PALE, COBBLE)
+	local body = frame * CFrame.new(0, 10.6, 0.8) * CFrame.Angles(0.5, 0, 0)
+	trim(lion, V(5, 6, 8), body, GOLD, METAL)
+	trim(lion, V(5.4, 5, 2), frame * CFrame.new(0, 8.6, -3.6), GOLD, METAL)
+	trim(lion, V(7, 7.4, 4), frame * CFrame.new(0, 15.4, -2), rgb(226, 140, 40), METAL)
+	trim(lion, V(4.4, 4.4, 4), frame * CFrame.new(0, 15.2, -4), GOLD, METAL)
+	trim(lion, V(3.4, 0.8, 0.4), frame * CFrame.new(0, 16, -6.1), MAGIC, NEON)
+end
+
+-- Two of them sit at both sides of the drawbridge.
 local function buildLions(root: Instance)
 	for _, side in { -1, 1 } do
-		local frame = CFrame.new(MedievalMap.ORIGIN + V(side * 18, 0, -257))
-			* CFrame.Angles(0, math.pi, 0)
-		local lion = Kit.look(root, "medieval_lion", frame)
-		part(lion, V(8, 6, 11), frame * CFrame.new(0, 3, 0), STONE_DARK, COBBLE)
-		trim(lion, V(9, 1.2, 12), frame * CFrame.new(0, 6.2, 0), STONE_PALE, COBBLE)
-		local body = frame * CFrame.new(0, 10.6, 0.8) * CFrame.Angles(0.5, 0, 0)
-		trim(lion, V(5, 6, 8), body, GOLD, METAL)
-		trim(lion, V(5.4, 5, 2), frame * CFrame.new(0, 8.6, -3.6), GOLD, METAL)
-		trim(lion, V(7, 7.4, 4), frame * CFrame.new(0, 15.4, -2), rgb(226, 140, 40), METAL)
-		trim(lion, V(4.4, 4.4, 4), frame * CFrame.new(0, 15.2, -4), GOLD, METAL)
-		trim(lion, V(3.4, 0.8, 0.4), frame * CFrame.new(0, 16, -6.1), MAGIC, NEON)
+		local at = MedievalMap.ORIGIN + MedievalMap.CASTLE.at + V(side * 18, 0, 131)
+		MedievalWonders.lion(root, CFrame.new(at) * CFrame.Angles(0, math.pi, 0))
 	end
 end
 

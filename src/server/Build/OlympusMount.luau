@@ -24,8 +24,10 @@ local STEEL = Enum.Material.Metal
 local NEON = Enum.Material.Neon
 
 local LEDGE = 66 -- height on which Zeus stands
-local LEDGE_FRONT, LEDGE_BACK = -306, -372 -- along Z
-local STAIRS_FRONT, STAIRS_HALF = -256, 15
+local MIDDLE = OlympusMap.LANDMARK.at.Z -- this and the next ones along Z
+local LEDGE_FRONT, LEDGE_BACK = MIDDLE + 82, MIDDLE + 16
+local STAIRS_FRONT = MIDDLE + 132
+local STAIRS_HALF = 15
 local SUMMIT = 168
 
 local part, ghost = Kit.part, DesertShapes.ghost

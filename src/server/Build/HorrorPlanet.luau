@@ -102,8 +102,8 @@ end
 -- Crooked slabs lead from the rockets around the well to the mansion.
 local function buildRoad(root: Instance, rng: Random)
 	local origin, well = HorrorMap.ORIGIN, HorrorMap.THINGS[1].at
-	for i = 0, 22 do
-		local z = 228 - i * 21.4
+	for i = 0, 23 do
+		local z = 240 - i * 21.4
 		local around = math.abs(z - well.Z)
 		if around > 26 then
 			local frame = CFrame.new(origin + V(rng:NextNumber(-1.4, 1.4), 0, z))
@@ -117,10 +117,10 @@ local function buildRoad(root: Instance, rng: Random)
 	ghost(disc(root, 21, 0.2, square + V(0, 0.16, 0), STONE, COBBLE))
 	-- Trodden paths to the graveyard, the carnival and the pumpkin field.
 	local ways = {
-		{ V(-24, 0, 88), HorrorMap.GATE.at },
-		{ V(24, 0, 104), V(158, 0, 134) },
-		{ V(10, 0, -34), V(92, 0, -92) },
-		{ V(-10, 0, -30), V(-112, 0, -96) },
+		{ V(-25, 0, 92), HorrorMap.GATE.at },
+		{ V(25, 0, 109), V(165, 0, 140) },
+		{ V(10, 0, -36), V(96, 0, -96) },
+		{ V(-10, 0, -31), V(-117, 0, -100) },
 	}
 	for i, way in ways do
 		local from, to = origin + way[1], origin + way[2]
@@ -406,7 +406,7 @@ function HorrorPlanet.build(parent: Instance)
 	disc(root, radius, 6, origin - V(0, 3, 0), GROUND, GRASS)
 	-- Darker and lighter ground; each a little higher than the last, so that none of them flicker.
 	for i = 1, 16 do
-		local out = 50 + i * 15
+		local out = radius * (0.15 + i * 0.045)
 		local at = origin + V(math.cos(i * 2.4) * out, -0.06 + i * 0.006, math.sin(i * 2.4) * out)
 		local tint = if i % 3 == 0 then MOSS:Lerp(GROUND, 0.4) else GROUND_DARK
 		ghost(disc(root, rng:NextNumber(18, 34), 0.2, at, tint, if i % 2 == 0 then GRIT else GRASS))
@@ -427,14 +427,14 @@ function HorrorPlanet.build(parent: Instance)
 	HorrorWonders.build(root)
 	buildSmallThings(root, rng)
 	local fogs = {
-		V(-172, 0, 62),
-		V(-170, 0, -100),
-		V(-100, 0, -30),
-		V(150, 0, -60),
-		V(180, 0, 90),
-		V(0, 0, -200),
-		V(-60, 0, 110),
-		V(70, 0, 70),
+		V(-180, 0, 65),
+		V(-178, 0, -105),
+		V(-105, 0, -31),
+		V(157, 0, -63),
+		V(188, 0, 94),
+		V(0, 0, -209),
+		V(-63, 0, 115),
+		V(73, 0, 73),
 	}
 	for _, at in fogs do
 		HorrorShapes.mist(root, origin + at, 60, MIST)

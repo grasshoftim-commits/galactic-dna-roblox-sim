@@ -30,8 +30,8 @@ local STEEL = Enum.Material.Metal
 local NEON = Enum.Material.Neon
 local SMOOTH = Enum.Material.SmoothPlastic
 
-local RIM_SEGMENTS = 34
-local WATERFALLS = { [6] = true, [30] = true } -- pieces with columns, left and right of the mountain
+local RIM_SEGMENTS = 37
+local WATERFALLS = { [6] = true, [31] = true } -- pieces with columns, left and right of the mountain
 
 local part, disc = Kit.part, Kit.disc
 local ghost, up = DesertShapes.ghost, DesertShapes.up
@@ -151,15 +151,18 @@ local function buildPath(root: Instance)
 		)
 	end
 	local index = 0
-	for z = 238, 85, -19 do
-		index += 1
-		slab(Vector3.new(0, 0, z), Vector3.new(0, 0, z - 19), index)
+	local fountain = Vector3.new(0, 0, 44)
+	local function straight(from: number, to: number)
+		local count = math.round((from - to) / 20)
+		local length = (from - to) / count
+		for i = 0, count - 1 do
+			index += 1
+			local z = from - i * length
+			slab(Vector3.new(0, 0, z), Vector3.new(0, 0, z - length), index)
+		end
 	end
-	for z = 2, -230, -19 do
-		index += 1
-		slab(Vector3.new(0, 0, z), Vector3.new(0, 0, z - 19), index)
-	end
-	local fountain = Vector3.new(0, 0, 40)
+	straight(OlympusMap.LANDING.Z - 42, fountain.Z + 27)
+	straight(fountain.Z - 38, OlympusMap.LANDMARK.at.Z + 143)
 	for i = 1, 16 do
 		local function point(step: number): Vector3
 			local angle = step / 16 * math.pi * 2
@@ -247,6 +250,10 @@ local function buildThing(root: Instance, thing: OlympusMap.Thing, index: number
 		OlympusWonders.labyrinth(root, frame)
 	elseif kind == "pegasus" then
 		OlympusWonders.pegasus(root, frame)
+	elseif kind == "stoa" then
+		OlympusWonders.stoa(root, frame)
+	elseif kind == "foal" then
+		OlympusWonders.foal(root, frame, height)
 	else
 		OlympusShapes.brazier(root, foot, height)
 	end
@@ -278,7 +285,7 @@ function OlympusPlanet.build(parent: Instance)
 
 	disc(root, radius, 6, origin - Vector3.new(0, 3, 0), GROUND, SMOOTH)
 	-- Soft shades in the clouds; each a little higher than the last, so that none of them flicker.
-	for i = 1, 18 do
+	for i = 1, 22 do
 		local at = spot(30)
 		if at then
 			local tint = if i % 4 == 0 then ROSE elseif i % 4 == 1 then CREAM else LILAC
@@ -307,14 +314,14 @@ function OlympusPlanet.build(parent: Instance)
 	end
 	-- Islands with temples drift around the plateau.
 	for i, place in { { 62, 74, 30 }, { 104, 128, 24 }, { 250, 118, 26 }, { 296, 80, 32 } } do
-		local angle = math.rad(place[1])
-		local at = origin + Vector3.new(-math.sin(angle) * 402, place[2], -math.cos(angle) * 402)
+		local angle, out = math.rad(place[1]), radius + 72
+		local at = origin + Vector3.new(-math.sin(angle) * out, place[2], -math.cos(angle) * out)
 		local look = Vector3.new(origin.X, at.Y, origin.Z)
 		OlympusShapes.island(root, CFrame.lookAt(at, look), place[3], i % 2 == 0)
 	end
 
 	-- Small clouds that lie on the ground.
-	for i = 1, 18 do
+	for i = 1, 22 do
 		local at = spot(26)
 		if at then
 			local size = Vector3.new(rng:NextNumber(10, 19), rng:NextNumber(3, 5.5), 7)
@@ -326,7 +333,7 @@ function OlympusPlanet.build(parent: Instance)
 	local function look(name: string, frame: CFrame, scale: Vector3?): Model
 		return Kit.look(root, `olympus_{name}`, frame, scale)
 	end
-	for i = 1, 26 do
+	for i = 1, 32 do
 		local at = spot(18)
 		if at then
 			local turn = rng:NextNumber(0, 6)

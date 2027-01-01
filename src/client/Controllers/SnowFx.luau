@@ -25,7 +25,7 @@ type Row = { from: number, height: number, transparency: number, blend: number }
 
 local RIBBONS: { Ribbon } = {
 	{
-		z = -430,
+		z = IceMap.FORTRESS.at.Z - 42,
 		y = 262,
 		wave = 0,
 		low = Color3.fromRGB(40, 220, 140),

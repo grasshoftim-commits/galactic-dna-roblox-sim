@@ -3,8 +3,10 @@
 
 local JungleThings = require(script.Parent.JungleThings)
 local MapKit = require(script.Parent.MapKit)
+local WorldSize = require(script.Parent.WorldSize)
 
 local v = MapKit.v
+local RADIUS = WorldSize.radius("jungle")
 
 local solids: { MapKit.Circle } = {}
 local throwers: { Vector3 } = {}
@@ -32,8 +34,8 @@ end
 
 local base = MapKit.new({
 	origin = Vector3.new(-6000, 0, 0),
-	radius = 330,
-	landmark = { at = v(0, -388), radius = 136 }, -- the temple
+	radius = RADIUS,
+	landmark = { at = v(0, -(RADIUS + 58)), radius = 136 }, -- the temple
 	solids = solids,
 	hills = {
 		{ at = v(-104, 142), radius = 22, layers = 5 },
@@ -52,7 +54,7 @@ local base = MapKit.new({
 	},
 	-- Harmless ponds.
 	soft = {
-		{ at = v(0, -226), radius = 26 },
+		{ at = v(0, -224), radius = 26 },
 		{ at = v(-10, 52), radius = 26 },
 		{ at = v(156, 154), radius = 24 },
 	},

@@ -25,13 +25,15 @@ local SLATE, NEON, STEEL = Enum.Material.Slate, Enum.Material.Neon, Enum.Materia
 
 local part, ghost = Kit.part, WildShapes.ghost
 
+-- The temple was drawn on a planet with a landmark at -388; it moves with the edge.
+local HOME = JungleMap.ORIGIN + JungleMap.LANDMARK.at + V(0, 0, 388)
 local STEPS = 6
 local STEP_HEIGHT = 20
 local FRONT, DEPTH = -266, 13 -- front of the lowest step, and how far each one steps back
 local TOP = STEPS * STEP_HEIGHT
 
 local function at(x: number, y: number, z: number): CFrame
-	return CFrame.new(JungleMap.ORIGIN + V(x, y, z))
+	return CFrame.new(HOME + V(x, y, z))
 end
 
 -- The things look along -Z, the temple looks to the rockets.
@@ -65,8 +67,7 @@ local function buildSteps(root: Instance, rng: Random)
 				part(root, V(16, 3, 16), corner * CFrame.new(0, 14, 0), PALE, COBBLE)
 				WildShapes.spike(root, corner * CFrame.new(0, 15.5, 0), 13, 11, CLAY, SLATE)
 			else
-				local bush = JungleMap.ORIGIN
-					+ V(side * (width / 2 - 8), y + STEP_HEIGHT + 3, front - 6)
+				local bush = HOME + V(side * (width / 2 - 8), y + STEP_HEIGHT + 3, front - 6)
 				JungleShapes.pad(root, bush, 10, 2, LEAF, if i == 1 then PINK else LIME)
 			end
 		end
@@ -92,13 +93,13 @@ local function buildStairs(root: Instance, stone: Instance)
 	-- Walls beside the stairs, with lights in them.
 	local low, high = V(0, 2, FRONT + 9), V(0, TOP + 2, FRONT + 9 - run)
 	for _, side in { -1, 1 } do
-		local x = JungleMap.ORIGIN + V(side * 36, 0, 0)
+		local x = HOME + V(side * 36, 0, 0)
 		Kit.beam(stone, x + low, x + high, 7, DARK, COBBLE)
-		local inner = JungleMap.ORIGIN + V(side * 36, 4, 0.5)
+		local inner = HOME + V(side * 36, 4, 0.5)
 		ghost(Kit.beam(stone, inner + low, inner + high, 1.4, GLOW, NEON))
 	end
 	-- The water runs over the stairs.
-	local spring = JungleMap.ORIGIN + V(0, 3, 1.5)
+	local spring = HOME + V(0, 3, 1.5)
 	local water = ghost(Kit.beam(root, spring + low, spring + high, 2, CYAN, Enum.Material.Glass))
 	water.Size = V(28, 2, water.Size.Z)
 	water.Transparency = 0.15
@@ -204,7 +205,7 @@ end
 local function buildFlanks(root: Instance)
 	for _, side in { -1, 1 } do
 		local middle = V(side * 142, 0, -332)
-		local foot = CFrame.new(JungleMap.ORIGIN + middle) * CFrame.Angles(0, side * -0.4, 0)
+		local foot = CFrame.new(HOME + middle) * CFrame.Angles(0, side * -0.4, 0)
 		local small = Kit.look(root, "jungle_flank", foot * BACK)
 		for i = 0, 3 do
 			local wide = 62 - i * 14
@@ -225,11 +226,11 @@ local function buildFlanks(root: Instance)
 				)
 			)
 		end
-		local top = JungleMap.ORIGIN + middle + V(0, 68, 0)
+		local top = HOME + middle + V(0, 68, 0)
 		WildShapes.torch(root, top, 9, DARK, GLOW, GOLD, "jungle")
 		-- Behind everything.
 		for i = 0, 2 do
-			local base = JungleMap.ORIGIN + V(side * (96 + i * 46), 0, -410 + i * 26)
+			local base = HOME + V(side * (96 + i * 46), 0, -410 + i * 26)
 			local tall = 158 - i * 26
 			local stand = CFrame.new(base) * CFrame.Angles(0, i * 2 + side, 0)
 			local tree = Kit.look(root, "jungle_giant", stand, Vector3.one * tall / 158)
@@ -252,15 +253,7 @@ local function buildFlanks(root: Instance)
 				LEAF
 			)
 		end
-		WildShapes.torch(
-			root,
-			JungleMap.ORIGIN + V(side * 48, 0, FRONT + 14),
-			15,
-			DARK,
-			ORANGE,
-			GOLD,
-			"jungle"
-		)
+		WildShapes.torch(root, HOME + V(side * 48, 0, FRONT + 14), 15, DARK, ORANGE, GOLD, "jungle")
 	end
 end
 

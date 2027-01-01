@@ -102,16 +102,23 @@ end
 local function buildHorizon(root: Instance)
 	local origin = DinoMap.ORIGIN
 	-- The herd behind the cliffs.
-	titan(root, WonderShapes.outside(origin, 58, 412), 1.55, 14, rgb(92, 150, 128))
-	titan(root, WonderShapes.outside(origin, 72, 404), 1.15, -10, rgb(150, 128, 92))
-	titan(root, WonderShapes.outside(origin, -61, 412), 1.45, -16, rgb(128, 112, 160))
+	local edge = DinoMap.RADIUS
+	local function giant(degrees: number, far: number, turn: number): CFrame
+		return WonderShapes.outside(origin, degrees, edge + far)
+			* CFrame.Angles(0, math.rad(turn), 0)
+	end
+	titan(root, giant(56, 86, 12), 1.55, 14, rgb(92, 150, 128)) -- looks over the cliffs
+	titan(root, giant(76, 90, 105), 1.15, -10, rgb(150, 128, 92)) -- walks along behind them
+	titan(root, giant(-61, 88, -62), 1.45, -16, rgb(128, 112, 160)) -- has heard something
 
 	for i, place in
 		{
-			{ at = V(-120, 122, -120), turn = 205, size = 1.5 },
-			{ at = V(-84, 146, -160), turn = 190, size = 1.1 },
-			{ at = V(150, 134, -60), turn = 140, size = 1.4 },
-			{ at = V(96, 108, 60), turn = 120, size = 1 },
+			{ at = V(-152, 122, -152), turn = 205, size = 1.5 },
+			{ at = V(-107, 146, -203), turn = 190, size = 1.1 },
+			{ at = V(190, 134, -76), turn = 140, size = 1.4 },
+			{ at = V(122, 108, 76), turn = 120, size = 1 },
+			{ at = V(-250, 138, 120), turn = 300, size = 1.3 },
+			{ at = V(-216, 118, 160), turn = 285, size = 0.9 },
 		}
 	do
 		local frame = CFrame.new(origin + place.at)
@@ -123,14 +130,16 @@ local function buildHorizon(root: Instance)
 	-- Table mountains far away.
 	for i, place in
 		{
-			{ 34, 520, 120 },
-			{ 92, 480, 150 },
-			{ 122, 470, 110 },
-			{ -38, 520, 140 },
-			{ -96, 480, 124 },
+			{ 32, 190, 120 },
+			{ 94, 150, 150 },
+			{ 124, 140, 110 },
+			{ 150, 160, 132 },
+			{ -36, 190, 140 },
+			{ -94, 150, 124 },
+			{ -132, 150, 144 },
 		}
 	do
-		local at = WonderShapes.outside(origin, place[1], place[2])
+		local at = WonderShapes.outside(origin, place[1], edge + place[2])
 		local height = place[3]
 		local far = at * CFrame.Angles(0, i, 0)
 		local mesa = Kit.look(root, "dino_mesa", far, V(1 - i % 2 * 0.1, height / 120, 1))

@@ -856,10 +856,11 @@ local tests: { [string]: () -> () } = {
 	end,
 
 	["in the ghost hour a light is always near enough"] = function()
-		for x = -290, 290, 10 do
-			for z = -290, 290, 10 do
+		local reach = HorrorMap.RADIUS - 40
+		for x = -reach, reach, 10 do
+			for z = -reach, reach, 10 do
 				local spot = Vector3.new(x, 0, z)
-				if spot.Magnitude > 290 or HorrorMap.isBlocked(spot) then
+				if spot.Magnitude > reach or HorrorMap.isBlocked(spot) then
 					continue
 				end
 				local at, gap = GhostHour.nearest(spot)
@@ -1346,6 +1347,42 @@ local tests: { [string]: () -> () } = {
 			assert(slot.index ~= last and NewsStories.LIST[slot.index], `slot {number}`)
 			assert(slot.time == 3, "time in the story")
 			last = slot.index
+		end
+	end,
+
+	["every planet is five percent larger than the one before"] = function()
+		assert(Planets.LIST[1].radius == 270, "the magma planet keeps its size")
+		for index = 2, #Planets.LIST do
+			local before, planet = Planets.LIST[index - 1], Planets.LIST[index]
+			local growth = planet.radius / before.radius
+			assert(near(growth, 1.05, 0.003), `{planet.id} is {growth} times as large`)
+			assert(near(planet.landing.Z, planet.radius - 50, 1), `{planet.id}: landing`)
+		end
+	end,
+
+	["no planet has large empty places"] = function()
+		for _, planet in Planets.LIST do
+			local empty, all = 0, 0
+			for x = -planet.radius, planet.radius, 15 do
+				for z = -planet.radius, planet.radius, 15 do
+					local spot = Vector3.new(x, 0, z)
+					local world = planet.origin + spot
+					if
+						spot.Magnitude < planet.radius - 60
+						and Planets.outsideSafeZone(planet, world) > 30
+					then
+						all += 1
+						local bare = not planet.isBlocked(spot, 34)
+						for step = 0, 7 do
+							local angle = step * math.pi / 4
+							local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * 20
+							bare = bare and planet.heightAt(spot + out) == 0
+						end
+						empty += if bare and planet.heightAt(spot) == 0 then 1 else 0
+					end
+				end
+			end
+			assert(empty / all < 0.1, `{planet.id}: {math.round(empty / all * 100)} % are empty`)
 		end
 	end,
 

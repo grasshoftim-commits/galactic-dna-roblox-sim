@@ -2,11 +2,15 @@
 -- Where the large things of the jungle planet are, see JungleMap and JunglePlanet. All positions are
 -- offsets from the middle of the planet, the landing zone lies towards +Z.
 
+local WorldSize = require(script.Parent.WorldSize)
+
 local v = function(x: number, z: number): Vector3
 	return Vector3.new(x, 0, z)
 end
 
 local JungleThings = {}
+
+local RADIUS = WorldSize.radius("jungle")
 
 export type Style = "kapok" | "fig" | "palm"
 -- Giant tree with a monkey on a branch. `branch` is the height of the branch, `turn` its direction
@@ -107,7 +111,7 @@ JungleThings.TREES = {
 		style = "kapok",
 	},
 	{
-		at = v(276, 86),
+		at = v(272, 84),
 		radius = 10,
 		height = 60,
 		branch = 24,
@@ -253,7 +257,7 @@ JungleThings.OBSTACLES = {
 	{ kind = "trap", at = v(-138, -52), radius = 7, height = 19, turn = 150 },
 	{ kind = "trap", at = v(146, -24), radius = 7, height = 20, turn = 200 },
 	{ kind = "trap", at = v(244, 150), radius = 7, height = 18, turn = 220 },
-	{ kind = "bamboo", at = v(-270, 138), radius = 9, height = 34, turn = 0 },
+	{ kind = "bamboo", at = v(-264, 136), radius = 9, height = 34, turn = 0 },
 	{ kind = "bamboo", at = v(-224, -186), radius = 9, height = 36, turn = 60 },
 	{ kind = "bamboo", at = v(226, -186), radius = 9, height = 38, turn = 30 },
 	{ kind = "bamboo", at = v(86, 246), radius = 9, height = 36, turn = 0 },
@@ -267,7 +271,7 @@ JungleThings.OBSTACLES = {
 	{ kind = "slim", at = v(-46, -54), radius = 5, height = 44, turn = 0 },
 	{ kind = "slim", at = v(-252, -34), radius = 5, height = 46, turn = 0 },
 	{ kind = "slim", at = v(174, -56), radius = 5, height = 50, turn = 0 },
-	{ kind = "slim", at = v(198, 246), radius = 5, height = 44, turn = 0 },
+	{ kind = "slim", at = v(194, 242), radius = 5, height = 44, turn = 0 },
 	{ kind = "slim", at = v(-128, -218), radius = 5, height = 46, turn = 0 },
 	{ kind = "slim", at = v(222, 146), radius = 5, height = 62, turn = 0 },
 	{ kind = "slim", at = v(-128, 68), radius = 5, height = 67, turn = 0 },
@@ -286,6 +290,15 @@ JungleThings.OBSTACLES = {
 	{ kind = "banana", at = v(-126, -22), radius = 3, height = 17, turn = 90 },
 	{ kind = "banana", at = v(252, -56), radius = 3, height = 18, turn = 10 },
 	{ kind = "banana", at = v(44, -36), radius = 3, height = 17, turn = 50 },
+	-- Around the forecourt of the temple, the landing zone and the large pond.
+	{ kind = "ruin", at = v(102, -236), radius = 13, height = 17, turn = 150 },
+	{ kind = "shrooms", at = v(-84, -236), radius = 9, height = 17, turn = 200 },
+	{ kind = "totem", at = v(-18, 164), radius = 5, height = 26, turn = 180 },
+	{ kind = "totem", at = v(32, 168), radius = 5, height = 26, turn = 180 },
+	{ kind = "flower", at = v(34, 212), radius = 4, height = 18, turn = 160 },
+	{ kind = "bamboo", at = v(190, 128), radius = 9, height = 36, turn = 50 },
+	{ kind = "trap", at = v(154, 196), radius = 7, height = 18, turn = 190 },
+	{ kind = "banana", at = v(30, -192), radius = 3, height = 18, turn = 20 },
 } :: { Thing }
 
 JungleThings.LOGS = {
@@ -319,7 +332,7 @@ JungleThings.PONDS = {
 JungleThings.RIM_TREES = {} :: { { at: Vector3, height: number } }
 for i = 1, 22 do
 	local angle = math.rad(i * 15 + i % 3 * 3 + 8)
-	local at = v(-math.sin(angle), -math.cos(angle)) * (312 + i % 2 * 3)
+	local at = v(-math.sin(angle), -math.cos(angle)) * (RADIUS - 18 + i % 2 * 3)
 	if at.Z > -240 and (at.Z < 250 or math.abs(at.X) > 110) then
 		table.insert(JungleThings.RIM_TREES, { at = at, height = 40 + i * 7 % 17 })
 	end

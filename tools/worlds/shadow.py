@@ -909,5 +909,77 @@ for i in range(6):
     b = (19, 11, 15, 8, 13, 7)[i]
     m.gem((b * 1.4, b, b), (math.cos(w) * (84 + i % 3 * 12), math.sin(w) * 88, -10 + i * 6), (PALE, LILAC)[i % 2], (i * 50, i * 30, 20), sides=5)
 
+# ---------------------------------------------------------------- what came when the planet grew
+
+m = Model("shadow_throne", 91, reach=10)            # radius 13, 46 high: the seat of a king whom nobody has seen
+for k, (w, h) in enumerate(((23, 2.4), (18, 2.2), (13.6, 2))):
+    brick(m, (w, h, w - 1 - k), (0, (1.2, 3.4, 5.4)[k], k * .8), (OBS, OBS_M, OBS_L)[k], (0, (k - 1) * 3, 0), bev=.45)
+slab(m, (8, .5, .5), (0, 3.4, -7.9), VIO, (0, 0, 0))
+brick(m, (10, 5, 8.4), (0, 8.6, 1.4), OBS, bev=.6)
+brick(m, (7.4, 1.6, 7), (0, 11.5, .4), WINE, bev=.5)
+m.plate([(-4.6, 0), (4.6, 0), (6, 15), (3.4, 20), (-3.4, 20), (-6, 15)], 2.4, (0, 10.4, 5), OBS_M, (-5, 0, 0), bev=.5)
+m.plate([(-3, 0), (3, 0), (3.8, 11), (0, 15), (-3.8, 11)], .8, (0, 13, 3.6), WINE, (-5, 0, 0))
+for k, (x, h, c) in enumerate(((-7.6, 30, OBS_L), (-4.2, 36, OBS), (0, 41, PLUM), (4.2, 37, OBS), (7.6, 28, OBS_L))):
+    shard(m, (x * .8, 7, 6.6 + k % 2 * .7), (x * 1.5, h, 9 + k % 2), 4.4, c, sides=4, roll=k * 30)
+for s in (-1, 1):
+    brick(m, (2.2, 2.2, 8.6), (s * 5.6, 14.4, .6), LILAC, bev=.5)
+    brick(m, (1.8, 4, 2), (s * 5.6, 11.6, -2.2), OBS_L, bev=.3)
+    m.gem((2.6, 2.8, 2.6), (s * 5.6, 16.6, -2.6), MAG, sides=5)
+    m.spike((s * 9, 2, -7), (s * 10.4, 11, -8.6), 2.6, color=OBS_L, sides=4, belly=.4)
+watcher(m, (0, 30.6, 5.4), 2.4, AMB, lid=LILAC)
+with m.push((0, 22.4, -.6), (9, 0, 7)):             # the crown waits over the seat
+    m.ring(2.8, 1.1, 1.2, (0, 0, 0), GOLD, sides=6)
+    for i in range(6):
+        m.spike(polar(i * 60, 2.9, .4), polar(i * 60, 3.5, 3.6 - i % 2 * 1.2), 1, color=GOLD, sides=3)
+
+m = Model("shadow_orrery", 92, reach=10)            # radius 12, 50 high: shows the sky of a world that is gone
+m.drum(11, 2.4, (0, 1.2, 0), OBS, sides=8, top=.92, bev=.4)
+m.drum(8, 2, (0, 3.3, 0), OBS_L, (0, 20, 0), sides=8, top=.9, bev=.3)
+for i in range(3):
+    with m.push((0, 0, 0), (0, i * 120 + 60, 0)):
+        m.chain(OBS_M, [(0, 3, -7.4, 3), (0, 10, -5.6, 2.4), (0, 16, -1, 1.4)], edges=False)
+        sign(m, (0, 3.3, -7.9), 1.9, i, VIO, deep=.9)
+m.drum(1.7, 15, (0, 11, 0), IRON, sides=6, top=.7, bev=0)
+with m.push((0, 29, 0), (14, 20, 10)):
+    for k, (r, a) in enumerate(((16, 12), (12, -30), (8.6, 48))):
+        m.ring(r, 1.3, 1.5, (0, 0, 0), (GOLD, LILAC, GOLD)[k], (a, k * 50, k * 24), sides=(11, 9, 8)[k], start=k * 40, end=k * 40 + (300, 330, 360)[k], bev=0)
+        with m.push((0, 0, 0), (a, k * 50, k * 24)):
+            at = polar(k * 40 + 60 + k * 70, r)
+            m.gem((4.6 - k * .7,) * 3, at, (TEAL_D, PLUM, IVORY)[k], (20, k * 30, 10), sides=6)
+            if k == 0:
+                torus(m, 3.9, 2.8, .3, PALE, at, (24, 0, 12), sides=8)
+    m.gem((8.4, 8.4, 8.4), (0, 0, 0), INK, sides=8)  # its sun has gone out, only the rim still burns
+    torus(m, 5.4, 4.1, .8, MAG, (0, 0, 0), (78, 0, 0), sides=10)
+    for i in range(5):
+        w = i * 72 + 10
+        with m.push((0, 0, 0), (78, 0, 0)):
+            m.spike(polar(w, 5.2), polar(w + 9, 7.4), 1.2, color=MAG, sides=3)
+m.spike((0, 18, 0), (1.6, 27, 1), 2, color=IRON_L, sides=5, belly=.4)
+
+m = Model("shadow_moth", 93, reach=10)              # radius 11, 38 high: a moth drinks light from a crystal
+for k, (a, r, h, w) in enumerate(((0, 0, 22, 9), (70, 5, 13, 6), (160, 6, 10, 5), (230, 5.4, 15, 6), (310, 6, 9, 5))):
+    shard(m, polar(a, r, -1), polar(a, r * 1.5 + .6, h), w, (OBS_L, OBS, PLUM, OBS_M, LILAC)[k], roll=k * 37)
+m.gem((4, 5, 4), (0, 22.4, -3.4), TEAL, sides=5)
+with m.push((0, 25, 0), (-38, 0, 0)):
+    hull(m, [(-5.4, .4, .9, .9), (-3.4, .8, 2.3, 2.2), (-.6, .6, 2.6, 2.5), (1.4, .2, 1.7, 1.7)], LILAC, sides=6)
+    hull(m, [(.8, .1, 1.8, 1.7), (4, -.2, 2.4, 2.2), (9, -1, 1.5, 1.4), (12, -1.6, .2, .2)], PLUM, sides=6)
+    for z in (4.2, 7.2):
+        torus(m, 2.62 - (z - 4.2) * .14, 1.5, .8, PALE, (0, -.3 - (z - 4) * .15, z), (90, 0, 0), sides=6)
+    for s in (-1, 1):
+        m.gem((1.7, 1.9, 1.5), (s * 1.5, 1.5, -4.4), AMB, sides=5)
+        m.chain(IVORY, [(s * .7, 2, -4.6, .5), (s * 2.4, 4.4, -6.4, .45), (s * 5, 5.2, -6.6, 0)], edges=False)
+        for k in range(3):
+            stick(m, (s * 1.6, -.9, -3 + k * 1.6), (s * (3.4 + k * .5), -4.4, -3.6 + k * 2), .6, OBS)
+        with m.push((s * 1.8, 1.9, -1.4), (0, 0, s * 20)):  # wings: a large one, a small one, each with an eye
+            far = [(0, -1.4), (s * 7, -7), (s * 16, -7.6), (s * 17.4, -3), (s * 13, 3.4), (s * 4, 3.4), (0, 1.4)]
+            near = [(0, 0), (s * 5, 1), (s * 12, 2.6), (s * 11.6, 8), (s * 7, 12.4), (s * 3.6, 9)]
+            m.plate([(x, -z) for x, z in far], .8, (0, .5, 0), SKIN, (-90, 0, 0), bev=.25)
+            m.plate([(x, -z) for x, z in near], .7, (0, -.5, .4), WINE, (-90, 0, 0), bev=.2)
+            m.plate([(x * .8 + s * 2, -z * .8) for x, z in far[1:5]], .4, (0, 1, .1), SKIN_L, (-90, 0, 0))
+            m.drum(2.3, .5, (s * 11.4, 1.35, -3), PALE, sides=7, bev=0)
+            m.drum(1.3, .5, (s * 11.4, 1.6, -3), TEAL, sides=6, bev=0)
+            m.drum(1.6, .5, (s * 7.6, -.02, 6.8), PALE, sides=6, bev=0)
+            m.drum(.9, .5, (s * 7.6, .2, 6.8), INK, sides=5, bev=0)
+
 from flicker import settle
 settle()

@@ -4,6 +4,7 @@
 -- All positions are offsets from ORIGIN, the landing zone lies towards +Z.
 
 local PlanetMap = require(script.Parent.PlanetMap)
+local WorldSize = require(script.Parent.WorldSize)
 
 local ElectroMap = {}
 
@@ -29,9 +30,9 @@ export type Gadget = {
 }
 
 ElectroMap.ORIGIN = Vector3.new(6000, 0, 0)
-ElectroMap.RADIUS = 360
-ElectroMap.LANDING = Vector3.new(0, 0, 310)
-ElectroMap.SAFE_CENTRE = Vector3.new(0, 0, 322) -- middle of all rocket pads
+ElectroMap.RADIUS = WorldSize.radius("electro")
+ElectroMap.LANDING = Vector3.new(0, 0, ElectroMap.RADIUS - 50)
+ElectroMap.SAFE_CENTRE = ElectroMap.LANDING + Vector3.new(0, 0, 12) -- middle of all rocket pads
 ElectroMap.SAFE_RADIUS = 46 -- a shield keeps lightning away from the rockets
 ElectroMap.CLOUD_HEIGHT = 280 -- above the giant
 
@@ -40,81 +41,72 @@ local function v(x: number, z: number): Vector3
 end
 
 -- The giant opposite the landing zone. `height` is the middle of the glowing ball on its top.
-ElectroMap.GIANT = { at = v(0, -280), height = 214, radius = 42 } :: Coil
+ElectroMap.GIANT = { at = v(0, -204), height = 214, radius = 42 } :: Coil
 ElectroMap.GIANT_HEAD = { y = 182, radius = 34, thick = 17 } -- its huge ring
 
 -- Its smaller brother. Stands beside the way to the giant to keep the view free.
-ElectroMap.TOWER = { at = v(-112, 6), height = 96, radius = 21 } :: Coil
+ElectroMap.TOWER = { at = v(-88, 5), height = 96, radius = 21 } :: Coil
 
 ElectroMap.COILS = {
-	{ at = v(-64, 232), height = 24, radius = 6 },
-	{ at = v(64, 232), height = 24, radius = 6 },
-	{ at = v(112, 6), height = 64, radius = 12 },
-	{ at = v(-48, -96), height = 36, radius = 8 },
-	{ at = v(48, -96), height = 36, radius = 8 },
-	{ at = v(-58, -158), height = 44, radius = 9 },
-	{ at = v(58, -158), height = 44, radius = 9 },
-	{ at = v(-72, -222), height = 54, radius = 10 },
-	{ at = v(72, -222), height = 54, radius = 10 },
-	{ at = v(-189, -140), height = 46, radius = 10 },
-	{ at = v(189, -140), height = 46, radius = 10 },
-	{ at = v(-137, 126), height = 41, radius = 9 },
-	{ at = v(137, 126), height = 41, radius = 9 },
-	{ at = v(-287, 103), height = 41, radius = 9 },
-	{ at = v(287, 103), height = 41, radius = 9 },
-	{ at = v(-316, -29), height = 41, radius = 9 },
-	{ at = v(316, -29), height = 41, radius = 9 },
-	{ at = v(-187, -254), height = 36, radius = 8 },
-	{ at = v(187, -254), height = 36, radius = 8 },
-	{ at = v(-176, 254), height = 36, radius = 8 },
-	{ at = v(176, 254), height = 36, radius = 8 },
-	{ at = v(-24, 69), height = 36, radius = 8 },
-	{ at = v(24, 69), height = 36, radius = 8 },
-	{ at = v(-302, -128), height = 32, radius = 7 },
-	{ at = v(302, -128), height = 32, radius = 7 },
-	{ at = v(-202, 62), height = 32, radius = 7 },
-	{ at = v(202, 62), height = 32, radius = 7 },
+	{ at = v(-50, 183), height = 24, radius = 6 },
+	{ at = v(50, 183), height = 24, radius = 6 },
+	{ at = v(88, 5), height = 64, radius = 12 },
+	{ at = v(-38, -76), height = 36, radius = 8 },
+	{ at = v(38, -76), height = 36, radius = 8 },
+	{ at = v(-62, -150), height = 54, radius = 10 },
+	{ at = v(62, -150), height = 54, radius = 10 },
+	{ at = v(-149, -110), height = 46, radius = 10 },
+	{ at = v(149, -110), height = 46, radius = 10 },
+	{ at = v(-108, 99), height = 41, radius = 9 },
+	{ at = v(108, 99), height = 41, radius = 9 },
+	{ at = v(-226, 81), height = 41, radius = 9 },
+	{ at = v(226, 81), height = 41, radius = 9 },
+	{ at = v(-249, -23), height = 41, radius = 9 },
+	{ at = v(249, -23), height = 41, radius = 9 },
+	{ at = v(-118, -216), height = 36, radius = 8 },
+	{ at = v(118, -216), height = 36, radius = 8 },
+	{ at = v(-139, 200), height = 36, radius = 8 },
+	{ at = v(139, 200), height = 36, radius = 8 },
+	{ at = v(-154, 46), height = 32, radius = 7 },
+	{ at = v(154, 46), height = 32, radius = 7 },
 } :: { Coil }
 
 ElectroMap.HILLS = {
-	{ at = v(0, 120), radius = 20, layers = 4 },
-	{ at = v(0, -40), radius = 22, layers = 5 },
-	{ at = v(-219, -4), radius = 30, layers = 6 },
-	{ at = v(219, -4), radius = 30, layers = 6 },
-	{ at = v(-213, 199), radius = 28, layers = 6 },
-	{ at = v(213, 199), radius = 28, layers = 6 },
-	{ at = v(-120, -121), radius = 26, layers = 5 },
-	{ at = v(120, -121), radius = 26, layers = 5 },
-	{ at = v(-260, -165), radius = 24, layers = 5 },
-	{ at = v(260, -165), radius = 24, layers = 5 },
-	{ at = v(-112, 289), radius = 24, layers = 5 },
-	{ at = v(112, 289), radius = 24, layers = 5 },
-	{ at = v(-119, -285), radius = 22, layers = 5 },
-	{ at = v(119, -285), radius = 22, layers = 5 },
-	{ at = v(-110, 79), radius = 22, layers = 5 },
-	{ at = v(110, 79), radius = 22, layers = 5 },
-	{ at = v(-95, 183), radius = 20, layers = 4 },
-	{ at = v(95, 183), radius = 20, layers = 4 },
-	{ at = v(-313, 42), radius = 20, layers = 4 },
-	{ at = v(313, 42), radius = 20, layers = 4 },
+	{ at = v(0, 95), radius = 18, layers = 4 },
+	{ at = v(0, -32), radius = 20, layers = 5 },
+	{ at = v(-173, -3), radius = 27, layers = 6 },
+	{ at = v(173, -3), radius = 27, layers = 6 },
+	{ at = v(-168, 157), radius = 25, layers = 6 },
+	{ at = v(168, 157), radius = 25, layers = 6 },
+	{ at = v(-95, -95), radius = 23, layers = 5 },
+	{ at = v(95, -95), radius = 23, layers = 5 },
+	{ at = v(-205, -130), radius = 22, layers = 5 },
+	{ at = v(205, -130), radius = 22, layers = 5 },
+	{ at = v(-88, 228), radius = 22, layers = 5 },
+	{ at = v(88, 228), radius = 22, layers = 5 },
+	{ at = v(-120, -158), radius = 22, layers = 5 },
+	{ at = v(-87, 62), radius = 20, layers = 5 },
+	{ at = v(87, 62), radius = 20, layers = 5 },
+	{ at = v(-92, 157), radius = 18, layers = 4 },
+	{ at = v(92, 157), radius = 18, layers = 4 },
 } :: { PlanetMap.Hill }
 
 ElectroMap.GADGETS = {
-	{ kind = "globe", at = v(66, -46), radius = 22, turn = 180 },
-	{ kind = "battery", at = v(-50, 22), radius = 9, turn = 160 },
-	{ kind = "magnet", at = v(58, 144), radius = 9, turn = 160 },
-	{ kind = "magnet", at = v(-252, -84), radius = 9, turn = 220 },
-	{ kind = "bulb", at = v(-62, 140), radius = 8, turn = 200 },
-	{ kind = "bulb", at = v(156, 36), radius = 8, turn = 130 },
-	{ kind = "plug", at = v(-36, 196), radius = 9, turn = 210 },
-	{ kind = "plug", at = v(252, -84), radius = 9, turn = 140 },
-	{ kind = "switch", at = v(38, 208), radius = 7, turn = 165 },
-	{ kind = "switch", at = v(-228, 120), radius = 7, turn = 240 },
-	{ kind = "robot", at = v(56, 24), radius = 16, turn = 156 },
-	{ kind = "robot", at = v(144, -200), radius = 24, turn = 144, scale = 1.5 },
-	{ kind = "mainboard", at = v(-72, -48), radius = 20, turn = 180 },
-	{ kind = "dish", at = v(224, 120), radius = 14, turn = 100 },
-	{ kind = "dish", at = v(-192, -80), radius = 14, turn = 215 },
+	{ kind = "globe", at = v(52, -36), radius = 22, turn = 180 },
+	{ kind = "battery", at = v(-39, 17), radius = 9, turn = 160 },
+	{ kind = "magnet", at = v(46, 114), radius = 9, turn = 160 },
+	{ kind = "magnet", at = v(-199, -66), radius = 9, turn = 220 },
+	{ kind = "bulb", at = v(-49, 110), radius = 8, turn = 200 },
+	{ kind = "bulb", at = v(123, 28), radius = 8, turn = 130 },
+	{ kind = "plug", at = v(-28, 155), radius = 9, turn = 210 },
+	{ kind = "plug", at = v(199, -66), radius = 9, turn = 140 },
+	{ kind = "switch", at = v(30, 164), radius = 7, turn = 165 },
+	{ kind = "switch", at = v(-180, 95), radius = 7, turn = 240 },
+	{ kind = "robot", at = v(44, 19), radius = 16, turn = 156 },
+	{ kind = "robot", at = v(114, -158), radius = 24, turn = 144, scale = 1.5 },
+	{ kind = "mainboard", at = v(-57, -38), radius = 20, turn = 180 },
+	{ kind = "dish", at = v(177, 95), radius = 14, turn = 100 },
+	{ kind = "dish", at = v(-151, -63), radius = 14, turn = 215 },
 } :: { Gadget }
 
 local function flat(offset: Vector3): Vector3

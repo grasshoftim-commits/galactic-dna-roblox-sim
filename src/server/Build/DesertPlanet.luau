@@ -33,7 +33,7 @@ local STONE = Enum.Material.Sandstone
 local STEEL = Enum.Material.Metal
 local NEON = Enum.Material.Neon
 
-local RIM_SEGMENTS = 54
+local RIM_SEGMENTS = 47
 
 local part, disc = Kit.part, Kit.disc
 local ghost, up = DesertShapes.ghost, DesertShapes.up
@@ -114,8 +114,8 @@ end
 
 local function buildAvenue(root: Instance)
 	local origin = DesertMap.ORIGIN
-	local from, to = 250, DesertMap.STAIRS.front + 4
-	local count = 24
+	local from, to = DesertMap.LANDING.Z - 60, DesertMap.STAIRS.front + 4
+	local count = math.round((from - to) / 20)
 	local step = (from - to) / count
 	for i = 1, count do
 		local z = from - (i - 0.5) * step
@@ -264,7 +264,7 @@ function DesertPlanet.build(parent: Instance)
 
 	disc(root, radius, 6, origin - Vector3.new(0, 3, 0), SAND, GRAIN)
 	-- Patches of other sand; each a little higher than the last, so that none of them flicker.
-	for i = 1, 26 do
+	for i = 1, 20 do
 		local at = spot(26)
 		if at then
 			local tint = if i % 2 == 0 then SAND_LIGHT else SAND_DEEP:Lerp(SAND, 0.35)
@@ -284,7 +284,7 @@ function DesertPlanet.build(parent: Instance)
 		buildThing(root, thing, index, rng)
 	end
 
-	for i = 1, 12 do
+	for i = 1, 9 do
 		local at = spot(30)
 		if at then
 			local height = rng:NextNumber(6, 12)
@@ -294,7 +294,7 @@ function DesertPlanet.build(parent: Instance)
 		end
 	end
 	-- Ripples that the wind has left behind.
-	for i = 1, 28 do
+	for i = 1, 21 do
 		local at = spot(16)
 		if at then
 			local size = Vector3.new(rng:NextNumber(12, 24), 1.4, rng:NextNumber(2.4, 4.4))
@@ -305,7 +305,7 @@ function DesertPlanet.build(parent: Instance)
 			ghost(Kit.ellipsoid(group, size, frame, tint, GRAIN))
 		end
 	end
-	for _ = 1, 24 do
+	for _ = 1, 18 do
 		local at = spot(14)
 		if at then
 			local size = rng:NextNumber(2.5, 6.5)
@@ -317,7 +317,7 @@ function DesertPlanet.build(parent: Instance)
 		end
 	end
 	local vases = { TERRACOTTA, TURQUOISE, PALE }
-	for i = 1, 8 do
+	for i = 1, 7 do
 		local at = spot(16)
 		if at then
 			local size = rng:NextNumber(2.2, 3.8)

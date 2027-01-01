@@ -4,6 +4,7 @@
 -- All positions are offsets from ORIGIN, the landing zone lies towards +Z.
 
 local PlanetMap = require(script.Parent.PlanetMap)
+local WorldSize = require(script.Parent.WorldSize)
 
 local IceMap = {}
 
@@ -29,9 +30,9 @@ export type Arch = { at: Vector3, span: number, height: number, radius: number, 
 export type Circle = { at: Vector3, radius: number }
 
 IceMap.ORIGIN = Vector3.new(12000, 0, 0)
-IceMap.RADIUS = 330
-IceMap.LANDING = Vector3.new(0, 0, 280)
-IceMap.SAFE_CENTRE = Vector3.new(0, 0, 292) -- middle of all rocket pads
+IceMap.RADIUS = WorldSize.radius("ice")
+IceMap.LANDING = Vector3.new(0, 0, IceMap.RADIUS - 50)
+IceMap.SAFE_CENTRE = IceMap.LANDING + Vector3.new(0, 0, 12) -- middle of all rocket pads
 IceMap.SAFE_RADIUS = 46
 
 local function v(x: number, z: number): Vector3
@@ -40,67 +41,66 @@ end
 
 -- The glacier fortress opposite the landing zone. It grows out of the rim on purpose, only its
 -- front third stands on the plateau. Players can walk into its cave, creatures stay outside.
-IceMap.FORTRESS = { at = v(0, -388), radius = 136 } :: Circle
-IceMap.CAVE = { front = -262, back = -324, half = 30, height = 52 } -- along Z, and half its width
+IceMap.FORTRESS = { at = v(0, -356), radius = 136 } :: Circle
+IceMap.CAVE = { front = -230, back = -292, half = 30, height = 52 } -- along Z, and half its width
 
 IceMap.OBSTACLES = {
-	{ kind = "spikes", at = v(-134, 158), radius = 14, height = 58, turn = 10 },
-	{ kind = "spikes", at = v(126, 142), radius = 15, height = 64, turn = 40 },
-	{ kind = "spikes", at = v(-228, 112), radius = 16, height = 74, turn = 70 },
-	{ kind = "spikes", at = v(236, 96), radius = 15, height = 66, turn = 20 },
-	{ kind = "spikes", at = v(-92, -128), radius = 13, height = 62, turn = 55 },
-	{ kind = "spikes", at = v(96, -136), radius = 13, height = 66, turn = 5 },
-	{ kind = "spikes", at = v(-268, -52), radius = 16, height = 80, turn = 30 },
-	{ kind = "spikes", at = v(264, -70), radius = 17, height = 86, turn = 60 },
-	{ kind = "spikes", at = v(-168, -214), radius = 15, height = 84, turn = 15 },
-	{ kind = "spikes", at = v(172, -210), radius = 15, height = 78, turn = 80 },
-	{ kind = "spikes", at = v(156, 14), radius = 12, height = 52, turn = 45 },
-	{ kind = "spikes", at = v(-186, 226), radius = 12, height = 46, turn = 35 },
-	{ kind = "grove", at = v(188, 212), radius = 17, height = 24, turn = 0 },
-	{ kind = "grove", at = v(-164, 60), radius = 16, height = 26, turn = 50 },
-	{ kind = "grove", at = v(288, 20), radius = 16, height = 24, turn = 100 },
-	{ kind = "grove", at = v(-284, 34), radius = 15, height = 22, turn = 150 },
-	{ kind = "skeleton", at = v(-78, 58), radius = 20, height = 20, turn = 145 },
-	{ kind = "skeleton", at = v(92, -48), radius = 20, height = 20, turn = 215 },
-	{ kind = "skeleton", at = v(-212, -134), radius = 20, height = 20, turn = 120 },
-	{ kind = "frozen", at = v(74, 196), radius = 10, height = 17, turn = 200 },
-	{ kind = "frozen", at = v(-134, -40), radius = 10, height = 17, turn = 150 },
-	{ kind = "frozen", at = v(224, -142), radius = 10, height = 17, turn = 210 },
-	{ kind = "igloo", at = v(-84, 206), radius = 11, height = 9, turn = 150 },
-	{ kind = "igloo", at = v(-118, 228), radius = 10, height = 8, turn = 130 },
-	{ kind = "brazier", at = v(-48, -226), radius = 4, height = 14, turn = 0 },
-	{ kind = "brazier", at = v(48, -226), radius = 4, height = 14, turn = 0 },
-	{ kind = "geyser", at = v(-22, -104), radius = 8, height = 30, turn = 0 },
-	{ kind = "geyser", at = v(180, -156), radius = 8, height = 34, turn = 320 },
-	{ kind = "camp", at = v(74, 238), radius = 12, height = 12, turn = 140 },
-	{ kind = "sledge", at = v(-56, 232), radius = 7, height = 6, turn = 230 },
-	{ kind = "totem", at = v(38, 140), radius = 5, height = 26, turn = 170 },
-	{ kind = "totem", at = v(258, 54), radius = 5, height = 26, turn = 120 },
-	{ kind = "longhall", at = v(168, 88), radius = 18, height = 22, turn = 110 },
-	{ kind = "boreal", at = v(-88, 8), radius = 16, height = 28, turn = 180 },
-	{ kind = "viking", at = v(56, -144), radius = 11, height = 22, turn = 159 },
-	{ kind = "mammoth", at = v(136, 192), radius = 13, height = 20, turn = 145 },
-	{ kind = "mammoth", at = v(112, -248), radius = 16, height = 25, turn = 155 },
-	{ kind = "mammoth", at = v(-128, 24), radius = 10, height = 14, turn = 230 },
+	{ kind = "spikes", at = v(-121, 143), radius = 14, height = 58, turn = 10 },
+	{ kind = "spikes", at = v(114, 128), radius = 15, height = 64, turn = 40 },
+	{ kind = "spikes", at = v(-206, 101), radius = 16, height = 74, turn = 70 },
+	{ kind = "spikes", at = v(213, 87), radius = 15, height = 66, turn = 20 },
+	{ kind = "spikes", at = v(-83, -116), radius = 13, height = 62, turn = 55 },
+	{ kind = "spikes", at = v(87, -123), radius = 13, height = 66, turn = 5 },
+	{ kind = "spikes", at = v(-242, -47), radius = 16, height = 80, turn = 30 },
+	{ kind = "spikes", at = v(238, -63), radius = 17, height = 86, turn = 60 },
+	{ kind = "spikes", at = v(-152, -193), radius = 15, height = 84, turn = 15 },
+	{ kind = "spikes", at = v(155, -190), radius = 15, height = 78, turn = 80 },
+	{ kind = "spikes", at = v(141, 13), radius = 12, height = 52, turn = 45 },
+	{ kind = "grove", at = v(170, 191), radius = 17, height = 24, turn = 0 },
+	{ kind = "grove", at = v(-148, 54), radius = 16, height = 26, turn = 50 },
+	{ kind = "grove", at = v(257, 18), radius = 16, height = 24, turn = 100 },
+	{ kind = "grove", at = v(-256, 31), radius = 15, height = 22, turn = 150 },
+	{ kind = "skeleton", at = v(-67, 51), radius = 20, height = 20, turn = 145 },
+	{ kind = "skeleton", at = v(83, -43), radius = 20, height = 20, turn = 215 },
+	{ kind = "skeleton", at = v(-191, -121), radius = 20, height = 20, turn = 120 },
+	{ kind = "frozen", at = v(67, 177), radius = 10, height = 17, turn = 200 },
+	{ kind = "frozen", at = v(-121, -36), radius = 10, height = 17, turn = 150 },
+	{ kind = "frozen", at = v(202, -128), radius = 10, height = 17, turn = 210 },
+	{ kind = "igloo", at = v(-76, 186), radius = 11, height = 9, turn = 150 },
+	{ kind = "igloo", at = v(-107, 206), radius = 10, height = 8, turn = 130 },
+	{ kind = "brazier", at = v(-48, -194), radius = 4, height = 14, turn = 0 },
+	{ kind = "brazier", at = v(48, -194), radius = 4, height = 14, turn = 0 },
+	{ kind = "geyser", at = v(-20, -94), radius = 8, height = 30, turn = 0 },
+	{ kind = "geyser", at = v(163, -141), radius = 8, height = 34, turn = 320 },
+	{ kind = "camp", at = v(67, 215), radius = 12, height = 12, turn = 140 },
+	{ kind = "sledge", at = v(-51, 210), radius = 7, height = 6, turn = 230 },
+	{ kind = "totem", at = v(34, 126), radius = 5, height = 26, turn = 170 },
+	{ kind = "totem", at = v(233, 49), radius = 5, height = 26, turn = 120 },
+	{ kind = "longhall", at = v(152, 79), radius = 18, height = 22, turn = 110 },
+	{ kind = "boreal", at = v(-80, 6), radius = 16, height = 28, turn = 180 },
+	{ kind = "viking", at = v(51, -130), radius = 11, height = 22, turn = 159 },
+	{ kind = "mammoth", at = v(123, 173), radius = 13, height = 20, turn = 145 },
+	{ kind = "mammoth", at = v(101, -224), radius = 16, height = 25, turn = 155 },
+	{ kind = "mammoth", at = v(-116, 22), radius = 10, height = 14, turn = 230 },
 } :: { Thing }
 
 -- An old longship that the ice has caught. `half` is half of its length.
-IceMap.SHIP = { at = v(-124, 98), half = 31, radius = 11, turn = -68 }
+IceMap.SHIP = { at = v(-115, 92), half = 31, radius = 11, turn = -68 }
 
 -- The first one frames the view from the rockets to the fortress.
 IceMap.ARCHES = {
-	{ at = v(0, 164), span = 112, height = 64, radius = 9, turn = 0 },
-	{ at = v(-172, -78), span = 58, height = 40, radius = 7, turn = 25 },
-	{ at = v(196, -22), span = 54, height = 38, radius = 7, turn = -50 },
+	{ at = v(0, 148), span = 112, height = 64, radius = 9, turn = 0 },
+	{ at = v(-155, -70), span = 58, height = 40, radius = 7, turn = 25 },
+	{ at = v(177, -20), span = 54, height = 38, radius = 7, turn = -50 },
 } :: { Arch }
 
 -- Frozen over: everybody can walk on them.
 IceMap.LAKES = {
-	{ at = v(0, 14), radius = 46 },
-	{ at = v(0, -170), radius = 32 },
-	{ at = v(196, 146), radius = 26 },
-	{ at = v(-176, 164), radius = 22 },
-	{ at = v(-232, -186), radius = 20 },
+	{ at = v(0, 13), radius = 42 },
+	{ at = v(0, -154), radius = 29 },
+	{ at = v(177, 132), radius = 24 },
+	{ at = v(-159, 148), radius = 20 },
+	{ at = v(-210, -168), radius = 18 },
 } :: { Circle }
 
 -- Melted ice, so cold that it hurts. They come from below the rim and end in the frozen lakes.
@@ -108,65 +108,89 @@ local river = PlanetMap.river
 IceMap.RIVER_HALF = 3.4 -- half of the width
 IceMap.RIVERS = {
 	river({
-		v(-318, -18),
-		v(-280, -8),
-		v(-246, -30),
-		v(-222, -30),
-		v(-198, -6),
-		v(-174, -6),
-		v(-150, -12),
-		v(-126, -18),
-		v(-102, -24),
-		v(-78, -30),
-		v(-54, -36),
-		v(-30, -42),
-		v(-6, -36),
-		v(0, -36),
+		v(-287, -16),
+		v(-253, -7),
+		v(-222, -27),
+		v(-200, -27),
+		v(-179, -5),
+		v(-157, -5),
+		v(-135, -11),
+		v(-114, -16),
+		v(-92, -22),
+		v(-70, -27),
+		v(-49, -33),
+		v(-27, -38),
+		v(-5, -33),
+		v(0, -28),
 	}),
 	river({
-		v(312, -18),
-		v(288, -18),
-		v(264, -18),
-		v(240, -18),
-		v(216, -18),
-		v(192, -12),
-		v(168, -6),
-		v(144, -18),
-		v(120, -24),
-		v(96, -18),
-		v(72, 6),
-		v(60, 12),
+		v(287, -16),
+		v(260, -16),
+		v(238, -16),
+		v(217, -16),
+		v(195, -16),
+		v(173, -11),
+		v(152, -5),
+		v(130, -16),
+		v(108, -22),
+		v(87, -16),
+		v(65, 5),
+		v(41, 11),
 	}),
 	river({
-		v(-300, 120),
-		v(-276, 138),
-		v(-270, 162),
-		v(-258, 186),
-		v(-234, 186),
-		v(-210, 192),
-		v(-186, 186),
-		v(-180, 186),
+		v(-271, 108),
+		v(-249, 125),
+		v(-244, 146),
+		v(-233, 168),
+		v(-211, 168),
+		v(-190, 173),
+		v(-168, 168),
+		v(-163, 167),
 	}),
-	river({ v(240, 198), v(216, 192), v(192, 180), v(168, 168), v(168, 144) }),
-	river({ v(-120, -258), v(-114, -234), v(-90, -210), v(-72, -192), v(-48, -186), v(-30, -168) }),
-	river({ v(288, 60), v(264, 84), v(264, 108), v(240, 126), v(228, 144) }),
+	river({
+		v(221, 183),
+		v(195, 173),
+		v(173, 163),
+		v(152, 152),
+		v(154, 130),
+	}),
+	river({
+		v(-124, -258),
+		v(-108, -233),
+		v(-103, -211),
+		v(-81, -190),
+		v(-65, -173),
+		v(-43, -168),
+		v(-28, -152),
+	}),
+	river({
+		v(281, 56),
+		v(262, 62),
+		v(238, 76),
+		v(238, 98),
+		v(217, 114),
+		v(200, 130),
+	}),
 } :: { PlanetMap.River }
 
 IceMap.HILLS = {
-	{ at = v(-62, 122), radius = 22, layers = 5 },
-	{ at = v(64, 106), radius = 22, layers = 5 },
-	{ at = v(114, 62), radius = 24, layers = 5 },
-	{ at = v(-228, 62), radius = 24, layers = 5 },
-	{ at = v(214, 48), radius = 24, layers = 5 },
-	{ at = v(-76, -72), radius = 24, layers = 5 },
-	{ at = v(34, -90), radius = 20, layers = 4 },
-	{ at = v(168, -92), radius = 26, layers = 6 },
-	{ at = v(-122, -178), radius = 24, layers = 5 },
-	{ at = v(120, -182), radius = 24, layers = 5 },
-	{ at = v(-228, 6), radius = 22, layers = 5 },
-	{ at = v(128, 244), radius = 20, layers = 4 },
-	{ at = v(-244, 158), radius = 18, layers = 4 },
-	{ at = v(262, -112), radius = 16, layers = 4 },
+	{ at = v(-56, 110), radius = 20, layers = 5 },
+	{ at = v(58, 96), radius = 20, layers = 5 },
+	{ at = v(103, 56), radius = 22, layers = 5 },
+	{ at = v(-206, 56), radius = 22, layers = 5 },
+	{ at = v(193, 43), radius = 22, layers = 5 },
+	{ at = v(-69, -65), radius = 22, layers = 5 },
+	{ at = v(31, -81), radius = 18, layers = 4 },
+	{ at = v(152, -83), radius = 23, layers = 6 },
+	{ at = v(-110, -161), radius = 22, layers = 5 },
+	{ at = v(108, -164), radius = 22, layers = 5 },
+	{ at = v(-206, 5), radius = 20, layers = 5 },
+	{ at = v(116, 220), radius = 18, layers = 4 },
+	{ at = v(-220, 143), radius = 16, layers = 4 },
+	{ at = v(237, -101), radius = 16, layers = 4 },
+	{ at = v(0, 92), radius = 18, layers = 4 },
+	{ at = v(-26, 168), radius = 16, layers = 4 },
+	{ at = v(-44, -122), radius = 16, layers = 4 },
 } :: { PlanetMap.Hill }
 
 local function flat(offset: Vector3): Vector3

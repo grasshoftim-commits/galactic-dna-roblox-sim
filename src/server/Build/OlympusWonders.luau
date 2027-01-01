@@ -75,7 +75,7 @@ end
 
 -- Helios crosses the sky, the sun itself is behind him.
 local function buildSun(root: Instance, rng: Random)
-	local at = OlympusMap.ORIGIN + V(-318, 196, -210)
+	local at = OlympusMap.ORIGIN + V(-345, 196, -228)
 	local viewer = OlympusMap.ORIGIN + OlympusMap.LANDING
 	local flight = CFrame.lookAt(at, at + V(0.86, 0.14, 0.44))
 	OlympusShapes.chariot(root, flight, 30)
@@ -123,14 +123,14 @@ end
 local function buildHorizon(root: Instance)
 	for i, place in
 		{
-			{ 38, 540, 170 },
-			{ 84, 500, 130 },
-			{ 124, 480, 116 },
-			{ -40, 540, 190 },
-			{ -92, 500, 150 },
+			{ 38, 210, 170 },
+			{ 84, 170, 130 },
+			{ 124, 150, 116 },
+			{ -40, 210, 190 },
+			{ -92, 170, 150 },
 		}
 	do
-		local at = WonderShapes.outside(OlympusMap.ORIGIN, place[1], place[2])
+		local at = WonderShapes.outside(OlympusMap.ORIGIN, place[1], OlympusMap.RADIUS + place[2])
 		local height = place[3]
 		local foot = at * CFrame.new(0, -14, 0) * CFrame.Angles(0, i, 0)
 		local tint = FAR:Lerp(ROSE, i % 3 * 0.3)
@@ -340,11 +340,32 @@ function OlympusWonders.pegasus(parent: Instance, frame: CFrame)
 	Kit.light(dust, AMBER, 34, 1.4)
 end
 
+-- Hall without walls: three columns under a roof beam, open on both sides.
+function OlympusWonders.stoa(parent: Instance, frame: CFrame)
+	local root = Kit.look(parent, "olympus_arcade1", frame, V(1, 0.84, 1))
+	part(root, V(66, 1.2, 13.4), frame * CFrame.new(0, 0, 0), GOLD, STEEL)
+	for i = -1, 1 do
+		local foot = frame * V(i * OlympusMap.STOA_STEP, 0.6, 0)
+		OlympusShapes.column(root, foot, 28.6, 2.4, false, true)
+	end
+	part(root, V(66, 4.6, 8), frame * CFrame.new(0, 31.4, 0), WHITE, STONE)
+end
+
+-- Young winged horse that bends down to drink.
+function OlympusWonders.foal(parent: Instance, frame: CFrame, height: number)
+	local s = height / 26
+	wingedHorse(parent, frame * CFrame.new(0, -1.2 * s, 0) * CFrame.Angles(-0.1, 0, 0), s, 0.6)
+	local body = part(parent, V(5, 12, 14) * s, frame * CFrame.new(0, 6 * s, 0), WHITE, SMOOTH)
+	body.Transparency = 1
+	body.CastShadow = false
+	body.CanQuery = false
+end
+
 function OlympusWonders.build(root: Instance, rng: Random)
 	buildSun(root, rng)
 	buildHorizon(root)
 	-- Urns with flowers along the golden path.
-	for i, z in { 118, -52, -124 } do
+	for i, z in { 132, -58, -98, -138, -178, -222 } do
 		for _, side in { -1, 1 } do
 			local foot = CFrame.new(OlympusMap.ORIGIN + V(side * 11, 0, z)) * CFrame.Angles(0, i, 0)
 			local group = Kit.look(root, "olympus_urn", foot)

@@ -30,7 +30,7 @@ local POWDER = Enum.Material.Snow
 local SLATE = Enum.Material.Slate
 local NEON = Enum.Material.Neon
 
-local RIM_SEGMENTS = 54
+local RIM_SEGMENTS = 48
 
 local part, disc = Kit.part, Kit.disc
 local ghost, up = IceShapes.ghost, IceShapes.up
@@ -234,7 +234,7 @@ function IcePlanet.build(parent: Instance)
 
 	disc(root, radius, 6, origin - Vector3.new(0, 3, 0), GROUND, POWDER)
 	-- Bare ice between the snow; each a little higher than the last, so that none of them flicker.
-	for i = 1, 28 do
+	for i = 1, 24 do
 		local at = spot(26)
 		if at then
 			local tint = if i % 3 == 0 then PALE else SHADE:Lerp(GROUND, rng:NextNumber(0, 0.6))
@@ -264,12 +264,12 @@ function IcePlanet.build(parent: Instance)
 	end
 	-- They wave at everybody who comes out of the rockets.
 	for _, side in { -1, 1 } do
-		local at = CFrame.new(origin + Vector3.new(side * 24, 0, 226))
+		local at = CFrame.new(origin + IceMap.LANDING + Vector3.new(side * 24, 0, -54))
 		buildSnowman(root, at * CFrame.Angles(0, math.pi + side * 0.4, 0))
 	end
 
 	-- Small crystals that glow.
-	for index = 1, 16 do
+	for index = 1, 14 do
 		local at = spot(26)
 		if at then
 			local glow = if index % 2 == 0 then VIOLET else CYAN
@@ -287,7 +287,7 @@ function IcePlanet.build(parent: Instance)
 		end
 	end
 	-- Snow that the wind has piled up.
-	for _ = 1, 28 do
+	for _ = 1, 24 do
 		local at = spot(18)
 		if at then
 			local size = Vector3.new(rng:NextNumber(12, 24), 2, rng:NextNumber(4, 8))
@@ -298,7 +298,7 @@ function IcePlanet.build(parent: Instance)
 			)
 		end
 	end
-	for i = 1, 24 do
+	for i = 1, 20 do
 		local at = spot(14)
 		if at then
 			local size = rng:NextNumber(3, 7)

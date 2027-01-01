@@ -319,7 +319,7 @@ function ElectroPlanet.build(parent: Instance)
 
 	disc(root, radius, 6, origin - Vector3.new(0, 3, 0), GROUND, SLATE)
 	-- Steel plates break up the rock.
-	for i = 1, 56 do
+	for i = 1, 38 do
 		local at = spot(8)
 		if at then
 			local size = Vector3.new(rng:NextNumber(7, 15), 0.16, rng:NextNumber(7, 15))
@@ -334,7 +334,7 @@ function ElectroPlanet.build(parent: Instance)
 	table.clear(taken)
 
 	-- Rim: jagged rock with crystals between the peaks.
-	local segments = 80
+	local segments = 63
 	for i = 1, segments do
 		for row = 0, 1 do
 			local height = rng:NextNumber(24, 48) + row * 18
@@ -351,8 +351,8 @@ function ElectroPlanet.build(parent: Instance)
 		end
 	end
 
-	buildCircuits(root, rng, ElectroMap.TOWER, 8, 8)
-	buildCircuits(root, rng, ElectroMap.GIANT, 12, 11)
+	buildCircuits(root, rng, ElectroMap.TOWER, 8, 7)
+	buildCircuits(root, rng, ElectroMap.GIANT, 12, 9)
 	buildTower(root)
 	ElectroGiant.build(root)
 	ElectroGadgets.build(root)
@@ -370,8 +370,8 @@ function ElectroPlanet.build(parent: Instance)
 	-- Power line on the rim, all the way around the island.
 	local first: { Vector3 }? = nil
 	local previous: { Vector3 }? = nil
-	for i = 1, 14 do
-		local angle = (i + 0.5) / 14 * math.pi * 2
+	for i = 1, 12 do
+		local angle = (i + 0.5) / 12 * math.pi * 2
 		local foot = origin + Vector3.new(math.sin(angle), 0, math.cos(angle)) * (radius - 18)
 		local hooks = buildPylon(root, foot, angle + math.rad(90) + math.rad(90))
 		if previous then
@@ -401,7 +401,7 @@ function ElectroPlanet.build(parent: Instance)
 	end
 
 	-- Reactor columns: landmarks between the coils.
-	for index = 1, 9 do
+	for index = 1, 6 do
 		local at = spot(60)
 		if at then
 			buildColumn(root, at, if index % 3 == 0 then VIOLET else ARC)
@@ -410,7 +410,7 @@ function ElectroPlanet.build(parent: Instance)
 
 	-- Crystals charged with electricity.
 	local colors = { ARC, VIOLET, Color3.fromRGB(120, 150, 255) }
-	for index = 1, 48 do
+	for index = 1, 32 do
 		local at = spot(18)
 		if at then
 			local group = look("crystal", at, Vector3.one * looks:NextNumber(0.8, 1.3))
@@ -439,14 +439,14 @@ function ElectroPlanet.build(parent: Instance)
 			end
 		end
 	end
-	for index = 1, 14 do
+	for index = 1, 9 do
 		local at = spot(30)
 		if at then
 			buildGenerator(root, at, index * 0.8)
 		end
 	end
 	-- Lightning rods with a ball on top.
-	for _ = 1, 22 do
+	for _ = 1, 14 do
 		local at = spot(18)
 		if at then
 			local height = rng:NextNumber(9, 17)
@@ -459,7 +459,7 @@ function ElectroPlanet.build(parent: Instance)
 			Kit.ellipsoid(rod, Vector3.one * 1.5, CFrame.new(up(at, height)), VIOLET, NEON)
 		end
 	end
-	for _ = 1, 46 do
+	for _ = 1, 30 do
 		local at = spot(10)
 		if at then
 			local size = rng:NextNumber(3, 7.5)
@@ -475,9 +475,9 @@ function ElectroPlanet.build(parent: Instance)
 	end
 
 	-- Thunderclouds, low enough to feel heavy; the lightning comes out of them.
-	for i = 1, 60 do
+	for i = 1, 44 do
 		local angle = i * 2.4
-		local distance = math.sqrt(i / 60) * (radius + 170)
+		local distance = math.sqrt(i / 44) * (radius + 170)
 		local size = rng:NextNumber(110, 200)
 		local at = Vector3.new(
 			math.cos(angle) * distance,

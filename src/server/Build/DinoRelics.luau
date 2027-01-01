@@ -1,7 +1,8 @@
 --!strict
--- Three places on the dinosaur planet that everybody runs to: a baby T-rex that looks out of its egg,
--- the camp of the first hunters, and a stegosaurus that has slept until grass grew on its back.
--- Everything looks along -Z of its frame; the parts here are only the simple shape, see Kit.look.
+-- What lives on the dinosaur planet and who hunts it, and the places that everybody runs to: a baby
+-- T-rex that looks out of its egg, the camp of the first hunters, and a stegosaurus that has slept
+-- until grass grew on its back. Everything looks along -Z of its frame; the parts here are only the
+-- simple shape, see Kit.look.
 
 local DetailKit = require(script.Parent.DetailKit)
 local DinoShapes = require(script.Parent.DinoShapes)
@@ -17,6 +18,7 @@ local LAVA, HOT, AMBER = DinoShapes.LAVA, DinoShapes.HOT, DinoShapes.AMBER
 local SKIN, SKIN_DARK = rgb(108, 184, 72), rgb(63, 138, 68)
 local TEAL, TEAL_DARK = rgb(79, 143, 128), rgb(52, 100, 89)
 local HIDE, WOOD = rgb(164, 100, 60), rgb(138, 90, 58)
+local RED_BROWN, BLUE = rgb(184, 103, 74), rgb(75, 143, 176)
 local BREATH, SMOKE = rgb(236, 240, 236), rgb(120, 110, 108)
 
 local STONE, TIMBER = Enum.Material.Sandstone, Enum.Material.Wood
@@ -98,6 +100,46 @@ function DinoRelics.stego(root: Instance, frame: CFrame)
 	local nose = pen.block(V(3, 0.4, 1), C(-5.2, 3, -27.4), BREATH)
 	nose.Transparency = 1
 	DetailKit.smoke(nose, BREATH, BREATH, 0.8, 1, 2, 3)
+end
+
+-- Horned giant that still lives; `s` is less than 1 for a calf.
+function DinoRelics.trike(root: Instance, frame: CFrame, s: number)
+	local pen = DetailKit.pen(Kit.look(root, "dino_trike", frame, Vector3.one * s), frame)
+	pen.solid(V(11, 13, 15) * s, C(V(0, 7, 3.6) * s), RED_BROWN)
+	pen.solid(V(13, 12, 3) * s, C(V(0, 11, -5.4) * s), CLAY)
+	pen.solid(V(7, 7, 11) * s, C(V(0, 7.6, -11) * s), RED_BROWN)
+	pen.solid(V(3, 3, 8) * s, C(V(1, 6, 14) * s), RED_BROWN)
+end
+
+function DinoRelics.raptor(root: Instance, frame: CFrame, s: number)
+	local pen = DetailKit.pen(Kit.look(root, "dino_raptor", frame, Vector3.one * s), frame)
+	pen.solid(V(4, 7.4, 7) * s, C(V(0, 3.7, 0.4) * s), BLUE)
+	pen.solid(V(2.8, 3.6, 6) * s, C(V(0, 8.8, -5) * s), BLUE)
+	pen.block(V(1.8, 1.8, 7) * s, C(V(0, 6.6, 6.4) * s), BLUE)
+end
+
+-- The hunters watch the herds from here.
+function DinoRelics.lookout(root: Instance, frame: CFrame)
+	local pen = DetailKit.pen(Kit.look(root, "dino_lookout", frame), frame)
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			local foot, head = V(x * 5.2, 0, z * 5.2), V(x * 3.3, 16, z * 3.3)
+			Kit.beam(pen.root, frame * foot, frame * head, 1.6, BONE)
+		end
+	end
+	pen.solid(V(12, 4, 12), C(0, 17.8, 0), WOOD, TIMBER)
+	pen.solid(V(12, 5, 12), C(0, 23.6, 0), HIDE)
+	Kit.light(pen.glow(V(1.2, 1.7, 1.2), C(3.4, 21.4, -5), AMBER), HOT, 30, 1.8)
+end
+
+-- The gap is 15 wide and 16 high.
+function DinoRelics.arch(root: Instance, frame: CFrame)
+	local pen = DetailKit.pen(Kit.look(root, "dino_arch", frame), frame)
+	for _, side in { -1, 1 } do
+		pen.solid(V(11, 18, 11), C(side * 13, 9, 0), CLAY, STONE)
+	end
+	pen.solid(V(34, 6, 9), C(0, 20.6, 0), CREAM, STONE)
+	pen.solid(V(24, 3, 9), C(0, 24.6, 0), CLAY, STONE)
 end
 
 return table.freeze(DinoRelics)

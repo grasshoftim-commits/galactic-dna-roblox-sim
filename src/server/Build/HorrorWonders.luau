@@ -30,7 +30,7 @@ local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
 local COBBLE = Enum.Material.Cobblestone
 
 -- The ship floats over the trees and looks to +X, so that the rockets see its side.
-local SHIP = CFrame.new(-215, 78, -130) * CFrame.Angles(0, math.rad(-96), 0)
+local SHIP = CFrame.new(-225, 78, -136) * CFrame.Angles(0, math.rad(-96), 0)
 local SHIP_LEAN = CFrame.Angles(0.05, 0, -0.07)
 
 local V = Vector3.new
@@ -394,15 +394,15 @@ end
 local function buildHorizon(parent: Instance)
 	for i, place in
 		{
-			{ 40, 440, 150 },
-			{ 76, 420, 124 },
-			{ 108, 430, 140 },
-			{ -48, 430, 132 },
-			{ -80, 430, 156 },
+			{ 40, 110, 150 },
+			{ 76, 90, 124 },
+			{ 108, 100, 140 },
+			{ -48, 100, 132 },
+			{ -80, 100, 156 },
 		}
 	do
 		local lean = CFrame.Angles(0, i, 0) * CFrame.Angles(0, 0, i % 2 * 0.14 - 0.07)
-		local at = WonderShapes.outside(HorrorMap.ORIGIN, place[1], place[2])
+		local at = WonderShapes.outside(HorrorMap.ORIGIN, place[1], HorrorMap.RADIUS + place[2])
 		local height = place[3]
 		local root = Kit.look(parent, "horror_fartower", at, V(1, height / 150, 1))
 		WonderShapes.peak(root, at * CFrame.new(0, -10, 0), 150, height * 0.8, FAR, SMOOTH)
@@ -418,7 +418,7 @@ end
 
 -- Lights that dance over the graves and in the forest.
 local function buildWisps(root: Instance)
-	for i, at in { V(-172, 5, 62), V(-150, 5, -120), V(150, 5, -100), V(-70, 5, 60) } do
+	for i, at in { V(-180, 5, 65), V(-157, 5, -125), V(157, 5, -105), V(-73, 5, 63) } do
 		local tint = if i % 2 == 0 then GLOW else SPIRIT
 		local cloud = trim(root, V(60, 6, 50), CFrame.new(HorrorMap.ORIGIN + at), tint)
 		cloud.Transparency = 1
@@ -467,12 +467,20 @@ function HorrorWonders.build(root: Instance)
 	end
 	-- They look to the rockets, more or less.
 	for i, at in
-		{ V(-138, 2, 122), V(-196, 2, 74), V(-206, 2, -20), V(36, 2, 122), V(-100, 2, -118) }
+		{
+			V(-144, 2, 128),
+			V(-205, 2, 77),
+			V(-215, 2, -21),
+			V(38, 2, 128),
+			V(-105, 2, -123),
+			V(74, 2, 138),
+			V(40, 2, -196),
+		}
 	do
 		local frame = CFrame.new(origin + at) * CFrame.Angles(0, math.pi + math.sin(i * 2), 0)
 		buildGhost(root, frame, 1.1 + i % 3 * 0.3)
 	end
-	for i, at in { V(170, 0, -86), V(118, 0, -104) } do
+	for i, at in { V(178, 0, -90), V(123, 0, -109) } do
 		buildScarecrow(root, CFrame.new(origin + at) * CFrame.Angles(0, math.pi + i * 0.4 - 0.6, 0))
 	end
 end

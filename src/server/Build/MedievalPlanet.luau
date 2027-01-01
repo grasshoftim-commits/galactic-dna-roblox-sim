@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(script.Parent.Kit)
 local MedievalCastle = require(script.Parent.MedievalCastle)
 local MedievalMap = require(ReplicatedStorage.Shared.Util.MedievalMap)
+local MedievalQuarters = require(script.Parent.MedievalQuarters)
 local MedievalShapes = require(script.Parent.MedievalShapes)
 local MedievalWonders = require(script.Parent.MedievalWonders)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
@@ -35,7 +36,7 @@ local PLANKS = Enum.Material.WoodPlanks
 local TIMBER = Enum.Material.Wood
 local NEON = Enum.Material.Neon
 
-local RIM_SEGMENTS = 38
+local RIM_SEGMENTS = 44
 local DRAGON_SEGMENT = 5 -- no peak there, it would hide the dragon
 
 local V = Vector3.new
@@ -108,28 +109,21 @@ end
 
 local function buildRoad(root: Instance)
 	local origin = MedievalMap.ORIGIN
-	for i = 0, 14 do
-		local z = 230 - i * 33.2
+	for i = 0, 17 do
+		local z = 280 - i * 33.2
 		-- Around the statue it is a square.
 		local wide = if i % 2 == 0 then 17 else 16
 		paint(root, CFrame.new(origin + V(0, 0, z)), wide, 34, 0.13 + i % 2 * 0.02, PATH, COBBLE)
 	end
-	for i, square in { V(0, 0, 72), V(0, 0, 160) } do
+	for i, square in { V(0, 0, 83), V(0, 0, 184) } do
 		local radius = if i == 1 then 34 else 26
 		ghost(disc(root, radius, 0.2, up(origin + square, 0.08), STONE_PALE, COBBLE))
 		ghost(disc(root, radius - 3, 0.2, up(origin + square, 0.12), PATH, COBBLE))
 	end
-	-- Side roads to the village, the market and the tournament.
-	local ways = {
-		{ V(-20, 0, 160), V(-150, 0, 164) },
-		{ V(20, 0, 164), V(140, 0, 206) },
-		{ V(30, 0, 66), V(118, 0, 66) },
-		{ V(-28, 0, 90), V(-110, 0, 128) },
-	}
-	for i, way in ways do
+	for i, way in MedievalMap.WAYS do
 		local from, to = origin + way[1], origin + way[2]
 		local frame = CFrame.lookAt((from + to) / 2, to)
-		paint(root, frame, 10, (to - from).Magnitude, 0.04 + i * 0.01, EARTH, GROUND)
+		paint(root, frame, 10, (to - from).Magnitude + 5, 0.04 + i * 0.01, EARTH, GROUND)
 	end
 end
 
@@ -147,6 +141,9 @@ local function buildRiver(root: Instance)
 		local size = MedievalMap.BRIDGE
 		local frame = CFrame.new(MedievalMap.ORIGIN + bridge)
 		MedievalShapes.bridge(root, frame, size.width, size.length)
+	end
+	for _, boat in MedievalMap.BOATS do
+		MedievalQuarters.boat(root, frameOf(boat.at, boat.turn), boat.bank)
 	end
 end
 
@@ -380,6 +377,22 @@ local function buildThing(root: Instance, thing: MedievalMap.Thing, index: numbe
 		MedievalWonders.helm(root, frame, height)
 	elseif kind == "mimic" then
 		MedievalWonders.mimic(root, frame, height)
+	elseif kind == "lion" then
+		MedievalWonders.lion(root, frame)
+	elseif kind == "watermill" then
+		MedievalQuarters.watermill(root, frame, height)
+	elseif kind == "pasture" then
+		MedievalQuarters.pasture(root, frame)
+	elseif kind == "goods" then
+		MedievalQuarters.goods(root, frame, index)
+	elseif kind == "rampart" then
+		MedievalQuarters.rampart(root, frame, height)
+	elseif kind == "bastion" then
+		MedievalQuarters.bastion(root, frame, height, tint)
+	elseif kind == "abbey" then
+		MedievalQuarters.abbey(root, frame)
+	elseif kind == "stones" then
+		MedievalQuarters.stones(root, frame)
 	else
 		MedievalShapes.hay(root, frame, height)
 	end
@@ -435,24 +448,13 @@ local function buildSmallThings(root: Instance, rng: Random)
 	end
 
 	-- Carts, barrels, bushes with flowers, signposts, stones and mushrooms.
-	each(4, 40, function(frame)
-		local group = Kit.look(root, "medieval_cart", frame)
-		part(group, V(7, 1, 11), frame * CFrame.new(0, 3.4, 0), WOOD, PLANKS)
-		for _, x in { -1, 1 } do
-			trim(group, V(0.7, 2.4, 11), frame * CFrame.new(x * 3.4, 4.8, 0), WOOD_DARK, PLANKS)
-			Kit.tube(group, 1, 2.6, frame * CFrame.new(x * 4.2, 2.6, 1.6), WOOD_DARK, PLANKS)
-			trim(group, V(0.6, 0.6, 8), frame * CFrame.new(x * 2.4, 3, -9), WOOD_DARK, TIMBER)
-		end
-		trim(group, V(6, 3, 9), frame * CFrame.new(0, 5.2, 0), STRAW, GRASS)
+	each(5, 40, function(frame)
+		MedievalQuarters.cart(root, frame)
 	end)
-	each(7, 26, function(frame)
-		local group = Kit.look(root, "medieval_barrels", frame)
-		for i = 0, 2 do
-			local at = frame * CFrame.Angles(0, i * 2.1, 0) * V(0, 0, -2.3)
-			disc(group, 1.8, 4.2, up(at, 2.1), WOOD, PLANKS)
-		end
+	each(9, 26, function(frame)
+		MedievalQuarters.barrels(root, frame)
 	end)
-	each(12, 24, function(frame, i)
+	each(16, 24, function(frame, i)
 		local size = rng:NextNumber(3.4, 6)
 		local group = Kit.look(root, "medieval_bush", frame, Vector3.one * (size / 2.9))
 		trim(
@@ -465,13 +467,13 @@ local function buildSmallThings(root: Instance, rng: Random)
 		local bloom = frame * CFrame.new(size * 0.2, size * 0.8, 0)
 		trim(group, V(size * 0.8, 0.8, size * 0.6), bloom, TINTS[i % #TINTS + 1])
 	end)
-	each(5, 40, function(frame)
+	each(7, 40, function(frame)
 		local group = Kit.look(root, "medieval_sign", frame)
 		trim(group, V(0.9, 9, 0.9), frame * CFrame.new(0, 4.5, 0), WOOD_DARK, TIMBER)
 		trim(group, V(6, 1.8, 0.5), frame * CFrame.new(1.8, 7.6, -0.5), WOOD, PLANKS)
 		trim(group, V(5, 1.8, 0.5), frame * CFrame.new(-1.4, 5.4, -0.5), WOOD, PLANKS)
 	end)
-	each(9, 24, function(frame)
+	each(12, 24, function(frame)
 		local size = rng:NextNumber(3, 7)
 		local group = Kit.look(root, "medieval_boulder", frame, Vector3.one * (size / 6))
 		local lean = CFrame.Angles(rng:NextNumber(-0.4, 0.4), 0, 0.3)
@@ -483,7 +485,7 @@ local function buildSmallThings(root: Instance, rng: Random)
 			ROUGH
 		)
 	end)
-	each(5, 40, function(frame)
+	each(7, 40, function(frame)
 		local group = Kit.look(root, "medieval_shroom", frame, Vector3.one * 1.3)
 		for i = 0, 2 do
 			local high = 2.4 - i * 0.5
@@ -492,10 +494,10 @@ local function buildSmallThings(root: Instance, rng: Random)
 			ghost(disc(group, 1.2, 0.7, up(at, high), RED))
 		end
 	end)
-	each(5, 40, function(frame, i)
+	each(7, 40, function(frame, i)
 		MedievalShapes.torch(root, frame, 8, i == 1)
 	end)
-	each(7, 18, function(frame, i)
+	each(9, 18, function(frame, i)
 		MedievalWonders.sheep(root, frame, i)
 	end)
 end
@@ -508,11 +510,12 @@ function MedievalPlanet.build(parent: Instance)
 
 	disc(root, radius, 6, origin - V(0, 3, 0), MEADOW, GRASS)
 	-- Darker meadows; each a little higher than the last, so that none of them flicker.
-	for i = 1, 12 do
-		local angle, distance = rng:NextNumber(0, math.pi * 2), math.sqrt(rng:NextNumber()) * 280
+	for i = 1, 16 do
+		local angle, distance =
+			rng:NextNumber(0, math.pi * 2), math.sqrt(rng:NextNumber()) * (radius - 50)
 		local at = origin + V(math.cos(angle) * distance, 0, math.sin(angle) * distance)
 		local tint = MEADOW:Lerp(MEADOW_DARK, rng:NextNumber(0.5, 1))
-		ghost(disc(root, rng:NextNumber(14, 34), 0.1, up(at, -0.045 + i * 0.003), tint, GRASS))
+		ghost(disc(root, rng:NextNumber(14, 34), 0.1, up(at, -0.045 + i * 0.00225), tint, GRASS))
 	end
 
 	buildRim(root, rng)

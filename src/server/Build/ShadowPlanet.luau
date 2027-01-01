@@ -27,7 +27,8 @@ local SLATE = Enum.Material.Slate
 local GRIT = Enum.Material.Ground
 local NEON = Enum.Material.Neon
 
-local RIM_SEGMENTS = 38
+local RIM_SEGMENTS = 46
+local HEART = 34 -- where the heart stands on the way to the citadel
 
 local map = ShadowMap.map
 local part, disc = Kit.part, Kit.disc
@@ -110,9 +111,9 @@ end
 
 -- Cracks in the ground that glow. They are thin and harmless, unlike the fog.
 local function buildCracks(root: Instance, rng: Random)
-	for i = 1, 20 do
+	for i = 1, 30 do
 		local angle = i * 2.4
-		local start = V(math.cos(angle), 0, math.sin(angle)) * (40 + i * 12)
+		local start = V(math.cos(angle), 0, math.sin(angle)) * (40 + i * 10.5)
 		local way = rng:NextNumber(0, math.pi * 2)
 		local glow = if i % 3 == 0 then MAGENTA else VIOLET
 		for step = 1, 4 do
@@ -134,8 +135,8 @@ end
 
 -- Broken slabs lead from the rockets to the citadel.
 local function buildPath(root: Instance, rng: Random)
-	for z = 236, -244, -12 do
-		local around = math.abs(z - 28)
+	for z = map.RADIUS - 94, 86 - map.RADIUS, -12 do
+		local around = math.abs(z - HEART)
 		if around > 26 then
 			for _, side in { -1, 1 } do
 				local shift = side * 3.4 + rng:NextNumber(-0.7, 0.7)
@@ -213,7 +214,7 @@ function ShadowPlanet.build(parent: Instance)
 
 	disc(root, radius, 6, origin - V(0, 3, 0), GROUND, GRIT)
 	-- Darker and lighter ground; each a little higher than the last, so that none of them flicker.
-	for i = 1, 18 do
+	for i = 1, 26 do
 		local at = spot(30)
 		if at then
 			local tint = if i % 3 == 0 then MOSS else ROCK:Lerp(GROUND, rng:NextNumber(0, 0.6))
@@ -247,9 +248,9 @@ function ShadowPlanet.build(parent: Instance)
 	end
 
 	-- Rocks that have lost their weight drift high above the plateau.
-	for i = 1, 18 do
+	for i = 1, 26 do
 		local angle = i * 2.4
-		local out = 90 + i * 13
+		local out = 90 + i * 11
 		local at = origin + V(math.cos(angle) * out, rng:NextNumber(58, 118), math.sin(angle) * out)
 		local bulk = rng:NextNumber(6, 15)
 		local frame = CFrame.new(at) * CFrame.Angles(0.12, i * 0.7, 0.1)
@@ -263,7 +264,7 @@ function ShadowPlanet.build(parent: Instance)
 	end
 
 	-- Small things: glowing mushrooms, thorns, tilted stones with runes, eyes that peep out.
-	for i = 1, 46 do
+	for i = 1, 66 do
 		local at = spot(17)
 		if at then
 			local frame = CFrame.new(at) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
