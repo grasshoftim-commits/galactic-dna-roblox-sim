@@ -16,6 +16,7 @@ export type Creature = {
 	pieces: { [string]: string },
 	-- Sculpted creatures only:
 	exact: boolean?, -- the palette is final, no darker colours
+	face: number?, -- colour of the eyes that it has already, so it needs no others
 	horn: string?, -- hex colours of what `menace` adds
 	ridge: string?,
 	eye: string?,
@@ -459,6 +460,10 @@ function BrickGrid.get(name: string, cell: number?, pause: Rest?): Grid?
 	}
 	local tier = tiers[name]
 	rest()
+	if creature.face then
+		grid.eye = creature.face
+		return if cell then resample(grid, cell, grid.eye, rest) else grid
+	end
 	calm(grid, 2, rest)
 	if tier then
 		grid.eye = #palette + 2 -- the second colour that `menace` adds

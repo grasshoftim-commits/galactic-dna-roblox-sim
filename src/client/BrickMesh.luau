@@ -1,6 +1,6 @@
 --!strict
--- Builds creature pieces out of large slanted plates with a painted skin, like the parts of a model kit.
--- The plates are in Shared.Plates; the workshop made them once from the grids in Shared.Bricks.
+-- Builds creature pieces out of bevelled blocks, spikes and plates, like the parts of a model kit.
+-- The shapes are in Shared.Plates, the workshop made them.
 -- Every piece is built once and then cloned.
 -- Needs the setting "Allow Mesh / Image APIs" of the experience; without it there are only blocks.
 -- The engine has little memory for built meshes. So whoever uses them says with BrickMesh.want which
@@ -8,15 +8,16 @@
 -- A piece is called "mesh@", see BrickMesh.named; an axis behind it means that there are bones
 -- along this axis, so that the piece can bend.
 --
--- A piece in Shared.Plates is one line of text: "numbers!colours!corners!triangles".
+-- A piece in Shared.Plates is one line of text: "numbers!colours!corners!triangles!bones".
 --   numbers: size of the piece, lowest and highest corner, triangles in the end, skin (see BrickPaint),
---     where the piece begins and ends within the creature (0 at the feet, 1 at the top), and the
---     width of the picture of the skin
+--     where the piece begins and ends within the creature (0 at the feet, 1 at the top), the
+--     width of the picture of the skin, and the rig: how many bones, which style (see Rig), points
 --   colours: "hex height plates extras rim", * behind the hex: it shines. The plates of a colour stand
 --     out by the height and get a rim all around, in their own colour or in that with the number `rim`;
 --     the extras (eyes, teeth, horns, armour) are finished already.
 --   corners: five characters each, a place in a grid of 1800 steps along every side
 --   triangles: three corners each, counted back from the newest corner; 0 is the next new one
+--   bones: "12a5b": the first 12 corners hang on bone 1, the next 5 on bone 2. Every block is stiff.
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -45,17 +46,25 @@ local AXES: { [string]: Vector3 } = { x = Vector3.xAxis, y = Vector3.yAxis, z = 
 
 local BrickMesh = {}
 
-BrickMesh.BONES = 5
+-- How a piece bends. Styles: "-" evenly spaced bones along the axis. Long bodies with one bone for every
+-- block: "s" winds over the ground, "w" is a worm with humps, "f" swims, "d" flies like a ribbon.
+-- "t" is a tentacle with a joint at every point, "i" a leg with a knee (first point) and a foot (second).
+export type Rig = { bones: number, style: string, points: { Vector3 } } -- points as shares of the size
 
--- Where a bone is, as a share of the length of the piece.
-function BrickMesh.boneShare(index: number): number
-	return (index - 0.5) / BrickMesh.BONES
+-- Where a bone is, as shares of the size of the piece.
+function BrickMesh.boneSpot(rig: Rig, axis: Vector3, index: number): Vector3
+	if rig.style == "t" then
+		return rig.points[index]
+	elseif rig.style == "i" then
+		return if index == 1 then Vector3.zero else rig.points[1]
+	end
+	return axis * ((index - 0.5) / rig.bones - 0.5)
 end
 
 -- The bone before a place, and how far it is on the way to the next one.
-function BrickMesh.boneAt(share: number): (number, number)
-	local along = math.clamp(share * BrickMesh.BONES - 0.5, 0, BrickMesh.BONES - 1)
-	local index = math.min(math.floor(along), BrickMesh.BONES - 2)
+function BrickMesh.boneAt(share: number, bones: number): (number, number)
+	local along = math.clamp(share * bones - 0.5, 0, bones - 1)
+	local index = math.min(math.floor(along), bones - 2)
 	return index + 1, along - index
 end
 
@@ -96,6 +105,7 @@ type Measures = {
 	from: number, -- height within the creature
 	to: number,
 	tile: number, -- width of the picture
+	rig: Rig,
 }
 
 local texts: { [string]: string }? = nil
@@ -130,8 +140,13 @@ local function measures(mesh: string): Measures
 	for place, word in words do
 		numbers[place] = tonumber(word) or 0
 	end
+	local size = Vector3.new(numbers[1], numbers[2], numbers[3])
+	local points: { Vector3 } = {}
+	for at = 17, #numbers - 2, 3 do
+		table.insert(points, Vector3.new(numbers[at], numbers[at + 1], numbers[at + 2]) / size)
+	end
 	local result = {
-		size = Vector3.new(numbers[1], numbers[2], numbers[3]),
+		size = size,
 		low = Vector3.new(numbers[4], numbers[5], numbers[6]),
 		high = Vector3.new(numbers[7], numbers[8], numbers[9]),
 		triangles = numbers[10],
@@ -139,6 +154,7 @@ local function measures(mesh: string): Measures
 		from = numbers[12],
 		to = numbers[13],
 		tile = numbers[14],
+		rig = { bones = numbers[15] or 5, style = words[16] or "-", points = points },
 	}
 	measured[mesh] = result
 	return result
@@ -177,9 +193,9 @@ local function pause()
 	end
 end
 
--- Vertex colours count as linear, the palette is not.
+-- A little darker than the palette, so that bright pieces keep their colour under the lamps of the lab.
 local function gamma(color: Color3): Color3
-	return Color3.new(color.R ^ 0.8, color.G ^ 0.8, color.B ^ 0.8)
+	return Color3.new(color.R ^ 1.1 * 0.8, color.G ^ 1.1 * 0.8, color.B ^ 1.1 * 0.8)
 end
 
 -- Faces of one future mesh. They are collected first and written in one go, because every
@@ -190,6 +206,7 @@ type Face = {
 	normal: Vector3,
 	color: number,
 	shades: { number },
+	bone: number,
 }
 type Sink = {
 	faces: { Face },
@@ -218,12 +235,16 @@ local function face(
 	uv: { Vector2 },
 	normal: Vector3,
 	color: number,
-	shades: { number }
+	shades: { number },
+	bone: number
 )
 	for _, corner in at do
 		sink.low, sink.high = sink.low:Min(corner), sink.high:Max(corner)
 	end
-	table.insert(sink.faces, { at = at, uv = uv, normal = normal, color = color, shades = shades })
+	table.insert(
+		sink.faces,
+		{ at = at, uv = uv, normal = normal, color = color, shades = shades, bone = bone }
+	)
 	sink.triangles += #at - 2
 end
 
@@ -232,7 +253,9 @@ local function write(
 	sink: Sink,
 	palette: { Color3 },
 	middle: Vector3,
-	bend: Vector3? -- length of the piece along its bones
+	size: Vector3,
+	rig: Rig,
+	axis: Vector3? -- without it there are no bones
 ): EditableMesh
 	local mesh = AssetService:CreateEditableMesh()
 	assert(mesh, "no memory for another mesh")
@@ -249,13 +272,14 @@ local function write(
 	end
 	local spots: { [Vector2]: number } = {}
 	local normals: { [Vector3]: number } = {}
-	local corners: { [Vector3]: number } = {} -- shared by all faces that meet there
+	local corners: { { [Vector3]: number } } = {} -- of every bone, shared by all faces that meet there
 	local bones: { number } = {}
-	if bend then
-		for i = 1, BrickMesh.BONES do
+	for i = 1, rig.bones do
+		corners[i] = {}
+		if axis then
 			bones[i] = mesh:AddBone({
 				Name = `Bone{i}`,
-				CFrame = CFrame.new(bend * (BrickMesh.boneShare(i) - 0.5) - middle),
+				CFrame = CFrame.new(BrickMesh.boneSpot(rig, axis, i) * size - middle),
 				Virtual = false,
 			})
 		end
@@ -270,16 +294,15 @@ local function write(
 			normals[entry.normal] = normal
 		end
 		local ids: { number }, uvs: { number } = {}, {}
+		local known = corners[entry.bone]
 		for i, at in entry.at do
-			local id = corners[at]
+			local id = known[at]
 			if not id then
 				id = mesh:AddVertex(at - middle)
-				corners[at] = id
-				if bend then
-					local share = at:Dot(bend) / bend:Dot(bend) + 0.5
-					local bone, weight = BrickMesh.boneAt(share)
-					mesh:SetVertexBones(id, { bones[bone], bones[bone + 1] })
-					mesh:SetVertexBoneWeights(id, { 1 - weight, weight })
+				known[at] = id
+				if axis then
+					mesh:SetVertexBones(id, { bones[entry.bone] })
+					mesh:SetVertexBoneWeights(id, { 1 })
 				end
 			end
 			ids[i] = id
@@ -320,6 +343,7 @@ type Triangle = {
 	normal: Vector3,
 	plate: number,
 	bare: boolean, -- without the picture of the skin
+	bone: number,
 }
 
 -- The corner itself, moved out to the height of its colour.
@@ -390,6 +414,15 @@ local function read(mesh: string): ({ Triangle }, { Colour })
 	end
 	pause()
 
+	local boneOf: { number } = table.create(#corners, 1)
+	local filled = 0
+	for count, letter in (fields[5] or ""):gmatch("(%d+)(%a)") do
+		for _ = 1, tonumber(count) or 0 do
+			filled += 1
+			boneOf[filled] = letter:byte() - 96
+		end
+	end
+
 	local text, spot, newest = fields[4], 1, 0
 	local function nextCorner(): number
 		local back = digit(text, spot)
@@ -406,13 +439,26 @@ local function read(mesh: string): ({ Triangle }, { Colour })
 	end
 
 	local triangles: { Triangle } = {}
-	local function add(a: Vector3, b: Vector3, c: Vector3, color: number, bare: boolean)
+	local function add(
+		a: Vector3,
+		b: Vector3,
+		c: Vector3,
+		color: number,
+		bare: boolean,
+		bone: number
+	)
 		local normal = (b - a):Cross(c - a)
 		if normal.Magnitude > 1e-9 then
-			table.insert(
-				triangles,
-				{ a = a, b = b, c = c, color = color, normal = normal, plate = 0, bare = bare }
-			)
+			table.insert(triangles, {
+				a = a,
+				b = b,
+				c = c,
+				color = color,
+				normal = normal,
+				plate = 0,
+				bare = bare,
+				bone = bone,
+			})
 		end
 	end
 	-- The plates first need all their neighbours.
@@ -423,7 +469,7 @@ local function read(mesh: string): ({ Triangle }, { Colour })
 			if i <= colour.plates then
 				table.insert(flat, { a, b, c, number })
 			else
-				add(corners[a], corners[b], corners[c], number, true)
+				add(corners[a], corners[b], corners[c], number, true, boneOf[a])
 			end
 		end
 	end
@@ -459,7 +505,8 @@ local function read(mesh: string): ({ Triangle }, { Colour })
 		for i = 1, 3 do
 			up[i] = raise(corners[entry[i]], outward[entry[i]], height)
 		end
-		add(up[1], up[2], up[3], entry[4], false)
+		local bone = boneOf[entry[1]]
+		add(up[1], up[2], up[3], entry[4], false, bone)
 		-- The rim, down to a lower neighbour.
 		for i = 1, 3 do
 			local j = i % 3 + 1
@@ -471,8 +518,8 @@ local function read(mesh: string): ({ Triangle }, { Colour })
 				local b = raise(corners[entry[j]], outward[entry[j]], low)
 				local rim = colours[entry[4]].rim
 				local color = if rim > 0 then rim else entry[4]
-				add(up[j], up[i], a, color, rim > 0)
-				add(up[j], a, b, color, rim > 0)
+				add(up[j], up[i], a, color, rim > 0, bone)
+				add(up[j], a, b, color, rim > 0, bone)
 			end
 		end
 	end
@@ -517,6 +564,7 @@ local function findPlates(triangles: { Triangle }): { Vector3 }
 						other.plate == 0
 						and other.color == triangle.color
 						and other.bare == triangle.bare
+						and other.bone == triangle.bone
 					then
 						local way = other.normal.Unit
 						if way:Dot(own) > FLAT and way:Dot(sum.Unit) > FLAT then
@@ -540,7 +588,6 @@ local function build(piece: Piece): Entry
 	local normals = findPlates(triangles)
 	pause()
 	local size = own.size
-	local bend = if piece.axis then piece.axis * size else nil
 	local tile = own.tile
 	local spot = BrickPaint.bare(own.skin)
 	local bare = { spot, spot, spot }
@@ -553,7 +600,7 @@ local function build(piece: Piece): Entry
 	-- The finished copy cannot grow any more and needs much less memory.
 	local function finish(sink: Sink)
 		local middle = (sink.high + sink.low) / 2
-		local mesh = write(sink, palette, middle, bend)
+		local mesh = write(sink, palette, middle, size, own.rig, piece.axis)
 		local ok, compact =
 			pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh))
 		mesh:Destroy()
@@ -610,7 +657,7 @@ local function build(piece: Piece): Entry
 			local shade = (DARK + (BRIGHT - DARK) * math.clamp(height, 0, 1)) * under
 			shades[i] = if glowing then 1 else math.min(math.round(shade * SHADES) / SHADES, 1)
 		end
-		face(sink, at, uv, normal, color, shades)
+		face(sink, at, uv, normal, color, shades, triangle.bone)
 	end
 	for _, sink in open do
 		finish(sink)
@@ -705,6 +752,11 @@ end
 -- The axis of the bones of a piece.
 function BrickMesh.axisOf(name: string): Vector3?
 	return parse(name).axis
+end
+
+-- How the piece with this mesh bends, nil if there is none.
+function BrickMesh.rig(mesh: string): Rig?
+	return if index()[mesh] then measures(mesh).rig else nil
 end
 
 -- The picture on a piece, see BrickPaint.

@@ -53,11 +53,11 @@ function Breath.new(
 	local head: CreatureModel.Limb? = nil
 	local onHead = CFrame.new(lips)
 	for _, limb in limbs do
-		if limb.motion == "head" then
+		-- The first one; where a neck carries it, the head and not the neck.
+		if limb.motion == "head" and (not head or limb.on == head) then
 			head = limb
 			local neck = CFrame.new(limb.pivot.Position * model:GetScale()) * limb.pivot.Rotation
 			onHead = neck:Inverse() * CFrame.new(lips)
-			break
 		end
 	end
 

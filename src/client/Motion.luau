@@ -101,6 +101,7 @@ local FURY = 0.8 -- seconds of roaring before the chase
 local STARTLE = 0.3
 local MAX_STEPS = 4.6 -- cycles per second, more only flickers
 local SCURRY_STEPS = 6.8 -- of small ones that hunt
+local WAVE = 0.53 -- of the length of a snake, from one bend to the next one on the same side
 local START_SNAP = 70 -- like SNAP, while it gathers itself and stays behind
 local SKID_DUST = 0.07 -- seconds
 local GESTURE_PAUSE, GESTURE_SPREAD = 13, 24 -- seconds between two signature gestures
@@ -305,6 +306,10 @@ local function walk(m: Motion, way: number, dt: number)
 	m.moving = blend(m.moving, moves, if moves > m.moving then 14 else 6, dt)
 	local most = MAX_STEPS + (SCURRY_STEPS - MAX_STEPS) * m.small * hunt - 1.4 * m.weight * hunt
 	local cycles = math.min(way * m.duty / m.stride, most * dt) * (1 - 0.8 * m.hunt.skid)
+	if m.form == "snake" then
+		-- One wave of the body for the way that it covers, see `wind` in Gait.
+		cycles = math.min(way / (m.length * WAVE), most * dt)
+	end
 	m.phase = (m.phase + cycles * TURN) % (TURN * 20)
 	-- The body turns above a planted foot, so the foot has to turn back below it.
 	local rate = math.max(cycles / dt, 0.3)
@@ -531,9 +536,8 @@ function Motion.update(
 			roll = sin(phase) * 0.035 * moving
 			yaw = cos(phase) * 0.04 * moving
 		else
-			-- Snakes and worms throw their whole body from side to side.
-			yaw = sin(phase) * (0.1 + 0.12 * hunting) * moving
-			side = cos(phase) * m.halfWidth * 0.5 * hunting * moving
+			-- Snakes and worms: the wave through the body is all they need.
+			roll = sin(phase) * 0.03 * moving
 		end
 		if small > 0 and hunting > 0.01 and m.form ~= "snake" then
 			-- Little ones scurry in a zigzag.
@@ -677,7 +681,7 @@ function Motion.pose(m: Motion, core: CFrame, time: number, senses: Senses): Gai
 	pose.stroke = clamp(0.8 + m.push * 0.06 + (if chasing then 0.4 else 0), 0.35, 1.5)
 	pose.lagYaw = m.lagYaw.at
 	pose.lagPitch = m.lagPitch.at
-	pose.slither = if m.form == "snake" then m.moving * (1 + 0.45 * hunting) else 0
+
 	pose.fast = hunting * clamp(m.pace / 12, 0, 1)
 	pose.bound = if m.form == "quad" then hunting * m.run * (1 - m.weight * 0.65) else nil
 	pose.level = -m.pitch * 0.85 * hunting

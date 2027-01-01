@@ -43,6 +43,7 @@ export type Chain = {
 	size: Vector3,
 	place: CFrame, -- seen from the joint
 	fromEnd: boolean, -- the joint is at the last bone
+	rig: BrickMesh.Rig,
 }
 
 -- Glowing texture of a mesh; CreatureVisuals makes the lava in it pulsate.
@@ -89,8 +90,7 @@ local FIXED: { [string]: Paint } = {
 
 local CreatureModel = {}
 
-CreatureModel.BONES = BrickMesh.BONES
-CreatureModel.boneShare = BrickMesh.boneShare
+CreatureModel.boneSpot = BrickMesh.boneSpot
 CreatureModel.boneAt = BrickMesh.boneAt
 
 local addHalo: (core: BasePart, tier: number, own: { Color3 }?) -> ()
@@ -217,6 +217,7 @@ function CreatureModel.setBricks(sculpt: Sculpt, wanted: boolean, coarse: boolea
 		end
 		local created: { MeshPart } = {}
 		local axis = if coarse then nil else BrickMesh.axisOf(name)
+		local rig = BrickMesh.rig((name:gsub("@.*$", "")))
 		local bones: { { Bone } } = {}
 		for _, block in blocks do
 			local brick = block.part:Clone()
@@ -239,12 +240,12 @@ function CreatureModel.setBricks(sculpt: Sculpt, wanted: boolean, coarse: boolea
 			weld.Part1 = brick
 			weld.C0 = relative
 			weld.Parent = brick
-			if axis then
+			if axis and rig then
 				local row: { Bone } = {}
-				for i = 1, BrickMesh.BONES do
+				for i = 1, rig.bones do
 					local bone = Instance.new("Bone")
 					bone.Name = `Bone{i}`
-					local along = axis * (BrickMesh.boneShare(i) - 0.5)
+					local along = BrickMesh.boneSpot(rig, axis, i)
 					bone.CFrame = CFrame.new((along - block.offset) * part.Size)
 					bone.Parent = brick
 					row[i] = bone
@@ -630,9 +631,6 @@ local BENDING = {
 	hind = "y",
 	wingL = "x",
 	wingR = "x",
-	-- A row of legs: every bone moves one of them.
-	skitterA = "z",
-	skitterB = "z",
 	snout = "y",
 }
 -- What sits on a head and moves on its own; everything else there is stiff like horns.
@@ -646,16 +644,49 @@ local function toppingOf(mesh: string): string
 	end
 	return "horn"
 end
--- Creatures with several heads have a neck for each; it comes right after its head and turns with it.
-local function isOwnNeck(mesh: string): boolean
-	return mesh:match("_left_neck$") ~= nil
-		or mesh:match("_middle_neck$") ~= nil
-		or mesh:match("_right_neck$") ~= nil
+
+-- Everything with the motion "head" in a body belongs together: a neck carries the head that comes after
+-- it in the list, and a head carries its jaws, ears and horns. There may be several such groups.
+type Role = { motion: string, on: number? } -- index of the piece that it sits on
+local function headRoles(body: { Types.BodyPart }): { [number]: Role }
+	local roles: { [number]: Role } = {}
+	local neck: number?, head: number? = nil, nil
+	local real = false -- is `head` one by its name?
+	for place, entry in body do
+		if entry[6] ~= "head" then
+			continue
+		end
+		local mesh = (entry[1] :: string):match("^Mesh:(.+)$")
+		if not mesh then
+			-- The crown of an ultra creature.
+			local on = head or neck
+			roles[place] = { motion = if on then "horn" else "head", on = on }
+		elseif mesh:match("neck$") and not (head and not real) then
+			roles[place] = { motion = "head" }
+			neck, head, real = place, nil, false
+		elseif mesh:find("head", 1, true) then
+			roles[place] = { motion = "head", on = if real then nil else head or neck }
+			head, real = place, true
+		elseif head or neck then
+			roles[place] = { motion = toppingOf(mesh), on = head or neck }
+		else
+			roles[place] = { motion = "head" }
+			head, real = place, false
+		end
+	end
+	return roles
 end
 
 local LONG = { tail = true, sting = true, head = true, clawL = true, clawR = true }
-local function axisFor(size: Vector3, motion: string?, isTrunk: boolean): string?
-	if isTrunk then
+local function axisFor(mesh: string, size: Vector3, motion: string?, isTrunk: boolean): string?
+	local rig = BrickMesh.rig(mesh)
+	if not rig then
+		return nil
+	elseif rig.style == "i" or rig.style == "t" then
+		return "y" -- these bones have places of their own
+	elseif rig.style ~= "-" then
+		return "z"
+	elseif isTrunk then
 		return if size.Y > size.Z * 1.25 then "y" else "z"
 	elseif motion and LONG[motion] then
 		return if size.Y > size.Z * 1.2 then "y" else "z"
@@ -668,21 +699,15 @@ local AXES: { [string]: Vector3 } = { x = Vector3.xAxis, y = Vector3.yAxis, z = 
 function CreatureModel.pieces(def: Types.CreatureDef, trait: Types.Trait?): { string }
 	local pale = trait ~= nil and trait.look ~= nil
 	local names: { string } = {}
-	local trunk, head = false, false
-	for _, entry in def.body do
+	local trunk = false
+	local roles = headRoles(def.body)
+	for place, entry in def.body do
 		local mesh = (entry[1] :: string):match("^Mesh:(.+)$")
 		if mesh and BrickGrid.has(mesh) then
 			local size = entry[2] :: Vector3
-			local motion = entry[6] :: string?
-			if motion == "head" then
-				if head and not mesh:find("head") and not isOwnNeck(mesh) then
-					motion = toppingOf(mesh)
-				end
-				head = true
-			end
-			local axis = if isOwnNeck(mesh)
-				then nil
-				else axisFor(size, motion, not motion and not trunk)
+			local role = roles[place]
+			local motion = if role then role.motion else entry[6] :: string?
+			local axis = axisFor(mesh, size, motion, not motion and not trunk)
 			trunk = trunk or not motion
 			local name = BrickMesh.named(mesh, axis, pale)
 			if not table.find(names, name) then
@@ -828,10 +853,10 @@ function CreatureModel.build(
 	local mouth = core
 	local hubs: { [string]: Limb } = {}
 	local trunk = false
-	local head: Limb? = nil
-	local skull = 0
+	local roles = headRoles(def.body)
+	local carriers: { [number]: Limb } = {} -- necks and heads by their place in the list
 	local neck: Vector3? = nil -- the whole head nods around the same point
-	for _, entry in def.body do
+	for order, entry in def.body do
 		local shape = entry[1] :: string
 		local size = entry[2] :: Vector3
 		local offset = entry[3] :: Vector3
@@ -864,13 +889,12 @@ function CreatureModel.build(
 		local meshName = shape:match("^Mesh:(.+)$")
 		local motion = entry[6] :: string?
 		local joint = entry[7] :: Vector3?
+		local role = roles[order]
 		local on: Limb? = nil
-		if motion == "head" and meshName and head and not isOwnNeck(meshName) then
-			if meshName:find("head") then
-				skull += 1 -- another head on the same neck looks around on its own
-			else
-				on = head
-				motion = toppingOf(meshName)
+		if role then
+			motion = role.motion
+			on = if role.on then carriers[role.on] else nil
+			if motion ~= "head" then
 				joint = offset
 					+ (
 						if motion == "tip"
@@ -886,9 +910,7 @@ function CreatureModel.build(
 		local axis: string? = nil
 		local bent: Sculpt? = nil
 		if meshName and BrickGrid.has(meshName) then
-			axis = if isOwnNeck(meshName)
-				then nil
-				else axisFor(size, motion, not motion and not trunk)
+			axis = axisFor(meshName, size, motion, not motion and not trunk)
 			trunk = trunk or not motion
 			local gold = trait ~= nil and trait.look == "Gold"
 			local toxic = if base ~= slot and second then second.tint else nil
@@ -959,8 +981,8 @@ function CreatureModel.build(
 			local at = (joint or defaultJoint(motion, size, offset)) * scale
 			local pivot = CFrame.new(at)
 			local key = string.format("%s %.2f %.2f %.2f", motion, at.X, at.Y, at.Z)
-			if motion == "head" and skull > 0 then
-				key ..= ` {skull}`
+			if role then
+				key ..= ` {order}`
 			end
 			local limb = hubs[key]
 			if not limb then
@@ -968,8 +990,11 @@ function CreatureModel.build(
 				limb = { weld = weld, motion = motion, pivot = pivot, parts = 0, on = on }
 				hubs[key] = limb
 				table.insert(limbs, limb)
-				if motion == "head" and not head then
-					mouth, head = created, limb
+				if role and motion == "head" then
+					carriers[order] = limb
+					if mouth == core or (on and mouth == on.weld.Part1) then
+						mouth = created
+					end
 				end
 			end
 			limb.parts += 1
@@ -981,9 +1006,11 @@ function CreatureModel.build(
 				end
 			end
 			addWeld(limb.weld.Part1 :: BasePart, part, place)
-			if bent and axis then
+			local rig = if meshName then BrickMesh.rig(meshName) else nil
+			if bent and axis and rig then
 				local along = AXES[axis]
 				limb.chain = {
+					rig = rig,
 					sculpt = bent,
 					axis = along,
 					size = part.Size,
@@ -994,13 +1021,17 @@ function CreatureModel.build(
 		else
 			local weld = addWeld(core, part, relative)
 			local isTrunk = bent ~= nil
+			local rig = if meshName then BrickMesh.rig(meshName) else nil
 			table.insert(limbs, {
 				weld = weld,
 				motion = if isTrunk then "trunk" else "rider",
 				pivot = relative,
 				parts = 1,
-				chain = if bent and axis
+				chain = if bent
+						and axis
+						and rig
 					then {
+						rig = rig,
 						sculpt = bent,
 						axis = AXES[axis],
 						size = part.Size,
