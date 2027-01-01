@@ -5,7 +5,6 @@
 local Show = script.Parent.Parent
 local Cosmos = require(Show.Cosmos)
 local Director = require(Show.Director)
-local Helix = require(Show.Helix)
 local Kit = require(Show.Kit)
 local Realm = require(Show.Realm)
 local Score = require(Show.Score)
@@ -62,10 +61,8 @@ function Magma.supernova(stage: Kit.Stage, realm: Realm.Realm, seconds: number):
 				shocks[i].step(0)
 			end
 			Kit.lamp(stage.folder, V(0, 10, -60), realm.glow, 60, 3)
-			Score.rise("riseHuge", 0.42 * seconds)
 		end,
 		shots = {
-			{ at = 0, look = V(0, 12, 0), far = 34, turn = -0.7, high = 4, lens = 70 },
 			{ at = 0.1, look = ZERO, far = 175, turn = -0.5, high = 34, ease = "brake" },
 			{ at = 0.3, look = ZERO, far = 96, turn = 0.2, high = -14, ease = "soft" },
 			{ at = 0.42, look = ZERO, far = 74, turn = 0.5, lens = 44, roll = 0.12 },
@@ -92,12 +89,6 @@ function Magma.supernova(stage: Kit.Stage, realm: Realm.Realm, seconds: number):
 			},
 		},
 		beats = {
-			{
-				at = 0.12,
-				run = function()
-					Score.play("beat")
-				end,
-			},
 			{
 				at = 0.21,
 				run = function()
@@ -166,10 +157,6 @@ function Magma.supernova(stage: Kit.Stage, realm: Realm.Realm, seconds: number):
 			end
 			stage.tremble = if share < 0.42 then swell * 0.5 elseif share > 0.6 then pull else 0
 		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 160, 40)
-		end,
 	}
 end
 
@@ -186,7 +173,6 @@ function Magma.dive(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Stor
 	local heart: Cosmos.Orb
 	local cage: Cosmos.Globe
 	local tunnel: { Kit.Rig } = {}
-	local dna: Helix.Dna
 	local rocks: { BasePart } = {}
 	local lamps: { PointLight } = {}
 	local random = Random.new()
@@ -228,21 +214,12 @@ function Magma.dive(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Stor
 				rocks[i] =
 					Kit.part(stage.folder, size, if i % 2 == 0 then realm.glow else realm.pale)
 			end
-			dna = Helix.build(stage.folder, stage, realm.glow)
-			dna.model:ScaleTo(1.3)
 			for i = 1, 3 do
 				lamps[i] =
 					Kit.lamp(stage.folder, entry, if i == 2 then realm.pale else realm.glow, 60, 5)
 			end
-			Score.rise("whoosh", 0.2 * seconds)
 		end,
 		shots = {
-			{ at = 0, look = entry, far = 250, turn = -0.9, high = 70, lens = 56, roll = 0.25 },
-			{ at = 0.12, look = entry, far = 190, turn = -0.2, high = 20, lens = 60 },
-			{ at = 0.22, look = entry, far = 62, turn = 0, lens = 105, ease = "rush" },
-			{ at = 0.221, look = V(0, 0, first + 24), far = 24, lens = 105, ease = "cut" },
-			{ at = 0.4, look = V(0, 0, -300), far = 30, lens = 92, roll = 1.2, ease = "flow" },
-			{ at = 0.58, look = V(0, 0, last), far = 34, lens = 112, roll = 3.1, ease = "flow" },
 			{
 				at = 0.64,
 				look = core,
@@ -267,48 +244,6 @@ function Magma.dive(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Stor
 			{ at = 1, look = core, far = 12, turn = 1.7, lens = 100, roll = 6.9, ease = "rush" },
 		},
 		beats = {
-			{
-				at = 0.221,
-				run = function()
-					Score.play("slam")
-					Score.play("lava", 0.8)
-					Kit.flash(stage, realm.pale, 0.35)
-					Kit.hit(stage, 1.6)
-					Score.rise("riseWild", 0.42 * seconds)
-				end,
-			},
-			{
-				at = 0.34,
-				run = function()
-					Score.play("whip")
-				end,
-			},
-			{
-				at = 0.46,
-				run = function()
-					Score.play("whip", 1.2)
-				end,
-			},
-			{
-				at = 0.64,
-				run = function()
-					Score.play("drop")
-					Kit.hit(stage, 1.2)
-					Score.rise("riseMagma", 0.2 * seconds)
-				end,
-			},
-			{
-				at = 0.68,
-				run = function()
-					Score.play("beat", 1.5)
-				end,
-			},
-			{
-				at = 0.74,
-				run = function()
-					Score.play("beat", 1.7)
-				end,
-			},
 			{
 				at = 0.79,
 				run = function()
@@ -361,9 +296,6 @@ function Magma.dive(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Stor
 					+ hot * (index % 5) * 3.4
 					+ 120 * (1 - math.exp(-2.4 * open)) * (0.5 + index % 4 * 0.2)
 			end)
-			dna.rig.hub.CFrame = BASE
-				* CFrame.new(if share < 0.6 then V(0, 0, stage.look.Z + 34) else core)
-				* CFrame.Angles(time * 3, time * 5, 0)
 			for i, lamp in lamps do
 				-- One beside the camera, one ahead, one far ahead; they circle around the core later.
 				local angle = i * 2.1 + time
@@ -375,16 +307,11 @@ function Magma.dive(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Stor
 			end
 			stage.tremble = if share > 0.22 and share < 0.6 then 0.8 else hot * 0.7
 		end,
-		finish = function()
-			Score.play("slam")
-			Score.play("lava")
-			Cosmos.blast(stage, core, realm, 140, 40)
-		end,
 	}
 end
 
 ---------------------------------------------------------------------------
--- The DNA is a comet: out of a galaxy, across space, into a planet that breaks in two.
+-- The core is a comet: out of a galaxy, across space, into a planet that breaks in two.
 
 function Magma.comet(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 	local start = V(-120, 90, -560)
@@ -392,9 +319,6 @@ function Magma.comet(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 	local galaxy: Kit.Rig
 	local planet: Cosmos.Globe
 	local inside: Cosmos.Orb
-	local head: Cosmos.Orb
-	local dna: Helix.Dna
-	local tails: { Part } = {}
 	local shocks: { Cosmos.Shock } = {}
 	local HIT = 0.6
 	local way = (goal - start).Unit
@@ -418,12 +342,6 @@ function Magma.comet(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 					else Color3.fromRGB(96, 74, 88):Lerp(BLACK, index % 4 * 0.13)
 			end)
 			inside = Cosmos.orb(stage.folder, realm.pale, realm.hot)
-			head = Cosmos.orb(stage.folder, realm.pale, realm.glow)
-			dna = Helix.build(stage.folder, stage, realm.glow)
-			for i, texture in { Kit.FIRE, Kit.SPARKLE, Kit.SMOKE } do
-				local tint = if i == 3 then realm.hot else realm.glow
-				tails[i] = Cosmos.tail(stage.folder, texture, realm.pale, tint, 13 - i * 2, 130)
-			end
 			for i = 1, 2 do
 				local place = CFrame.new(surface) * CFrame.lookAt(ZERO, way) * Kit.UPRIGHT
 				shocks[i] = Cosmos.shock(
@@ -444,23 +362,11 @@ function Magma.comet(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 				{ realm.glow, realm.hot, PURPLE, WHITE }
 			)
 			Kit.lamp(stage.folder, goal + V(-50, 40, -50), realm.pale, 60, 3)
-			Score.rise("riseWild", 0.5 * seconds)
-			Score.play("launch", 0.7)
 		end,
 		focus = function(time)
 			return if time / seconds < 0.52 then cometAt(time) else ZERO
 		end,
 		shots = {
-			{ at = 0, look = ZERO, far = 8, turn = -0.4, high = 2, lens = 60 },
-			{
-				at = 0.12,
-				look = ZERO,
-				far = 300,
-				turn = 0.5,
-				high = 190,
-				lens = 72,
-				ease = "brake",
-			},
 			{ at = 0.22, look = ZERO, far = 34, turn = -0.2, high = 9, lens = 74, ease = "rush" },
 			{ at = 0.4, look = ZERO, far = 26, turn = 0.3, high = 4, lens = 96, roll = 0.6 },
 			{ at = 0.52, look = ZERO, far = 40, turn = -0.25, high = 7, lens = 116, roll = -0.5 },
@@ -471,12 +377,6 @@ function Magma.comet(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 			{ at = 1, look = goal, far = 8, turn = 0.2, lens = 104, roll = 0.8, ease = "rush" },
 		},
 		beats = {
-			{
-				at = 0.3,
-				run = function()
-					Score.play("whip")
-				end,
-			},
 			{
 				at = 0.42,
 				run = function()
@@ -506,20 +406,8 @@ function Magma.comet(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 			},
 		},
 		step = function(share, time)
-			local at = cometAt(time)
 			local since = math.max(share - HIT, 0) / (1 - HIT)
 			galaxy.hub.CFrame = BASE * CFrame.new(start) * CFrame.Angles(0.3, time * 0.5, 0.2)
-			head.step(at, if since > 0 then 0 else 6 + math.sin(time * 30) * 0.5)
-			dna.rig.hub.CFrame = BASE
-				* CFrame.new(if since > 0 then goal else at)
-				* CFrame.Angles(time * 6, time * 8, 0)
-			for _, tail in tails do
-				tail.CFrame = BASE * CFrame.new(at)
-				if since > 0 then
-					(tail:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter).Enabled =
-						false
-				end
-			end
 			inside.step(goal, mix(52, 24, smooth(0, 0.5, since)))
 			local local_ = CFrame.Angles(0, time * 0.12, 0)
 			local from = local_:VectorToObjectSpace(-way)
@@ -536,10 +424,6 @@ function Magma.comet(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 				shock.step(math.max((share - HIT) * seconds - (i - 1) * 0.15, 0))
 			end
 			stage.tremble = if share < 0.52 then share * 1.4 else since * 0.7
-		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, goal, realm, 140, 40)
 		end,
 	}
 end

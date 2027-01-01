@@ -198,8 +198,57 @@ class Slab(Model):
     def pave(s, colors, **more):
         """Stones in all outlines. colors: [(share, colour), ...]"""
         names, shares = [c for _, c in colors], [k for k, _ in colors]
+        s.paints = []
         for poly in s.cells:
-            s.stone(poly, s.rng.choices(names, shares)[0], **more)
+            color, tone = s.rng.choices(names, shares)[0], 1 + s.rng.uniform(-s.jitter, s.jitter)
+            s.stone(poly, color, tone=tone, **more)
+            s.paints.append((poly, color, tone))
+
+    def carve(s, share=.6, way="stone"):
+        """More to see on the stones: "stone" has worn faces, cracks and pits; "plate" grooves, rivets and slots."""
+        for poly, color, tone in s.paints:
+            if s.rng.random() > share:
+                continue
+            mx, mz = middle(poly)
+            inner = inset(poly, 1.15)
+            if len(inner) < 3 or abs(size_of(inner)) < 5:
+                continue
+            kind = s.rng.random()
+            if way == "plate":
+                face = inset(poly, 1.5)
+                if len(face) < 3:
+                    continue
+                s.flat(inner, color, DECAL * .5, tone * .66)
+                s.flat(face, color, DECAL * .8, tone * s.rng.choice((1.1, .92, 1.03)))
+                near = min(math.hypot(x - mx, z - mz) for x, z in face)
+                if kind < .35:                  # slots
+                    for k in (-1, 0, 1):
+                        s.line([(mx - near * .5, mz + k * .9), (mx + near * .5, mz + k * .9)], .42, color, DECAL, 1)
+                        s.solids[-1].tone = tone * .5
+                elif kind < .7:                 # rivets
+                    for x, z in face[::2]:
+                        s.flat(circle(.34, (mx + (x - mx) * .8, mz + (z - mz) * .8), 4), color, DECAL, tone * 1.5)
+                elif kind < .85:                # scratches
+                    for _ in range(2):
+                        w = s.rng.uniform(0, 360)
+                        s.line([spot(w, near * .6, (mx, mz)), spot(w + 150, near * .5, (mx, mz))], .16, color, DECAL, .4)
+                        s.solids[-1].tone = tone * 1.35
+                continue
+            if kind < .5:                       # a worn face
+                k = s.rng.uniform(.55, .85)
+                s.flat([(mx + (x - mx) * k * s.rng.uniform(.85, 1.1), mz + (z - mz) * k * s.rng.uniform(.85, 1.1)) for x, z in inner], color, DECAL * .5, tone * s.rng.choice((.87, .91, 1.1, 1.14)))
+            if .35 < kind < .75:                # a crack from the edge
+                x, z = s.rng.choice(inner)
+                bend = (mx + (x - mx) * .45 + s.rng.uniform(-.7, .7), mz + (z - mz) * .45 + s.rng.uniform(-.7, .7))
+                count = len(s.solids)
+                s.line([(x, z), bend, (mx + s.rng.uniform(-.6, .6), mz + s.rng.uniform(-.6, .6))], .3, color, DECAL * .8, .3)
+                for so in s.solids[count:]:
+                    so.tone = tone * .6
+            if kind > .7:                       # pits
+                for _ in range(3):
+                    x, z = s.rng.choice(inner)
+                    k = s.rng.uniform(.1, .85)
+                    s.flat(circle(s.rng.uniform(.22, .5), (mx + (x - mx) * k, mz + (z - mz) * k), 5, s.rng.random()), color, DECAL * .8, tone * s.rng.choice((.66, .74, 1.18)))
 
     def veins(s, color, count, steps=6, wide=0.55, y=DEEP + 0.1):
         """Light that runs through the joints."""
@@ -277,6 +326,7 @@ def usual(name, seed, base, colors, decor, cell=8.0, loose=0.3, gap=0.5, **more)
         s = Slab("%s_ground%d" % (name, i), seed + i, base, gap=gap, **more)
         s.voronoi(cell, loose)
         s.pave(colors[i - 1] if isinstance(colors[0], list) else colors)
+        s.carve()
         decor(s, i)
     s = Slab(name + "_groundr", seed + 9, base, size=SMALL, gap=gap, **more)
     s.voronoi(8)
@@ -343,6 +393,7 @@ def electro():
         s = Slab("electro_ground%d" % i, 20 + i, "141a3c", gap=.4, bevel=.3)
         s.panels(4, 3)
         s.pave(plates)
+        s.carve(.45, "plate")
         for k in range(5):
             trace(s, lights[(k + i) % 3] if k % 2 else lights[0])
         chip(s, s.free(14), 2.2, lights[i - 1])
@@ -404,37 +455,51 @@ def ice():
 
 @world
 def desert():
-    sand = [(5, "ecc684"), (4, "e2b670"), (3, "f4d79c"), (2, "d49e5c"), (1, "cf8658")]
+    """Open sand without any joints: the wind has drawn waves into it."""
+    SAND = "ecc684"
 
-    def decor(s, i):
-        for _ in range(3):                      # waves the wind has left behind
-            x, z = s.free(15)
-            a = s.rng.uniform(-25, 25)
-            for k in range(4):
-                mid = spot(a + 180, k * 1.7, (x, z))
-                wide = 4 - abs(k - 1.5) * .9
-                s.line([spot(a - 90, wide, mid), spot(a + 20, .6, spot(a - 90, wide * .35, mid)),
-                        spot(a + 160, .5, spot(a + 90, wide * .35, mid)), spot(a + 90, wide, mid)], .55, "fbe6b6", DECAL, .5)
-        for _ in range(3):                      # lost pieces of a mosaic
-            s.flat(circle(s.rng.uniform(.7, 1.2), s.free(), 4, s.rng.random() * 3), s.rng.choice(["2fb8b0", "3a78c8", "e8a82c"]), DECAL + .02, 1)
-        for _ in range(3):
-            crooked(s, s.free(), s.rng.uniform(0, 360), 6, .4, "a8703e", 4, 45)
+    def ripples(s, at, angle, rows, long, apart):
+        for k in range(rows):
+            mid = spot(angle, (k - (rows - 1) / 2) * apart, at)
+            half = long * (1 - abs(k - (rows - 1) / 2) / rows * 1.1) * s.rng.uniform(.8, 1.05) / 2
+            crest = [spot(angle + 90, half * t, spot(angle, math.sin(t * 3 + k * .5) * 1.3, mid)) for t in (-1, -.55, -.1, .35, .7, 1)]
+            if max(max(map(abs, p)) for p in crest) > 23.4:
+                continue
+            for j in range(5):                  # lit side and shadow of a low ridge
+                a, b = crest[j], crest[j + 1]
+                wa, wb = (.15, .75, .95, .95, .7, .12)[j], (.15, .75, .95, .95, .7, .12)[j + 1]
+                s.flat([a, b, spot(angle, wb, b), spot(angle, wa, a)], "f5d596", DECAL, 1)
+                s.flat([b, a, spot(angle + 180, wa * .6, a), spot(angle + 180, wb * .6, b)], "ddb26e", DECAL, 1)
 
-    usual("desert", 41, "b07c44", sand, decor, loose=.34, gap=.45)
-    s = Slab("desert_groundx", 45, "b07c44", gap=.45)
-    s.voronoi(8, hole=R)
-    s.pave(sand)
-    s.rings([(12.2, R, 18, ["2fb8b0", "f4d79c", "3a78c8"], 0)])
-    for k in range(12):                         # the sun
-        a = k * 30
-        s.stone([spot(a - 13, 6.4), spot(a + 13, 6.4), spot(a, 12)], "f2b02e" if k % 2 else "e2803a", gap=.3)
-        s.stone([spot(a + 1.5, 12), spot(a + 28.5, 12), spot(a + 15, 7)], "c86e44", gap=.3)
-    s.stone(circle(6.2, sides=12), "f8c43c")
-    for side in (-1, 1):                        # with the eye of a pharaoh
-        s.flat([(side * 3.9, 0), (0, -2), (0, 2)], "fff6e0", DECAL, 1)
-    s.flat(circle(1.45, sides=8), "2a5a9c", DECAL + .03, 1)
-    s.flat(circle(.65, sides=6), "1c2030", DECAL + .05, 1)
-    s.line([(-4.4, -2.5), (0, -3.6), (4.4, -2.5)], .7, "2a5a9c", DECAL + .02)
+    def sand(name, seed, size=SIZE):
+        s = Slab(name, seed, SAND, size=size)
+        s.solids.clear()                        # no stones, so the sand itself is the surface
+        s.ao = 0
+        h = size / 2 + .1
+        s.flat([(-h, -h), (h, -h), (h, h), (-h, h)], SAND, 0, 1)
+        return s
+
+    for i in (1, 2, 3):
+        s = sand("desert_ground%d" % i, 40 + i)
+        for k in range(5):                      # the sand is not the same everywhere
+            r = s.rng.uniform(6, 11)
+            at = s.free(22 - r)
+            s.flat([spot(a * 36, r * s.rng.uniform(.72, 1), at) for a in range(10)], ("efca8a", "e8c17d")[k % 2], .012 + k * .004, 1)
+        for x, z, rows, long in ((-4, -14, 6, 30), (4, 2, 7, 34), (-3, 16, 5, 28)):
+            ripples(s, (x + s.rng.uniform(-3, 3), z), s.rng.uniform(-9, 9), rows, long, 2.5)
+        for _ in range(5):
+            s.stone(circle(s.rng.uniform(.3, .6), s.free(20), 5, s.rng.random()), s.rng.choice(("c79a62", "b98652")), gap=0, bevel=.2, y=.16)
+    sand("desert_groundr", 49, SMALL)
+    s = sand("desert_groundx", 45)              # rings the wind has drawn around one stone
+    for k in range(5):
+        r = 4.4 + k * 2.7
+        ring = [spot(a * 20, r + math.sin(a * 1.1 + k) * .35) for a in range(18)]
+        for a in range(18):
+            p, q = ring[a], ring[(a + 1) % 18]
+            out = lambda v, d: (v[0] * (1 + d / r), v[1] * (1 + d / r))
+            s.flat([p, q, out(q, .9), out(p, .9)], "f5d596", DECAL, 1)
+            s.flat([q, p, out(p, -.6), out(q, -.6)], "ddb26e", DECAL, 1)
+    s.stone(circle(2, sides=8), "c08e58", gap=0, bevel=.7, y=.5)
 
 
 @world
@@ -481,32 +546,10 @@ def jungle():
 
 @world
 def horror():
-    cobbles = [(5, "4f8478"), (4, "437068"), (3, "5f6a8c"), (2, "6a5488"), (2, "6c9a62"), (1, "385c60")]
-
-    def web(s, at, size):
-        arms = [(s.rng.uniform(-8, 8) + k * 51.4, size * s.rng.uniform(.8, 1.1)) for k in range(7)]
-        for a, far in arms:
-            s.line([at, spot(a, far, at)], .24, "e4e8f4", DECAL + .02, .6)
-        for share in (.4, .75):
-            p = [spot(a, far * share, at) for a, far in arms]
-            s.line(p + p[:1], .2, "e4e8f4", DECAL + .03)
-
-    def bone(s, at, a):
-        end = spot(a, 3.4, at)
-        s.line([at, end], .6, "ece6d2", DECAL + .01)
-        for p, w in ((at, a + 180), (end, a)):
-            for k in (-50, 50):
-                s.flat(circle(.5, spot(w + k, .45, p), 6), "ece6d2", DECAL + .02, 1)
+    cobbles = [(6, "4c6f72"), (4, "466a6c"), (3, "527078"), (2, "54688a")]
 
     def decor(s, i):
-        web(s, s.free(16), 4.6)
-        bone(s, s.free(), s.rng.uniform(0, 360))
-        bone(s, s.free(), s.rng.uniform(0, 360))
-        s.veins("8cff4a*", 2, 4, .6)
-        for _ in range(2):                      # somebody is watching from the joints
-            x, z = s.free()
-            for k in (-1, 1):
-                s.flat([(x + k * .4, z + .5), (x + k * .6, z - .5), (x + k * 1.7, z - .9), (x + k * 1.4, z + .5)], "ffb02e*", DECAL + .04, 1)
+        s.veins("8cff4a*", 1, 4, .5)
 
     usual("horror", 61, "22363c", cobbles, decor, loose=.4, gap=.6)
     s = Slab("horror_groundx", 65, "22363c", gap=.6)
@@ -533,74 +576,40 @@ def horror():
 
 @world
 def olympus():
-    marble = [(6, "f2eef6"), (4, "e2def0"), (2, "f4e2dc"), (2, "d2dcf4")]
+    """Soft clouds side by side, in the colours of a morning."""
+    tints = [(7, "ffffff"), (4, "f6f7ff"), (2.5, "fff2f7"), (2.5, "eaf1ff"), (1, "fffaec")]
 
-    def slab(name, seed, size=SIZE, hole=0.0):
-        """Octagons with small squares between them."""
-        s = Slab(name, seed, "f4cc64", size=size, gap=.4, bevel=.3, jitter=.03)
-        h, u = size / 2, 6 if size == SIZE else 4     # u: half a stone
-        c = u * .575
-        for i in range(int(h / u)):
-            for k in range(int(h / u)):
-                x, z = -h + u + i * u * 2, -h + u + k * u * 2
-                if math.hypot(x, z) + 1 > hole + 2.5 or not hole:
-                    p = [(x - u + c, z - u), (x + u - c, z - u), (x + u, z - u + c), (x + u, z + u - c),
-                         (x + u - c, z + u), (x - u + c, z + u), (x - u, z + u - c), (x - u, z - u + c)]
-                    if hole:
-                        far = math.hypot(x, z)
-                        p = cut(p, (-x / far, -z / far), -hole)
-                    s.cells.append(p)
-                x, z = x + u, z + u             # the squares, also on the border
-                if max(x, z) < h - 1 and (not hole or math.hypot(x, z) > hole + 1.4):
-                    s.stone([(x - c, z), (x, z - c), (x + c, z), (x, z + c)], "8fb4f0" if (i + k) % 2 else "e8b8d4")
-        s.pave(marble)
+    def puff(s, at, r, color, sides=11, y=0.0):
+        turn = s.rng.random() * 40
+        far = [r * s.rng.uniform(.9, 1.1) for _ in range(sides)]
+        ring = lambda k, high: [(x, high, z) for x, z in (spot(turn + i * 360 / sides, far[i] * k, at) for i in range(sides))]
+        s.loft([ring(1, DEEP), ring(.84, -.16 + y), ring(.5, y)], color, s.rng.uniform(.975, 1.02))
+
+    def clouds(name, seed, size=SIZE, cell=12, hole=0.0):
+        s = Slab(name, seed, "e6edff", size=size, jitter=.01)
+        s.ao = 0                                # no dark joints, they look like stone
+        own, _ = s.points(cell, .3, hole)
+        names, shares = [c for _, c in tints], [k for k, _ in tints]
+        for p in own:
+            # every one at its own height, so that no tops lie in the same plane
+            puff(s, p, cell * .78, s.rng.choices(names, shares)[0], y=-.006 * s.rng.randrange(1, 14))
         return s
 
-    def border(s):                              # half squares along the border
-        h, c = s.size / 2, 3.45
-        for side in range(4):
-            for i in range(1, 4):
-                p = [(-h + i * 12 - c, -h), (-h + i * 12, -h + c), (-h + i * 12 + c, -h)]
-                for _ in range(side):
-                    p = [(-z, x) for x, z in p]
-                s.stone(p, "a8b8ec", gap=.2)
-            p = [(-h, -h), (-h + c, -h), (-h, -h + c)]
-            for _ in range(side):
-                p = [(-z, x) for x, z in p]
-            s.stone(p, "e8b8d4", gap=.2)
-
     for i in (1, 2, 3):
-        s = slab("olympus_ground%d" % i, 70 + i)
-        border(s)
-        for _ in range(4):                      # golden inlays in the middle of the stones
-            x, z = (s.rng.randrange(-2, 2) * 12 + 6 for _ in range(2))
-            if i == 1:
-                for k in range(4):
-                    s.flat([(x, z), spot(k * 90 - 22, 1, (x, z)), spot(k * 90, 2.6, (x, z)), spot(k * 90 + 22, 1, (x, z))], "f0c04a", DECAL, 1)
-            elif i == 2:                        # a sprig of laurel
-                s.line([(x - 2.2, z), (x + 2.2, z)], .25, "d8a43a", DECAL)
-                for k in range(3):
-                    for side in (-1, 1):
-                        a = (x - 1.6 + k * 1.3, z)
-                        s.flat([a, (a[0] + .3, z + side * .9), (a[0] + 1.3, z + side * 1.2), (a[0] + .9, z + side * .3)], "7cc06a", DECAL + .01, 1)
-            else:                               # a little sun
-                s.flat(circle(1.9, (x, z), 8), "f0c04a", DECAL, 1)
-                s.flat(circle(1.1, (x, z), 8), "fff2c0", DECAL + .02, 1)
-        for _ in range(3):
-            crooked(s, s.free(), s.rng.uniform(0, 360), 6, .22, "b4b0d4", 4, 35)
-    s = slab("olympus_groundr", 79, SMALL)
-    s = slab("olympus_groundx", 75, hole=R)
-    border(s)
-    s.rings([(12, R, 20, ["6c9cec", "f2eef6"], 0)])
-    for k in range(8):                          # star of the gods
-        a = k * 45
-        long = 11.6 if k % 2 == 0 else 9.4
-        for side, color in ((-1, "f4c84e"), (1, "dc9f34")):
-            s.stone([spot(a, 3.4), spot(a + side * 20, 5.4), spot(a, long)], color, gap=.12, bevel=.2, tone=1)
-        s.stone([spot(a + 22.5, 6), spot(a + 9, 11.8), spot(a + 36, 11.8)], "d2dcf4", gap=.5)
-    s.stone(circle(3.6, sides=12), "fff2c0")
-    s.flat([(1, -2.6), (-1.5, .4), (-.2, .4), (-1, 2.6), (1.5, -.5), (.2, -.5)][:3] + [(.2, -.5)], "5a8ae4", DECAL, 1)
-    s.flat([(-1, 2.6), (1.5, -.5), (.2, -.5), (-.2, .4)], "5a8ae4", DECAL, 1)
+        s = clouds("olympus_ground%d" % i, 70 + i)
+        for _ in range(3):                      # stars of gold dust
+            at, a = s.free(), s.rng.uniform(0, 90)
+            for k in range(4):
+                s.flat([at, spot(a + k * 90 - 45, .32, at), spot(a + k * 90, 1.1, at), spot(a + k * 90 + 45, .32, at)], "ffd45a*", DECAL + .02, 1)
+    clouds("olympus_groundr", 79, SMALL, 8)
+    s = clouds("olympus_groundx", 75, hole=R - 3)
+    s.flat(circle(R - 1, sides=18), "8fbcff", DEEP + .1, 1)     # a piece of blue sky with a golden sun
+    for k in range(12):
+        puff(s, spot(k * 30, R - 1.6), 4, ("ffffff", "ffeaf2", "dfe9ff")[k % 3], 8, -.007 * (k % 5))
+    for k in range(12):
+        a = k * 30
+        s.stone([spot(a - 11, 5), spot(a + 11, 5), spot(a, 10.6 if k % 2 else 8.6)], "ffc93c" if k % 2 else "ffb02e", gap=.1, bevel=.3, tone=1)
+    s.stone(circle(4.8, sides=12), "ffe38a", gap=.1, bevel=.6, tone=1)
 
 
 @world
@@ -728,6 +737,7 @@ def lobby():
             for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1)):
                 spots.add((x, z))
         s.pave(plates)
+        s.carve(1, "plate")
 
     def star(s, at, r, color, points=4, y=DECAL):
         for k in range(points):

@@ -1,6 +1,6 @@
 --!strict
--- Shapes for the shadow planet: dead trees, runes, chains, giant eyes, broken portals and the fog
--- that hurts. What looks somewhere looks along -Z of its frame.
+-- Shapes for the shadow planet: dead trees, runes, chains, broken portals and the fog that
+-- hurts. What looks somewhere looks along -Z of its frame.
 
 local DesertShapes = require(script.Parent.DesertShapes) -- has the smooth pyramid
 local Kit = require(script.Parent.Kit)
@@ -93,14 +93,8 @@ function ShadowShapes.runes(
 	end
 end
 
--- Dead tree that reaches out like a hand; some have a face.
-function ShadowShapes.tree(
-	parent: Instance,
-	foot: Vector3,
-	height: number,
-	turn: number,
-	face: boolean
-)
+-- Dead tree that reaches out like a hand.
+function ShadowShapes.tree(parent: Instance, foot: Vector3, height: number, turn: number)
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
 	local h = height
 	local root = Kit.look(parent, "shadow_tree", frame, Vector3.one * h / 36)
@@ -127,16 +121,6 @@ function ShadowShapes.tree(
 		ghost(beam(root, frame * (knee * h), frame * (tip * h), h * 0.034, BARK, SLATE))
 		ghost(beam(root, frame * (tip * h), frame * (claw * h), h * 0.02, VIOLET, NEON))
 	end
-	if face then
-		for _, side in { -1, 1 } do
-			local eye = frame
-				* CFrame.new(V(side * 0.032 - 0.01, 0.29, -0.09) * h)
-				* CFrame.Angles(0, 0, side * 0.35)
-			ghost(part(root, V(h * 0.04, h * 0.02, h * 0.03), eye, AMBER, NEON))
-		end
-		local mouth = frame * CFrame.new(V(0.005, 0.235, -0.075) * h)
-		ghost(part(root, V(h * 0.07, h * 0.018, h * 0.03), mouth, AMBER, NEON))
-	end
 end
 
 function ShadowShapes.obelisk(parent: Instance, frame: CFrame, height: number, glow: Color3)
@@ -158,90 +142,6 @@ function ShadowShapes.obelisk(parent: Instance, frame: CFrame, height: number, g
 	for _, side in { 0, 1 } do
 		local front = lean * CFrame.Angles(0, side * math.pi, 0) * CFrame.new(0, body * 0.14, -3.2)
 		ShadowShapes.runes(root, front, 3, body * 0.27, 4.6, glow)
-	end
-end
-
--- Giant eye that looks out of a rock.
-function ShadowShapes.eye(parent: Instance, frame: CFrame, radius: number, height: number)
-	local root = Kit.look(parent, "shadow_eye", frame, Vector3.one * height / 30)
-	local y = height * 0.52
-	local r = height * 0.33
-	for i = 1, 5, 2 do
-		local angle = (i - 3) * 0.6
-		local at = frame
-			* CFrame.Angles(0, math.pi + angle, 0)
-			* CFrame.new(0, 0, -radius * 0.4)
-			* CFrame.Angles(0.12, i, 0)
-		local tall = height * (1.1 - math.abs(i - 3) * 0.2)
-		local tint = if i % 2 == 0 then ROCK else NIGHT
-		DesertShapes.pyramid(root, at * CFrame.new(0, -2, 0), radius * 1.15, tall, tint, BASALT)
-	end
-	local block = frame * CFrame.new(0, y * 0.9, r * 0.5)
-	part(root, V(r * 2.3, y * 1.9, r * 1.6), block, ROCK, BASALT)
-	local ball = part(root, Vector3.one * r * 2, frame * CFrame.new(0, y, -r * 0.2), PALE, SMOOTH)
-	ball.Shape = Enum.PartType.Ball
-	local front = frame * CFrame.new(0, y, -r * 1.05) * CFrame.Angles(0, math.pi / 2, 0)
-	ghost(Kit.tube(root, 1.2, r * 0.66, front, AMBER, NEON))
-	ghost(Kit.tube(root, 1.5, r * 0.46, front, MAGENTA, NEON))
-	local slit = frame * CFrame.new(0, y, -r * 1.12)
-	ghost(part(root, V(r * 0.24, r * 0.95, 1.6), slit, NIGHT, SMOOTH))
-	-- Lids of rock, half closed, with thorns as lashes.
-	for _, side in { -1, 1 } do
-		for i = -1, 1 do
-			local lid = frame
-				* CFrame.new(i * r * 0.72, y + side * r * (0.92 - math.abs(i) * 0.26), -r * 0.86)
-				* CFrame.Angles(side * -0.3, 0, -side * i * 0.5)
-			part(root, V(r * 0.95, r * 0.42, r * 0.9), lid, if i == 0 then STONE else ROCK, SLATE)
-			if side == 1 then
-				local lash = lid * CFrame.new(0, r * 0.16, -r * 0.2) * CFrame.Angles(-0.5, 0, 0)
-				ShadowShapes.thorn(root, lash, r * 0.28, r * 0.7, NIGHT)
-			end
-		end
-	end
-	Kit.light(ball, AMBER, 34, 1.4)
-end
-
--- Hand of stone that breaks out of the ground and holds an orb.
-function ShadowShapes.hand(parent: Instance, frame: CFrame, height: number)
-	local s = height / 40
-	local root = Kit.look(parent, "shadow_hand", frame, Vector3.one * s)
-	local function bar(a: Vector3, b: Vector3, thick: number, tint: Color3)
-		return beam(root, frame * (a * s), frame * (b * s), thick * s, tint, SLATE)
-	end
-	bar(V(0, -2, 3), V(0, 13, 1), 10, ROCK)
-	ghost(bar(V(0, 7, 2), V(0, 9.4, 1.8), 11.4, IRON))
-	local palm = frame * CFrame.new(V(0, 17, 0) * s) * CFrame.Angles(-0.12, 0, 0)
-	part(root, V(15, 11, 6) * s, palm, STONE, SLATE)
-	for i = 0, 3 do
-		local x = (i - 1.5) * 3.9
-		local long = 1 - math.abs(i - 1.4) * 0.13
-		local a = V(x, 21.6, 0.4)
-		local b = V(x * 1.16, 21.6 + 8.4 * long, 1.8)
-		local c = V(x * 1.1, 21.6 + 15 * long, -3)
-		local d = V(x * 0.9, 21.6 + 17 * long, -8.6)
-		bar(a, b, 3.5, STONE)
-		bar(b, c, 3.1, ROCK)
-		bar(c, d, 2.5, STONE)
-		ghost(bar(d, d + (d - c).Unit * 3, 1.5, NIGHT))
-	end
-	bar(V(-7, 15, 0), V(-11.6, 20, -3), 3.8, STONE)
-	bar(V(-11.6, 20, -3), V(-9.6, 26, -8), 3.2, ROCK)
-	-- The orb, with a ring around it.
-	local middle = frame * CFrame.new(V(0, 27.4, -6.4) * s)
-	local orb = ghost(part(root, Vector3.one * 9.4 * s, middle, VIOLET, NEON)) :: Part
-	orb.Shape = Enum.PartType.Ball
-	for i = 1, 8 do
-		local at = middle * CFrame.Angles(0.5, i * math.pi / 4, 0) * CFrame.new(0, 0, -7.6 * s)
-		ghost(part(root, V(2.6, 0.7, 1.6) * s, at, MAGENTA, NEON))
-	end
-	Kit.light(orb, VIOLET, 42, 2.4)
-	-- Broken ground.
-	for i = 1, 6 do
-		local at = frame
-			* CFrame.Angles(0, i * 1.05, 0)
-			* CFrame.new(0, 1, -9.5 * s)
-			* CFrame.Angles(0.7, i, 0)
-		part(root, V(7, 3, 5) * s, at, if i % 2 == 0 then ROCK else NIGHT, BASALT)
 	end
 end
 
@@ -331,7 +231,7 @@ function ShadowShapes.floater(parent: Instance, frame: CFrame, radius: number, h
 	DesertShapes.pyramid(root, roof, radius * 1.1, tall * 0.9, ROCK, SLATE)
 	local window = tower * CFrame.new(0, tall * 0.62, -radius * 0.41)
 	ghost(part(root, V(radius * 0.2, tall * 0.34, 0.5), window, AMBER, NEON))
-	ShadowShapes.tree(parent, block * V(radius * 0.55, 3, -radius * 0.4), radius * 1.3, 1, false)
+	ShadowShapes.tree(parent, block * V(radius * 0.55, 3, -radius * 0.4), radius * 1.3, 1)
 	for i = 1, 3 do
 		local way = CFrame.Angles(0, i * math.pi * 2 / 3, 0).LookVector
 		local a = block * (way * radius * 0.9)

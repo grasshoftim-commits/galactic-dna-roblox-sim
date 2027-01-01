@@ -50,7 +50,7 @@ local DinoMap = MapKit.new({
 		{ at = v(60, 84), radius = 18, layers = 4 },
 		{ at = v(-203, -234), radius = 20, layers = 4 },
 	},
-	-- Tar pits, they are only decoration.
+	-- Tar pits and the lagoons under the waterfalls, they are only decoration.
 	soft = {
 		{ at = v(-33, -17), radius = 26 },
 		{ at = v(251, 271), radius = 20 },
@@ -61,6 +61,8 @@ local DinoMap = MapKit.new({
 		{ at = v(333, -95), radius = 18 },
 		{ at = v(160, 10), radius = 20 },
 		{ at = v(-122, -298), radius = 20 },
+		{ at = v(-352, -166), radius = 24 },
+		{ at = v(352, -166), radius = 24 },
 	},
 })
 

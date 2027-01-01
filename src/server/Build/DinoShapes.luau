@@ -143,51 +143,35 @@ local function bone(root: Instance, frame: CFrame, a: Vector3, b: Vector3, thick
 	Kit.beam(root, frame * a, frame * b, thick, BONE, CHALK)
 end
 
--- Skeleton of a long-necked dinosaur; its neck still stands upright.
-function DinoShapes.longneck(root: Instance, frame: CFrame, height: number)
-	root = Kit.look(root, "dino_longneck", frame, V(1, height / 30, 1))
+-- Half sunk skeleton of a giant: ribs as high as a house, the head lies on the ground.
+function DinoShapes.remains(root: Instance, frame: CFrame)
+	root = Kit.look(root, "dino_remains", frame)
 	local spine = {
-		V(0, height * 0.97, -21),
-		V(0, height * 0.72, -16),
-		V(0, height * 0.5, -10),
-		V(0, height * 0.46, -3),
-		V(0, height * 0.46, 5),
-		V(0, height * 0.32, 12),
-		V(2, height * 0.12, 18),
-		V(6, 0.4, 23),
+		V(3, 1.2, -18),
+		V(-3.4, 2.4, -13),
+		V(-3, 8, -8),
+		V(-0.6, 13, -3),
+		V(0, 14.6, 3),
+		V(0, 13, 9),
+		V(1, 8, 14),
+		V(4, 2.6, 18),
+		V(9, 0.2, 22),
 	}
 	for i = 2, #spine do
-		bone(root, frame, spine[i - 1], spine[i], 2.4 - math.abs(i - 4.5) * 0.24)
-		if i < 7 then
-			local at = CFrame.new(spine[i]) * CFrame.Angles(0.6, 0, 0)
-			ghost(part(root, V(1, 3.4, 1.6), frame * at, BONE_DARK, CHALK))
-		end
+		bone(root, frame, spine[i - 1], spine[i], 3)
 	end
 	for i = 0, 4 do
-		local z = -8 + i * 3.6
-		local y = height * 0.46
-		local wide = 6.4 - math.abs(i - 2) * 0.8
+		local z = -4.4 + i * 3.5
+		local wide = 9.4 - math.abs(i - 1.8) * 1.2
 		for _, side in { -1, 1 } do
-			bone(root, frame, V(0, y, z), V(side * wide, y * 0.62, z), 1)
-			bone(
-				root,
-				frame,
-				V(side * wide, y * 0.62, z),
-				V(side * wide * 0.7, y * 0.1, z + 0.8),
-				0.9
-			)
+			if i ~= 3 or side < 0 then
+				bone(root, frame, V(0, 12.8, z), V(side * wide, 7, z + 0.4), 1.3)
+				bone(root, frame, V(side * wide, 7, z + 0.4), V(side * wide * 0.8, -1, z + 1), 1.3)
+			end
 		end
 	end
-	for _, side in { -1, 1 } do
-		bone(root, frame, V(side * 4.6, height * 0.42, -9), V(side * 5.6, 0, -10), 1.9)
-		bone(root, frame, V(side * 4.4, height * 0.36, 9), V(side * 5.6, 0, 10.6), 1.9)
-	end
-	local head = frame * CFrame.new(0, height * 0.99, -24) * CFrame.Angles(-0.2, 0, 0)
-	part(root, V(4.4, 4, 5), head, BONE, CHALK)
-	part(root, V(3.4, 2, 4), head * CFrame.new(0, -0.9, -4), BONE, CHALK)
-	for _, side in { -1, 1 } do
-		ghost(part(root, V(0.6, 1.6, 1.6), head * CFrame.new(side * 2.1, 0.5, -0.8), CYAN, NEON))
-	end
+	local head = frame * CFrame.new(5.4, 2.8, -23) * CFrame.Angles(0, -0.31, 0)
+	part(root, V(5.6, 5, 11), head, BONE, CHALK)
 end
 
 -- Skull of a horned giant that lies on the ground.
@@ -328,73 +312,37 @@ function DinoShapes.hoodoo(
 	DinoShapes.smoke(vent, 4, 3, rgb(200, 180, 170), 6)
 end
 
--- Where a meteorite has hit: a rim of broken ground and a glowing stone.
-function DinoShapes.crater(
-	root: Instance,
-	foot: Vector3,
-	radius: number,
-	height: number,
-	turn: number
-)
-	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
-	root = Kit.look(root, "dino_crater", frame, Vector3.one * radius / 13)
-	ghost(disc(root, radius, 0.3, up(foot, 0.1), ASH, SLATE))
-	ghost(disc(root, radius * 0.66, 0.3, up(foot, 0.16), HOLE, SLATE))
-	ghost(disc(root, radius * 0.44, 0.3, up(foot, 0.22), LAVA, NEON))
-	for i = 1, 7 do
-		local at = CFrame.new(foot)
-			* CFrame.Angles(0, turn + i / 7 * math.pi * 2, 0)
-			* CFrame.new(0, height * 0.22, -radius * 0.8)
-			* CFrame.Angles(0.5, 0, (i % 3 - 1) * 0.2)
-		local size = V(radius * 0.8, height * (0.9 + i % 3 * 0.3), radius * 0.26)
-		part(root, size, at, if i % 2 == 0 then BASALT else RUST, SLATE)
+-- Where a star has hit: broken ground, higher at the back, and a stone full of glowing crystals. The
+-- front is open.
+function DinoShapes.crater(root: Instance, frame: CFrame, radius: number)
+	local s = radius / 22
+	root = Kit.look(root, "dino_impact", frame, Vector3.one * s)
+	ghost(disc(root, radius, 0.3, up(frame.Position, 0.1), ASH, SLATE))
+	for i = 0, 6 do
+		local turn = CFrame.Angles(0, -math.rad(50 + i * 43), 0)
+		local tall = 8 + 6 * math.sin(i / 6 * math.pi)
+		local at = frame * turn * CFrame.new(0, tall * 0.4 * s, -17.4 * s)
+		part(
+			root,
+			V(13, tall, 5) * s,
+			at * CFrame.Angles(-0.4, 0, 0),
+			if i % 2 == 0 then BASALT else RUST,
+			SLATE
+		)
 	end
-	local rock = CFrame.new(up(foot, height * 0.6)) * CFrame.Angles(0.5, turn, 0.6)
-	local size = radius * 0.46
-	part(root, V(size, size, size), rock, BASALT, Enum.Material.Basalt)
-	ghost(
-		part(
-			root,
-			V(size * 0.5, size * 1.1, size * 0.5),
-			rock * CFrame.Angles(0.4, 0.4, 0),
-			HOT,
-			NEON
-		)
-	)
-	ghost(
-		part(
-			root,
-			V(size * 1.1, size * 0.3, size * 0.4),
-			rock * CFrame.Angles(0, 0.3, 0.2),
-			LAVA,
-			NEON
-		)
-	)
-	local heat = ghost(part(root, V(size, 1, size), CFrame.new(up(foot, height)), HOT))
+	local rock = frame * CFrame.new(0, 7 * s, s) * CFrame.Angles(0.3, 0.5, 0.4)
+	part(root, V(13, 13, 13) * s, rock, BASALT, Enum.Material.Basalt)
+	part(root, V(4, 16, 4) * s, frame * CFrame.new(0, 18 * s, -2 * s), CYAN, NEON).CanCollide =
+		false
+	local heat = ghost(part(root, V(12, 1, 12) * s, frame * CFrame.new(0, 13 * s, 0), HOT))
 	heat.Transparency = 1
-	DinoShapes.smoke(heat, 2.4, 4, rgb(120, 100, 100), 8)
+	Kit.light(heat, rgb(140, 170, 255), 20 + 30 * s, 2)
+	DinoShapes.smoke(heat, 4 * s, 4, rgb(150, 130, 190), 8)
 end
 
--- Block of amber with a small dinosaur in it.
-function DinoShapes.amber(
-	root: Instance,
-	frame: CFrame,
-	radius: number,
-	height: number,
-	index: number
-)
+-- Block of amber with a leaf and a shell in it, between crystals as high as trees.
+function DinoShapes.amber(root: Instance, frame: CFrame, radius: number, height: number)
 	root = Kit.look(root, "dino_amber", frame, V(radius / 8, height / 19, radius / 8))
-	local tint = if index % 2 == 0 then rgb(74, 150, 96) else rgb(150, 74, 150)
-	local function lump(size: Vector3, at: CFrame, color: Color3)
-		ghost(part(root, size, frame * CFrame.new(0, height * 0.36, 0) * at, color))
-	end
-	lump(V(2.6, 3, 6), CFrame.new(0, 0, 0.4) * CFrame.Angles(0.2, 0, 0), tint)
-	lump(V(2.2, 2.4, 3.8), CFrame.new(0, 3.4, -3.6), tint)
-	lump(V(1.2, 1.2, 5.4), CFrame.new(0, 0.6, 5) * CFrame.Angles(0.3, 0, 0), tint)
-	for _, side in { -1, 1 } do
-		lump(V(1, 4, 1.2), CFrame.new(side * 1.2, -2.8, 1), tint)
-		lump(V(0.5, 0.7, 0.7), CFrame.new(side * 1.1, 3.8, -4.2), CYAN)
-	end
 	local block = part(
 		root,
 		V(radius * 1.25, height, radius * 1.6),
@@ -406,7 +354,7 @@ function DinoShapes.amber(
 	block.Transparency = 0.42
 	block.Reflectance = 0.06
 	block.CastShadow = false
-	Kit.light(block, AMBER, 26, 1.4)
+	Kit.light(block, AMBER, 32, 2)
 	for i = 1, 3 do
 		local shard = frame
 			* CFrame.Angles(0, i * 2.1, 0)

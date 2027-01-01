@@ -21,14 +21,11 @@ local ROYAL = Color3.fromRGB(66, 92, 214)
 local LEAF = Color3.fromRGB(126, 160, 84)
 local LEAF_PALE = Color3.fromRGB(172, 196, 130)
 local BARK = Color3.fromRGB(122, 92, 70)
-local WOOD = Color3.fromRGB(164, 108, 62)
-local WOOD_DARK = Color3.fromRGB(112, 68, 42)
 
 local STONE = Enum.Material.Marble
 local STEEL = Enum.Material.Metal
 local NEON = Enum.Material.Neon
 local SMOOTH = Enum.Material.SmoothPlastic
-local PLANKS = Enum.Material.WoodPlanks
 
 OlympusShapes.WHITE = WHITE
 OlympusShapes.MARBLE = MARBLE
@@ -56,8 +53,8 @@ function OlympusShapes.cloud(
 	tint: Color3,
 	rng: Random
 )
-	local name = if tint == ROSE then "olympus_cloud2" else "olympus_cloud1"
-	local root = Kit.look(parent, name, at, size / Vector3.new(21, 9.4, 11))
+	-- Round on purpose: clouds out of blocks look like rocks.
+	local root = parent
 	local core = Vector3.new(size.X * 0.62, size.Y, size.Z * 0.8)
 	ghost(Kit.ellipsoid(root, core, at, tint, SMOOTH))
 	for i = 1, puffs do
@@ -72,7 +69,7 @@ function OlympusShapes.cloud(
 			)
 		local puff = Vector3.new(bulk * 1.5, bulk, math.min(bulk * 1.4, size.Z))
 		local shade = if i % 3 == 0 then tint:Lerp(SHADE, 0.35) else tint
-		ghost(Kit.ellipsoid(root, puff, spot, shade, SMOOTH))
+		ghost(Kit.ellipsoid(root, puff, spot, shade, SMOOTH)).CastShadow = false
 	end
 end
 
@@ -517,56 +514,6 @@ function OlympusShapes.island(parent: Instance, frame: CFrame, radius: number, w
 		bright.Transparency = 0.3
 		bright:SetAttribute("Keep", true)
 	end
-end
-
--- Horse of Troy: planks, wheels and a hatch from which light shines.
-function OlympusShapes.horse(parent: Instance, frame: CFrame, height: number)
-	local s = height / 46
-	local root = Kit.look(parent, "olympus_horse", frame, Vector3.one * s)
-	local function box(
-		x: number,
-		y: number,
-		z: number,
-		size: Vector3,
-		tint: Color3,
-		turn: number?,
-		material: Enum.Material?
-	): BasePart
-		local at = frame * CFrame.new(Vector3.new(x, y, z) * s) * CFrame.Angles(turn or 0, 0, 0)
-		return part(root, size * s, at, tint, material or PLANKS)
-	end
-	box(0, 4.6, 0, Vector3.new(15, 2, 27), WOOD_DARK)
-	for _, x in { -8, 8 } do
-		for _, z in { -9, 9 } do
-			local hub = frame * CFrame.new(Vector3.new(x, 3.2, z) * s)
-			Kit.tube(root, 1.8 * s, 3.4 * s, hub, WOOD, Enum.Material.Wood)
-			ghost(Kit.tube(root, 2.3 * s, 1.2 * s, hub, GOLD, STEEL))
-		end
-	end
-	for _, x in { -4.4, 4.4 } do
-		for _, z in { -7.4, 7.4 } do
-			box(x, 11.4, z, Vector3.new(3.4, 13, 3.8), WOOD)
-			ghost(box(x, 7, z, Vector3.new(4, 2, 4.4), GOLD, 0, STEEL))
-		end
-	end
-	box(0, 22, 0, Vector3.new(13, 11, 23), WOOD)
-	for _, z in { -8, 0, 8 } do
-		ghost(box(0, 22, z, Vector3.new(13.6, 11.6, 1.2), WOOD_DARK))
-	end
-	for _, side in { -1, 1 } do
-		ghost(box(side * 6.6, 21.6, 4, Vector3.new(0.5, 5.4, 5), AMBER, 0, NEON))
-	end
-	box(0, 31, -11, Vector3.new(7, 17, 8), WOOD, -0.45)
-	box(0, 39.6, -17, Vector3.new(6.4, 6.6, 12), WOOD, -0.32)
-	ghost(box(0, 37.6, -22.6, Vector3.new(6.8, 1.6, 1.8), GOLD, -0.32, STEEL))
-	for i = 0, 4 do
-		box(0, 43.6 - i * 4.2, -12.8 + i * 1.9, Vector3.new(2, 4.6, 4), WOOD_DARK, 0.4)
-	end
-	for _, side in { -1, 1 } do
-		box(side * 2.2, 44.6, -13.6, Vector3.new(1.6, 4, 1.6), WOOD_DARK)
-		ghost(box(side * 3.3, 41.2, -17.6, Vector3.new(0.5, 1.7, 1.9), SKY, 0, NEON))
-	end
-	box(0, 20, 14, Vector3.new(2.4, 13, 2.6), WOOD_DARK, -0.3)
 end
 
 -- Chariot of the sun, the sun itself rides in it.

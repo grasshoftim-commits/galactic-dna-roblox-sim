@@ -26,6 +26,7 @@ local COMMANDS = {
 	{ command = "Fusion", text = "Maschine +1" },
 	{ command = "Index", text = "Index voll" },
 	{ command = "Treadmill", text = "Laufband +1" },
+	{ command = "Rocket", text = "Rakete voll" },
 }
 
 local CheatPanel = {}
@@ -48,7 +49,7 @@ function CheatPanel.init()
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	Ui.pinLeft(column, 228) -- below the music button and the regulator
+	Ui.pinLeft(column, 246) -- below the music button and the regulator
 
 	local commandButtons: { TextButton } = {}
 	Ui.button("TEST", Ui.COLORS.raised, {

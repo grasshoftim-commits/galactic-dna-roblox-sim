@@ -1,7 +1,8 @@
 --!strict
--- The end of every fusion show: the new creature comes out, big, turning and built of bricks,
--- above a board with its name, rarity, mutation and income. While the camera must stay where
--- it is, e.g. on the treadmill, a card shows the same.
+-- The end of every fusion show: the new creature, big, turning and built of bricks, above a board with
+-- its name, rarity, mutation and income. It goes on in the city where the creature has just stopped;
+-- without one the creature hatches from the core here. While the camera must stay where it is, e.g.
+-- on the treadmill, a card shows the same.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -12,21 +13,20 @@ local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Types = require(Shared.Types)
 
-local Breath = require(script.Parent.Breath)
-local CreatureModel = require(script.Parent.Parent.CreatureModel)
+local Core = require(script.Parent.Core)
 local Elements = require(script.Parent.Elements)
 local Gait = require(script.Parent.Parent.Gait)
 local Kit = require(script.Parent.Kit)
-local Mutation = require(script.Parent.Mutation)
+local Look = require(script.Parent.Look)
 local Realm = require(script.Parent.Realm)
 local Score = require(script.Parent.Score)
+local Timing = require(script.Parent.Timing)
 local Title = require(script.Parent.Title)
 local Ui = require(script.Parent.Parent.Ui)
 
 type Stage = Kit.Stage
 type Rig = Kit.Rig
 type Act = Kit.Act
-type Sculpt = CreatureModel.Sculpt
 
 export type Reveal = {
 	def: Types.CreatureDef,
@@ -47,10 +47,8 @@ local CENTER = Enum.TextXAlignment.Center
 local TAU = math.pi * 2
 local COUNT_SECONDS = 0.8
 local RAINBOW_INTERVAL = 0.1
-local RAINBOW_COLORS = 12 -- every colour of a brick is a picture of its own in the memory
 local GREEN = Config.UFO_COLOR
-local START = 0.35 -- until the creature comes out
-local PATIENCE = 1.4 -- longest wait for its bricks
+local TIMES = Timing.RESULT
 
 local Result = {}
 
@@ -252,17 +250,6 @@ end
 ---------------------------------------------------------------------------
 -- In the world of the show
 
-local function paintRainbow(sculpts: { Sculpt }, time: number)
-	for index, sculpt in sculpts do
-		local hue = math.floor((time * 0.2 + index * 0.06) % 1 * RAINBOW_COLORS) / RAINBOW_COLORS
-		local tint = Color3.fromHSV(hue, 0.7, 1)
-		if sculpt.tint ~= tint then
-			sculpt.tint = tint
-			CreatureModel.tintBricks(sculpt)
-		end
-	end
-end
-
 -- Little UFO that circles above the creature, with a pale beam below.
 local function buildUfo(parent: Instance): Rig
 	local rig = Kit.rig(parent)
@@ -297,160 +284,73 @@ local function buildUfo(parent: Instance): Rig
 	return rig
 end
 
--- Glints on the skin of gold, diamond and rainbow creatures.
--- Has to be called at full size: growing models enlarge their particles as well.
-local function addGlints(model: Model, color: Color3): ParticleEmitter?
-	local core = model.PrimaryPart
-	return if core
-		then Kit.emitter(core, {
-			Enabled = false,
-			Texture = Kit.SPARKLE,
-			Color = ColorSequence.new(WHITE, color),
-			Rate = 12,
-			Lifetime = NumberRange.new(0.4, 0.8),
-			Speed = NumberRange.new(0, 0.5),
-			Rotation = NumberRange.new(0, 90),
-			Size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0),
-				NumberSequenceKeypoint.new(0.5, 1.8, 0.8),
-				NumberSequenceKeypoint.new(1, 0),
-			}),
-			ZOffset = 3,
-		})
-		else nil
-end
-
----------------------------------------------------------------------------
--- A creature that can still change: gold, diamond and rainbow ones come out in their normal colours
-
-type Look = {
-	model: Model,
-	sculpts: { Sculpt },
-	limbs: { CreatureModel.Limb },
-	bricked: boolean,
-	effects: { any },
-}
-
-local function buildLook(stage: Stage, reveal: Reveal, trait: Types.Trait?): Look
-	local model, sculpts, limbs =
-		Kit.creature(stage.folder, reveal.def, trait, Kit.RESULT_SIZE, reveal.ufo)
-	local effects: { any } = {}
-	for _, item in model:GetDescendants() do
-		if (item:IsA("ParticleEmitter") or item:IsA("Light")) and (item :: any).Enabled then
-			table.insert(effects, item)
-		end
-	end
-	return {
-		model = model,
-		sculpts = sculpts,
-		limbs = limbs,
-		bricked = Kit.brickUp(sculpts),
-		effects = effects,
-	}
-end
-
-local function show(look: Look, shown: boolean)
-	for _, item in look.model:GetDescendants() do
-		if item:IsA("BasePart") then
-			item.LocalTransparencyModifier = if shown then 0 else 1
-		end
-	end
-end
-
-local function setEffects(look: Look, enabled: boolean)
-	for _, effect in look.effects do
-		effect.Enabled = enabled
-	end
-end
-
--- Bricks only mix a mutation into their own colour. For the big moment the creature shines in it.
-local SHINE: { [string]: { color: Color3, clear: number } } = {
-	Gold = { color = Color3.fromRGB(255, 180, 0), clear = 0.4 },
-	Diamond = { color = Color3.fromRGB(70, 200, 255), clear = 0.45 },
-	Rainbow = { color = WHITE, clear = 0.8 },
-}
-
-local function addShine(model: Model, look: string): Highlight
-	local style = SHINE[look] or SHINE.Rainbow
-	local shine = Instance.new("Highlight")
-	shine.DepthMode = Enum.HighlightDepthMode.Occluded
-	shine.FillColor, shine.FillTransparency = style.color, style.clear
-	shine.OutlineColor, shine.OutlineTransparency = style.color:Lerp(WHITE, 0.6), 0.1
-	shine.Parent = model
-	return shine
-end
-
-function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
+function Result.act(stage: Stage, core: Core.Core, reveal: Reveal, rank: number): Act
 	local def, trait = reveal.def, reveal.trait
 	local realm = Realm.of(def.planet)
 	local color = Result.colorOf(reveal)
 	local first = Realm.vivid(Creatures.RARITY_COLORS[def.tier], realm)
 	local rainbow = trait ~= nil and trait.look == "Rainbow"
-	local plain: Look
-	local changed: Look?
-	local nextRainbow = 0
-	local full = 1
-	local middle = 0 -- height of its centre above its pivot
+	local light = if rank >= 4 then realm.glow else stage.color -- of the scene before
+	local beast: Look.Creature
 	local moveNumber: ((time: number) -> ())? = nil
 	local halo: Rig
 	local rays: Rig?
-	local shell: Mutation.Shell?
 	local ufo: Rig?
-	local breather: Breath.Breath?
-	local shine: Highlight?
 	local title: Title.Handle?
 	local shot = rank >= 4 -- thrown at the camera instead of floating out
 	local outAt: number? = nil
 	local boardAt = 0
 
 	-- Seconds after it came out.
-	local breathFrom, breathTo = 1.1, if rank >= 9 then 3.1 elseif rank >= 7 then 2.7 else 0
-	if rank < 6 then
-		breathTo = 0
-	elseif rank == 6 then
-		breathTo = 2.2
-	end
-	local closeFrom, closeTo, told = 0, 0, 0 -- set in begin
-	local growFrom, growTo = 0, 0 -- it takes on its size
+	local growFrom, growTo, told = 0, 0, 0 -- set in begin
 	local growth = growthOf(reveal.size)
 	local grew = 1 -- so much larger it is now
 	local pulses = 0
 	local teaser: (() -> ())? -- takes the number away until the board comes
-	local early: Frame? -- the board without the extra mutation, before anyone knows of it
-	local changedOnce, breathing, finished = false, false, false
-	local feet = 0 -- height of its feet above its pivot
+	local finished = false
 
-	local function tintLight(tint: Color3)
-		if rays then
-			for i, part in rays.parts do
-				part.Color = Kit.dim(
-					if rainbow and tint == color
-						then Color3.fromHSV(i / #rays.parts, 0.65, 1)
-						else tint
-				)
-			end
+	local function announce(big: string, small: string, tint: Color3)
+		if title then
+			title.close()
 		end
+		local text = Title.new(stage.root)
+		text.set(big, small, tint)
+		title = text
 	end
 
 	local function comeOut(time: number)
 		outAt = time
-		Kit.cue(stage, "out", 1)
-		-- The number is there right away, and makes room for whatever is announced next.
-		local holder = Ui.new("Frame", {
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			ZIndex = 4,
-			Parent = stage.root,
-		})
-		moveNumber = buildNumber(holder, reveal.odds, first, 1, false)
-		boardAt = time
-		teaser = function()
-			moveNumber = nil
-			teaser = nil
-			holder:Destroy()
+		if stage.ground then
+			Score.play("roar", 0.8)
+		else
+			core.burst()
+			Kit.cue(stage, "out", 1)
 		end
 		if reveal.ufo then
 			ufo = buildUfo(stage.folder)
+		end
+		if trait and not stage.ground then
+			-- In the city it was announced when the creature hatched.
+			announce(`{trait.name:upper()}!`, "MUTATION", color)
+			Score.play("stingTrait", 0.8)
+		else
+			-- The number is there right away, and makes room for whatever is announced next.
+			local holder = Ui.new("Frame", {
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 4,
+				Parent = stage.root,
+			})
+			moveNumber = buildNumber(holder, reveal.odds, first, 1, false)
+			boardAt = time
+			teaser = function()
+				moveNumber = nil
+				teaser = nil
+				holder:Destroy()
+			end
+		end
+		if stage.ground then
+			return
 		end
 		if shot then
 			Kit.flash(stage, realm.pale, 0.6)
@@ -458,31 +358,18 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 			Kit.hit(stage, 0.6 + rank * 0.18)
 			Score.play("slam", 0.6)
 			Kit.wave(stage, Vector3.zero, realm.glow, 90, 0.8)
-			Kit.burst(stage, Vector3.new(0, 3, 4), 8 + rank * 5, 30 + rank * 4, function(i)
+			Kit.burst(stage, Vector3.new(0, 3, 4), 8 + rank * 3, 30 + rank * 4, function(i)
 				local tint = if i % 3 == 0
 					then realm.pale
 					elseif i % 3 == 1 then realm.glow
 					else first
 				return Vector3.one * (0.5 + i % 4 * 0.3), tint, nil
 			end)
-		end
-		if rank >= 4 then
 			Score.play(realm.sting, 0.5 + rank * 0.05)
 		else
 			Score.play("pop")
 			Score.play("bell", 0.5)
 		end
-	end
-
-	local function makeBoard(what: Reveal, tint: Color3): Frame
-		local board = buildBoard(stage.root, {
-			Position = UDim2.fromScale(0.5, 0.79),
-			Size = UDim2.fromScale(0.9, 0.31),
-		})
-		Ui.sizeLimit(Vector2.zero, Vector2.new(680, 260)).Parent = board
-		fillBoard(board, what, tint)
-		Ui.popIn(board, 0.2)
-		return board
 	end
 
 	local function openBoard(time: number)
@@ -500,11 +387,13 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 		-- Starts close to the end, but never at a round number.
 		local from = math.ceil(reveal.odds * 0.17)
 		moveNumber = buildNumber(stage.root, reveal.odds, color, from, rank >= 8)
-		if early then
-			early:Destroy()
-			early = nil
-		end
-		makeBoard(reveal, color)
+		local board = buildBoard(stage.root, {
+			Position = UDim2.fromScale(0.5, 0.79),
+			Size = UDim2.fromScale(0.9, 0.31),
+		})
+		Ui.sizeLimit(Vector2.zero, Vector2.new(680, 260)).Parent = board
+		fillBoard(board, reveal, color)
+		Ui.popIn(board, 0.2)
 	end
 
 	-- Swells in three jolts to its size, then everybody is told what that means.
@@ -522,13 +411,8 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 			pulses = reached
 			Score.play("hit", 0.4 + pulses * 0.15, 0.8 + pulses * 0.12)
 			Kit.hit(stage, 0.3 + pulses * 0.25 * growth)
-			if pulses == 1 and title then
-				title.close()
-				title = nil
-			elseif pulses == 3 then
-				local text = Title.new(stage.root)
-				text.set(`{shout(size)}!`, effectOf(size), size.color)
-				title = text
+			if pulses == 3 then
+				announce(`{shout(size)}!`, effectOf(size), size.color)
 				Score.play("slam", 0.4 + growth * 0.25)
 				Kit.speedLines(stage.root, size.color)
 				Kit.wave(stage, Elements.CREATURE, size.color, 60 * growth, 0.8)
@@ -540,87 +424,35 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 		grew = 1 + (growth - 1) * reach / 3
 	end
 
-	-- A shell closes around it and bursts: it has changed.
-	local function mutate(look: Look, since: number, time: number)
-		if changedOnce or since < closeFrom then
-			return
-		end
-		local mutation = trait :: Types.Trait
-		local closed = shell
-		if not closed then
-			closed = Mutation.new(stage, mutation.look, Elements.CREATURE, 13)
-			shell = closed
-			if teaser then
-				teaser()
-			end
-			if early then
-				early:Destroy()
-				early = nil
-			end
-			Score.hush(0.35)
-			Score.rise("riseWild", closeTo - closeFrom)
-		end
-		local share = math.min((since - closeFrom) / (closeTo - closeFrom), 1);
-		(closed :: Mutation.Shell).step(share, time)
-		stage.tremble = share * 0.6
-		stage.zoom = -share * 8
-		if share < 1 then
-			return
-		end
-		changedOnce = true
-		stage.tremble, stage.zoom = 0, 0
-		plain.model:Destroy()
-		show(look, true)
-		shine = addShine(look.model, mutation.look)
-		setEffects(look, true)
-		local glints = addGlints(look.model, color)
-		if glints then
-			glints.Enabled = true
-		end
-		tintLight(color)
-		local text = Title.new(stage.root)
-		text.set(`{mutation.name:upper()}!`, "MUTATION", color)
-		title = text
-		Kit.flash(stage, color:Lerp(WHITE, 0.6), 0.6)
-		Kit.hit(stage, 1.8)
-		Kit.speedLines(stage.root, color)
-		Score.play("nova", 0.9)
-		Score.play("stingTrait")
-		Score.play("roar", 0.8);
-		(closed :: Mutation.Shell).burst()
-	end
-
 	local act: Act
 	act = {
 		seconds = 60,
 		begin = function()
 			stage.ready, stage.hurry = false, false
-			if not stage.ground then
-				stage.sky = realm.sky:Lerp(BLACK, 0.72)
-			end
-			stage.glow = if stage.ground then 0.24 else 0.75
-			local calm = if breathTo > 0 then breathTo + 0.3 else 1.1
-			closeFrom = calm + 2.1
-			closeTo = closeFrom + (if rank >= 6 then 2.4 else 1.6)
-			growFrom = if trait then closeTo + 1.2 else calm
-			growTo = growFrom + 1.1
-			told = if growth > 1 then growTo + 1.7 elseif trait then closeTo + 1.1 else calm + 0.6
+			local named = trait ~= nil and not stage.ground
+			local calm = (if stage.ground then TIMES.street else TIMES.told)
+				+ (if named then TIMES.trait else 0)
+			growFrom = calm - 0.3
+			growTo = growFrom + TIMES.grow
+			told = if growth > 1 then growTo + TIMES.size else calm
 			act.seconds = 6 + rank * 0.5 + told
-			plain = buildLook(stage, reveal, nil)
-			-- Tall creatures must fit on the screen as well.
-			local model = plain.model
-			full, middle, feet = Kit.fit(model)
-			if breathTo > 0 then
-				breather = Breath.new(stage.folder, realm, model, plain.sculpts, plain.limbs)
+			if stage.ground then
+				core.hide()
+				stage.glow = 0.24
+			else
+				Core.open(stage, light, 0.35)
+				core.tail(false)
+				core.feed(true)
+				if rank >= 4 then
+					core.dress(def.planet)
+				else
+					core.glow(stage.color)
+				end
+				stage.sky = realm.sky:Lerp(BLACK, 0.72)
+				stage.glow = 0.75
 			end
-			model:ScaleTo(full * 0.02)
-			if trait then
-				local look = buildLook(stage, reveal, trait)
-				setEffects(look, false)
-				look.model:ScaleTo(full)
-				show(look, false)
-				changed = look
-			end
+			beast = Look.creature(stage.folder, reveal)
+			beast.model:ScaleTo(beast.full * 0.02)
 			halo = Kit.rig(stage.folder)
 			-- Rings of light in the colours of both parents.
 			local a, b = stage.themes[1], stage.themes[2]
@@ -634,7 +466,11 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 				for i = 1, count do
 					local turn = CFrame.Angles(0, 0, i / count * TAU)
 					local size = Vector3.new(if i % 2 == 0 then 3.4 else 1.5, 120, 0.1)
-					Kit.attach(fan, size, turn * CFrame.new(0, 66, 0), first)
+					local tint = if rainbow
+						then Color3.fromHSV(i / count, 0.65, 1)
+						elseif trait then color
+						else first
+					Kit.attach(fan, size, turn * CFrame.new(0, 66, 0), tint)
 				end
 				Kit.fade(fan, 1)
 				rays = fan
@@ -653,24 +489,21 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 			if stage.backdrop then
 				stage.backdrop()
 			end
-			local look = changed
-			for _, one in { plain, look } do
-				if one and one.model.Parent and not one.bricked then
-					local before = one.model:GetScale()
-					one.model:ScaleTo(full) -- tiny parts would lose their proportions
-					one.bricked = Kit.brickUp(one.sculpts)
-					one.model:ScaleTo(before)
-					if one == look and one.bricked and not changedOnce then
-						show(one, false)
-					end
+			beast.step(time)
+			local ground = stage.ground
+			local start = if ground then 0 else TIMES.start
+			if not outAt then
+				if time >= start and (ground or beast.bricked() or time >= TIMES.patience) then
+					comeOut(time)
+				else
+					-- The last moment of the core.
+					local share = math.clamp(time / start, 0, 1)
+					core.crack(share)
+					core.step(Elements.CREATURE, 4.6 + share * 1.4)
 				end
 			end
-			local start = if stage.ground then 0 else START
-			if not outAt and time >= start and (plain.bricked or time >= PATIENCE) then
-				comeOut(time)
-			end
 			local since = if outAt then time - outAt else 0
-			if stage.hurry and since < told then
+			if outAt and stage.hurry and since < told then
 				-- Tapped: everything that is left happens at once.
 				outAt = time - told
 				since = told
@@ -688,80 +521,39 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 			if since <= 0 then
 				grown = 0
 			end
-			local ground = stage.ground
 			local pace = 1 - Kit.smooth(0.5, 1.2, since)
 			if ground then
 				-- One leap up to the lens, then it stands on the street.
 				grown = 1
 				z = -16 - math.sin(math.min(since / 0.9, 1) * math.pi) * 9
 			end
-			local current = if changedOnce and look then look else plain
 			if since > 0 then
 				swell(since)
 			end
-			local wanted = full * math.max(grown, 0.02) * grew
-			if current.model.Parent and math.abs(current.model:GetScale() - wanted) > 1e-3 then
-				current.model:ScaleTo(wanted)
+			local model = beast.model
+			local wanted = beast.full * math.max(grown, 0.02) * grew
+			if math.abs(model:GetScale() - wanted) > 1e-3 then
+				model:ScaleTo(wanted)
 			end
-			-- It looks at you, breathes to the side, and turns when everything is told.
-			local breath = Kit.smooth(0.7, breathFrom, since)
-				* (1 - Kit.smooth(breathTo, breathTo + 0.4, since))
+			-- It looks at you, and turns when everything is told.
 			local turn = (if ground then 0 else (1 - Kit.smooth(0, 0.6, since)) * -4)
-				+ 0.35
-				+ (if breathTo > 0 then breath * 0.75 else 0)
+				+ 0.35 * (if ground then Kit.smooth(0, 0.9, since) else 1)
 				+ (if finished then math.max(time - boardAt - 1, 0) * 0.9 else 0)
 			local bob = math.sin(time * 1.8) * 0.3
 			local tall = if ground
-				then ground - feet * grew + math.sin(math.min(since / 0.9, 1) * math.pi) * 3
-				else 3.4 - middle * math.min(grown, 1) * grew + bob
-			local place = BASE
-				* CFrame.new(0, tall, z)
-				* CFrame.Angles(0, turn, math.sin(time * 1.3) * 0.02)
-				* CFrame.Angles(if breathTo > 0 then breath * 0.14 else 0, 0, 0)
-			if plain.model.Parent then
-				plain.model:PivotTo(place)
-			end
-			if look then
-				look.model:PivotTo(place)
-				if since > 0 then
-					mutate(look, since, time)
-				end
-				if rainbow and changedOnce and look.bricked and time >= nextRainbow then
-					nextRainbow = time + RAINBOW_INTERVAL
-					paintRainbow(look.sculpts, time)
-				end
-				if shine and rainbow then
-					shine.FillColor = Color3.fromHSV(time * 0.35 % 1, 0.85, 1)
-					shine.OutlineColor = Color3.fromHSV((time * 0.35 + 0.5) % 1, 0.5, 1)
-				end
-				current = if changedOnce then look else plain
-			end
-			Gait.move(current.limbs, {
+				then ground - beast.feet * grew + math.sin(math.min(since / 0.9, 1) * math.pi) * 3
+				else 3.4 - beast.middle * math.min(grown, 1) * grew + bob
+			model:PivotTo(
+				BASE * CFrame.new(0, tall, z) * CFrame.Angles(0, turn, math.sin(time * 1.3) * 0.02)
+			)
+			Gait.move(beast.limbs, {
 				phase = time * 13,
 				time = time,
 				moving = if ground then pace else 0,
 				awake = 1,
-				roar = if breathing then 1 else 0,
-				thrust = if breathing then 1 else 0,
-				rear = if breathTo > 0 and since < breathFrom
-					then Kit.smooth(breathFrom - 0.5, breathFrom, since) * 0.5
-					else 0,
+				roar = if ground then pace else 0,
 				floats = false,
-			}, current.model:GetScale())
-			-- First its own values, the extra mutation is a surprise.
-			if
-				trait
-				and outAt
-				and not early
-				and not finished
-				and not shell
-				and since >= closeFrom - 2.1
-			then
-				local without = table.clone(reveal)
-				without.trait = nil
-				without.size = Config.SIZES[1]
-				early = makeBoard(without, Creatures.RARITY_COLORS[def.tier])
-			end
+			}, model:GetScale())
 			if outAt and not finished and since >= told then
 				openBoard(time)
 			end
@@ -770,27 +562,6 @@ function Result.act(stage: Stage, reveal: Reveal, rank: number): Act
 			end
 			if title then
 				title.step()
-			end
-
-			if breather then
-				local on = since >= breathFrom and since < breathTo and not finished
-				breather.step(current.model, on, time, {
-					charge = if on
-						then 0
-						else Kit.smooth(breathFrom - 0.5, breathFrom, since) * (if since
-								< breathFrom
-							then 1
-							else 0),
-					turn = math.sin(time * 2.6) * 0.18,
-				})
-				if on ~= breathing then
-					breathing = on
-					if on then
-						Score.play("roar")
-						Score.play(realm.breath.sound, 0.8)
-					end
-					stage.tremble = if on then 0.35 else 0
-				end
 			end
 			if ufo then
 				-- Flies in from above; narrow screens get a smaller circle.
@@ -909,7 +680,7 @@ function Result.card(root: Frame, reveal: Reveal, close: () -> ()): () -> ()
 		bricked = bricked or Kit.brickUp(sculpts)
 		if rainbow and bricked and time >= nextRainbow then
 			nextRainbow = time + RAINBOW_INTERVAL
-			paintRainbow(sculpts, time)
+			Look.paintRainbow(sculpts, time)
 		end
 		moveNumber(time)
 		-- The camera goes around it; that is cheaper than turning all parts.

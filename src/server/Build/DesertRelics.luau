@@ -1,7 +1,6 @@
 --!strict
--- Wonders of the pyramid planet: a golden scarab that lifts the sun, a giant hourglass, tents of
--- traders, digs with a sarcophagus, wells, balanced rocks, the ship of the sun, a cobra, a mummy,
--- and a temple with four kings in the canyon wall. DesertMap says where the solid ones are.
+-- Wonders of the pyramid planet: a giant hourglass, tents of traders, digs with a
+-- sarcophagus, wells, balanced rocks, the ship of the sun, and a temple with four kings in the canyon wall. DesertMap says where the solid ones are.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -35,72 +34,6 @@ local PLANKS = Enum.Material.WoodPlanks
 local NEON = Enum.Material.Neon
 
 local V, C, turn = Vector3.new, CFrame.new, CFrame.Angles
-
--- Stands upright with spread wings like an old amulet and holds the disc of the sun.
-local function buildScarab(pen: Pen)
-	local tiers = { { 25, 3, TERRACOTTA }, { 21, 3, PALE }, { 16, 5, SANDSTONE } }
-	local y = 0
-	for i, tier in tiers do
-		local wide, tall, tint = tier[1] :: number, tier[2] :: number, tier[3] :: Color3
-		pen.solid(V(wide, tall, wide * 0.8), C(0, y + tall / 2, 0), tint, STONE)
-		y += tall
-		if i < 3 then
-			pen.glow(V(wide + 0.3, 0.5, wide * 0.8 + 0.3), C(0, y - 0.6, 0), TURQUOISE)
-		end
-	end
-	DesertShapes.glyphs(pen.root, pen.frame * C(-5, 7.4, -6.5), 2, 2, 2)
-	DesertShapes.glyphs(pen.root, pen.frame * C(5, 7.4, -6.5), 2, 2, 2)
-
-	-- Body: wing cases with a golden seam, chest and head.
-	pen.ball(V(17, 22, 11), C(0, 21, 0), LAPIS, STEEL).CanCollide = true
-	pen.block(V(1, 18, 1.2), C(0, 20.4, -5.2), GOLD, STEEL)
-	for _, side in { -1, 1 } do
-		pen.glow(V(0.6, 10, 0.6), C(side * 3.6, 19.6, -4.9) * turn(0, 0, side * 0.14), TURQUOISE)
-	end
-	pen.ball(V(15, 8, 10), C(0, 32, -0.4), GOLD, STEEL)
-	pen.ball(V(9, 6, 8), C(0, 37, -0.8), LAPIS, STEEL)
-	for _, side in { -1, 1 } do
-		pen.glow(V(1.6, 1.3, 1), C(side * 2.4, 37.6, -4.2), SUN)
-		pen.block(
-			V(1.6, 3.4, 1.4),
-			C(side * 1.7, 40.2, -1.6) * turn(0, 0, side * -0.3),
-			GOLD,
-			STEEL
-		)
-		-- Four legs hold the stone, two carry the sun.
-		for leg = 0, 1 do
-			local hip = V(side * 7, 24 - leg * 7, -2)
-			local knee = V(side * (12.4 - leg), 21 - leg * 5, -5)
-			pen.bar(hip, knee, 1.7, GOLD, STEEL)
-			pen.bar(knee, V(side * (10 - leg * 2), 11.4, -5.4), 1.3, NIGHT, STEEL)
-		end
-		pen.bar(V(side * 6, 33, -1), V(side * 10.6, 40, -2), 1.8, GOLD, STEEL)
-		pen.bar(V(side * 10.6, 40, -2), V(side * 7, 47, -1), 1.5, NIGHT, STEEL)
-		-- Wing of five long feathers.
-		for i = 0, 4 do
-			local lean = side * (1.32 - i * 0.24)
-			local long = 23 - i * 2.6
-			local feather = C(side * 6, 27, 2 + i * 0.35)
-				* turn(0, 0, -lean)
-				* C(0, long / 2 + 1, 0)
-			local tint = if i % 3 == 0 then GOLD elseif i % 3 == 1 then TURQUOISE else LAPIS
-			pen.block(V(4.2, long, 0.8), feather, tint, if i % 3 == 1 then CLOTH else STEEL)
-			pen.block(V(3, 3, 1), feather * C(0, long / 2, 0) * turn(0, 0, 0.785), tint, STEEL)
-		end
-	end
-	local disc = C(0, 51, -1)
-	local sun = pen.wheel(7.4, 2, disc, SUN, NEON)
-	pen.wheel(8.4, 1.4, disc, GOLD, STEEL)
-	pen.wheel(4.4, 2.4, disc, CREAM, NEON)
-	for i = 1, 10 do
-		local ray = disc * turn(0, 0, i / 10 * math.pi * 2) * C(0, 11, 0)
-		pen.block(V(1.2, if i % 2 == 0 then 4.4 else 2.8, 0.8), ray, GOLD, NEON)
-	end
-	Kit.light(sun, SUN, 60, 3)
-	local dust = pen.glow(V(12, 0.2, 2), C(0, 45, -1), SUN)
-	dust.Transparency = 1
-	DetailKit.sparkle(dust, CREAM, SUN, 1.4, 12, 7, 2, 60)
-end
 
 -- Sand has been running through it since the first pharaoh.
 local function buildHourglass(pen: Pen, height: number)
@@ -275,34 +208,6 @@ local function buildSunboat(pen: Pen)
 	DetailKit.sparkle(dust, CREAM, SUN, 0.9, 8, 5, 1, 60)
 end
 
--- Golden cobra, as high as a house, coiled up around its treasure.
-local function buildCobra(pen: Pen)
-	pen.drum(11, 4.2, C(0, 2.1, 1), LEAF, STONE).CanCollide = true
-	pen.drum(8.4, 3.6, C(0.6, 6, 2), LEAF, STONE).CanCollide = true
-	pen.solid(V(6, 20, 7), C(0, 17, 4.6), LEAF, STONE)
-	pen.solid(V(17, 15, 3), C(0, 20.6, 0.6) * turn(-0.28, 0, 0), GOLD, STEEL)
-	pen.solid(V(7.6, 7, 13), C(0, 29.4, -4), LEAF, STONE)
-	local eyes = pen.glow(V(7, 1.6, 2), C(0, 31, -5), TURQUOISE)
-	Kit.light(eyes, TURQUOISE, 34, 2)
-	local hoard = pen.glow(V(22, 0.2, 22), C(0, 1, 0), GOLD)
-	hoard.Transparency = 1
-	DetailKit.sparkle(hoard, CREAM, GOLD, 0.8, 8, 4, 0, 40)
-end
-
--- A mummy climbs out of its coffin.
-local function buildMummy(pen: Pen)
-	pen.solid(V(22, 2, 20), C(0, 0.9, 0), TERRACOTTA, STONE)
-	pen.solid(V(18, 1.4, 16), C(0, 2.5, 1), PALE, STONE)
-	pen.solid(V(14, 27, 6), C(0, 16, 7) * turn(0.12, 0, 0), LAPIS, STEEL)
-	pen.solid(V(9, 24, 6), C(0, 15, -1), CREAM, STONE)
-	pen.solid(V(11, 4, 9), C(0, 20, -7), CREAM, STONE)
-	local lid = C(-11.4, 4.6, -2) * turn(0, 0, math.rad(62)) * turn(0, math.rad(24), 0)
-	pen.solid(V(1.5, 18, 8), lid, GOLD, STEEL)
-	local glow = pen.glow(V(8, 18, 0.4), C(0, 14, 3), TURQUOISE)
-	Kit.light(glow, TURQUOISE, 34, 2.2)
-	DetailKit.sparkle(glow, CREAM, TURQUOISE, 1, 9, 6, -1, 50)
-end
-
 -- Four kings on their thrones in front of a wall that is cut into the canyon.
 local function buildKings(root: Instance)
 	local kings = DesertMap.KINGS
@@ -386,9 +291,7 @@ function DesertRelics.thing(
 		local scale = V(1, if tall then thing.height / tall else 1, 1)
 		return DetailKit.pen(Kit.look(root, `desert_{thing.kind}`, frame, scale), frame)
 	end
-	if thing.kind == "scarab" then
-		buildScarab(pen())
-	elseif thing.kind == "hourglass" then
+	if thing.kind == "hourglass" then
 		buildHourglass(pen(38), thing.height)
 	elseif thing.kind == "tent" then
 		buildTent(pen(), index)
@@ -400,10 +303,6 @@ function DesertRelics.thing(
 		buildHoodoo(pen(35), thing.height, index)
 	elseif thing.kind == "sunboat" then
 		buildSunboat(pen())
-	elseif thing.kind == "cobra" then
-		buildCobra(pen())
-	elseif thing.kind == "mummy" then
-		buildMummy(pen())
 	else
 		return false
 	end

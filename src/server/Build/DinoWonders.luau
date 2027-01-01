@@ -1,6 +1,6 @@
 --!strict
--- What makes the dinosaur planet rich: living titans that look over the cliffs, flying lizards,
--- waterfalls, horsetails, ammonites, a dig, mud springs and old logs with giant dragonflies.
+-- What makes the dinosaur planet rich: needles of rock behind the cliffs, waterfalls with lagoons,
+-- giant mushrooms, a dig, mud springs and old logs.
 -- What looks somewhere looks along -Z of its frame; every frame stands on the ground.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,11 +17,10 @@ local rgb = Color3.fromRGB
 local BONE, BONE_DARK = DinoShapes.BONE, DinoShapes.BONE_DARK
 local RUST, CLAY, CREAM = DinoShapes.RUST, DinoShapes.CLAY, DinoShapes.CREAM
 local BASALT, HOLE = DinoShapes.BASALT, DinoShapes.HOLE
-local FERN, LIME, JADE = DinoShapes.FERN, DinoShapes.LIME, DinoShapes.JADE
+local LIME = DinoShapes.LIME
 local LAVA, AMBER = DinoShapes.LAVA, DinoShapes.AMBER
 local WOOD, WOOD_DARK = rgb(150, 104, 62), rgb(92, 60, 44)
 local WATER, FOAM = rgb(70, 180, 226), rgb(226, 248, 255)
-local PEARL = rgb(120, 226, 220)
 
 local CHALK, STONE = Enum.Material.Limestone, Enum.Material.Sandstone
 local SLATE, SOIL = Enum.Material.Slate, Enum.Material.Ground
@@ -33,98 +32,19 @@ local V = Vector3.new
 local part, trim, disc = Kit.part, Kit.trim, Kit.disc
 local ghost, up = WildShapes.ghost, WildShapes.up
 
--- Living long-necked giant; its head is about 118 * `s` above the frame. `bend` moves the head
--- to one side.
-local function titan(root: Instance, frame: CFrame, s: number, bend: number, skin: Color3)
-	root = Kit.look(root, "dino_titan", frame, Vector3.one * s)
-	local dark, pale = skin:Lerp(BASALT, 0.4), skin:Lerp(CREAM, 0.6)
-	local function box(size: Vector3, at: CFrame, color: Color3, material: Enum.Material?)
-		trim(root, size * s, frame * (CFrame.new(at.Position * s) * at.Rotation), color, material)
-	end
-	local function limb(from: Vector3, to: Vector3, thick: number, color: Color3)
-		ghost(Kit.beam(root, frame * (from * s), frame * (to * s), thick * s, color))
-	end
-	for _, x in { -9, 9 } do
-		for _, z in { -12, 15 } do
-			box(V(9, 40, 9), CFrame.new(x, 18, z), dark)
-		end
-	end
-	box(V(28, 26, 44), CFrame.new(0, 46, 2), skin)
-	box(V(24, 6, 38), CFrame.new(0, 32, 2), pale)
-	box(V(20, 9, 30), CFrame.new(0, 61, 0), skin)
-	for i = -1, 1 do
-		-- Stripes over its back.
-		box(V(20.6, 9.4, 4), CFrame.new(0, 61.2, i * 10), dark)
-	end
-	local neck = {
-		V(0, 54, -16),
-		V(bend * 0.2, 76, -30),
-		V(bend * 0.6, 96, -36),
-		V(bend, 112, -42),
-	}
-	for i = 2, #neck do
-		local from, to = neck[i - 1], neck[i]
-		limb(from, to + (to - from) * 0.12, 17 - i * 2.4, if i == 3 then dark else skin)
-	end
-	local head = CFrame.new(neck[4]) * CFrame.Angles(0, -bend * 0.02, 0)
-	box(V(10, 9, 13), head * CFrame.new(0, 3, -4), skin)
-	box(V(8, 5, 9), head * CFrame.new(0, 1, -13), pale)
-	box(V(4, 5, 8), head * CFrame.new(0, 9, -3), dark)
-	for _, side in { -1, 1 } do
-		box(V(0.8, 2.6, 2.6), head * CFrame.new(side * 5, 4.4, -7), HOLE)
-	end
-	-- It eats.
-	box(V(20, 1.2, 4), head * CFrame.new(3, -1.6, -16) * CFrame.Angles(0, 0.3, 0.2), LIME, GRASS)
-	box(V(9, 1.4, 5), head * CFrame.new(-7, -2, -15) * CFrame.Angles(0, -0.5, 0.3), FERN, GRASS)
-	limb(V(0, 48, 22), V(6, 34, 46), 12, skin)
-	limb(V(6, 34, 46), V(18, 18, 70), 7, dark)
-end
-
-local function flyer(root: Instance, frame: CFrame, s: number, tint: Color3)
-	root = Kit.look(root, "dino_flyer", frame, Vector3.one * s)
-	local function box(size: Vector3, at: CFrame, color: Color3)
-		trim(root, size * s, frame * (CFrame.new(at.Position * s) * at.Rotation), color)
-	end
-	box(V(4, 3.6, 12), CFrame.new(0, 0, 0), tint)
-	box(V(2.4, 2.8, 7), CFrame.new(0, 1.4, -8) * CFrame.Angles(0.2, 0, 0), tint)
-	box(V(1.2, 1.4, 9), CFrame.new(0, 2.2, -14.6) * CFrame.Angles(-0.1, 0, 0), AMBER)
-	box(V(0.9, 2.4, 8), CFrame.new(0, 5, -5) * CFrame.Angles(-0.5, 0, 0), RUST)
-	for _, side in { -1, 1 } do
-		local function at(x: number, y: number, z: number): Vector3
-			return frame * (V(side * x, y, z) * s)
-		end
-		local tip = at(30, 6, 5)
-		WonderShapes.triangle(root, at(1.6, 0.6, -5), at(15, 7, -7), at(1.6, 0.4, 6), 0.7, RUST)
-		WonderShapes.triangle(root, at(15, 7, -7), tip, at(1.6, 0.4, 6), 0.7, tint)
-	end
-end
-
 local function buildHorizon(root: Instance)
 	local origin = DinoMap.ORIGIN
-	-- The herd behind the cliffs.
 	local edge = DinoMap.RADIUS
-	local function giant(degrees: number, far: number, turn: number): CFrame
-		return WonderShapes.outside(origin, degrees, edge + far)
-			* CFrame.Angles(0, math.rad(turn), 0)
-	end
-	titan(root, giant(56, 86, 12), 1.55, 14, rgb(92, 150, 128)) -- looks over the cliffs
-	titan(root, giant(76, 90, 105), 1.15, -10, rgb(150, 128, 92)) -- walks along behind them
-	titan(root, giant(-61, 88, -62), 1.45, -16, rgb(128, 112, 160)) -- has heard something
-
-	for i, place in
-		{
-			{ at = V(-152, 122, -152), turn = 205, size = 1.5 },
-			{ at = V(-107, 146, -203), turn = 190, size = 1.1 },
-			{ at = V(190, 134, -76), turn = 140, size = 1.4 },
-			{ at = V(122, 108, 76), turn = 120, size = 1 },
-			{ at = V(-250, 138, 120), turn = 300, size = 1.3 },
-			{ at = V(-216, 118, 160), turn = 285, size = 0.9 },
-		}
-	do
-		local frame = CFrame.new(origin + place.at)
-			* CFrame.Angles(0, math.rad(place.turn), 0)
-			* CFrame.Angles(0.06, 0, if i % 2 == 0 then 0.2 else -0.16)
-		flyer(root, frame, place.size, if i % 2 == 0 then CLAY else JADE)
+	-- Needles of rock with their own waterfalls, left and right of the volcano.
+	for i, place in { { 40, 104, 1.25 }, { 75, 96, 1.05 }, { -43, 106, 1.1 }, { -77, 98, 1.3 } } do
+		local at = WonderShapes.outside(origin, place[1], edge + place[2])
+		local s = place[3]
+		local needle = Kit.look(root, "dino_needle", at, Vector3.one * s)
+		for k, rock in { V(0, 150, 46), V(-36, 104, 34), V(34, 122, 36) } do
+			local size = V(rock.Z, rock.Y, rock.Z * 0.9) * s
+			local foot = at * CFrame.new(rock.X * s, size.Y / 2 - 6, (k - 1) * 8 * s)
+			trim(needle, size, foot, if (i + k) % 2 == 0 then RUST else CLAY, STONE)
+		end
 	end
 
 	-- Table mountains far away.
@@ -154,73 +74,51 @@ local function buildHorizon(root: Instance)
 	end
 end
 
--- Water falls over both layers of the rim into a basin; `turn` looks from the middle outwards.
-function DinoWonders.waterfall(
-	root: Instance,
-	turn: CFrame,
-	radius: number,
-	low: number,
-	high: number
-)
-	local top = low + high - 3
-	local upper = turn * CFrame.new(0, (low + top) / 2 - 2, -(radius - 7.4))
-	trim(root, V(15, top - low + 2, 1.4), upper, WATER, GLASS)
-	trim(root, V(5, top - low + 2, 1.8), upper * CFrame.new(-2, 0, 0), FOAM, NEON).Transparency =
-		0.35
-	local lower = turn * CFrame.new(0, low / 2 - 1, -(radius - 12.2))
-	trim(root, V(18, low, 1.6), lower, WATER, GLASS)
-	trim(root, V(6, low, 2), lower * CFrame.new(2.6, 0, 0), FOAM, NEON).Transparency = 0.35
-	local pool = (turn * CFrame.new(0, 0, -(radius - 16))).Position
-	ghost(disc(root, 13, 0.2, up(pool, 0.08), WATER, GLASS)).Reflectance = 0.15
-	local spray = ghost(disc(root, 8, 0.2, up(pool, 0.2), FOAM, NEON))
-	spray.Transparency = 0.5
-	local mist = trim(root, V(10, 0.4, 6), CFrame.new(up(pool, 0.6)), FOAM)
-	mist.Transparency = 1
-	DinoShapes.smoke(mist, 5, 5, FOAM, 6)
-end
-
--- Horsetails: jointed stalks with a cone on top.
-function DinoWonders.horsetail(root: Instance, foot: Vector3, height: number, turn: number)
-	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
-	root = Kit.look(root, "dino_horsetail", frame, V(1, height / 34, 1))
-	for i = 0, 3 do
-		local out = if i == 0 then 0 else 4
-		local angle = turn + i * 2.1
-		local at = foot + V(math.sin(angle), 0, math.cos(angle)) * out
-		local tall = height * (1 - i * 0.17)
-		disc(root, 1.1, tall, up(at, tall / 2), if i % 2 == 0 then JADE else FERN, GRASS)
-		for k = 1, 2 do
-			local wide = 5.6 - k * 1.4 - i * 0.4
-			ghost(disc(root, wide, 0.7, up(at, tall * (0.12 + k * 0.29)), LIME, GRASS))
-		end
-		local cone = CFrame.new(up(at, tall + 1.2)) * CFrame.Angles(0, i, 0)
-		trim(root, V(2, 4, 2), cone, AMBER, if i == 0 then NEON else TIMBER)
-	end
-end
-
--- Giant snail shell of stone that stands on its edge; its chambers still shine.
-function DinoWonders.ammonite(root: Instance, frame: CFrame, height: number)
-	root = Kit.look(root, "dino_ammonite", frame, Vector3.one * height / 20)
-	part(
-		root,
-		V(13, 4, 9),
-		frame * CFrame.new(0, 1.2, 0) * CFrame.Angles(0.1, 0.4, 0),
-		BASALT,
-		SLATE
-	)
-	local middle = frame * CFrame.new(0, height * 0.52, 0) * CFrame.Angles(0.12, 0, 0)
-	local reach = height * 0.36
-	for i = 0, 11 do
-		-- Every piece is a little smaller and closer to the middle than the last one.
-		local share = 0.86 ^ i
-		local wide = height * 0.27 * share
-		local at = middle * CFrame.Angles(0, 0, i * 0.68 + 0.6) * CFrame.new(0, reach * share, 0)
-		local tint = if i % 2 == 0 then CREAM else CLAY
-		part(root, V(wide * 1.25, wide, wide * 0.9 + 1), at, tint, CHALK)
-	end
+-- Two steps of water between mossy rocks, 58 wide and 70 high, with a lagoon in front. `frame`
+-- stands on the ground in the face of the high wall and looks outwards.
+function DinoWonders.waterfall(root: Instance, frame: CFrame)
+	frame *= CFrame.Angles(0, math.pi, 0)
+	root = Kit.look(root, "dino_falls", frame)
 	for _, side in { -1, 1 } do
-		local pearl = middle * CFrame.new(0, 0, side * 1.2) * CFrame.Angles(0, 0, 0.8)
-		trim(root, V(3, 3, 1.4), pearl, PEARL, NEON)
+		part(root, V(19, 37, 19), frame * CFrame.new(side * 20.5, 17, -9.5), CLAY, STONE)
+		part(root, V(17, 35, 12), frame * CFrame.new(side * 21, 52, -5.5), RUST, STONE)
+	end
+	part(root, V(26, 39, 15), frame * CFrame.new(0, 18.5, -7.6), BASALT, SLATE)
+	trim(root, V(15, 33, 1.4), frame * CFrame.new(0, 54, -10.4), WATER, GLASS)
+	trim(root, V(20, 38, 1.4), frame * CFrame.new(0, 19, -18), WATER, GLASS)
+	ghost(disc(root, 22, 0.3, frame * V(0, 0.12, -37), WATER, GLASS))
+	for i, y in { 1, 40 } do
+		local mist = trim(root, V(18, 0.4, 5), frame * CFrame.new(0, y, 9 * i - 31), FOAM)
+		mist.Transparency = 1
+		DinoShapes.smoke(mist, 7 - i * 2, 7 - i * 2, FOAM, 6)
+	end
+end
+
+-- Mushrooms as high as trees; they shine a little from below.
+function DinoWonders.shroom(root: Instance, frame: CFrame, radius: number)
+	local s = radius / 13
+	root = Kit.look(root, "dino_shroom", frame, Vector3.one * s)
+	for i, cap in
+		{
+			{ at = V(1, 20, 1), radius = 9, tint = rgb(210, 64, 46) },
+			{ at = V(-9.4, 11.4, -3.4), radius = 5.6, tint = rgb(232, 112, 44) },
+			{ at = V(8, 7.4, -5), radius = 4.4, tint = rgb(140, 74, 168) },
+		}
+	do
+		local top = frame * (cap.at * s)
+		local tall = cap.at.Y * s
+		disc(root, cap.radius * 0.2 * s, tall, top - V(0, tall / 2, 0), CREAM)
+		local hat = disc(
+			root,
+			cap.radius * 0.9 * s,
+			cap.radius * 0.6 * s,
+			up(top, cap.radius * 0.25 * s),
+			cap.tint
+		)
+		hat.CastShadow = false
+		if i == 1 then
+			Kit.light(hat, AMBER, 30, 1.4)
+		end
 	end
 end
 
@@ -298,8 +196,8 @@ function DinoWonders.mudspring(root: Instance, foot: Vector3, radius: number, tu
 	DinoShapes.smoke(steam, 3, 2, rgb(255, 240, 224), 5)
 end
 
--- Hollow trunk with moss and mushrooms, and a dragonfly as large as a bird above it.
-function DinoWonders.log(root: Instance, frame: CFrame, height: number, index: number)
+-- Hollow trunk with moss and mushrooms.
+function DinoWonders.log(root: Instance, frame: CFrame, height: number)
 	root = Kit.look(root, "dino_log", frame, Vector3.one * height / 12)
 	local trunk = frame * CFrame.new(0, 2.4, 0) * CFrame.Angles(0, 0.1, 0.04)
 	Kit.tube(root, 16, 2.8, trunk, WOOD_DARK, TIMBER)
@@ -309,15 +207,6 @@ function DinoWonders.log(root: Instance, frame: CFrame, height: number, index: n
 	for i = 0, 2 do
 		local stem = trunk * CFrame.new(i * 2.4 - 6, 1 + i % 2, -3)
 		trim(root, V(2.4, 0.7, 2.2), stem, if i == 1 then LAVA else AMBER, NEON)
-	end
-	local tint = if index % 2 == 0 then rgb(70, 225, 235) else rgb(190, 255, 90)
-	local fly = frame * CFrame.new(-2, height, 0) * CFrame.Angles(0.15, 0.7, 0)
-	trim(root, V(0.9, 0.9, 9), fly * CFrame.new(0, 0, 3), tint, NEON)
-	trim(root, V(1.8, 1.8, 3), fly * CFrame.new(0, 0, -2), JADE)
-	trim(root, V(2.4, 1.4, 1.2), fly * CFrame.new(0, 0.1, -4), RUST)
-	for i = 0, 1 do
-		local wing = fly * CFrame.new(0, 0.9, -2.6 + i * 2) * CFrame.Angles(0, i * 0.24 - 0.12, 0)
-		trim(root, V(14 - i * 2, 0.2, 1.6), wing, FOAM, GLASS).Transparency = 0.4
 	end
 end
 

@@ -9,12 +9,12 @@
 -- along this axis, so that the piece can bend.
 --
 -- A piece in Shared.Plates is one line of text: "numbers!colours!corners!triangles!bones".
---   numbers: size of the piece, lowest and highest corner, triangles in the end, skin (see BrickPaint),
+--   numbers: size of the piece, lowest and highest corner, triangles in the end, skin unless Hides has one,
 --     where the piece begins and ends within the creature (0 at the feet, 1 at the top), the
 --     width of the picture of the skin, and the rig: how many bones, which style (see Rig), points
 --   colours: "hex height plates extras rim", * behind the hex: it shines. The plates of a colour stand
 --     out by the height and get a rim all around, in their own colour or in that with the number `rim`;
---     the extras (eyes, teeth, horns, armour) are finished already.
+--     the extras are finished already. Eyes, teeth and the like do without the picture of the skin.
 --   corners: five characters each, a place in a grid of 1800 steps along every side
 --   triangles: three corners each, counted back from the newest corner; 0 is the next new one
 --   bones: "12a5b": the first 12 corners hang on bone 1, the next 5 on bone 2. Every block is stiff.
@@ -25,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Plates = Shared:WaitForChild("Plates")
 local BrickPaint = require(script.Parent.BrickPaint)
+local Hides = require(script.Parent.Hides)
 
 -- One mesh of a piece; size and offset are shares of the size of the smooth mesh.
 export type Block = {
@@ -153,7 +154,7 @@ local function measures(mesh: string): Measures
 		low = Vector3.new(numbers[4], numbers[5], numbers[6]),
 		high = Vector3.new(numbers[7], numbers[8], numbers[9]),
 		triangles = numbers[10],
-		skin = words[11],
+		skin = Hides.of(mesh) or words[11],
 		from = numbers[12],
 		to = numbers[13],
 		tile = numbers[14],
@@ -365,6 +366,7 @@ type Colour = {
 	plates: number,
 	extras: number,
 	rim: number,
+	plain: boolean, -- without the picture of the skin
 }
 
 -- Edges would vanish on dark skin, so it gets a little lighter; real black, like pupils, stays.
@@ -403,6 +405,7 @@ local function read(mesh: string): ({ Triangle }, { Colour })
 			plates = tonumber(words[3]) or 0,
 			extras = tonumber(words[4]) or 0,
 			rim = tonumber(words[5]) or 0,
+			plain = glows or Hides.isPlain(hex),
 		})
 	end
 	local corners: { Vector3 } = table.create(#fields[3] // 5)
@@ -472,7 +475,7 @@ local function read(mesh: string): ({ Triangle }, { Colour })
 			if i <= colour.plates then
 				table.insert(flat, { a, b, c, number })
 			else
-				add(corners[a], corners[b], corners[c], number, true, boneOf[a])
+				add(corners[a], corners[b], corners[c], number, colour.plain, boneOf[a])
 			end
 		end
 	end
@@ -588,6 +591,8 @@ local function build(piece: Piece): Entry
 	local own = measures(piece.mesh)
 	local triangles, colours = read(piece.mesh)
 	pause()
+	BrickPaint.prepare(own.skin)
+	frameStart = os.clock()
 	local normals = findPlates(triangles)
 	pause()
 	local size = own.size

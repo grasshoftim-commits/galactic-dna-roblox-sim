@@ -1,6 +1,6 @@
 --!strict
--- Statues and ruins of the pyramid planet: the sphinx, stone heads in the sand, the jackals in
--- front of the great pyramid and the broken temple. All of them look along -Z of their frame.
+-- Statues and ruins of the pyramid planet: the sphinx, stone heads in the sand and the
+-- broken temple. All of them look along -Z of their frame.
 
 local DesertShapes = require(script.Parent.DesertShapes)
 local Kit = require(script.Parent.Kit)
@@ -118,32 +118,6 @@ function DesertStatues.head(parent: Instance, frame: CFrame, height: number, san
 	end
 end
 
--- Sitting jackal of dark stone on a pedestal.
-function DesertStatues.guardian(parent: Instance, frame: CFrame)
-	local root = Kit.look(parent, "desert_guardian", frame)
-	local function block(size: Vector3, x: number, y: number, z: number, tint: Color3): Part
-		return part(root, size, frame * CFrame.new(x, y, z), tint, Enum.Material.Slate)
-	end
-	part(root, Vector3.new(13, 4, 13), frame * CFrame.new(0, 2, 0), PALE, STONE)
-	ghost(part(root, Vector3.new(13.2, 0.5, 13.2), frame * CFrame.new(0, 3.3, 0), TURQUOISE, NEON))
-	local back = frame * CFrame.new(0, 11.5, 1) * CFrame.Angles(math.rad(10), 0, 0)
-	part(root, Vector3.new(7, 16, 6), back, NIGHT, Enum.Material.Slate)
-	block(Vector3.new(6, 4, 5), 0, 20.5, -1, NIGHT)
-	block(Vector3.new(5.4, 5.4, 6), 0, 25, -1.4, NIGHT)
-	block(Vector3.new(2.6, 2.6, 5), 0, 24, -6.4, NIGHT)
-	ghost(block(Vector3.new(1.4, 1, 0.8), 0, 25, -9, GOLD))
-	for _, side in { -1, 1 } do
-		block(Vector3.new(2.2, 13, 2.4), side * 2.5, 10.5, -4.2, NIGHT)
-		block(Vector3.new(2.6, 1.8, 4), side * 2.5, 4.9, -4.8, GOLD)
-		block(Vector3.new(3, 6, 8), side * 4.4, 7, 2, NIGHT)
-		local ear = frame * CFrame.new(side * 1.7, 27.4, -0.4) * CFrame.Angles(0, 0, side * -0.12)
-		DesertShapes.pyramid(root, ear, 2.4, 8, NIGHT, Enum.Material.Slate)
-		local eye = frame * CFrame.new(side * 1.5, 26, -4.5)
-		ghost(part(root, Vector3.new(1.3, 0.7, 0.4), eye, TURQUOISE, NEON))
-	end
-	ghost(part(root, Vector3.new(7.4, 1.6, 6.6), frame * CFrame.new(0, 19, -0.4), GOLD, STEEL))
-end
-
 -- The roof is gone at the back, and so are some of the columns.
 function DesertStatues.temple(parent: Instance, frame: CFrame, height: number)
 	local root = Kit.look(parent, "desert_temple", frame, Vector3.new(1, height / 30, 1))
@@ -188,10 +162,6 @@ function DesertStatues.temple(parent: Instance, frame: CFrame, height: number)
 	Kit.light(door, TURQUOISE, 32, 1.6)
 	for i = -1, 1, 2 do
 		DesertShapes.glyphs(root, frame * CFrame.new(i * 8, 5, 19.4), 4, 3, 2.6)
-	end
-	-- Two stone cats keep watch.
-	for _, side in { -1, 1 } do
-		part(root, Vector3.new(4, 9, 5), frame * CFrame.new(side * 7, 6.8, -22), NIGHT, STONE)
 	end
 	-- Fallen drums.
 	for i, spot in { Vector3.new(8, 4, 12), Vector3.new(-7, 4, 8), Vector3.new(6, 4, 1) } do

@@ -1,7 +1,6 @@
 --!strict
--- Riddles of the shadow planet: tentacles of something huge that lives below the world, stairs to
--- a door in the air, books that read themselves, a game of chess that nobody has finished, masks,
--- cages with captured lights, a cube that has burst, a whale that swims through the air and a
+-- Riddles of the shadow planet: stairs to a door in the air, books that read themselves, a game of
+-- chess that nobody has finished, masks, cages with captured lights, a cube that has burst and a
 -- cursed hourglass. ShadowMap says where the solid ones are.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,63 +33,6 @@ local MARBLE = Enum.Material.Marble
 local NEON = Enum.Material.Neon
 
 local V, C, turn = Vector3.new, CFrame.new, CFrame.Angles
-
--- Rises, bends to the front and rolls up at its tip; suckers glow on the inside.
-local function buildTentacle(
-	pen: Pen,
-	long: number,
-	thick: number,
-	pieces: number,
-	curl: number,
-	solid: boolean
-)
-	local last = V(0, -thick * 0.4, 0)
-	local step = long / pieces
-	for i = 1, pieces do
-		local share = i / pieces
-		local bend = -0.32 + curl * share ^ 2.2 -- 0 is straight up
-		local sway = math.sin(share * 5) * 0.16
-		local way = V(sway, math.cos(bend), -math.sin(bend)).Unit
-		local point = last + way * step * (1.25 - share * 0.5)
-		local wide = thick * (1.06 - share * 0.84)
-		local skin = if i % 2 == 0 then SKIN else SKIN_LIGHT
-		local body =
-			pen.bar(last - way * wide * 0.16, point + way * wide * 0.16, wide, skin, SMOOTH)
-		body.CanCollide = solid and i <= pieces // 2
-		-- Towards the inside of the bend.
-		local inside = V(0, -math.sin(bend), -math.cos(bend))
-		if i > 1 then
-			local middle = (last + point) / 2 + inside * wide * 0.52
-			local sucker = CFrame.lookAt(middle, middle + inside, way)
-			pen.wheel(
-				wide * 0.34,
-				wide * 0.16,
-				sucker,
-				if i % 3 == 0 then VIOLET else MAGENTA,
-				NEON
-			)
-		end
-		if i % 3 == 2 then
-			-- Fin on its back.
-			local back = (last + point) / 2 - inside * wide * 0.62
-			local fin = CFrame.lookAt(back, back + inside, way)
-			pen.wedge(V(wide * 0.2, wide * 0.8, wide * 0.6), fin, NIGHT, BASALT)
-		end
-		last = point
-	end
-end
-
--- One has broken through the ground close to the way.
-local function buildBreach(pen: Pen, radius: number, height: number)
-	pen.drum(radius * 0.9, 0.3, C(0, 0.1, 0), MAGENTA, NEON)
-	pen.drum(radius * 0.7, 0.4, C(0, 0.12, 0), NIGHT, BASALT)
-	buildTentacle(pen, height * 1.35, radius * 0.95, 8, 4, true)
-	for i = 1, 6 do
-		local slab = turn(0, i * 1.05, 0) * C(0, 1, -radius * 0.86) * turn(0.75, 0.2, 0)
-		local tint = if i % 2 == 0 then ROCK else STONE
-		pen.solid(V(radius * 0.8, 1.6, radius * 0.56), slab, tint, SLATE)
-	end
-end
 
 -- Winds around a broken column up to a door that stands in the air.
 local function buildStairs(pen: Pen, radius: number, height: number)
@@ -304,23 +246,6 @@ local function buildCube(pen: Pen)
 	DetailKit.sparkle(core, IVORY, MAGENTA, 1.2, 9, 8, -1, 180)
 end
 
--- A whale swims through the air and carries a tower. Floating stones lead up to its back.
-local function buildWhale(pen: Pen)
-	local body = C(0, 20, 0) * turn(-0.105, 0, 0)
-	pen.solid(V(14, 11, 20), body * C(0, 0, -7), ROCK, SMOOTH)
-	pen.solid(V(9, 8, 10), body * C(0, 1.8, 8), ROCK, SMOOTH)
-	pen.solid(V(4, 4, 9), body * C(0, 3.6, 17), NIGHT, SMOOTH)
-	pen.solid(V(4, 7, 4), body * C(0, 9.6, -3.4), NIGHT, BASALT)
-	local steps =
-		{ V(11, 2, -7), V(13.4, 6.4, -1), V(12.6, 11, 5), V(10.4, 16, 10), V(8, 20.6, 14) }
-	for _, step in steps do
-		pen.drum(2.8, 1.2, C(step), STONE, SLATE).CanCollide = true
-	end
-	local belly = pen.glow(V(6, 0.6, 10), body * C(0, -6.8, -7), VIOLET)
-	Kit.light(belly, VIOLET, 40, 2)
-	DetailKit.sparkle(belly, IVORY, GHOST, 1, 7, 5, -1, 60)
-end
-
 -- Cursed hourglass: its sand runs upwards.
 local function buildHourglass(pen: Pen)
 	for _, y in { 1.9, 40.1 } do
@@ -360,23 +285,8 @@ local function buildOrrery(pen: Pen)
 	DetailKit.sparkle(sun, MAGENTA, AMBER, 0.8, 6, 9, 0, 180)
 end
 
--- Giant moth that drinks the light out of a crystal.
-local function buildMoth(pen: Pen)
-	pen.drum(4, 20, C(0, 10, 0), ROCK, BASALT).CanCollide = true
-	pen.drum(8, 5, C(0, 2.5, 0), STONE, SLATE).CanCollide = true
-	local drop = pen.ball(V(4, 5, 4), C(0, 22.4, -3.4), GHOST, NEON)
-	Kit.light(drop, GHOST, 36, 2)
-	DetailKit.sparkle(drop, GHOST, IVORY, 0.7, 6, 5, -1, 60)
-	for _, side in { -1, 1 } do
-		pen.block(V(16, 0.8, 16), C(side * 10, 28, 1) * turn(-0.66, 0, side * 0.35), SKIN, SMOOTH)
-	end
-end
-
 -- Kinds of ShadowMap that are built here.
 local BUILDERS: { [string]: (pen: Pen, thing: ShadowMap.Thing, index: number) -> () } = {
-	tentacle = function(pen, thing)
-		buildBreach(pen, thing.radius, thing.height)
-	end,
 	stairs = function(pen, thing)
 		buildStairs(pen, thing.radius, thing.height)
 	end,
@@ -391,31 +301,29 @@ local BUILDERS: { [string]: (pen: Pen, thing: ShadowMap.Thing, index: number) ->
 		buildCage(pen, thing.height)
 	end,
 	cube = buildCube,
-	whale = buildWhale,
 	hourglass = buildHourglass,
 	throne = buildThrone,
 	orrery = buildOrrery,
-	moth = buildMoth,
 }
 
--- The largest tentacles rise behind the cliffs, far outside.
+-- The largest splinters of rock rise behind the cliffs, far outside.
 local function buildHorizon(root: Instance)
 	local origin, radius = ShadowMap.map.ORIGIN, ShadowMap.map.RADIUS
-	local arms = {
-		{ angle = 35, long = 370, thick = 48, curl = 4.2 },
-		{ angle = -33, long = 330, thick = 43, curl = 3.8 },
-		{ angle = 62, long = 270, thick = 37, curl = 4.6 },
-		{ angle = -64, long = 320, thick = 42, curl = 4.4 },
+	local fangs = {
+		{ angle = 35, tall = 250, wide = 92 },
+		{ angle = -33, tall = 220, wide = 84 },
+		{ angle = 62, tall = 180, wide = 76 },
+		{ angle = -64, tall = 210, wide = 80 },
 	}
-	for _, arm in arms do
-		-- Every one bends towards the middle of the planet.
-		local at = turn(0, math.rad(arm.angle), 0)
-			* C(0, -10, -(radius + 70))
-			* turn(0, math.pi + math.rad(arm.angle * 0.4), 0)
-		local frame = C(origin) * at
-		local size = V(arm.thick / 48, arm.long / 370, arm.long / 370)
-		local pen = DetailKit.pen(Kit.look(root, "shadow_arm", frame, size), frame)
-		buildTentacle(pen, arm.long, arm.thick, 11, arm.curl, false)
+	for i, fang in fangs do
+		-- Every one leans a little to the middle of the planet.
+		local frame = C(origin)
+			* turn(0, math.rad(fang.angle), 0)
+			* C(0, -10, -(radius + 90))
+			* turn(0.1, i % 2 * math.pi, 0)
+		local size = V(fang.wide / 34, fang.tall / 70, fang.wide / 34)
+		local pen = DetailKit.pen(Kit.look(root, "shadow_fang", frame, size), frame)
+		pen.spike(fang.wide, fang.tall, CFrame.identity, if i % 2 == 0 then ROCK else NIGHT, BASALT)
 	end
 end
 
@@ -425,12 +333,10 @@ end
 
 -- How tall the things out of Shared.WorldPlates are; the others keep their size.
 local HEIGHTS: { [string]: number } = {
-	tentacle = 46,
 	mask = 17,
 	cage = 20,
 	throne = 41,
 	orrery = 40,
-	moth = 35,
 }
 
 -- Returns whether it knows this kind of thing.

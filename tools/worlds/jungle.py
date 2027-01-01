@@ -1,5 +1,5 @@
 """The jungle planet: a sunken Maya city of carved stone, jade and gold, swallowed by blocky trees,
-strangling roots, carnivorous plants and glowing mushrooms."""
+strangling roots and glowing mushrooms."""
 from wild import *
 
 STONE, DARK, PALE, CLAY = "8f9a86", "57655f", "bcbd9e", "b5623f"
@@ -254,7 +254,7 @@ m.box((4, .46, 3), (2.8, .03, 2.3), "a4aa90", (0, 4, 0), edges=False, bev=.14, w
 m.box((2.2, .2, 2.2), (-2.3, .32, 0), JADE, (0, 45, 0), edges=False, bev=.06)
 m.box((1.4, .24, 2), (.5, .14, 3), MOSS, (0, 20, 0), edges=False, bev=.08)
 
-# ---- flowers, mushrooms and what bites
+# ---- flowers, mushrooms and stones
 m = Model("jungle_flower", 41)                      # 17 high, looks to the front
 m.chain(GREEN, [(0, -.3, 0, 1.9), (.5, 5, 1.6, 1.6), (0, 10, 1.6, 1.4), (0, 15.4, -.6, 1.2)], LEAF, edges=False)
 for k in range(4):
@@ -281,36 +281,6 @@ for x, z, h in ((4, -1, 4.4), (-3.6, -2, 3.2), (4.6, 7, 3)):
     m.box((h * .24, h, h * .24), (x, h / 2, z), CREAM, edges=None)
     m.box((h * .9, h * .4, h * .9), (x, h, z), VIOLET, top=.5, edges=False)
 m.rock((7, 1.6, 12), (0, -.5, 0), MOSS, edges=False)
-
-m = Model("jungle_trap", 45)                        # 19 high, two jaws that look to the front
-m.chain(GREEN, [(0, -.3, 0, 2.6), (.6, 4, 2.8, 2.2), (0, 8.4, 3.2, 2), (0, 12.6, 1.2, 2.2)], LEAF, edges=False)
-for k in range(6):
-    a = k * 60 + 20
-    frond(m, [polar(a, .8, .2), polar(a, 4.4, 3.4 - k % 2), polar(a, 8.2, .6)], 3.6, [DEEP, TEAL, GREEN][k % 3], .6)
-with m.push((0, 13.3, 1.4)):
-    m.gem((6, 5, 5), (0, 0, .4), LEAF, sides=6)
-    for s, tilt in ((1, 36.7), (-1, -13.7)):
-        with m.push((0, 0, 0), (tilt, 0, 0)):
-            m.box((9.4, 1.8, 9.6), (0, s * .8, -4.4), LIME if s > 0 else LEAF, bev=.9, top=.86 if s > 0 else 1)
-            m.box((7.6, .7, 8), (0, -s * .25, -4.3), RED, edges=False, bev=.2)
-            if s > 0:
-                m.box((5, 1.1, 5.4), (0, 2, -4), LEAF, edges=False, bev=.4, top=.7)
-                for e in (-1, 1):
-                    m.box((2, 2, 2), (e * 2.5, 2.4, -6.6), CREAM, edges=False, bev=.4)
-                    m.box((1, 1.2, .6), (e * 2.5, 2.5, -7.6), HOLE, edges=None)
-            for k in range(4):
-                m.spike((-3.6 + k * 2.4, -s * .2, -8.6), (-3.9 + k * 2.6, -s * 3, -9.4), 1.2, color=CREAM, belly=.1)
-            for e in (-1, 1):
-                for z in (-6, -3.4):
-                    m.spike((e * 4.2, -s * .2, z), (e * 4.8, -s * 2.5, z - .3), 1.1, color=CREAM, belly=.1)
-    m.chain(PINK, [(0, .2, -3, 2), (0, -.4, -8, 1.6), (.6, -3.6, -11, 1.3), (1.2, -5, -13.4, 0)], edges=False)
-    m.box((1, 1, 1), (0, .9, -5.4), GLOW, (40, 0, 40), edges=None)
-for s in (-1, 1):                                   # two cans that swallow insects
-    with m.push((s * 5, 0, 2 - s * 3), (0, 0, -s * 8)):
-        m.drum(1.1, 4.6, (0, 2.3, 0), TEAL, sides=6, top=1.6, bev=0)
-        m.drum(2.1, .6, (0, 4.6, 0), RED, sides=6, bev=0)
-        m.drum(1.5, .2, (0, 4.95, 0), HOLE, sides=6, bev=0)
-        frond(m, [(0, 4.6, 1.5), (0, 7.2, .6), (0, 6.4, -2)], 2.6, LIME, .4, .7)
 
 m = Model("jungle_bamboo", 47)                      # 36 high, radius 9
 for i in range(1, 7):
@@ -590,7 +560,7 @@ for k in range(4):
     m.spike(polar(a, 2.6, 13.4), polar(a, 4.2, 17.4), 1.3, color=GOLD, sides=3)
 m.drum(2.5, .5, (0, 15.2, 0), "ffb060*", sides=6)
 
-# ---- three places to run to
+# ---- two places to run to
 m = Model("jungle_facegate", 81)                    # the god swallows the way: mouth 13 wide, 15 high
 m.box((14, .5, 30), (0, .05, -1), PALE, edges=False, bev=.15)      # tongue
 m.box((9.6, .5, 27), (0, .3, -2), CLAY, edges=False, bev=.15)
@@ -630,51 +600,6 @@ pad(m, (15, 46, 3), 9, 6, GREEN, LEAF, LIME, 5, 10)
 m.box((15, 2, 13), (-9, 36.4, 2), MOSS, (0, 6, 0), edges=False, bev=.6)
 for x, long in ((-16, 13), (-3.6, 8)):
     vine(m, (x, 32, -9.4), long, MOSS, PINK, .9, 2)
-
-m = Model("jungle_serpent", 83)                     # feathered snake of stone that dives through the ground
-def body(pts, thick, edges=True):
-    """Scales in two colours, a pale belly stripe and feathers along the back."""
-    for i in range(len(pts) - 1):
-        a, b = V(pts[i]), V(pts[i + 1])
-        m.beam(a - (b - a) * .1, b + (b - a) * .1, thick * (1.06 if i % 2 else .94), color=[JADE, STONE][i % 2], bev=thick * .2, edges=edges)
-def curve(a, b, high, n):
-    a, b = V(a), V(b)
-    return [a.lerp(b, k / n) + V((0, high * math.sin(k / n * math.pi), 0)) for k in range(n + 1)]
-neck = [V(p) for p in ((0, -1, 7), (-.8, 7, 9), (-.4, 14, 7.4), (0, 20, 2.4), (0, 22.6, -3))]
-body(neck, 6.4)
-left, right = curve((-4, -1.4, 8), (-17, -1.4, 3), 13, 5), curve((6, -1.4, 10), (17.4, -1.4, 4), 9, 4)
-body(left, 5.4)
-body(right, 4.4, False)
-for pts, size in ((left, 1), (right, .8)):
-    for i in range(1, len(pts) - 1):
-        m.spike(pts[i] + V((0, 1.6, 0)), pts[i] + V((0, 6.6 * size + 1, 1.5)), 3 * size, 1, [ORANGE, TEAL, LIME][i % 3], belly=.5)
-tail = [(13, -1, -7), (15, 5, -9), (14.6, 9.4, -11)]
-body([V(p) for p in tail], 3, False)
-for k in range(3):
-    m.gem((3.4 - k * .6, 2, 3.4 - k * .6), (14.4 - k * .3, 11 + k * 1.8, -11.6 - k * .3), GOLD, (15, 0, 8), sides=5)
-with m.push((0, 23.4, -6.6), (-10, 0, 0)):
-    m.box((9.6, 5.4, 11), (0, 2, -1), JADE, bev=1.4, top=.84)
-    m.box((7.4, 3.8, 6), (0, 1.5, -8), STONE, bev=1, top=.84)
-    m.box((8, 2, 12), (0, -4.2, -4), STONE, (-16, 0, 0), bev=.6)
-    m.box((6, .9, 10), (0, -2.9, -3.6), RED, (-16, 0, 0), edges=False, bev=.25)
-    m.box((8, 3.4, 4), (0, -1.6, 3), DARK, edges=False, bev=.6)
-    m.chain(PINK, [(0, -2.6, -6, 1.2), (0, -3.6, -12, 1), (0, -2.6, -15, .9)], edges=False)
-    for s in (-1, 1):
-        m.spike((0, -2.6, -14.8), (s * 2.4, -4, -18.4), 1, color=PINK)
-        m.box((1.4, 2.6, 3), (s * 4.5, 2.6, -2.6), HOLE, edges=None)
-        m.box((1.6, 1.8, 1.8), (s * 4.7, 2.6, -2.9), GLOW, edges=None)
-        m.box((3, 1.3, 6), (s * 4, 4.9, -3), GOLD, (10, 0, -s * 14), edges=False, bev=.35)
-        m.spike((s * 2.8, 0, -10), (s * 2.9, -4.6, -10.6), 1.6, color=CREAM, belly=.1)
-        m.spike((s * 3.3, 0, -6.4), (s * 3.4, -2.6, -6.6), 1.2, color=CREAM, belly=.1)
-        m.box((.9, .9, .6), (s * 1.8, 3.2, -11), HOLE, edges=None)
-        for k in range(4):                          # collar of feathers
-            a = 18 + k * 34
-            x, _, y = polar(a * s, 1)
-            m.spike((x * 3, 1 - y * 2, 3.4), (x * 13, 2 - y * 13, 7.6), 4, 1.1, [LIME, ORANGE, TEAL, RED][k], belly=.62)
-    m.spike((0, 4, 3), (0, 15, 7), 4.4, 1.2, GOLD, belly=.6)
-for x, z in ((0, 7), (-4, 8), (-17, 3), (6, 10), (17.4, 4), (13, -7)):
-    for k in range(1 + (x < 1)):
-        m.rock((4, 2.2, 3), (x + (k * 2 - 1) * 2.6, -.4, z - 2.4 + k * 3), [PALE, DARK, MOSS][int(x + k) % 3], (0, x * 20 + k * 60, 0), edges=False)
 
 m = Model("jungle_plane", 85)                       # of a lost explorer; the jungle has grown into it
 SKIN, TRIM = "e0523c", "f0e2c0"
@@ -739,15 +664,6 @@ m = Model("jungle_pebbles", 95)
 for i in range(3):
     m.rock((1.7 - i * .3, .9, 1.4 - i * .2), polar(i * 120, .9, -.12), [STONE, DARK, PALE][i], (0, i * 33, 0), edges=False)
 m.box((1, .3, .9), (0, .82, -.85), MOSS, edges=False, bev=.1)
-m = Model("jungle_idolhead", 97)                    # little stone heads, sunk into the ground
-with m.push((0, .9, 0), (-8, 0, 9)):
-    m.box((2, 2.6, 1.8), (0, 0, 0), STONE, edges=False, bev=.3)
-    m.box((2.3, .6, 2), (0, 1.3, 0), MOSS, edges=False, bev=.15)
-    for s in (-1, 1):
-        m.box((.5, .45, .2), (s * .48, .4, -.9), HOLE, edges=None)
-    m.box((.45, .9, .5), (0, .2, -.95), PALE, edges=False, bev=.1, top=.7)
-    m.box((1.1, .3, .2), (0, -.55, -.9), HOLE, edges=None)
-
 # ---- on the walls and along the ways
 m = Model("jungle_ledge", 101, ground=False, open_back=True)
 for i in range(-2, 3):

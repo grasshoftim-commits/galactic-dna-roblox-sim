@@ -1,7 +1,6 @@
 --!strict
--- The large surprises of the ice age planet: the hall of the vikings with a fire inside, a shrine
--- of the northern lights, the last viking in his block of ice, and mammoths that froze while they
--- walked. IceMap says where they are.
+-- The large surprises of the ice age planet: the hall of the vikings with a fire inside and
+-- a shrine of the northern lights. IceMap says where they are.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,8 +13,7 @@ local IceWonders = {}
 
 type Pen = DetailKit.Pen
 
-local SNOW, PALE, ICE = IceShapes.SNOW, IceShapes.PALE, IceShapes.ICE
-local DEEP, CYAN, VIOLET = IceShapes.DEEP, IceShapes.CYAN, IceShapes.VIOLET
+local PALE, DEEP, VIOLET = IceShapes.PALE, IceShapes.DEEP, IceShapes.VIOLET
 local ROCK = IceShapes.ROCK
 local OAK = Color3.fromRGB(142, 88, 54)
 local OAK_DARK = Color3.fromRGB(98, 58, 42)
@@ -23,11 +21,6 @@ local RED = Color3.fromRGB(214, 52, 62)
 local GOLD = Color3.fromRGB(255, 196, 70)
 local FIRE = Color3.fromRGB(255, 130, 40)
 local AURORA = Color3.fromRGB(110, 255, 190)
-local SKIN = Color3.fromRGB(240, 188, 152)
-local BEARD = Color3.fromRGB(224, 122, 52)
-local TEAL = Color3.fromRGB(36, 168, 168)
-local STEEL = Color3.fromRGB(154, 168, 200)
-local FUR = Color3.fromRGB(122, 74, 48)
 
 local PLANKS = Enum.Material.WoodPlanks
 local SLATE = Enum.Material.Slate
@@ -73,53 +66,11 @@ local function buildShrine(pen: Pen)
 	Kit.light(heart, AURORA, 50, 2.4)
 end
 
--- Only his axe has come out of the ice.
-local function buildViking(pen: Pen)
-	local clear =
-		pen.solid(V(17, 21, 12), C(0, 11, 0) * turn(0.03, 0, 0.03), ICE, Enum.Material.Glass)
-	clear.Transparency = 0.62
-	clear.Reflectance = 0.06
-	clear.CastShadow = false
-	clear:SetAttribute("Keep", true)
-	pen.solid(V(18, 2, 13.4), C(0, 1, 0), DEEP, Enum.Material.Glacier)
-	pen.block(V(6, 5, 4), C(0, 4.5, 0), ROCK)
-	pen.block(V(8, 9, 5), C(0, 11, 0), TEAL)
-	pen.block(V(4.2, 4, 4), C(0, 16.6, -0.4), SKIN)
-	pen.block(V(4.6, 4, 1.6), C(0, 14.4, -2.4), BEARD)
-	pen.drum(2.8, 2.6, C(0, 19, -0.3), STEEL, Enum.Material.Metal)
-	pen.bar(V(4.4, 13.6, 0), V(6.2, 18.4, -1), 2.4, SKIN)
-	pen.bar(V(5.8, 14, -1.2), V(8, 31, -1.2), 0.9, OAK)
-	pen.block(V(8, 6, 0.8), C(8, 28, -1.2), STEEL, Enum.Material.Metal)
-	pen.wheel(3.5, 0.6, C(-5.2, 8.6, -4.6), RED, PLANKS)
-	pen.block(V(13, 1.5, 10), C(-2, 22, 0.6), SNOW, Enum.Material.Snow)
-	local glow = pen.glow(V(1, 1, 1), C(0, 3, -4), CYAN)
-	Kit.light(glow, CYAN, 26, 1.6)
-end
-
-local function buildMammoth(root: Instance, frame: CFrame, scale: number)
-	local pen = DetailKit.pen(IceShapes.mammoth(root, frame, scale), frame)
-	local function solid(size: Vector3, at: Vector3)
-		pen.solid(size * scale, C(at * scale), FUR, Enum.Material.Fabric)
-	end
-	solid(V(9.6, 10, 15), V(0, 11, 3.4))
-	solid(V(8, 9, 7), V(0, 15, -8))
-	for _, side in { -1, 1 } do
-		for _, z in { -3, 8.6 } do
-			solid(V(4, 9, 4), V(side * 3.7, 4.5, z))
-		end
-	end
-end
-
 -- Returns whether it knows this kind of thing.
 function IceWonders.thing(root: Instance, frame: CFrame, thing: IceMap.Thing): boolean
-	if thing.kind == "mammoth" then
-		buildMammoth(root, frame, thing.height / 20)
-		return true
-	end
 	local build = if thing.kind == "longhall"
 		then buildHall
 		elseif thing.kind == "boreal" then buildShrine
-		elseif thing.kind == "viking" then buildViking
 		else nil
 	if not build then
 		return false

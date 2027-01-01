@@ -1,12 +1,11 @@
 --!strict
--- Three stories from the electric planet: a pulsar out of control, a jump through hyperspace, and
--- a galaxy full of lightning. See Show.Director for how they are told.
+-- Two stories from the electric planet: a pulsar out of control, and a galaxy full of lightning.
+-- See Show.Director for how they are told.
 
 local Show = script.Parent.Parent
 local Bolt = require(Show.Parent.Bolt)
 local Cosmos = require(Show.Cosmos)
 local Director = require(Show.Director)
-local Helix = require(Show.Helix)
 local Kit = require(Show.Kit)
 local Realm = require(Show.Realm)
 local Score = require(Show.Score)
@@ -108,14 +107,8 @@ function Electro.pulsar(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 				)
 				shocks[i].step(0)
 			end
-			Score.rise("riseHuge", BREAK * seconds)
-			Score.play("drop")
 		end,
 		shots = {
-			{ at = 0, look = ZERO, far = 480, turn = -0.6, high = 260, lens = 60 },
-			{ at = 0.16, look = ZERO, far = 62, turn = 0.2, high = 14, lens = 76, ease = "rush" },
-			{ at = 0.19, look = ZERO, far = 88, turn = 0.5, high = 20, lens = 62, ease = "brake" },
-			{ at = 0.44, look = ZERO, far = 128, turn = 1.9, high = -34, roll = 0.35 },
 			{ at = 0.5, look = ZERO, far = 230, turn = 2.4, high = 90, lens = 74, ease = "brake" },
 			{ at = 0.7, look = ZERO, far = 44, turn = 3.6, high = 3, lens = 58, roll = -0.3 },
 			{ at = BREAK, look = ZERO, far = 26, turn = 3.7, lens = 40, ease = "rush" },
@@ -123,26 +116,6 @@ function Electro.pulsar(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 			{ at = 1, look = ZERO, far = 6, turn = 4.6, lens = 110, roll = 1, ease = "rush" },
 		},
 		beats = {
-			{
-				at = 0.17,
-				run = function()
-					Score.play("hit")
-					Kit.hit(stage, 1)
-				end,
-			},
-			{
-				at = 0.3,
-				run = function()
-					Score.play("zap")
-				end,
-			},
-			{
-				at = 0.46,
-				run = function()
-					Score.play("thunder")
-					Kit.hit(stage, 0.8)
-				end,
-			},
 			{
 				at = 0.6,
 				run = function()
@@ -203,189 +176,6 @@ function Electro.pulsar(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 			end
 			stage.tremble = wild * 0.8
 		end,
-		finish = function()
-			Score.play("slam")
-			Score.play("thunder", 0.8)
-			Cosmos.blast(stage, ZERO, realm, 150, 40)
-		end,
-	}
-end
-
----------------------------------------------------------------------------
--- Hyperspace: gate after gate of light, faster and faster, then a wall of lightning.
-
-function Electro.warp(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
-	local COUNT = 32
-	local FIRST, LAST = -640, 420
-	local random = Random.new()
-	local gates: { Kit.Rig } = {}
-	local wall: Kit.Rig
-	local dna: Helix.Dna
-	local tail: Part
-	local tints = { realm.glow, VIOLET, PINK, TEAL }
-	local nextBolt = 0
-	local passedGate = 0
-	local function flown(share: number): number
-		-- Slow start, a stop in the middle that whips around, then flat out.
-		if share < 0.5 then
-			return mix(FIRST - 90, -110, (share / 0.5) ^ 1.7)
-		elseif share < 0.62 then
-			return mix(-110, -80, (share - 0.5) / 0.12)
-		end
-		return mix(-80, LAST + 60, ((share - 0.62) / 0.38) ^ 1.8)
-	end
-	return {
-		seconds = seconds,
-		bed = "space",
-		begin = function()
-			stage.sky = realm.sky:Lerp(BLACK, 0.82)
-			stage.glow = 0.6
-			for i = 1, COUNT do
-				local rig = Kit.rig(stage.folder)
-				local sides = if i % 8 == 0 then 16 else 3 + math.floor((i - 1) / 8)
-				local tint = tints[math.floor((i - 1) / 4) % #tints + 1]
-				local wide = if i % 8 == 0 then 30 else 21
-				Cosmos.polygon(rig, CFrame.identity, sides, wide, 0.9, tint)
-				Cosmos.polygon(rig, CFrame.new(0, 0, 3), sides, wide * 1.22, 0.35, realm.hot)
-				gates[i] = rig
-			end
-			Cosmos.streaks(stage.folder, 230, FIRST - 60, LAST + 200, 36, {
-				WHITE,
-				realm.glow,
-				realm.hot,
-				VIOLET,
-				PINK,
-			})
-			-- The last thing in the way: a wall of glowing plates.
-			wall = Kit.rig(stage.folder)
-			for x = -6, 6 do
-				for y = -6, 6 do
-					local place = CFrame.new(x * 9, y * 9, random:NextNumber(-3, 3))
-					local tint = if (x + y) % 3 == 0 then realm.pale else realm.hot
-					Kit.attach(wall, V(8.4, 8.4, 1), place, tint).Transparency = 0.25
-				end
-			end
-			wall.hub.CFrame = BASE * CFrame.new(0, 0, LAST + 110)
-			dna = Helix.build(stage.folder, stage, realm.glow)
-			dna.model:ScaleTo(0.8)
-			tail = Cosmos.tail(stage.folder, Kit.SPARKLE, WHITE, realm.glow, 3, 70)
-			Score.rise("riseElectro", 0.48 * seconds)
-			Score.play("launch", 0.8)
-		end,
-		focus = function(time)
-			return V(0, 0, flown(time / seconds))
-		end,
-		shots = {
-			{ at = 0, look = ZERO, far = 90, turn = 0.9, high = 40, lens = 50, roll = 0.4 },
-			{ at = 0.12, look = ZERO, far = 30, turn = 0, high = 4, lens = 66 },
-			{ at = 0.32, look = ZERO, far = 26, turn = 0.2, high = -4, lens = 88, roll = 1.4 },
-			{ at = 0.5, look = ZERO, far = 34, high = 2, lens = 118, roll = 3.14, ease = "rush" },
-			{
-				at = 0.55,
-				look = ZERO,
-				far = 22,
-				turn = 2.7,
-				high = 5,
-				lens = 54,
-				roll = 6.28,
-				ease = "brake",
-			},
-			{ at = 0.62, look = ZERO, far = 19, turn = 3.3, high = 2, lens = 48, roll = 6.28 },
-			{
-				at = 0.66,
-				look = ZERO,
-				far = 30,
-				turn = 6.28,
-				high = 3,
-				lens = 90,
-				roll = 6.28,
-				ease = "brake",
-			},
-			{ at = 1, look = ZERO, far = 36, turn = 6.28, lens = 120, roll = 9.4, ease = "rush" },
-		},
-		beats = {
-			{
-				at = 0.5,
-				run = function()
-					Score.hush(0.05)
-					Score.play("drop")
-					Score.play("hit")
-					Kit.hit(stage, 1.4)
-				end,
-			},
-			{
-				at = 0.56,
-				run = function()
-					Score.play("beat", 1.6)
-				end,
-			},
-			{
-				at = 0.6,
-				run = function()
-					Score.play("beat", 1.9)
-				end,
-			},
-			{
-				at = 0.63,
-				run = function()
-					Score.play("launch")
-					Score.play("thunder")
-					Kit.flash(stage, realm.pale, 0.3)
-					Kit.hit(stage, 1.6)
-					Score.rise("riseWild", 0.36 * seconds)
-				end,
-			},
-			{
-				at = 0.8,
-				run = function()
-					Score.play("whip", 1.1)
-				end,
-			},
-		},
-		step = function(share, time)
-			local z = flown(share)
-			local quick = if share > 0.62 then smooth(0.62, 0.9, share) else smooth(0, 0.5, share)
-			local index = 0
-			for i, rig in gates do
-				local at = mix(FIRST, LAST, (i - 1) / (COUNT - 1))
-				if at < z then
-					index = i
-				end
-				-- They open when the DNA comes near.
-				local near = smooth(190, 30, math.abs(at - z))
-				local spin = time * (if i % 2 == 0 then 1.4 else -1.1) + i * 0.4
-				rig.hub.CFrame = BASE
-					* CFrame.new(0, 0, at)
-					* CFrame.Angles(0, 0, spin + near * 1.5)
-			end
-			if index > passedGate then
-				passedGate = index
-				if index % 4 == 0 then
-					Score.play("beat", 0.9, 1 + index / COUNT)
-					Kit.hit(stage, 0.3)
-				end
-			end
-			dna.rig.hub.CFrame = BASE
-				* CFrame.new(0, 0, z)
-				* CFrame.Angles(math.rad(90), 0, 0)
-				* CFrame.Angles(0, time * (6 + quick * 14), 0)
-			tail.CFrame = BASE * CFrame.new(0, 0, z - 4)
-			if time >= nextBolt and (quick > 0.4 or (share > 0.5 and share < 0.62)) then
-				nextBolt = time + 0.08
-				local angle = random:NextNumber(0, TAU)
-				local edge =
-					V(math.cos(angle) * 22, math.sin(angle) * 22, z + random:NextNumber(0, 60))
-				bolt(edge, V(0, 0, z), 0.5, tints[random:NextInteger(1, #tints)])
-			end
-			stage.tremble = quick * 0.9
-		end,
-		finish = function()
-			local at = V(0, 0, LAST + 110)
-			Score.play("nova")
-			Score.play("glass")
-			Score.play("thunder")
-			Cosmos.blast(stage, at, realm, 180, 60)
-		end,
 	}
 end
 
@@ -399,7 +189,6 @@ function Electro.storm(stage: Kit.Stage, realm: Realm.Realm, seconds: number): S
 	local hole: Cosmos.Hole
 	local home: Cosmos.Orb
 	local moons: Kit.Rig
-	local dna: Helix.Dna
 	local swarm: Cosmos.Swarm
 	local spot = V(210, 8, -90) -- the star that everything starts at
 	local tilt = CFrame.Angles(0.16, 0, 0.1)
@@ -435,15 +224,8 @@ function Electro.storm(stage: Kit.Stage, realm: Realm.Realm, seconds: number): S
 					true
 				)
 			end
-			dna = Helix.build(stage.folder, stage, realm.glow)
-			dna.model:ScaleTo(0.35)
-			Score.play("charge")
 		end,
 		shots = {
-			{ at = 0, look = spot, far = 9, turn = -0.3, high = 1, lens = 50 },
-			{ at = 0.09, look = spot, far = 9.5, turn = 0.2, high = 2, lens = 50 },
-			{ at = 0.15, look = spot, far = 80, turn = 0.4, high = 36, lens = 60, ease = "brake" },
-			{ at = 0.26, look = spot, far = 86, turn = 0.8, high = 40 },
 			{
 				at = 0.33,
 				look = ZERO,
@@ -469,30 +251,6 @@ function Electro.storm(stage: Kit.Stage, realm: Realm.Realm, seconds: number): S
 		},
 		beats = {
 			{
-				at = 0.09,
-				run = function()
-					Score.play("hit", 0.7)
-				end,
-			},
-			{
-				at = 0.27,
-				run = function()
-					Score.play("slam", 0.8)
-				end,
-			},
-			{
-				at = 0.36,
-				run = function()
-					Score.rise("riseElectro", 0.36 * seconds)
-				end,
-			},
-			{
-				at = 0.45,
-				run = function()
-					Score.play("thunder", 0.8)
-				end,
-			},
-			{
 				at = 0.58,
 				run = function()
 					Score.play("thunder")
@@ -502,7 +260,8 @@ function Electro.storm(stage: Kit.Stage, realm: Realm.Realm, seconds: number): S
 			{
 				at = 0.72,
 				run = function()
-					Score.play("hit")
+					Score.play("nova")
+					Cosmos.blast(stage, ZERO, realm, 320, 60)
 					Score.rise("suck", 0.28 * seconds)
 				end,
 			},
@@ -520,9 +279,6 @@ function Electro.storm(stage: Kit.Stage, realm: Realm.Realm, seconds: number): S
 			home.step(spot, 4 * (1 - leaving))
 			moons.hub.CFrame = BASE * CFrame.new(spot) * CFrame.Angles(0.3, time * 1.2, 0)
 			Kit.fade(moons, leaving)
-			dna.rig.hub.CFrame = BASE
-				* CFrame.new(spot + V(0, 0, -4.5))
-				* CFrame.Angles(0, time * 4, 0.3)
 			if time >= nextBolt and share > 0.33 then
 				nextBolt = time + mix(0.16, 0.05, wild)
 				local angle = random:NextNumber(0, TAU)
@@ -537,11 +293,6 @@ function Electro.storm(stage: Kit.Stage, realm: Realm.Realm, seconds: number): S
 				)
 			end
 			stage.tremble = wild * 0.7
-		end,
-		finish = function()
-			Score.play("slam")
-			Score.play("thunder")
-			Cosmos.blast(stage, ZERO, realm, 170, 44)
 		end,
 	}
 end

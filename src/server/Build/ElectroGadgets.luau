@@ -286,8 +286,7 @@ function ElectroGadgets.build(root: Instance)
 	buildPipes(root)
 	for index, gadget in ElectroMap.GADGETS do
 		local at = C(ElectroMap.ORIGIN + gadget.at) * turn(0, math.rad(gadget.turn), 0)
-		local size = Vector3.one * (gadget.scale or 1)
-		local pen = DetailKit.pen(Kit.look(root, `electro_{gadget.kind}`, at, size), at)
+		local pen = DetailKit.pen(Kit.look(root, `electro_{gadget.kind}`, at), at)
 		if gadget.kind == "globe" then
 			buildGlobe(pen)
 		elseif gadget.kind == "battery" then

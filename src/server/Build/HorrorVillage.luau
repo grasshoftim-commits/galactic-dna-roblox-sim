@@ -62,9 +62,6 @@ function HorrorVillage.house(parent: Instance, frame: CFrame, height: number, in
 	trim(root, V(wide * 0.32, h * 0.15, wide * 0.4), dormer, wood, PLANKS)
 	plate(root, dormer * CFrame.new(0, 0, -wide * 0.21), wide * 0.1, 1, 6, EMBER, NEON)
 	HorrorShapes.lamp(parent, frame * CFrame.new(side * wide * 0.36, 0, front - 2.4), 1.9)
-	if index % 2 == 0 then
-		HorrorShapes.crow(parent, top * CFrame.new(side * wide * 0.4, h * 0.355, 0), 1.4)
-	end
 end
 
 -- Nave and a tower whose spire has bent; its clock stands still at midnight.
@@ -100,7 +97,6 @@ function HorrorVillage.church(parent: Instance, frame: CFrame, height: number)
 	pyramid(root, eaves, 24, h * 0.26, ROOF, PLANKS)
 	local bent = eaves * CFrame.new(0, h * 0.17, 0) * CFrame.Angles(0.05, 0, 0.16)
 	pyramid(root, bent, 9.6, h * 0.2, NIGHT, PLANKS)
-	HorrorShapes.crow(parent, bent * CFrame.new(0, h * 0.195, 0), 1.7)
 
 	local face = tower * CFrame.new(0, h * 0.345, -8.8)
 	plate(root, face, 6.4, 0.8, 8, NIGHT, METAL)
@@ -136,7 +132,6 @@ function HorrorVillage.crypt(parent: Instance, frame: CFrame, height: number)
 	trim(root, V(9.4, h * 0.48, 0.6), frame * CFrame.new(0, h * 0.25 + 2, -6.5), GLOW, NEON)
 	local gem = top * CFrame.new(0, h * 0.11, -11.8)
 	trim(root, V(3.4, 3.4, 1), gem * CFrame.Angles(0, 0, math.pi / 4), GLOW, NEON)
-	HorrorShapes.crow(parent, top * CFrame.new(0, h * 0.28 + 1, -4), 1.6)
 end
 
 function HorrorVillage.well(parent: Instance, frame: CFrame, height: number)
@@ -183,7 +178,6 @@ function HorrorVillage.well(parent: Instance, frame: CFrame, height: number)
 		PLANK,
 		PLANKS
 	)
-	HorrorShapes.crow(parent, top * CFrame.new(-6, height * 0.275, 0), 1.4)
 end
 
 -- Kettle over a fire, somebody has just left it.
@@ -232,7 +226,6 @@ function HorrorVillage.signpost(parent: Instance, frame: CFrame, height: number)
 			HorrorShapes.spike(root, tip, V(2.4, 3.2, 0.6), -math.sign(board.x), GLOW)
 		end
 	end
-	HorrorShapes.crow(parent, lean * CFrame.new(0, height - 0.4, 0), 1.3)
 end
 
 -- Striped tent out of two pyramids; its entrance is the mouth of a grinning face.
@@ -385,7 +378,6 @@ function HorrorVillage.booth(parent: Instance, frame: CFrame, height: number)
 	local board = lean * CFrame.new(0, height * 0.24, -4.9) * CFrame.Angles(0, 0, -0.08)
 	HorrorShapes.sign(root, V(9, 3.6, 0.6), board, "KASSE")
 	HorrorShapes.lamp(parent, lean * CFrame.new(-2.6, height * 0.4, -2.4), 1.7)
-	HorrorShapes.crow(parent, lean * CFrame.new(2.4, height * 0.4, -2), 1.1)
 end
 
 -- Cage on wheels, something looks out of the dark.

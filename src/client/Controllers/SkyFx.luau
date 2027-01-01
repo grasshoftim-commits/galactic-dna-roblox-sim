@@ -12,13 +12,18 @@ local Config = require(Shared.Config)
 local Contract = require(Shared.Contract)
 local Air = require(script.Parent.Parent.Air)
 local Glow = require(script.Parent.Parent.Ufo.Glow)
+local SkyArt = require(script.Parent.Parent.SkyArt)
 
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new()
-local STAR_COUNT = 260
-local GLINT_COUNT = 34 -- the brightest stars also flash as a cross
-local STAR_DISTANCE = 1700
-local STAR_GROUPS = 4 -- every frame updates one group
+local STAR_COUNT = 340
+local GLINT_COUNT = 52 -- the brightest stars also flash as a cross
+-- Devices on a low setting do not draw further than about 1400.
+local STAR_DISTANCE = 1380
+local STAR_GROUPS = 5 -- every frame updates one group
+local PICTURE_DISTANCE = 1340 -- of the painted stars, a little in front of the others
+local PIXELS_PER_STUD = 0.6
+local PICTURE_BRIGHTNESS = 2.2
 local DOME_STEP = 25 -- the stars follow the camera in steps of this size
 local BACKDROP_RANGE = 1500
 
@@ -43,7 +48,7 @@ local NEBULA_COLORS = {
 	Color3.fromRGB(30, 120, 255),
 }
 local NEBULA_CLOUDS = 44
-local NEBULA_DISTANCE = 1500
+local NEBULA_DISTANCE = 1300
 -- During the UFO event stars and clouds turn greenish by this share, and the clouds shine more.
 local GREEN_STARS, GREEN_CLOUDS, GREEN_SHINE = 0.5, 0.68, 0.7
 -- Green clouds of the event. Much closer than the band, because weak devices do not draw that far.
@@ -72,6 +77,8 @@ local SkyFx = {}
 local folder = Instance.new("Folder")
 local stars: { Star } = {}
 local starFolder: Folder
+-- Painted pieces of the sky; they hang in the folder of the stars.
+local pictures: { { part: Part, offset: CFrame } } = {}
 local flyers: { Flyer } = {}
 local turners: { Turner } = {}
 local domeCentre = Vector3.new(math.huge, 0, 0)
@@ -112,7 +119,7 @@ local function buildStars()
 		local direction = random:NextUnitVector()
 		direction = Vector3.new(direction.X, math.abs(direction.Y) * 0.9 + 0.02, direction.Z).Unit
 		local bright = i <= GLINT_COUNT
-		local size = if bright then random:NextNumber(13, 17) else random:NextNumber(5, 11)
+		local size = if bright then random:NextNumber(11, 14) else random:NextNumber(4, 9)
 		local color = STAR_COLORS[random:NextInteger(1, #STAR_COLORS)]
 		local part = newPart(sky, Vector3.one * size, color)
 		part.Shape = Enum.PartType.Ball
@@ -134,6 +141,73 @@ local function buildStars()
 	end
 	sky.Parent = folder
 	starFolder = sky
+end
+
+-- `across` and `up` in degrees say where it hangs, `roll` turns it in its own plane.
+local function hang(
+	art: Content,
+	size: Vector2,
+	across: number,
+	up: number,
+	roll: number,
+	dim: number?
+)
+	local part = newPart(starFolder, Vector3.new(size.X, size.Y, 1), WHITE)
+	part.Name = "Picture"
+	part.Transparency = 1
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Back -- looks at the camera in the middle
+	surface.LightInfluence = 0
+	surface.Brightness = PICTURE_BRIGHTNESS
+	surface.MaxDistance = math.huge
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = PIXELS_PER_STUD
+	local label = Instance.new("ImageLabel")
+	label.BackgroundTransparency = 1
+	label.ImageContent = art
+	label.ImageTransparency = dim or 0
+	label.Size = UDim2.fromScale(1, 1)
+	label.Parent = surface
+	surface.Parent = part
+	local offset = CFrame.Angles(0, math.rad(across), 0)
+		* CFrame.Angles(math.rad(up), 0, 0)
+		* CFrame.new(0, 0, -PICTURE_DISTANCE)
+		* CFrame.Angles(0, 0, math.rad(roll))
+	part.CFrame = nebula.CFrame * offset
+	table.insert(pictures, { part = part, offset = offset })
+end
+
+-- Yields while the pictures are painted.
+local function buildPictures()
+	local field = SkyArt.paint("Field")
+	if field then
+		for i = 1, 8 do
+			hang(field, Vector2.one * 1020, i * 45, 24, i % 4 * 90)
+		end
+		for i = 1, 4 do
+			hang(field, Vector2.one * 1020, i * 90 + 20, 64, i * 90 + 45)
+		end
+	end
+	local way = SkyArt.paint("MilkyWay")
+	if way then
+		-- An arc from one side of the horizon over the top to the other one.
+		for i = -2, 2 do
+			local along = CFrame.Angles(0, math.rad(40), 0)
+				* CFrame.Angles(0, 0, math.rad(-38))
+				* CFrame.Angles(0, math.rad(i * 33), 0)
+				* CFrame.Angles(math.rad(8), 0, 0)
+			hang(way, Vector2.new(1060, 530), 0, 0, if i % 2 == 0 then 0 else 180)
+			local last = pictures[#pictures]
+			last.offset = along * CFrame.new(0, 0, -PICTURE_DISTANCE) * last.offset.Rotation
+			last.part.CFrame = nebula.CFrame * last.offset
+		end
+	end
+	local galaxy = SkyArt.paint("Galaxy")
+	if galaxy then
+		hang(galaxy, Vector2.new(500, 330), 200, 30, 24)
+		hang(galaxy, Vector2.new(270, 245), 318, 40, -40)
+		hang(galaxy, Vector2.new(210, 105), 120, 48, 60, 0.15)
+	end
 end
 
 -- Band of glowing clouds around the horizon. It moves with the stars.
@@ -233,6 +307,9 @@ local function twinkle(eye: Vector3, time: number)
 		domeCentre = eye
 		nebula.CFrame = CFrame.new(eye)
 		aurora.CFrame = nebula.CFrame
+		for _, picture in pictures do
+			picture.part.CFrame = nebula.CFrame * picture.offset
+		end
 		for _, star in stars do
 			local at = CFrame.lookAt(eye + star.direction * STAR_DISTANCE, eye)
 			star.part.CFrame = at
@@ -646,6 +723,7 @@ function SkyFx.start()
 	buildAurora()
 	folder.Parent = Workspace
 	RunService.PreRender:Connect(update)
+	task.spawn(buildPictures)
 
 	local backdrop = Workspace:WaitForChild("GameWorld"):WaitForChild(Contract.BACKDROP)
 	backdrop.ChildAdded:Connect(onBackdropPart)

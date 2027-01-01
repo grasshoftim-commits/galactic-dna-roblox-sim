@@ -1,6 +1,6 @@
 --!strict
--- Shapes for the ice age planet: spikes, crystals, arches, snowy pines, mammoth skeletons and
--- animals frozen in blocks of ice. What looks somewhere looks along -Z of its frame.
+-- Shapes for the ice age planet: spikes, crystals, arches, snowy pines and mammoth
+-- skeletons. What looks somewhere looks along -Z of its frame.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -18,9 +18,6 @@ local CYAN = Color3.fromRGB(80, 230, 255)
 local VIOLET = Color3.fromRGB(165, 95, 255)
 local ROCK = Color3.fromRGB(62, 74, 112)
 local BONE = Color3.fromRGB(246, 238, 214)
-local FUR = Color3.fromRGB(122, 74, 48)
-local FUR_DARK = Color3.fromRGB(84, 50, 38)
-local AMBER = Color3.fromRGB(255, 176, 50)
 local PINE = Color3.fromRGB(30, 104, 104)
 local BARK = Color3.fromRGB(98, 68, 60)
 
@@ -210,90 +207,6 @@ function IceShapes.skeleton(parent: Instance, frame: CFrame, height: number)
 	end
 	local drift = frame * CFrame.new(0, 0, 5)
 	ghost(Kit.ellipsoid(root, Vector3.new(15, 4, 24), drift, SNOW, POWDER))
-end
-
--- Woolly mammoth; `s` is its scale, about 20 studs tall at 1. Its tusks glow a little.
-function IceShapes.mammoth(parent: Instance, frame: CFrame, s: number): Model
-	local root = Kit.look(parent, "ice_mammoth", frame, Vector3.one * s)
-	local function lump(x: number, y: number, z: number, size: Vector3, tint: Color3)
-		local at = frame * CFrame.new(Vector3.new(x, y, z) * s)
-		ghost(Kit.ellipsoid(root, size * s, at, tint, Enum.Material.Fabric))
-	end
-	local function bar(a: Vector3, b: Vector3, thick: number, tint: Color3, m: Enum.Material)
-		ghost(Kit.beam(root, frame * (a * s), frame * (b * s), thick * s, tint, m))
-	end
-	lump(0, 11.5, 3, Vector3.new(12, 12, 18), FUR)
-	lump(0, 16, -1, Vector3.new(9, 9, 10), FUR_DARK)
-	lump(0, 15, -8, Vector3.new(8.4, 9.4, 8), FUR)
-	lump(0, 19.4, -7.6, Vector3.new(5.4, 4, 5.4), FUR_DARK)
-	local fur = Enum.Material.Fabric
-	for _, side in { -1, 1 } do
-		lump(side * 5, 15, -6.4, Vector3.new(2, 5.4, 4.4), FUR_DARK)
-		for _, z in { -3, 8.6 } do
-			bar(Vector3.new(side * 3.6, 9, z), Vector3.new(side * 3.8, 0, z), 3.8, FUR_DARK, fur)
-		end
-		local eye = frame * CFrame.new(Vector3.new(side * 2.4, 16, -11.4) * s)
-		ghost(Kit.ellipsoid(root, Vector3.one * 1.3 * s, eye, AMBER, NEON))
-		local a, b = Vector3.new(side * 2.4, 12, -11), Vector3.new(side * 5.4, 6.6, -14)
-		local c, d = Vector3.new(side * 5.6, 6, -18.4), Vector3.new(side * 3, 9.6, -21)
-		bar(a, b, 1.5, BONE, Enum.Material.Marble)
-		bar(b, c, 1.2, BONE, Enum.Material.Marble)
-		bar(c, d, 0.9, BONE, Enum.Material.Marble)
-	end
-	local trunk = {
-		Vector3.new(0, 14, -11.4),
-		Vector3.new(0, 9, -13.4),
-		Vector3.new(0, 4.4, -13),
-		Vector3.new(0, 2, -14.6),
-	}
-	for i = 2, #trunk do
-		bar(trunk[i - 1], trunk[i], 2.8 - i * 0.4, FUR, fur)
-	end
-	return root
-end
-
--- Something from the ice age, asleep in a clear block.
-function IceShapes.frozen(parent: Instance, frame: CFrame, height: number)
-	local root = Kit.look(parent, "ice_frozen", frame, Vector3.new(1, height / 17, 1))
-	local body = Enum.Material.Fabric
-	local function lump(x: number, y: number, z: number, size: Vector3, tint: Color3)
-		ghost(Kit.ellipsoid(root, size, frame * CFrame.new(x, y, z), tint, body))
-	end
-	-- A cat with sabre teeth.
-	local coat = Color3.fromRGB(214, 138, 66)
-	lump(0, 7.4, 1.4, Vector3.new(5, 5, 9), coat)
-	lump(0, 10, -3.2, Vector3.new(4.4, 4.2, 4.4), coat)
-	for _, side in { -1, 1 } do
-		for _, z in { -1.6, 4 } do
-			local leg = frame * CFrame.new(side * 1.6, 4, z)
-			ghost(part(root, Vector3.new(1.5, 5.4, 1.5), leg, coat, body))
-		end
-		local fang = frame * CFrame.new(side * 0.8, 7.6, -5)
-		ghost(part(root, Vector3.new(0.5, 3, 0.5), fang, BONE, Enum.Material.Marble))
-		local eye = frame * CFrame.new(side * 1, 10.6, -5.2)
-		ghost(part(root, Vector3.new(0.9, 0.6, 0.4), eye, AMBER, NEON))
-	end
-	local block = part(
-		root,
-		Vector3.new(11, height, 14.5),
-		frame * CFrame.new(0, height / 2 - 0.5, 0) * CFrame.Angles(0.04, 0, 0.05),
-		ICE,
-		Enum.Material.Glass
-	)
-	block.Transparency = 0.55
-	block.Reflectance = 0.08
-	block:SetAttribute("Keep", true) -- one looks through it at the new cat
-	block.CastShadow = false
-	ghost(
-		Kit.ellipsoid(
-			root,
-			Vector3.new(12, 3, 15),
-			frame * CFrame.new(0, height - 0.6, 0),
-			SNOW,
-			POWDER
-		)
-	)
-	ghost(Kit.ellipsoid(root, Vector3.new(18, 4, 19), frame, SNOW, POWDER))
 end
 
 -- Bowl of ice with a cold flame.

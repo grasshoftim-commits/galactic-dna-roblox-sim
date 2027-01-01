@@ -23,10 +23,8 @@ local LATEST_CALL = 4
 -- Seconds since the beginning of a visit.
 local CUES = {
 	{ at = 0.1, sound = "ufoArrive" },
-	{ at = Timeline.POP, sound = "ufoStop" },
 	{ at = Timeline.ARRIVED, sound = "ufoHum" },
 	{ at = Timeline.OPENS + 0.3, sound = "ufoHatch" },
-	{ at = Timeline.TURNS - 0.2, sound = "ufoCharge" },
 	{ at = Timeline.GOES, sound = "ufoLeave" },
 }
 

@@ -8,7 +8,6 @@ local Workspace = game:GetService("Workspace")
 local Show = script.Parent.Parent
 local Cosmos = require(Show.Cosmos)
 local Director = require(Show.Director)
-local Helix = require(Show.Helix)
 local Kit = require(Show.Kit)
 local Realm = require(Show.Realm)
 local Score = require(Show.Score)
@@ -46,7 +45,6 @@ function Ice.zero(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 	local far: { number } = {}
 	local warm: { Color3 } = {}
 	local star: Cosmos.Orb
-	local dna: Helix.Dna
 	local front: { Cosmos.Shock } = {}
 	local frozen = 0 -- how many are ice already
 	return {
@@ -72,27 +70,10 @@ function Ice.zero(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 				front[i] = Cosmos.shock(stage.folder, place, 170, seconds * 0.16, realm.pale)
 				front[i].step(0)
 			end
-			dna = Helix.build(stage.folder, stage, realm.glow)
 			Kit.lamp(stage.folder, V(0, 30, -40), realm.pale, 60, 3)
 			Kit.lamp(stage.folder, V(0, -30, 40), realm.glow, 60, 3)
-			Score.rise("riseWild", BANG * seconds)
 		end,
 		shots = {
-			{ at = 0, look = ZERO, far = 90, turn = 0.6, high = 30, lens = 62 },
-			{ at = BANG, look = ZERO, far = 36, turn = 0.2, high = 4, lens = 42, ease = "rush" },
-			{ at = 0.26, look = ZERO, far = 260, turn = 0, high = 40, lens = 78, ease = "brake" },
-			{ at = 0.36, look = ZERO, far = 235, turn = 0.25, high = 34, lens = 66 },
-			-- Slowly through the frozen fire, then a whip to the other side.
-			{
-				at = 0.56,
-				look = V(0, 0, 10),
-				far = 74,
-				turn = 1.8,
-				high = 12,
-				lens = 62,
-				roll = 0.3,
-				ease = "flow",
-			},
 			{
 				at = 0.6,
 				look = ZERO,
@@ -124,32 +105,6 @@ function Ice.zero(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 					Score.play("ice", 1.2)
 					Score.play("drop")
 					Kit.flash(stage, realm.pale, 0.5)
-				end,
-			},
-			{
-				at = 0.4,
-				run = function()
-					Score.bed("choir", 0.8)
-				end,
-			},
-			{
-				at = 0.48,
-				run = function()
-					Score.play("crack", 0.6)
-				end,
-			},
-			{
-				at = 0.6,
-				run = function()
-					Score.play("crack", 0.8)
-					Score.rise("riseIce", 0.22 * seconds)
-				end,
-			},
-			{
-				at = 0.68,
-				run = function()
-					Score.play("crack", 1)
-					Kit.hit(stage, 0.4)
 				end,
 			},
 			{
@@ -216,12 +171,7 @@ function Ice.zero(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 			for i, shock in front do
 				shock.step(math.max((share - FREEZE) * seconds - i * 0.08, 0))
 			end
-			dna.rig.hub.CFrame = BASE * CFrame.Angles(0.3, time * mix(6, 0.4, cold), 0)
 			stage.tremble = if share < FREEZE then share * 2 else smooth(0.6, BREAK, share) * 0.7
-		end,
-		finish = function()
-			Score.play("slam", 0.8)
-			Cosmos.blast(stage, ZERO, realm, 120, 40)
 		end,
 	}
 end
@@ -237,12 +187,8 @@ function Ice.rings(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 	local belt: { Kit.Rig } = {}
 	local curtains: { BasePart } = {}
 	local beam: Kit.Rig
-	local dna: Helix.Dna
 	local tilt = CFrame.Angles(0.12, 0, 0.22)
 	local STRIPS, WIDE = 3, 46
-	local function onRing(angle: number, far: number, high: number): Vector3
-		return tilt * V(math.sin(angle) * far, high, -math.cos(angle) * far)
-	end
 	return {
 		seconds = seconds,
 		bed = "choir",
@@ -293,44 +239,9 @@ function Ice.rings(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 				Kit.attach(beam, size, tilt * CFrame.new(0, 360, 0), tint)
 			end
 			Kit.fade(beam, 1)
-			dna = Helix.build(stage.folder, stage, realm.glow)
-			dna.model:ScaleTo(1.8)
 			Kit.lamp(stage.folder, V(-40, 50, -70), realm.pale, 60, 3)
-			Score.play("launch", 0.7)
-			Score.rise("riseIce", BLOOM * seconds)
 		end,
 		shots = {
-			{ at = 0, look = ZERO, far = 480, turn = 1.4, high = 170, lens = 56, roll = -0.2 },
-			{
-				at = 0.14,
-				look = onRing(0.9, 122, 6),
-				far = 60,
-				turn = 1.9,
-				high = 16,
-				lens = 84,
-				ease = "rush",
-			},
-			-- Skims over the blocks of the ring.
-			{
-				at = 0.28,
-				look = onRing(0, 122, 7),
-				far = 40,
-				turn = 0.9,
-				high = 5,
-				lens = 104,
-				roll = 0.35,
-				ease = "flow",
-			},
-			{
-				at = 0.42,
-				look = onRing(-1.2, 112, 8),
-				far = 44,
-				turn = 0.1,
-				high = 7,
-				lens = 104,
-				roll = -0.25,
-				ease = "flow",
-			},
 			{
 				at = 0.47,
 				look = ZERO,
@@ -363,36 +274,6 @@ function Ice.rings(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 			},
 		},
 		beats = {
-			{
-				at = 0.14,
-				run = function()
-					Score.play("whip", 1.3)
-				end,
-			},
-			{
-				at = 0.22,
-				run = function()
-					Score.play("whip")
-				end,
-			},
-			{
-				at = 0.31,
-				run = function()
-					Score.play("whip", 1.2)
-				end,
-			},
-			{
-				at = 0.38,
-				run = function()
-					Score.play("whip")
-				end,
-			},
-			{
-				at = 0.47,
-				run = function()
-					Score.play("hit", 0.8)
-				end,
-			},
 			{
 				at = 0.55,
 				run = function()
@@ -468,15 +349,7 @@ function Ice.rings(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 				end
 				beam.hub.CFrame = BASE * CFrame.Angles(0, time * 2, 0)
 			end
-			dna.rig.hub.CFrame = BASE
-				* CFrame.new(0, smooth(0.05, 0.6, since) * 60 * (1 - smooth(0.7, 1, since)), 0)
-				* CFrame.Angles(0, time * 4, 0)
 			stage.tremble = if share < 0.45 then 0.35 else strain * 0.8
-		end,
-		finish = function()
-			Score.play("slam")
-			Score.play("glass")
-			Cosmos.blast(stage, ZERO, realm, 150, 44)
 		end,
 	}
 end
@@ -495,7 +368,6 @@ function Ice.crystal(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 	local parts: { BasePart } = {}
 	local shocks: { Cosmos.Shock } = {}
 	local random = Random.new()
-	local dna: Helix.Dna
 	return {
 		seconds = seconds,
 		bed = "space",
@@ -571,21 +443,8 @@ function Ice.crystal(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 				)
 				shocks[i].step(0)
 			end
-			dna = Helix.build(stage.folder, stage, realm.glow)
-			Score.rise("suck", 0.26 * seconds)
 		end,
 		shots = {
-			{ at = 0, look = ZERO, far = 420, turn = -1.2, high = 160, lens = 70 },
-			{
-				at = 0.18,
-				look = ZERO,
-				far = 70,
-				turn = -0.3,
-				high = 10,
-				lens = 84,
-				roll = -0.6,
-				ease = "rush",
-			},
 			{ at = 0.24, look = ZERO, far = 118, turn = 0, lens = 72, roll = 0, ease = "brake" },
 			{ at = 0.58, look = ZERO, far = 262, turn = 0, lens = 70, roll = 2.1, ease = "flow" },
 			{ at = TURN, look = ZERO, far = 90, turn = 0.6, high = 20, lens = 44, roll = 3.14 },
@@ -603,39 +462,6 @@ function Ice.crystal(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 			{ at = 1, look = ZERO, far = 8, turn = 0, lens = 112, roll = 6.28, ease = "rush" },
 		},
 		beats = {
-			{
-				at = 0.19,
-				run = function()
-					Score.play("slam", 0.7)
-					Kit.hit(stage, 1)
-					Score.bed("choir")
-				end,
-			},
-			{
-				at = 0.26,
-				run = function()
-					Score.play("crack", 0.7)
-				end,
-			},
-			{
-				at = 0.34,
-				run = function()
-					Score.play("bell", 0.4)
-				end,
-			},
-			{
-				at = 0.42,
-				run = function()
-					Score.play("crack", 0.9)
-					Score.rise("riseIce", (TURN - 0.42) * seconds)
-				end,
-			},
-			{
-				at = 0.5,
-				run = function()
-					Score.play("bell", 0.5, 1.2)
-				end,
-			},
 			{
 				at = 0.58,
 				run = function()
@@ -696,15 +522,7 @@ function Ice.crystal(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 			for i, shock in shocks do
 				shock.step(math.max(after - (i - 1) * 0.13, 0))
 			end
-			dna.rig.hub.CFrame = BASE
-				* CFrame.new(if after > 0 then V(0, 0, -26) else V(0, 0, -900))
-				* CFrame.Angles(0, time * 5, 0.4)
 			stage.tremble = smooth(0.4, TURN, share) * 0.6
-		end,
-		finish = function()
-			Score.play("slam")
-			Score.play("ice")
-			Cosmos.blast(stage, ZERO, realm, 160, 44)
 		end,
 	}
 end

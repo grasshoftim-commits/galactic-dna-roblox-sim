@@ -1,6 +1,6 @@
 --!strict
--- What makes the medieval planet rich: a dragon on a crag behind the rim, far castles, golden lions
--- at the drawbridge, the round table, a camp, archery targets, racks full of arms and sheep.
+-- What makes the medieval planet rich: a castle on a crag behind the rim, far castles, torches
+-- at the drawbridge, the round table, a camp, archery targets and racks full of arms.
 -- What looks somewhere looks along -Z of its frame; every frame stands on the ground.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,8 +20,6 @@ local WOOD, WOOD_DARK = MedievalShapes.WOOD, MedievalShapes.WOOD_DARK
 local RED, BLUE, GOLD = MedievalShapes.RED, MedievalShapes.BLUE, MedievalShapes.GOLD
 local STRAW, WARM, MAGIC = MedievalShapes.STRAW, MedievalShapes.WARM, MedievalShapes.MAGIC
 local GREEN = MedievalShapes.GREEN
-local SCALES, SCALES_DARK = rgb(196, 40, 56), rgb(122, 26, 58)
-local BELLY, WING = rgb(255, 178, 74), rgb(240, 104, 44)
 local ROCK, FAR = rgb(112, 108, 120), rgb(126, 142, 172)
 local WHITE = rgb(255, 250, 238)
 local ROYAL, FEY = rgb(92, 50, 190), rgb(120, 255, 170)
@@ -34,7 +32,7 @@ local NEON = Enum.Material.Neon
 local ROUGH = Enum.Material.Slate
 local GRASS = Enum.Material.Grass
 
-local DRAGON_ANGLE, DRAGON_FAR = 40.9, MedievalMap.RADIUS + 66 -- MedievalPlanet leaves a gap there
+local CRAG_ANGLE, CRAG_FAR = 40.9, MedievalMap.RADIUS + 66 -- MedievalPlanet leaves a gap there
 local CRAG = 98 -- height of its rock
 
 local V = Vector3.new
@@ -58,83 +56,16 @@ local function smoke(at: Instance, rate: number, size: number, speed: number, ti
 end
 MedievalWonders.smoke = smoke
 
--- About 90 studs high with a span of 150; it sits on its hind legs and spreads its wings.
-local function dragon(root: Instance, frame: CFrame)
-	root = Kit.look(root, "medieval_dragon", frame)
-	local function box(size: Vector3, at: CFrame, color: Color3, material: Enum.Material?): Part
-		return trim(root, size, frame * at, color, material)
-	end
-	local function limb(from: Vector3, to: Vector3, thick: number, color: Color3)
-		ghost(Kit.beam(root, frame * from, frame * to, thick, color))
-	end
-	box(V(26, 20, 26), CFrame.new(0, 9, 14), SCALES_DARK)
-	local chest = CFrame.new(0, 24, 1) * CFrame.Angles(0.7, 0, 0)
-	box(V(21, 20, 32), chest, SCALES)
-	for i = -1, 1 do
-		-- Plates of its belly.
-		box(V(15 - math.abs(i) * 2, 3, 8.6), chest * CFrame.new(0, -9.6, i * 9.4), BELLY)
-	end
-	local neck = { V(0, 32, -9), V(0, 48, -18), V(0, 62, -15), V(0, 73, -21) }
-	for i = 2, #neck do
-		limb(neck[i - 1], neck[i] + (neck[i] - neck[i - 1]) * 0.15, 13.5 - i * 1.8, SCALES)
-	end
-	-- Head with an open mouth.
-	box(V(11, 9, 14), CFrame.new(0, 76, -28), SCALES)
-	box(V(8, 5, 13), CFrame.new(0, 75, -40), SCALES)
-	box(V(7, 2.4, 15), CFrame.new(0, 68, -37) * CFrame.Angles(-0.3, 0, 0), SCALES_DARK)
-	local fire = box(V(5, 2.4, 11), CFrame.new(0, 71.4, -36), WARM, NEON)
-	smoke(fire, 4, 4, 9, rgb(70, 60, 66))
-	Kit.emitter(fire, {
-		Name = "Embers",
-		Texture = Kit.FIRE,
-		Rate = 7,
-		Lifetime = NumberRange.new(0.8, 1.6),
-		Speed = NumberRange.new(10, 18),
-		EmissionDirection = Enum.NormalId.Front,
-		SpreadAngle = Vector2.new(14, 14),
-		LightEmission = 1,
-		LightInfluence = 0,
-		Size = NumberSequence.new(5, 0.6),
-		Color = ColorSequence.new(rgb(255, 220, 120), rgb(255, 80, 20)),
-	})
-	-- Points along its back, larger towards the middle.
-	for i, at in
-		{ V(0, 74, -13), V(0, 62, -8), V(0, 50, -9), V(0, 40, 2), V(0, 30, 12), V(0, 20, 24) }
-	do
-		local size = 5 + math.min(i, 7 - i) * 0.9
-		box(V(1.6, size, size), CFrame.new(at) * CFrame.Angles(0.8, 0, 0), BELLY)
-	end
-	for _, side in { -1, 1 } do
-		box(V(1, 2.6, 4), CFrame.new(side * 5.4, 77.6, -31), rgb(255, 226, 90), NEON)
-		limb(V(side * 4, 79, -24), V(side * 10, 91, -10), 2.6, WHITE)
-		-- Legs with claws.
-		limb(V(side * 9, 30, -8), V(side * 13, 14, -19), 6, SCALES)
-		limb(V(side * 13, 16, -18), V(side * 11, 1, -22), 5, SCALES_DARK)
-		box(V(8, 3, 9), CFrame.new(side * 11, 1.4, -25), BELLY)
-		box(V(10, 5, 15), CFrame.new(side * 14, 2.4, 2), SCALES_DARK)
-		-- Wing.
-		local shoulder, elbow = V(side * 9, 34, 4), V(side * 30, 74, 10)
-		local tips = { V(side * 76, 66, 4), V(side * 64, 34, 10), V(side * 42, 16, 16) }
-		limb(shoulder, elbow, 4.6, SCALES_DARK)
-		local last = V(side * 12, 16, 14)
-		for i = #tips, 1, -1 do
-			limb(elbow, tips[i], 2.2, SCALES_DARK)
-			local tint = if i == 2 then WING:Lerp(SCALES, 0.35) else WING
-			local a, b, c = frame * elbow, frame * tips[i], frame * last
-			WonderShapes.triangle(root, a, b, c, 0.8, tint)
-			last = tips[i]
-		end
-	end
-	local tail = { V(0, 8, 24), V(16, 3, 36), V(34, -4, 30), V(44, -14, 12), V(45, -24, -8) }
-	for i = 2, #tail do
-		limb(tail[i - 1], tail[i], 11 - i * 1.7, if i % 2 == 0 then SCALES else SCALES_DARK)
-	end
-	box(V(2, 9, 9), CFrame.new(tail[#tail]) * CFrame.Angles(0.8, 0, 0), BELLY)
+-- Slim tower of a far castle, `high` studs up to its roof.
+local function buildSpire(root: Instance, foot: CFrame, high: number, tint: Color3)
+	local spire = Kit.look(root, "medieval_spire", foot, V(0.75, high / 80, 0.75))
+	trim(spire, V(12, high, 12), foot * CFrame.new(0, high / 2, 0), STONE, COBBLE)
+	WonderShapes.peak(spire, foot * CFrame.new(0, high, 0), 17, 26, tint, ROUGH)
 end
 
--- The dragon on its rock, with the gold it has collected.
-local function buildDragon(root: Instance)
-	local frame = WonderShapes.outside(MedievalMap.ORIGIN, DRAGON_ANGLE, DRAGON_FAR)
+-- Castle of the robber barons on a lonely rock, with the gold they have collected.
+local function buildCrag(root: Instance)
+	local frame = WonderShapes.outside(MedievalMap.ORIGIN, CRAG_ANGLE, CRAG_FAR)
 	-- It looks to the rockets.
 	local target = MedievalMap.ORIGIN + MedievalMap.LANDING
 	local look = CFrame.lookAt(frame.Position, V(target.X, frame.Position.Y, target.Z))
@@ -150,13 +81,16 @@ local function buildDragon(root: Instance)
 		part(crag, V(24, 84, 22), slab, ROCK, ROUGH)
 		MedievalShapes.pine(root, look * V(side * 48, 70, -20), 30, side)
 	end
-	local top = look * CFrame.new(0, CRAG, 0)
-	dragon(root, top)
+	local top = look * CFrame.new(0, CRAG - 1, 0)
+	for k = -1, 1 do
+		local tower = top * CFrame.new(k * 21, 0, 6 - math.abs(k) * 6)
+		buildSpire(root, tower, if k == 0 then 62 else 40, if k == 0 then RED else BLUE)
+	end
 	for i = 0, 4 do
-		local at = top * CFrame.new(i * 9 - 18, 1.6, -31 + i % 2 * 3) * CFrame.Angles(0.2, i, 0.2)
+		local at = top * CFrame.new(i * 9 - 18, 2.6, -31 + i % 2 * 3) * CFrame.Angles(0.2, i, 0.2)
 		trim(crag, V(7, 4 + i % 3 * 1.6, 6), at, GOLD, METAL)
 	end
-	trim(crag, V(3, 3, 3), top * CFrame.new(-6, 5, -32) * CFrame.Angles(0.7, 0.6, 0), MAGIC, NEON)
+	trim(crag, V(3, 3, 3), top * CFrame.new(-6, 6, -32) * CFrame.Angles(0.7, 0.6, 0), MAGIC, NEON)
 end
 
 -- Blue mountains far away, some with a castle on them.
@@ -185,33 +119,17 @@ local function buildHorizon(root: Instance)
 			for k = -1, 1 do
 				local high = height * (0.72 + (1 - math.abs(k)) * 0.3)
 				local tower = at * CFrame.new(k * 17, 0, -46)
-				local spire = Kit.look(root, "medieval_spire", tower, V(0.75, high / 80, 0.75))
-				trim(spire, V(12, high, 12), tower * CFrame.new(0, high / 2, 0), STONE, COBBLE)
-				local roof = tower * CFrame.new(0, high, 0)
-				WonderShapes.peak(spire, roof, 17, 26, if k == 0 then RED else BLUE, ROUGH)
+				buildSpire(root, tower, high, if k == 0 then RED else BLUE)
 			end
 		end
 	end
 end
 
--- Sitting lion of gold.
-function MedievalWonders.lion(root: Instance, frame: CFrame)
-	local lion = Kit.look(root, "medieval_lion", frame)
-	part(lion, V(8, 6, 11), frame * CFrame.new(0, 3, 0), STONE_DARK, COBBLE)
-	trim(lion, V(9, 1.2, 12), frame * CFrame.new(0, 6.2, 0), STONE_PALE, COBBLE)
-	local body = frame * CFrame.new(0, 10.6, 0.8) * CFrame.Angles(0.5, 0, 0)
-	trim(lion, V(5, 6, 8), body, GOLD, METAL)
-	trim(lion, V(5.4, 5, 2), frame * CFrame.new(0, 8.6, -3.6), GOLD, METAL)
-	trim(lion, V(7, 7.4, 4), frame * CFrame.new(0, 15.4, -2), rgb(226, 140, 40), METAL)
-	trim(lion, V(4.4, 4.4, 4), frame * CFrame.new(0, 15.2, -4), GOLD, METAL)
-	trim(lion, V(3.4, 0.8, 0.4), frame * CFrame.new(0, 16, -6.1), MAGIC, NEON)
-end
-
--- Two of them sit at both sides of the drawbridge.
-local function buildLions(root: Instance)
+-- Two torches burn at both sides of the drawbridge.
+local function buildTorches(root: Instance)
 	for _, side in { -1, 1 } do
 		local at = MedievalMap.ORIGIN + MedievalMap.CASTLE.at + V(side * 18, 0, 131)
-		MedievalWonders.lion(root, CFrame.new(at) * CFrame.Angles(0, math.pi, 0))
+		MedievalShapes.torch(root, CFrame.new(at), 11, true)
 	end
 end
 
@@ -311,19 +229,6 @@ function MedievalWonders.rack(root: Instance, frame: CFrame)
 	end
 end
 
-function MedievalWonders.sheep(root: Instance, frame: CFrame, index: number)
-	root = Kit.look(root, "medieval_sheep", frame)
-	local wool = if index % 4 == 0 then rgb(70, 62, 66) else WHITE
-	trim(root, V(3.6, 3, 5), frame * CFrame.new(0, 3, 0), wool, Enum.Material.Fabric)
-	-- Some of them eat.
-	local head = frame * CFrame.new(0, if index % 2 == 0 then 1.6 else 4, -3.2)
-	trim(root, V(1.6, 1.9, 2), head, rgb(62, 52, 56))
-	trim(root, V(3, 0.6, 0.8), head * CFrame.new(0, 0.6, 0.4), rgb(62, 52, 56))
-	for _, z in { -1.4, 1.4 } do
-		trim(root, V(2.6, 1.6, 0.8), frame * CFrame.new(0, 0.8, z), rgb(62, 52, 56))
-	end
-end
-
 -- Smoke over the roof of a house of this height, see MedievalShapes.house.
 function MedievalWonders.chimney(root: Instance, frame: CFrame, height: number)
 	local mouth = trim(root, V(2.4, 0.4, 2.4), frame * CFrame.new(5, height * 1.157, 5), Kit.DARK)
@@ -349,7 +254,7 @@ function MedievalWonders.wizard(root: Instance, frame: CFrame, height: number)
 	Kit.light(lamp, MAGIC, 30, 1.4)
 end
 
--- Helmet that a giant has lost; something still looks out of it.
+-- Helmet that a giant has lost; light still shines out of it.
 function MedievalWonders.helm(root: Instance, frame: CFrame, height: number)
 	root = Kit.look(root, "medieval_helm", frame, V(1, height / 22, 1))
 	disc(root, 11.5, height * 0.55, frame * V(0, height * 0.275, 0), IRON, METAL)
@@ -358,22 +263,10 @@ function MedievalWonders.helm(root: Instance, frame: CFrame, height: number)
 	Kit.light(eyes, MAGIC, 24, 1.4)
 end
 
--- Treasure chest with teeth and a long tongue.
-function MedievalWonders.mimic(root: Instance, frame: CFrame, height: number)
-	root = Kit.look(root, "medieval_mimic", frame, V(1, height / 18, 1))
-	part(root, V(18, 8.4, 12), frame * CFrame.new(0, 4.2, 1), WOOD, PLANKS)
-	local lid = frame * CFrame.new(0, 14.6, 2.4) * CFrame.Angles(0.63, 0, 0)
-	part(root, V(18, 6, 12), lid, WOOD_DARK, PLANKS)
-	trim(root, V(5, 2, 11), frame * CFrame.new(1.6, 2, -10), RED)
-	local gold = trim(root, V(14, 1, 8), frame * CFrame.new(0, 9, 1), GOLD, METAL)
-	DetailKit.sparkle(gold, GOLD, WHITE, 1.3, 7, 6, 2, 50)
-	Kit.light(gold, WARM, 24, 1.4)
-end
-
 function MedievalWonders.build(root: Instance)
-	buildDragon(root)
+	buildCrag(root)
 	buildHorizon(root)
-	buildLions(root)
+	buildTorches(root)
 	buildPennants(root)
 end
 

@@ -23,10 +23,10 @@ export type Pen = {
 
 local Pen = {}
 
-local STEEL = Enum.Material.SmoothPlastic
+local STEEL = Enum.Material.Metal
 local NEON = Enum.Material.Neon
 local GLASS = Enum.Material.Glass
-local DARK, METAL, GOLD = Kit.DARK, Kit.METAL, Kit.GOLD
+local DARK, METAL, GOLD = Color3.fromRGB(30, 34, 50), Color3.fromRGB(66, 72, 108), Kit.GOLD
 
 Pen.FRONT_SPACE = 5.5 -- free floor in front of the glass, the tanks stand there
 
@@ -80,7 +80,7 @@ local function buildCage(model: Model, front: CFrame, level: number, color: Colo
 
 	-- Platform: diamond plate under a thin layer of light, with a grid that gets denser.
 	local platform = front * CFrame.new(0, BASE / 2, length / 2)
-	local plate = Enum.Material.SmoothPlastic
+	local plate = Enum.Material.DiamondPlate
 	Kit.part(model, Vector3.new(WIDTH, BASE, length), platform, METAL, plate)
 	local glowSize = Vector3.new(WIDTH - 1.6, 0.06, length - 1.6)
 	local glow = Kit.part(model, glowSize, platform * CFrame.new(0, BASE / 2 + 0.03, 0), color)

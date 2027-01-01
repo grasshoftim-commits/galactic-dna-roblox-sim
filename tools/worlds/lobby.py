@@ -366,34 +366,6 @@ for t, c in ((1, CYAN), (-1, "ff6cd8*")):
     s.line([pt(k, t) for k in range(15)], .8, c, .05)
 
 # ---------------------------------------------------------------- labs
-s = Slab("lobby_deck", 90, "2a3264", size=32, gap=.35, bevel=.35)       # 26 x 32 beside the hall
-s.solids = []
-s.flat([(-13, -16), (13, -16), (13, 16), (-13, 16)], "2a3264", -.09, tone=1)
-xs, zs = (-13, -4.3, 4.3, 13), (-16, -8, 0, 8, 16)
-for i in range(3):
-    for k in range(4):
-        x0, x1, z0, z1, c = xs[i], xs[i + 1], zs[k], zs[k + 1], 1.3
-        s.stone([(x0 + c, z0), (x1 - c, z0), (x1, z0 + c), (x1, z1 - c), (x1 - c, z1), (x0 + c, z1), (x0, z1 - c), (x0, z0 + c)], (STEEL, HULL, "6058b8")[(i * 2 + k) % 3])
-for x in (-4.3, 4.3):
-    for z in (-8, 0, 8):
-        s.stone(circle(1.25, (x, z), 4), GOLD, gap=.2, bevel=.2)
-s = Slab("lobby_step", 91, "2a3264", size=32, gap=.35, bevel=.35)       # 80 x 9.4 in front of the hall
-s.solids = []
-s.flat([(-40, -4.7), (40, -4.7), (40, 4.7), (-40, 4.7)], "2a3264", -.09, tone=1)
-for k in range(10):
-    x0, x1, c = -40 + k * 8, -32 + k * 8, 1.3
-    s.stone([(x0 + c, -4.7), (x1 - c, -4.7), (x1, -4.7 + c), (x1, 4.7 - c), (x1 - c, 4.7), (x0 + c, 4.7), (x0, 4.7 - c), (x0, -4.7 + c)], (STEEL, "6058b8")[k % 2])
-s = Slab("lobby_labfloor", 92, "2a3264", size=46, gap=.3, bevel=.28)    # 52 x 46.5, free in the middle
-s.solids = []
-for side in (-1, 1):
-    a, b = sorted((side * 2.95, side * 25.5))
-    s.flat([(a, -23.25), (b, -23.25), (b, 23.25), (a, 23.25)], "2a3264", -.16, tone=1)
-    for i in range(3):
-        for k in range(6):
-            x0, x1 = 2.95 + i * 7.52, 2.95 + (i + 1) * 7.52
-            z0, z1, c = -23.25 + k * 7.75, -23.25 + (k + 1) * 7.75, 1.2
-            p = [(x0 + c, z0), (x1 - c, z0), (x1, z0 + c), (x1, z1 - c), (x1 - c, z1), (x0 + c, z1), (x0, z1 - c), (x0, z0 + c)]
-            s.stone([(x * side, z) for x, z in p], ("6a78b8", "5866a8", "7068c0", "5866a8")[(i + k * 3) % 4])
 
 m = Model("lobby_wall", 93, jitter=.05, reach=6)         # 50 long along z, +x is outside, window 3 .. 8.5
 for k in range(7):
@@ -435,29 +407,6 @@ for k in range(4):
         m.box((6.5, .7, 5.95), (-6.53 + i * 6.53, 0, -9 + k * 6), (HULL, STEEL, "6058b8", HULL)[(i + k * 2) % 4], bev=.2, edges=False)
 for z in (-12, -4, 4, 12):
     m.box((19.6, .7, 1.1), (0, .35, z * .95), NIGHT, bev=.25, edges=False)
-
-m = Model("lobby_claw", 96, jitter=.05, ground=False)    # from the wall outwards to +x, 16 high (is stretched)
-p = lambda q: (7.5 * math.sin(q * math.pi * .8) - 5.4 * q * q, 16 * q, 0)
-m.box((3.6, 2.8, 3.6), (0, .2, 0), GOLD, bev=.6)
-for i in range(4):
-    a, b, wide = p(i / 4), p((i + 1) / 4), 2.7 - i * .45
-    m.beam(a, (b[0] * 1.02, b[1] + .2, 0), wide, color=STEEL if i % 2 else NIGHT, end=.84)
-    x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-    m.spike((x + wide * .2, y, 0), (x + wide * .5 + 1.5, y + 1.6, 0), 1.4, 1.1, color=GOLD if i % 2 else PALE)
-m = Model("lobby_wing", 97, jitter=.05, ground=False)    # frame 9 x 10 (is stretched), starts at x = 0
-m.box((1.5, 1.3, 10), (.4, 0, 0), NIGHT, bev=.3)
-m.box((1.6, 1.1, 10), (8.5, 0, 0), STEEL, bev=.3)
-for s in (-1, 1):
-    m.box((9, 1, 1), (4.5, 0, s * 4.5), HULL, bev=.25, edges=False)
-    m.rock((2, 1.4, 1.6), (8.5, .2, s * 4.4), GOLD, wild=0, edges=False)
-m = Model("lobby_crest", 98, jitter=.05, ground=False)   # on the back wall
-for i in range(-3, 4):
-    h = 15 - abs(i) * 3
-    m.box((4.2, 2, 2.4), (i * 7, .6, 0), GOLD, bev=.5, edges=False)
-    m.box((3.2, h * .55, 1.7), (i * 7, h * .275, 0), NIGHT, top=.85, bev=.4, edges=False)
-    m.box((2.5, h * .5, 1.3), (i * 7, h * .74, 0), STEEL, top=.55, bev=.3, edges=False)
-for i in range(-3, 3):
-    m.beam((i * 7 + 1.4, 1.2, 0), (i * 7 + 5.6, 1.2, 0), 1.2, color=HULL, edges=False)
 
 # ---------------------------------------------------------------- crate of size 1, shop, stand, boards
 m = Model("lobby_crate", 99, jitter=.04)
@@ -565,7 +514,7 @@ for k in range(4):
 
 # The game shows dark colours brighter than they are written here.
 for m in MODELS:
-    if m.name.startswith(("lobby_avenue", "lobby_emblem", "lobby_deck", "lobby_step", "lobby_labfloor")):
+    if m.name.startswith(("lobby_avenue", "lobby_emblem")):
         for so in m.solids:
             if not so.color.endswith("*"):
                 so.tone *= .7

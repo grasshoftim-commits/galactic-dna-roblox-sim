@@ -1,4 +1,4 @@
-"""The planet of the Greek gods: marble and gold on a plateau of clouds, heroes, beasts and lightning."""
+"""The planet of the Greek gods: marble and gold on a plateau of clouds, heroes and lightning."""
 from kit import *
 
 WHITE, MARBLE, SHADE, STONE = "fffaf2", "ece4de", "c6c8e6", "9ea4d0"
@@ -148,7 +148,7 @@ def cloud(m, puffs, colors=(WHITE, MARBLE, SHADE)):
         m.box((s * 1.25, s * .8, s), (x, y, z), colors[k % len(colors)], (0, k * 37 % 50 - 25, (k % 3 - 1) * 4), bev=s * .2, edges=k % 2 == 0)
 
 
-def head(m, skin, hair, eyes=SKY):
+def head(m, skin, hair, eyes=SHADE):
     """Head of a hero, its chin is the origin, 4 high."""
     block(m, (3.6, 3.9, 3.6), (0, 1.9, 0), skin, bev=.5)
     brick(m, (.8, 1.4, .7), (0, 1.8, -2), skin)
@@ -376,46 +376,6 @@ m.drum(1.7, 8, (-5, 2, -4), WHITE, Matrix.Rotation(.5, 4, "Y") @ Matrix.Rotation
 m.drum(1.7, 5, (6, 2, -7), MARBLE, Matrix.Rotation(2.2, 4, "Y") @ Matrix.Rotation(math.pi / 2, 4, "Z"), sides=7, bev=0)
 block(m, (8, 2.4, 3.4), (1, 1.6, 3), MARBLE, (14, 29, 6), bev=.3)
 bolt(m, (1, 1.05, -2), 7, SKY, (90, 0, 30), .05)
-
-# ---- the wooden horse: 46 high, 27 long
-m = Model("olympus_horse", 35)
-for k in range(3):
-    block(m, (5.1, 2, 27), ((k - 1) * 5, 4.6 + k % 2 * .12, 0), (PLANK, WOOD)[k % 2], bev=.2)
-for s in (-1, 1):
-    for z in (-9, 9):
-        m.drum(3.5, 1.9, (s * 8.1, 3.3, z), WOOD, (0, 0, 90), sides=10, bev=.25)
-        m.drum(1.4, 2.6, (s * 8.1, 3.3, z), GOLD, (0, 0, 90), sides=6, bev=0)
-        brick(m, (2.1, 6.4, .9), (s * 8.1, 3.3, z), DARKWOOD, (45, 0, 0))
-    for z in (-7.4, 7.4):
-        block(m, (3.6, 13, 4), (s * 4.4, 11.4, z), WOOD, top=(1.1, 1.3), bev=.4)
-        brick(m, (4.2, 2, 4.8), (s * 4.4, 7, z), GOLD)
-for i in range(3):                                  # barrel of planks
-    m.box((12.4 - abs(i - 1) * -.8 - (i == 2) * 2.4, 3.8, 23 - (i != 1) * 1.6), (0, 18.4 + i * 3.7, 0), (PLANK, WOOD, PLANK)[i], bev=.7, edges=i != 1)
-for z in (-8, 0, 8):
-    block(m, (14, 11.8, 1.3), (0, 22, z), DARKWOOD, bev=.4)
-    for s in (-1, 1):
-        brick(m, (.5, .9, .9), (s * 7, 25, z), GOLD)
-        brick(m, (.5, .9, .9), (s * 7, 19, z), GOLD)
-for s in (-1, 1):                                   # hatch with light
-    brick(m, (.5, 5.4, 5), (s * 6.8, 21.6, 4), AMBER)
-    brick(m, (.9, .8, 6.6), (s * 6.9, 24.7, 4), GOLD)
-    brick(m, (.9, .8, 6.6), (s * 6.9, 18.5, 4), GOLD)
-m.box((7, 17, 8), (0, 31, -11), WOOD, (-25.8, 0, 0), edges=False, bev=.9, top=(.86, .8))
-block(m, (8, 2, 9), (0, 27.6, -9.6), GOLD, (-25.8, 0, 0), bev=.3)
-m.box((6.4, 6.6, 7), (0, 40.4, -15.4), WOOD, (-18, 0, 0), bev=.9)
-m.box((5.2, 5, 6.6), (0, 38.4, -20.6), PLANK, (-18, 0, 0), edges=False, bev=.7)
-block(m, (5.8, 1.6, 1.8), (0, 37, -23.6), GOLD, (-18, 0, 0), bev=.3)
-for i in range(5):
-    block(m, (2, 4.8, 4), (0, 44 - i * 4.3, -12.2 + i * 1.9), (DARKWOOD, CLAY)[i % 2], (23, 0, 0), bev=.3)
-for s in (-1, 1):
-    m.spike((s * 2.2, 42.6, -13.6), (s * 2.7, 47.6, -13.2), 1.9, color=DARKWOOD, belly=.2)
-    brick(m, (.5, 1.7, 1.9), (s * 3.2, 41.2, -17), SKY)
-    stick(m, (s * 3, 38, -22), (s * 3.9, 31, -10), .5, GOLD)
-m.chain(DARKWOOD, [(0, 25, 11.6, 2.6), (0, 21, 14.6, 3), (0, 15, 15.4, 2.2), (0, 10, 17.6, 0)], CLAY, edges=False)
-for k in range(4):                                  # ladder to the hatch
-    brick(m, (.5, .5, 2.6), (9.1 - k * .6, 3 + k * 4.4, 4), DARKWOOD)
-for z in (2.7, 5.3):
-    stick(m, (9.8, .2, z), (7, 19, z), .5, WOOD)
 
 # ---- floating rock with a temple: radius 24, its top is at 3.2
 m = Model("olympus_island", 37, ground=False, reach=10)
@@ -660,24 +620,6 @@ for k in range(3):                                  # snakes look over the rim
     with m.push(polar(a, 5.3, 13.3), (0, -a, 0)):
         brick(m, (1.3, .4, .4), (0, 0, 0), AMBER)
 
-# ---- owl of Athena, its feet are the origin, 11 high
-m = Model("olympus_owl", 63)
-m.box((5.4, 6.4, 4.8), (0, 3.4, 0), GOLD, bev=1.1, top=.9)
-for k in range(3):
-    for j in range(3 - k % 2):
-        m.spike(((j - (2 - k % 2) / 2) * 1.2, 5.2 - k * 1.3, -2.3), ((j - (2 - k % 2) / 2) * 1.2, 3.6 - k * 1.3, -2.8), 1.1, .5, (CREAM, WHITE)[k % 2], belly=.3)
-m.box((6.2, 4.2, 5), (0, 8, -.2), GOLD, bev=.9)
-for s in (-1, 1):
-    m.drum(1.7, .8, (s * 1.45, 8.2, -2.7), CREAM, (90, 0, 0), sides=8, bev=.15)
-    m.drum(1.05, .8, (s * 1.45, 8.2, -3.0), SKY, (90, 0, 0), sides=6, bev=0)
-    brick(m, (.7, .9, .4), (s * 1.3, 8.2, -3.4), INK)
-    m.spike((s * 2, 9.4, -.6), (s * 3.9, 12.6, -.4), 1.7, 1.1, BRONZE, belly=.2)
-    block(m, (1.3, 5.8, 4.4), (s * 3, 3.8, .5), ROYAL, (-8, 0, s * 4), bev=.4, top=(1, .8))
-    m.spike((s * 3, 2.4, 1.6), (s * 2.6, -1.4, 3), 1.5, 2.2, DEEP, belly=.1)
-    for k in (-1, 0, 1):
-        m.spike((s * 1.3 + k * .5, .5, -2.2), (s * 1.3 + k * .6, -.4, -3.2), .6, color=BRONZE, belly=.2)
-m.spike((0, 7.8, -2.8), (0, 6, -3.6), 1.3, color=CLAY, belly=.1)
-
 # ---- sundial: radius 11
 m = Model("olympus_sundial", 65)
 m.drum(11, .8, (0, .2, 0), SHADE, sides=14, bev=0)
@@ -784,73 +726,7 @@ for ruin in (False, True):
             bolt(m, (x, 26, -.5), 10, GOLD, deep=.06)
         brick(m, (11, .9, .9), (x, 34, 0), BRONZE)
 
-# ---- horse with wings: about 20 long, gallops
-m = Model("olympus_pegasus", 77, ground=False)
-m.box((5.2, 5.8, 12.4), (0, 9, 0), WHITE, bev=1.1, top=.92)
-m.box((3.7, 9.4, 4.8), (0, 13.6, -6.6), WHITE, (-34, 0, 0), edges=False, bev=.7, top=(.84, .8))
-m.box((3.2, 3.8, 5), (0, 18.2, -9.6), WHITE, (-22, 0, 0), bev=.6)
-m.box((2.6, 2.8, 4), (0, 17, -12.8), MARBLE, (-22, 0, 0), edges=False, bev=.5)
-for k in range(4):
-    block(m, (1.5, 3.8, 2.8), (0, 20 - k * 2.7, -6.8 + k * 1.5), (GOLD, BRONZE)[k % 2], (28, 0, 0), bev=.3)
-m.chain(GOLD, [(0, 10.6, 5.6, 2), (0, 12, 9.4, 2.4), (0, 10, 13, 2), (0, 6.6, 15, 0)], BRONZE, edges=False)
-block(m, (5.8, 1.4, 4.4), (0, 9.4, -3.4), ROYAL, bev=.3)
-m.gem((1.6, 1.6, 1), (0, 10.4, -6.4), SKY, sides=6)
-for s in (-1, 1):
-    brick(m, (.4, .9, .9), (s * 1.6, 18.8, -10.4), SKY)
-    m.spike((s * 1, 19.6, -8.4), (s * 1.3, 22.4, -8), 1.1, color=MARBLE, belly=.2)
-    z = -s * 1.4
-    m.chain(WHITE, [(s * 1.7, 7.4, -4.8, 2.2), (s * 1.7, 5.6, -8.6 + z, 1.9), (s * 1.7, 2.6, -8 + z, 1.6)], MARBLE, edges=False)
-    brick(m, (1.9, 1.1, 2.1), (s * 1.7, 2, -8 + z), GOLD)
-    m.chain(WHITE, [(s * 1.7, 7.8, 4.6, 2.6), (s * 1.7, 5.2, 7 + z, 2), (s * 1.7, 2.6, 9.6 + z, 1.6)], MARBLE, edges=False)
-    brick(m, (1.9, 1.1, 2.1), (s * 1.7, 2.2, 10.2 + z), GOLD)
-    m.beam((s * 2.2, 11, -2), (s * 9, 17.6, -3), 2.3, 1.4, WHITE, end=.7, edges=False)
-    for k in range(6):
-        t = k / 5
-        a = V((s * (2.6 + 6.4 * t), 11.2 + 6.2 * t, -1.6 - t))
-        m.spike(a, a + V((s * (4.4 + 7 * t), 1.6 + 5.4 * t, 8.4 - 4.6 * t)), 2.8, .7, (WHITE, CREAM, GOLD)[k % 3], belly=.5, foot=.8, roll=s * 20)
-
-# ---- new: the head of the gorgon, 26 high
-m = Model("olympus_medusa", 79)
-SKIN, SCALE = "8fce9e", "4f9c78"
-for k in range(6):
-    m.rock((6.4, 3.4, 5), polar(k * 60 + 10, 9, -.7), (STONE, SHADE, MARBLE)[k % 3], (0, k * 45, 0), edges=False)
-m.box((8, 5, 7), (0, 2.6, 1), SCALE, edges=False, bev=.9)
-block(m, (10.4, 1.8, 9), (0, 4.6, 1), GOLD, bev=.4)
-m.box((13, 12.6, 10.6), (0, 11, 0), SKIN, bev=2, top=(1.1, 1))
-m.box((7.6, 3.6, 5), (0, 6, -3.8), SKIN, bev=1, top=1.2)
-block(m, (8.6, 2.6, 1.6), (0, 8.2, -5.3), INK, bev=.4)
-for s in (-1, 1):
-    m.spike((s * 2.8, 9.3, -5.9), (s * 3, 5.9, -6.5), 1.5, color=WHITE, belly=.1)
-    block(m, (4, 2.5, 1.4), (s * 3.2, 12.6, -5.3), INK, (0, 0, s * 12), bev=.4)
-    block(m, (3, 1.6, 1.4), (s * 3.2, 12.6, -5.8), AMBER, (0, 0, s * 12), bev=.4)
-    brick(m, (.6, 1.6, 1.5), (s * 3.1, 12.6, -6), INK)
-    block(m, (5, 1.6, 2), (s * 3.4, 14.8, -5.2), SCALE, (0, 0, s * 20), bev=.4)
-    block(m, (2.4, 1.4, .6), (s * 5, 9.6, -5.2), ROSE, bev=.2)
-    m.gem((1.8, 2.8, 1.8), (s * 7.2, 7, -1), GOLD, sides=5)
-m.box((2, 3.4, 2), (0, 10.8, -5.8), SKIN, edges=False, bev=.4, top=.6)
-block(m, (2, .7, 3), (0, 7, -6.6), "e8565c", (-16, 0, 0), bev=.2)
-block(m, (14.6, 2, 11.8), (0, 16.4, .2), GOLD, bev=.5)
-SNAKES = ((-3, 18, -3, -6, 24, -7, -3, 26, -11), (3, 18, -3, 5, 25, -6, 2.6, 28, -9.6), (0, 18, 0, -1, 27, -1, -3, 31, -5), (-6, 16, -1, -12, 21, -3, -13, 18, -8.4),
-          (6, 16, -1, 12.6, 20, -2, 14.6, 23.6, -7), (-6.6, 12, 1, -12.6, 12, 0, -14.4, 8.6, -4.6), (6.6, 12, 1, 12.4, 10.6, 0, 14.4, 13.4, -5), (4, 17, 4, 9.6, 24.6, 3, 12, 29, -1))
-for k, (a, b, c, d, e, f, g, h, i) in enumerate(SNAKES):
-    one, two = ((SCALE, OLIVE), (MOSS, SCALE), (OLIVE, MOSS))[k % 3]
-    m.chain(one, [(a, b, c, 2.9), (d, e, f, 2.5), (g, h, i, 2.1)], two, edges=False)
-    with m.push((g, h, i), (-8, (d - g) * 5, 0)):
-        block(m, (2.9, 1.9, 3.6), (0, .4, -1.4), one, bev=.4, top=.8)
-        for s in (-1, 1):
-            brick(m, (.5, .6, .7), (s * 1.3, .9, -2.2), AMBER)
-        if k < 5:
-            m.spike((0, -.1, -3), (0, -.5, -5.4), .7, .2, "e8565c")
-with m.push((-9.6, 0, -11), (0, -30, 6), .42):      # somebody has looked into her eyes
-    block(m, (8, 1.4, 7), (0, .5, 0), STONE, bev=.3)
-    for s in (-1, 1):
-        block(m, (2.6, 7.4, 2.9), (s * 1.8, 4.6, s * .8), STONE, bev=.3)
-    block(m, (6, 8.6, 4.2), (0, 11.6, 0), "aeb2d6", top=1.15, bev=.5)
-    block(m, (4, 4.2, 4), (0, 18, 0), STONE, bev=.5)
-    m.beam((3.6, 14.6, 0), (4.4, 19.6, -3.6), 2, color=STONE, edges=False)
-    m.beam((-3.6, 14.6, 0), (-4.4, 18.6, -3.8), 2, color=STONE, edges=False)
-
-# ---- new: labyrinth of the bull, 44 x 44, walls 6 high. The same walls stand in OlympusWonders
+# ---- new: labyrinth with a golden cup, 44 x 44, walls 6 high. The same walls stand in OlympusWonders
 WALLS = ((-12.25, -21, 17.5, 2.4), (12.25, -21, 17.5, 2.4), (0, 21, 44.4, 2.4), (-21, 0, 2.4, 39.6), (21, 0, 2.4, 39.6),
          (0, -13.5, 29.4, 2.4), (-13.5, 0, 2.4, 24.6), (13.5, 0, 2.4, 24.6), (-8.75, 13.5, 11.9, 2.4), (8.75, 13.5, 11.9, 2.4),
          (-6, 0, 2.4, 14.4), (6, 0, 2.4, 14.4), (0, 6, 9.6, 2.4), (17.25, 0, 5.1, 2.4), (-9.75, 0, 5.1, 2.4))
@@ -865,17 +741,16 @@ for s in (-1, 1):
     for t in (-1, 1):
         block(m, (4, 7.6, 4), (s * 21, 3.8, t * 21), SHADE, bev=.4)
         m.gem((3.4, 3.4, 3.4), (s * 21, 9, t * 21), (LEAF, OLIVE)[t > 0], sides=7)
-with m.push((0, 0, 2)):                             # the bull in the middle
+with m.push((0, 0, 2)):                             # a cup of light in the middle, 15 high
     block(m, (4.8, 6, 3.8), (0, 3, 0), ROYAL, top=.9, bev=.4)
     brick(m, (5.2, .8, 4.2), (0, 6, 0), GOLD)
-    m.box((8, 5, 4.6), (0, 8.8, 0), GOLD, bev=1.1, top=.84)
-    m.box((4.8, 5, 4.6), (0, 13, -1), BRONZE, bev=.9)
-    m.box((3.4, 2.8, 2.8), (0, 11.8, -3.6), GOLD, bev=.5)
-    m.ring(1, .35, .35, (0, 10.8, -5), WHITE, (90, 0, 0), sides=6, bev=0)
+    m.drum(1.8, 1, (0, 6.9, 0), BRONZE, sides=8, bev=0)
+    m.drum(.9, 2.6, (0, 8.4, 0), GOLD, sides=8, bev=0)
+    m.drum(3.4, 3.6, (0, 11.2, 0), GOLD, (180, 0, 0), sides=8, top=.5, bev=.3)
+    m.drum(3.8, .8, (0, 13.2, 0), BRONZE, sides=8, bev=0)
+    m.gem((3.4, 4, 3.4), (0, 14.8, 0), AMBER, sides=6)
     for s in (-1, 1):
-        brick(m, (1, .8, .4), (s * 1.4, 13.9, -3.4), AMBER, (0, 0, s * 16))
-        m.chain(WHITE, [(s * 2, 14.6, -1, 1.9), (s * 5.4, 15.6, -1.2, 1.7), (s * 6.8, 19, -2, 0)], CREAM, GOLD, edges=False)
-        m.spike((s * 2.2, 13.4, -.6), (s * 4.6, 12.6, -.2), 1.4, .7, BRONZE)
+        m.chain(GOLD, [(s * 2.6, 9.8, 0, .8), (s * 5, 11, 0, .8), (s * 3.6, 13.2, 0, .7)], edges=False)
 bolt(m, (0, .14, -3.4), 4, AMBER, (90, 0, 0), .03)
 
 # ---- the mountain. Crags: 42 wide, front at z = -12
@@ -913,6 +788,16 @@ for x, w in ((-64, 7), (66, 8.4)):                                            # 
     block(m, (w + 12, 10, 14), (x, 76, -76), WHITE, (0, 9, 0), bev=3)
 bolt(m, (0, 112, -79.5), 84, AMBER, (0, 0, 4), .03)
 
+m = Model("olympus_giant", 88, ground=False, reach=60)                        # 380 wide, 450 high, far behind the temple
+ROCKS = ("7c8ad0", "8e9adc", "6c7ac4", "9aa6e2")
+m.spike((0, -6, 0), (0, 440, 0), 350, 300, ROCKS[0], belly=.03, sides=8, foot=1)
+for k, (a, out, h, w) in enumerate(((92, 138, 312, 190), (268, 132, 268, 200), (34, 122, 214, 170), (322, 126, 176, 180), (180, 90, 250, 190), (62, 150, 150, 130), (296, 158, 190, 130))):
+    x, _, z = polar(a, out)
+    m.spike((x, -6, z), (x * .8, h, z * .8), w, w * .9, ROCKS[(k + 1) % 4], belly=.03, sides=6, foot=1, roll=k * 23)
+    m.spike((x * .88, h * .62, z * .88), (x * .79, h + 9, z * .79), w * .5, w * .46, WHITE, belly=.05, sides=6, foot=.9, roll=k * 23)
+m.spike((0, 250, 0), (0, 452, 0), 170, 148, WHITE, belly=.05, sides=8, foot=.88)
+for k in range(8):                                                            # the snow ends in points
+    m.spike(polar(k * 45 + 22, 52, 272), polar(k * 45 + 22, 96, 186 if k % 2 else 148), 76, 30, WHITE if k % 3 else "e6ecff", belly=.1, sides=4, roll=k * 45 + 22)
 m = Model("olympus_peak", 87, ground=False, reach=30)                         # 100 wide, 200 high
 m.spike((0, -4, 0), (0, 200, 0), 96, 92, STONE, belly=.02, sides=6, foot=1)
 for k, (a, h) in enumerate(((20, 124), (140, 104), (255, 142))):

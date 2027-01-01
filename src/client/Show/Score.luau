@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Sounds = require(ReplicatedStorage:WaitForChild("Shared").Sounds)
 
 local FULL_REGION = 400 -- longer than any recording
+local FULL = 0.8 -- volume of everything together
 local LONGEST = 16 -- seconds that a sound without its own end may take
 
 -- While this attribute of the player is set, the music of the game is silent.
@@ -20,6 +21,7 @@ local Score = {}
 local input: AudioFader? = nil
 local playing: { [AudioPlayer]: number } = {} -- their volume
 local beds: { AudioPlayer } = {}
+local muted = false
 local round = 0 -- counts the shows, so that late sounds of an old one stay silent
 
 local function wire(from: Instance, to: Instance)
@@ -37,7 +39,7 @@ local function inputOf(): AudioFader
 	end
 	local fader = Instance.new("AudioFader")
 	fader.Name = "ShowMix"
-	fader.Volume = 0.8
+	fader.Volume = FULL
 	fader.Parent = SoundService
 	local press = Instance.new("AudioCompressor")
 	press.Threshold = -16
@@ -82,6 +84,9 @@ end
 
 -- One hit: all layers of it at the same time, or one of them if they are only variants.
 function Score.play(cue: string, volume: number?, speed: number?)
+	if muted then
+		return
+	end
 	local entry = Sounds.SHOW[cue]
 	local layers = if entry.variants
 		then { entry.layers[math.random(#entry.layers)] }
@@ -97,6 +102,9 @@ end
 -- Something builds up and is over `seconds` from now, at its loudest moment. A recording that is
 -- too long is entered in the middle, one that is too short starts later.
 function Score.rise(cue: string, seconds: number, volume: number?)
+	if muted then
+		return
+	end
 	local mine = round
 	local entry = Sounds.SHOW[cue]
 	for _, layer in entry.layers do
@@ -122,6 +130,9 @@ end
 
 -- The quiet floor under a whole scene; replaces the one before.
 function Score.bed(cue: string, volume: number?)
+	if muted then
+		return
+	end
 	for _, player in beds do
 		drop(player, 0.6)
 	end
@@ -137,14 +148,29 @@ end
 
 -- Dead silence, e.g. in the moment before the big bang.
 function Score.hush(seconds: number)
+	if muted then
+		return
+	end
 	for player in table.clone(playing) do
 		drop(player, seconds)
 	end
 	table.clear(beds)
 end
 
+-- While something is told that is over already, only its traces are needed.
+function Score.mute(on: boolean)
+	muted = on
+end
+
+-- How loud a whole scene is, 1 at the climax: the show rises in one arc.
+function Score.level(share: number)
+	TweenService:Create(inputOf(), TweenInfo.new(0.3), { Volume = FULL * share }):Play()
+end
+
 function Score.open()
 	round += 1
+	muted = false
+	Score.level(1)
 	Players.LocalPlayer:SetAttribute(QUIET, true)
 end
 

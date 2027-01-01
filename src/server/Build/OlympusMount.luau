@@ -180,6 +180,30 @@ local function buildRainbow(root: Instance, middle: Vector3)
 	end
 end
 
+-- The mountain everybody thinks of: snow on top, far higher than anything else on the planet. It
+-- stands behind the temple, smaller ones lean on it, and its foot is lost in clouds.
+local function buildGiant(root: Instance, middle: Vector3, rng: Random)
+	for i, place in { { 0, -350, 1.75 }, { -400, -270, 1.05 }, { 420, -290, 1.15 } } do
+		local scale = place[3]
+		local foot = CFrame.new(middle + Vector3.new(place[1], -20, place[2]))
+			* CFrame.Angles(0, math.pi + (i - 1) * 0.9, 0)
+		local group = Kit.look(root, "olympus_giant", foot, Vector3.one * scale)
+		DesertShapes.pyramid(group, foot, 360 * scale, 450 * scale, ROCK, CLIFF)
+	end
+	for i = -5, 5 do
+		local at = middle + Vector3.new(i * 92, rng:NextNumber(6, 46), -120 - (i % 2) * 40)
+		local size = Vector3.new(rng:NextNumber(110, 150), rng:NextNumber(54, 78), 56)
+		local tint = if i % 4 == 0 then OlympusShapes.ROSE else WHITE
+		OlympusShapes.cloud(root, CFrame.new(at), size, 4, tint, rng)
+	end
+	-- A thin belt of clouds around its middle.
+	for i = -2, 2 do
+		local at = middle + Vector3.new(i * 96, 250 + i % 2 * 26, -150 - math.abs(i) * 16)
+		local size = Vector3.new(rng:NextNumber(70, 100), rng:NextNumber(18, 26), 30)
+		OlympusShapes.cloud(root, CFrame.new(at), size, 4, WHITE, rng)
+	end
+end
+
 function OlympusMount.build(root: Instance)
 	local origin = OlympusMap.ORIGIN
 	local middle = origin + OlympusMap.LANDMARK.at
@@ -217,6 +241,7 @@ function OlympusMount.build(root: Instance)
 			ghost(Kit.ellipsoid(storm, Vector3.new(100, 38, 44), CFrame.new(at), STORM))
 		end
 	end
+	buildGiant(root, middle, rng)
 	buildRainbow(root, middle + Vector3.new(0, -30, -130))
 end
 

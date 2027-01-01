@@ -30,12 +30,10 @@ export type Kind =
 	| "ruin"
 	| "totem"
 	| "rocks"
-	| "trap"
 	| "bamboo"
 	| "slim"
 	| "banana"
 	| "facegate"
-	| "serpent"
 	| "plane"
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- Fallen trunk on two rocks; `span` lies between their middles, `radius` is the size of a rock.
@@ -232,7 +230,7 @@ JungleThings.TREES = {
 JungleThings.OBSTACLES = {
 	-- Over the way to the temple; everybody walks through its mouth.
 	{ kind = "facegate", at = v(3, -126), radius = 18, height = 40, turn = 180 },
-	{ kind = "serpent", at = v(50, -158), radius = 20, height = 40, turn = 140 },
+	{ kind = "ruin", at = v(50, -158), radius = 13, height = 20, turn = 140 },
 	{ kind = "plane", at = v(-38, 196), radius = 18, height = 20, turn = -60 },
 	{ kind = "flower", at = v(-46, 144), radius = 4, height = 17, turn = 150 },
 	{ kind = "flower", at = v(116, 156), radius = 4, height = 19, turn = 200 },
@@ -254,9 +252,6 @@ JungleThings.OBSTACLES = {
 	{ kind = "rocks", at = v(136, 226), radius = 11, height = 15, turn = 40 },
 	{ kind = "rocks", at = v(-210, 130), radius = 12, height = 18, turn = 100 },
 	{ kind = "rocks", at = v(290, -20), radius = 12, height = 20, turn = 10 },
-	{ kind = "trap", at = v(-138, -52), radius = 7, height = 19, turn = 150 },
-	{ kind = "trap", at = v(146, -24), radius = 7, height = 20, turn = 200 },
-	{ kind = "trap", at = v(244, 150), radius = 7, height = 18, turn = 220 },
 	{ kind = "bamboo", at = v(-264, 136), radius = 9, height = 34, turn = 0 },
 	{ kind = "bamboo", at = v(-224, -186), radius = 9, height = 36, turn = 60 },
 	{ kind = "bamboo", at = v(226, -186), radius = 9, height = 38, turn = 30 },
@@ -297,7 +292,6 @@ JungleThings.OBSTACLES = {
 	{ kind = "totem", at = v(32, 168), radius = 5, height = 26, turn = 180 },
 	{ kind = "flower", at = v(34, 212), radius = 4, height = 18, turn = 160 },
 	{ kind = "bamboo", at = v(190, 128), radius = 9, height = 36, turn = 50 },
-	{ kind = "trap", at = v(154, 196), radius = 7, height = 18, turn = 190 },
 	{ kind = "banana", at = v(30, -192), radius = 3, height = 18, turn = 20 },
 } :: { Thing }
 

@@ -1,27 +1,27 @@
 --!strict
--- The new creature shows what it can do: it breaks through the tower at the end of a brick city and
--- runs up the street, and everything beside it is wrecked by its element. Lava sets the houses on
--- fire, lightning tears them apart, frost freezes and shatters them, a sandstorm carries them away.
--- What is left of the city stays behind the creature while its values are shown.
+-- The core falls like a meteor onto a brick city and breaks the tower at the end of its street. The
+-- creature hatches right out of it and runs up the street, and everything beside it is wrecked by its
+-- element. Lava sets the houses on fire, lightning tears them apart, frost freezes and shatters them,
+-- a sandstorm carries them away. What is left of the city stays behind the creature.
 
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Types = require(Shared.Types)
-
 local Bolt = require(script.Parent.Parent.Bolt)
 local Breath = require(script.Parent.Breath)
 local City = require(script.Parent.City)
-local CreatureModel = require(script.Parent.Parent.CreatureModel)
+local Core = require(script.Parent.Core)
 local Director = require(script.Parent.Director)
 local Havoc = require(script.Parent.Havoc)
 local Fx = require(script.Parent.Fx)
 local Gait = require(script.Parent.Parent.Gait)
 local Kit = require(script.Parent.Kit)
+local Look = require(script.Parent.Look)
 local Realm = require(script.Parent.Realm)
 local Score = require(script.Parent.Score)
+local Timing = require(script.Parent.Timing)
+local Title = require(script.Parent.Title)
 
 type Stage = Kit.Stage
 type Block = City.Block
@@ -65,40 +65,34 @@ local NEON, SMOOTH, ICE, SAND, SLATE =
 local smooth = Kit.smooth
 
 local NIGHT = Color3.fromRGB(16, 18, 46)
-local BUDGET = 0.003 -- seconds of a frame that building the city may take
+local BUDGET = 0.004 -- seconds of a frame that building the city may take
 local LEAD = 26 -- studs that the destruction is ahead of the creature
 local REACH = 40 -- the same while it breathes
 local STOP = -16 -- where the creature stands at the end; Show.Result goes on there
--- By rank, see Catalog.
-local SECONDS = { 9, 9, 9, 9, 9.6, 10.4, 11.2, 12, 13 }
--- Shares of the scene.
-local ALARM, BREAK, ROAR, RUN, LAST = 0.06, 0.2, 0.25, 0.32, 0.9
--- Two attacks: it breathes in, then the jet sweeps over the houses. Between them it leaps.
-type Attack = { charge: number, from: number, to: number }
-local ATTACKS: { Attack } = {
-	{ charge = 0.36, from = 0.405, to = 0.52 },
-	{ charge = 0.67, from = 0.715, to = 0.83 },
-}
-local LEAP, LANDS = 0.565, 0.635
--- How much of the street lies behind it at which time: slow while it breathes, then a gallop.
+-- Moments in seconds: the core hits the tower, the creature hatches, runs, breathes in, breathes, and
+-- ends with one leap.
+local AT = Timing.STREET
+local VIEW = AT.impact - 0.35 -- from here the camera waits at the tower
+local FALL_FROM, GATE = V(0, 210, -160), V(0, 14, FAR) -- way of the core
+local NEST = V(0, GROUND + 7, FAR - 17) -- where it lies and breaks open
+local EGG = 8 -- its radius
+-- How much of the street lies behind it at which time.
 local PACE = {
-	{ RUN, 0 },
-	{ 0.38, 0.16 },
-	{ 0.52, 0.32 },
-	{ LANDS, 0.63 },
-	{ 0.7, 0.72 },
-	{ 0.83, 0.83 },
-	{ LAST, 1 },
+	{ AT.run, 0 },
+	{ AT.fire, 0.13 },
+	{ AT.cease, 0.6 },
+	{ AT.leap, 0.65 },
+	{ AT.land, 1 },
 }
 
-local function paceAt(share: number): number
+local function paceAt(now: number): number
 	local before = PACE[1]
-	if share <= before[1] then
+	if now <= before[1] then
 		return 0
 	end
 	for i = 2, #PACE do
 		local entry = PACE[i]
-		if share <= entry[1] then
+		if now <= entry[1] then
 			-- The speed changes gently from one stretch to the next.
 			local wide = entry[1] - before[1]
 			local slope = (entry[2] - before[2]) / wide
@@ -111,7 +105,7 @@ local function paceAt(share: number): number
 				local right = (c[2] - b[2]) / (c[1] - b[1])
 				return 2 * left * right / (left + right)
 			end
-			local t = (share - before[1]) / wide
+			local t = (now - before[1]) / wide
 			local from, to = speedAt(i - 1) * wide, speedAt(i) * wide
 			local t2, t3 = t * t, t * t * t
 			return before[2] * (2 * t3 - 3 * t2 + 1)
@@ -846,32 +840,51 @@ for planet, make in Havoc.MAKE do
 end
 
 ---------------------------------------------------------------------------
--- Cameras. Up to RUN they look at the city, then along with the creature.
+-- Cameras, `at` in seconds. Behind the falling core, at the tower where it hits, then along with the
+-- creature.
 
-local STREET: { Director.Shot } = {
-	{ at = 0, look = V(0, 112, 150), far = 200, high = 26, turn = 0.1, lens = 72 },
-	{ at = 0.185, look = V(0, 8, 118), far = 96, high = 4, lens = 56, ease = "soft" },
+-- Out of the light of the core, which flies ahead into the picture.
+local FLIGHTS: { { Director.Shot } } = {
+	{
+		{ at = 0, look = V(0, 0, 0), far = 15, turn = 0.1, high = 4, lens = 84 },
+		{ at = VIEW, look = V(0, -4, 10), far = 64, turn = 0, high = 22, lens = 70 },
+	},
+	{
+		{ at = 0, look = V(0, 0, 0), far = 15, turn = -0.3, high = 3, lens = 86, roll = 0.2 },
+		{ at = VIEW, look = V(0, -4, 10), far = 58, turn = 0.15, high = 26, lens = 72 },
+	},
+	{
+		{ at = 0, look = V(0, 0, 0), far = 15, turn = 0.35, high = -2, lens = 86, roll = -0.15 },
+		{ at = VIEW, look = V(0, -2, 10), far = 60, turn = -0.1, high = 14, lens = 74 },
+	},
 }
-local ABOVE: { Director.Shot } = {
-	{ at = 0, look = V(10, 118, 140), far = 180, high = -10, turn = -0.3, lens = 74, roll = 0.1 },
-	{ at = 0.185, look = V(0, 12, 120), far = 82, high = 12, turn = -0.06, lens = 58 },
-}
-local LOW: { Director.Shot } = {
-	{ at = 0, look = V(-3, 46, 90), far = 122, high = -40, turn = 0.03, lens = 78 },
-	{ at = 0.185, look = V(0, 14, 130), far = 86, high = -9, turn = 0.04, lens = 60 },
-}
--- It breaks through the tower.
 local ENTRANCE: { Director.Shot } = {
-	{ at = 0.19, look = V(0, 14, FAR), far = 84, high = -8, lens = 60, ease = "cut" },
-	{ at = RUN - 0.01, look = V(0, 7, FAR - 8), far = 42, high = -4, lens = 56, ease = "brake" },
+	{ at = VIEW, look = GATE, far = 88, high = -9, lens = 62, ease = "cut" },
+	{ at = AT.hatch, look = V(0, 8, FAR - 12), far = 58, high = -6, lens = 58, ease = "soft" },
+	{
+		at = AT.run - 0.01,
+		look = V(0, 7, FAR - 18),
+		far = 40,
+		high = -4,
+		lens = 56,
+		ease = "brake",
+	},
 }
--- Beside its face while it breathes, behind its back so that the jet shoots into the city, from
--- above in the gallop.
+-- Beside its face while it breathes, or behind its back so that the jet shoots into the city. The
+-- leap is always seen from the front, because it ends there.
 local CHASES: { { Director.Shot } } = {
 	{
-		{ at = RUN, look = V(0, 5, 0), far = 46, turn = 0.12, high = 4, lens = 64, ease = "cut" },
 		{
-			at = 0.4,
+			at = AT.run,
+			look = V(0, 5, 0),
+			far = 46,
+			turn = 0.12,
+			high = 4,
+			lens = 64,
+			ease = "cut",
+		},
+		{
+			at = AT.fire,
 			look = V(0, 6, -3),
 			far = 33,
 			turn = 0.3,
@@ -879,40 +892,31 @@ local CHASES: { { Director.Shot } } = {
 			lens = 70,
 			ease = "brake",
 		},
-		{ at = 0.525, look = V(0, 6, -8), far = 38, turn = -0.3, high = 0, ease = "flow" },
-		{ at = 0.53, look = V(0, 6, 6), far = 60, turn = 0.4, high = 46, lens = 62, ease = "cut" },
-		{ at = 0.65, look = V(0, 4, 0), far = 44, turn = -0.2, high = 26, ease = "soft" },
+		{ at = AT.cease, look = V(0, 6, -8), far = 38, turn = -0.3, high = 0, ease = "flow" },
 		{
-			at = 0.655,
-			look = V(0, 8, -22),
-			far = 46,
-			turn = math.pi - 0.3,
-			high = 17,
+			at = AT.cease + 0.01,
+			look = V(0, 6, 6),
+			far = 60,
+			turn = 0.4,
+			high = 46,
+			lens = 62,
 			ease = "cut",
 		},
+		{ at = AT.land, look = V(0, 4, 0), far = 44, turn = -0.1, high = 24, ease = "soft" },
+	},
+	{
 		{
-			at = 0.83,
-			look = V(0, 7, -26),
-			far = 52,
-			turn = math.pi - 0.45,
-			high = 19,
-			ease = "flow",
-		},
-		{
-			at = 0.835,
-			look = V(0, 7, 0),
-			far = 32,
+			at = AT.run,
+			look = V(0, 6, 0),
+			far = 34,
 			turn = -0.2,
 			high = -6,
 			lens = 78,
 			ease = "cut",
 		},
-	},
-	{
-		{ at = RUN, look = V(0, 6, 0), far = 34, turn = -0.2, high = -6, lens = 78, ease = "cut" },
-		{ at = 0.385, look = V(0, 6, 0), far = 30, turn = -0.1, high = -5, ease = "flow" },
+		{ at = AT.fire, look = V(0, 6, 0), far = 30, turn = -0.1, high = -5, ease = "flow" },
 		{
-			at = 0.39,
+			at = AT.fire + 0.01,
 			look = V(0, 8, -22),
 			far = 44,
 			turn = math.pi + 0.3,
@@ -921,72 +925,55 @@ local CHASES: { { Director.Shot } } = {
 			ease = "cut",
 		},
 		{
-			at = 0.525,
+			at = AT.cease,
 			look = V(0, 7, -26),
 			far = 50,
 			turn = math.pi + 0.45,
 			high = 19,
 			ease = "flow",
 		},
-		{ at = 0.53, look = V(0, 8, 0), far = 36, turn = 0.2, high = -6, lens = 76, ease = "cut" },
-		{ at = 0.65, look = V(0, 5, 0), far = 34, turn = -0.1, high = -3, ease = "soft" },
 		{
-			at = 0.7,
-			look = V(0, 6, -2),
-			far = 30,
-			turn = -0.3,
-			high = -4,
-			lens = 74,
-			ease = "soft",
+			at = AT.cease + 0.01,
+			look = V(0, 8, 0),
+			far = 36,
+			turn = 0.2,
+			high = -6,
+			lens = 76,
+			ease = "cut",
 		},
-		{ at = 0.83, look = V(0, 6, -8), far = 40, turn = 0.3, high = 2, lens = 68, ease = "flow" },
+		{ at = AT.land, look = V(0, 5, 0), far = 34, turn = -0.1, high = -3, ease = "soft" },
 	},
 	{
-		{ at = RUN, look = V(0, 6, 4), far = 60, turn = -0.3, high = 44, lens = 58, ease = "cut" },
-		{ at = 0.4, look = V(0, 6, -4), far = 40, turn = 0.28, high = 8, lens = 64, ease = "rush" },
-		{ at = 0.525, look = V(0, 5, -10), far = 44, turn = 0.1, high = 12, ease = "flow" },
-		{ at = 0.53, look = V(0, 8, -10), far = 42, turn = math.pi + 0.1, high = 18, ease = "cut" },
 		{
-			at = 0.65,
-			look = V(0, 6, -10),
-			far = 36,
-			turn = math.pi + 0.3,
-			high = 17,
-			ease = "flow",
+			at = AT.run,
+			look = V(0, 6, 4),
+			far = 60,
+			turn = -0.3,
+			high = 44,
+			lens = 58,
+			ease = "cut",
 		},
 		{
-			at = 0.655,
+			at = AT.fire,
+			look = V(0, 6, -4),
+			far = 40,
+			turn = 0.28,
+			high = 8,
+			lens = 64,
+			ease = "rush",
+		},
+		{ at = AT.cease, look = V(0, 5, -10), far = 44, turn = 0.1, high = 12, ease = "flow" },
+		{
+			at = AT.cease + 0.01,
 			look = V(0, 7, -2),
-			far = 31,
+			far = 40,
 			turn = 0.32,
 			high = -5,
 			lens = 74,
 			ease = "cut",
 		},
-		{
-			at = 0.83,
-			look = V(0, 6, -8),
-			far = 38,
-			turn = -0.28,
-			high = 1,
-			lens = 70,
-			ease = "flow",
-		},
+		{ at = AT.land, look = V(0, 6, 0), far = 34, turn = 0, high = -3, ease = "soft" },
 	},
-}
--- The same for all, because Show.Result goes on from here.
-local ENDING: { Director.Shot } = {
-	{
-		at = LAST - 0.01,
-		look = V(0, 5, 0),
-		far = 36,
-		turn = 0.1,
-		high = 1,
-		lens = 66,
-		ease = "flow",
-	},
-	{ at = 0.945, look = V(0, 8, 0), far = 62, high = 16, lens = 66, ease = "brake" },
-	{ at = 1, look = V(0, 3, 0), far = 30, high = 1, lens = 60, ease = "soft" },
 }
 
 ---------------------------------------------------------------------------
@@ -994,20 +981,23 @@ local ENDING: { Director.Shot } = {
 local Rampage = {}
 
 -- How large the houses are. Beside the smallest creatures they are giants.
-local function grainOf(def: Types.CreatureDef): number
-	return math.clamp(1.8 - (def.tier - 1) * 0.09, 0.9, 1.8)
+local function grainOf(tier: number): number
+	return math.clamp(1.8 - (tier - 1) * 0.09, 0.9, 1.8)
 end
 
 -- `shown` is called when the city appears. Also returns what removes the houses behind the street.
 function Rampage.act(
 	stage: Stage,
-	def: Types.CreatureDef,
+	core: Core.Core,
+	pet: Look.Pet,
 	rank: number,
-	shown: (() -> ())?
+	shown: () -> ()
 ): (Kit.Act, () -> ())
+	local def = pet.def
 	local realm = Realm.of(def.planet)
 	local element = (ELEMENTS[def.planet] or electro)()
-	local seconds = SECONDS[rank]
+	local last = rank < Timing.RUIN_RANK -- the landing is the climax, nothing bigger comes
+	local seconds = AT.land + (if last then Timing.AFTERMATH else Timing.HANDOVER)
 	local random = Random.new()
 	local thrift = if UserInputService.TouchEnabled then 0.6 else 1
 
@@ -1015,7 +1005,7 @@ function Rampage.act(
 	local frame = 0
 	local city: City.City
 	local worker = coroutine.create(function()
-		city = City.build(stage.home, grainOf(def), function()
+		city = City.build(stage.home, grainOf(def.tier), function()
 			if os.clock() - frame > BUDGET then
 				coroutine.yield()
 			end
@@ -1033,15 +1023,12 @@ function Rampage.act(
 		end
 	end
 
-	local model: Model
-	local sculpts: { CreatureModel.Sculpt }
-	local limbs: { CreatureModel.Limb }
-	local bricked = false
-	local feet = 0
+	local beast: Look.Creature
+	local hatched, flooded = false, false
+	local title: Title.Handle? = nil
 	local breath: Breath.Breath
 	local phase, lastStep = 0, 0
 	local roar, rear, thrust, facing = 0, 0, 0, 0
-	local attacked = 0
 	local nextScorch = 0
 	local queue: { { at: number, run: () -> () } } = {}
 	local puffs: { ParticleEmitter } = {}
@@ -1050,16 +1037,20 @@ function Rampage.act(
 	local floats = def.motion == "Float"
 	local wrecked = 0
 
-	local function runnerAt(share: number): number
-		if share < BREAK then
-			return FAR + 22
-		elseif share < RUN then
-			return FAR + 22 - smooth(BREAK, ROAR, share) * 40
+	local function runnerAt(time: number): number
+		-- After the leap it slides to a stop.
+		return NEST.Z
+			+ (-4 - NEST.Z) * paceAt(time)
+			+ (STOP + 4) * smooth(0, 1, (time - AT.land) / (seconds - AT.land))
+	end
+	local function coreAt(time: number): Vector3
+		if time < AT.impact then
+			return FALL_FROM:Lerp(GATE, (time / AT.impact) ^ 1.6)
 		end
-		local way = paceAt(share)
-		local start = FAR - 18
-		local slow = math.clamp((share - LAST) / (1 - LAST), 0, 1)
-		return start + (-4 - start) * way + (STOP + 4) * smooth(0, 1, slow)
+		return GATE:Lerp(NEST, smooth(0, 0.16, time - AT.impact))
+	end
+	local function beat(at: number, run: () -> ()): Director.Beat
+		return { at = at / seconds, run = run }
 	end
 
 	local function wreck(block: Block)
@@ -1109,23 +1100,24 @@ function Rampage.act(
 		begin = function()
 			work(true)
 			city.show()
-			if shown then
-				shown()
-			end
+			shown()
+			Core.open(stage, realm.glow, 0.45)
+			core.dress(def.planet)
+			core.tail(true)
 			stage.ground = GROUND
 			stage.sky = NIGHT
 			stage.glow = 0.24
-			Score.rise(realm.rise, seconds * LAST, 0.8)
+			Score.bed("space")
+			Score.rise("whoosh", AT.impact)
+			Score.rise(realm.rise, AT.land, 0.8)
 			Kit.lamp(city.folder, V(-20, 26, -14), rgb(190, 200, 255), 60, 0.6)
 			Kit.lamp(city.folder, V(20, 26, 40), rgb(190, 200, 255), 60, 0.6)
 
-			model, sculpts, limbs = Kit.creature(stage.folder, def, nil, Kit.RESULT_SIZE)
-			local _, _, low = Kit.fit(model)
-			feet = GROUND - low
-			bricked = Kit.brickUp(sculpts)
-			breath = Breath.new(stage.folder, realm, model, sculpts, limbs)
-			local front = Kit.lamp(model, Vector3.zero, realm.glow:Lerp(WHITE, 0.5), 40, 1.1)
+			beast = Look.creature(stage.folder, pet)
+			breath = Breath.new(stage.folder, realm, beast.model, beast.sculpts, beast.limbs)
+			local front = Kit.lamp(beast.model, Vector3.zero, realm.glow:Lerp(WHITE, 0.5), 40, 1.1)
 			front.Name = "Front"
+			beast.model:PivotTo(BASE * CFrame.new(0, -900, 0))
 
 			for i = 1, 8 do
 				local spot = Kit.part(city.folder, V(8, 8, 8), BLACK)
@@ -1152,7 +1144,7 @@ function Rampage.act(
 				thrift = thrift,
 				time = 0,
 				passed = 0,
-				runner = FAR,
+				runner = NEST.Z,
 				puff = function(at, size, count)
 					local emitter = puffs[nextPuff]
 					nextPuff = nextPuff % #puffs + 1
@@ -1174,166 +1166,168 @@ function Rampage.act(
 			element.begin(scene)
 		end,
 		focus = function(time)
-			local share = time / seconds
-			return if share < RUN then Vector3.zero else V(0, 0, runnerAt(share))
+			if time / seconds < VIEW / seconds then
+				return coreAt(time)
+			end
+			return if time / seconds < AT.run / seconds
+				then Vector3.zero
+				else V(0, 0, runnerAt(time))
 		end,
 		shots = {},
 		beats = {
-			{
-				at = BREAK,
-				run = function()
-					-- The tower at the end of the street bursts.
-					local gate = city.blocks[#city.blocks]
-					gate.hit = true
-					for i, chunk in gate.chunks do
-						if i > 1 then
-							toss(scene, chunk, if i % 2 == 0 then 1 else -1, 1.35, i * 0.02)
-						else
-							city.launch(chunk, City.sinking(chunk, GROUND - 2, V(0.1, 0, 0), 0.4))
-						end
+			beat(0.1, function()
+				city.alarm = true
+			end),
+			beat(AT.impact, function()
+				-- The tower at the end of the street bursts.
+				local gate = city.blocks[#city.blocks]
+				gate.hit = true
+				for i, chunk in gate.chunks do
+					if i > 1 then
+						toss(scene, chunk, if i % 2 == 0 then 1 else -1, 1.35, i * 0.02)
+					else
+						city.launch(chunk, City.sinking(chunk, GROUND - 2, V(0.1, 0, 0), 0.4))
 					end
-					scene.puff(V(0, 14, FAR), 34, 16)
-					scene.puff(V(0, 30, FAR), 30, 10)
-					Kit.wave(stage, V(0, 12, FAR), realm.glow, 90, 0.7)
-					Kit.burst(stage, V(0, 14, FAR - 6), math.round(30 * thrift), 60, function(i)
-						return Vector3.one * (0.8 + i % 4 * 0.6),
-							if i % 3 == 0 then realm.glow else rgb(70, 80, 110),
-							if i % 3 == 0 then nil else SLATE
-					end)
-					Kit.hit(stage, 2)
-					Score.play("nova", 0.7)
-				end,
-			},
-			{
-				at = ROAR,
-				run = function()
-					Score.play("roar")
-					Kit.hit(stage, 1.2)
-				end,
-			},
-			{
-				at = ALARM,
-				run = function()
-					city.alarm = true
-				end,
-			},
-			{
-				at = LEAP,
-				run = function()
-					Score.play("whoosh", 0.8, 0.8)
-				end,
-			},
-			{
-				at = LANDS,
-				run = function()
-					local at = V(0, GROUND, scene.runner)
-					Kit.wave(stage, at, realm.glow, 60, 0.5)
-					scene.puff(at + V(0, 2, 0), 18, 8)
-					Kit.burst(stage, at, math.round(16 * thrift), 44, function(i)
-						return Vector3.one * (0.6 + i % 3 * 0.5), rgb(60, 60, 74), SLATE
-					end)
-					Kit.hit(stage, 1.9)
-					Score.play("slam", 0.9, 0.75)
-				end,
-			},
-			{
-				at = LAST + 0.02,
-				run = function()
-					-- The last blow takes everything that still stands.
-					for index, block in city.blocks do
-						if not block.hit then
-							block.hit = true
-							scene.later(index * 0.02, function()
-								wreck(block)
-							end)
-						end
+				end
+				scene.puff(V(0, 14, FAR), 34, 16)
+				scene.puff(V(0, 30, FAR), 30, 10)
+				Kit.wave(stage, V(0, 12, FAR), realm.glow, 90, 0.7)
+				Kit.burst(stage, V(0, 14, FAR - 6), math.round(30 * thrift), 60, function(i)
+					return Vector3.one * (0.8 + i % 4 * 0.6),
+						if i % 3 == 0 then realm.glow else rgb(70, 80, 110),
+						if i % 3 == 0 then nil else SLATE
+				end)
+				Kit.hit(stage, 2)
+				Score.play("nova", 0.7)
+				Score.play("slam", 0.9, 0.8)
+				core.tail(false)
+			end),
+			beat(AT.hatch, function()
+				hatched = true
+				core.burst()
+				Kit.cue(stage, "out", 1)
+				Kit.flash(stage, realm.pale, 0.3)
+				Kit.hit(stage, 1.5)
+				Kit.speedLines(stage.root, realm.glow)
+				scene.puff(NEST, 24, 8)
+				Score.play("roar")
+				local trait = pet.trait
+				if trait then
+					-- The colours that the core has worn all the time get their name.
+					local text = Title.new(stage.root)
+					text.set(`{trait.name:upper()}!`, "MUTATION", trait.color)
+					title = text
+					Score.play("stingTrait", 0.8)
+				end
+			end),
+			beat(AT.fire, function()
+				Score.play("roar", 0.8, 1.1)
+				Score.play(realm.breath.sound, 0.9)
+				Kit.hit(stage, 1.1)
+				Kit.speedLines(stage.root, realm.glow)
+			end),
+			beat(AT.cease, function()
+				if title then
+					title.close()
+				end
+			end),
+			beat(AT.leap, function()
+				Score.rise("whoosh", AT.land - AT.leap, 0.8)
+			end),
+			beat(AT.land, function()
+				local at = V(0, GROUND, scene.runner)
+				Kit.wave(stage, at, realm.glow, 60, 0.5)
+				scene.puff(at + V(0, 2, 0), 18, 8)
+				Kit.burst(stage, at, math.round(16 * thrift), 44, function(i)
+					return Vector3.one * (0.6 + i % 3 * 0.5), rgb(60, 60, 74), SLATE
+				end)
+				Score.play("slam", 0.9, 0.75)
+				-- The blow takes everything that still stands.
+				for index, block in city.blocks do
+					if not block.hit then
+						block.hit = true
+						scene.later(index * 0.02, function()
+							wreck(block)
+						end)
 					end
-					blowProps(true)
+				end
+				blowProps(true)
+				Kit.hit(stage, 2.4)
+				if last then
 					element.final(scene)
-					local at = V(0, GROUND + 4, scene.runner)
 					Kit.wave(stage, at, realm.glow, 190, 0.9)
 					Kit.flash(stage, realm.pale, 0.35)
 					Kit.speedLines(stage.root, realm.glow)
-					Kit.hit(stage, 2.6)
 					Score.play("nova")
 					Score.play("roar")
-				end,
-			},
+				end
+			end),
 		},
-		step = function(share, time)
+		step = function(_, time)
 			local passed = math.min(time - scene.time, 0.1)
 			local before = scene.runner
 			scene.time, scene.passed = time, passed
-			scene.runner = runnerAt(share)
+			scene.runner = runnerAt(time)
 			local pace = math.abs(before - scene.runner) / math.max(passed, 0.001)
-			local charge, blowing, sweep = 0, false, 0
-			for index, attack in ATTACKS do
-				if share >= attack.charge and share < attack.from then
-					charge = smooth(attack.charge, attack.from, share)
-				elseif share >= attack.from and share < attack.to then
-					blowing = true
-					local done = (share - attack.from) / (attack.to - attack.from)
-					sweep = math.cos(done * math.pi * 1.5) * (if index == 1 then -0.55 else 0.55)
-				end
-				if index > attacked and share >= attack.from then
-					attacked = index
-					Score.play("roar", 0.8, 1.1)
-					Score.play(realm.breath.sound, 0.9)
-					Kit.hit(stage, 1.1)
-					Kit.speedLines(stage.root, realm.glow)
-				end
+			if not hatched then
+				local cracked = smooth(AT.impact, AT.hatch, time)
+				core.crack(cracked)
+				local swell = 1 + cracked * 0.25
+				core.step(coreAt(time), EGG * swell)
 			end
-			rear += ((if charge > 0 then 1 elseif share >= ROAR and share < RUN then 0.7 else 0) - rear) * math.min(
-				passed * 9,
-				1
-			)
-			thrust += ((if blowing then 1 else 0) - thrust) * math.min(passed * 14, 1)
-			facing += (sweep - facing) * math.min(passed * 8, 1)
-			if not bricked then
-				bricked = Kit.brickUp(sculpts)
+			if title then
+				title.step()
 			end
 
-			-- Before it is seen, its steps already shake the street and the lamps flicker.
-			local running = share >= RUN and share < 0.97
-			-- The faster it is, the quicker its steps.
-			phase += passed * (if running then math.clamp(pace * 0.34, 5, 16) else 4)
-			local steps = math.floor((if share < BREAK then time * 2.2 else phase / math.pi))
+			-- It breathes in, then the jet sweeps over the houses.
+			local blowing = time >= AT.fire and time < AT.cease
+			local charge = if time < AT.fire then smooth(AT.charge, AT.fire, time) else 0
+			local swept = (time - AT.fire) / (AT.cease - AT.fire)
+			local sweep = if blowing then math.cos(swept * math.pi * 1.5) * -0.55 else 0
+			local roaring = hatched and time < AT.run
+			local upright = if charge > 0 then 1 elseif roaring then 0.7 else 0
+			rear += (upright - rear) * math.min(passed * 9, 1)
+			thrust += ((if blowing then 1 else 0) - thrust) * math.min(passed * 14, 1)
+			facing += (sweep - facing) * math.min(passed * 8, 1)
+
+			-- The faster it is, the quicker its steps, and each of them shakes the street.
+			local running = time >= AT.run and time < AT.land
+			phase += passed * (if running then math.clamp(pace * 0.3, 5, 18) else 4)
+			local steps = math.floor(phase / math.pi)
 			if steps ~= lastStep then
 				lastStep = steps
-				local near = if share < BREAK then 0.3 + share * 3 else 0.45
-				if share < BREAK or (running and not floats) then
-					Kit.hit(stage, near)
-					Score.play("beat", if share < BREAK then 1.2 else 0.7, 0.8)
-				end
-				if share < BREAK then
-					for _, lamp in city.lamps do
-						lamp.Brightness = if random:NextNumber() < 0.4 then 0.1 else 0.9
-					end
+				if running and not floats then
+					Kit.hit(stage, 0.45)
+					Score.play("beat", 0.7, 0.8)
 				end
 			end
 
 			-- The creature itself.
-			local loud = (if share >= ROAR and share < RUN then 1 else 0)
-				+ (if share >= LAST and share < 0.96 then 1 else 0)
+			local loud = if roaring or (last and time >= AT.land and time < AT.land + 0.7)
+				then 1
+				else 0
 			roar += (loud - roar) * math.min(passed * 10, 1)
 			local moving = if running then math.clamp(pace / 34, 0.35, 1) else 0.12
-			local leap = math.clamp((share - LEAP) / (LANDS - LEAP), 0, 1)
+			local leap = math.clamp((time - AT.leap) / (AT.land - AT.leap), 0, 1)
 			local air = math.sin(leap * math.pi)
-			local jump = air * 8
+			local jump = air * 13
 				+ (
 					if floats
 						then 3 + math.sin(phase * 0.5) * 1.2
 						else math.abs(math.sin(phase)) * 1.3 * moving * (1 - air)
 				)
-			local free = if running and share < LAST then 1 - math.max(thrust, rear) else 0
+			local free = if running then 1 - math.max(thrust, rear) else 0
 			local sway = math.sin(time * 1.9)
 				* 4
-				* smooth(RUN, 0.4, share)
-				* (1 - smooth(0.84, LAST, share))
+				* smooth(AT.run, AT.fire, time)
+				* (1 - smooth(AT.cease, AT.land, time))
 			local look = math.sin(time * 2.6) * 0.3 * math.max(free, 0) + facing * 0.45
-			model:PivotTo(
+			-- It jumps up out of the hole that the core has made.
+			local climb = Kit.overshoot((time - AT.hatch) / 0.3)
+			local high = if hatched then GROUND - beast.feet - (1 - climb) * 9 else -900
+			beast.model:PivotTo(
 				BASE
-					* CFrame.new(sway, feet + jump, scene.runner)
+					* CFrame.new(sway, high + jump, scene.runner)
 					* CFrame.Angles(0, look, 0)
 					* CFrame.Angles(
 						-- Nose up when it takes off, down when it lands.
@@ -1344,7 +1338,7 @@ function Rampage.act(
 						-look * 0.25 * moving
 					)
 			)
-			Gait.move(limbs, {
+			Gait.move(beast.limbs, {
 				phase = phase,
 				time = time,
 				moving = moving * (1 - air * 0.6),
@@ -1354,13 +1348,14 @@ function Rampage.act(
 				rear = math.max(rear, air * 0.35),
 				thrust = thrust,
 				turn = facing * 1.2,
-			}, model:GetScale())
-			local lamp = model:FindFirstChild("Front", true)
+			}, beast.model:GetScale())
+			beast.step(time)
+			local lamp = beast.model:FindFirstChild("Front", true)
 			local bulb = lamp and lamp.Parent
 			if bulb and bulb:IsA("BasePart") then
-				bulb.CFrame = model:GetPivot() * CFrame.new(0, 8, -17)
+				bulb.CFrame = beast.model:GetPivot() * CFrame.new(0, 8, -17)
 			end
-			breath.step(model, blowing, time, {
+			breath.step(beast.model, blowing, time, {
 				turn = facing * 0.6,
 				pitch = -0.1,
 				charge = charge,
@@ -1375,12 +1370,14 @@ function Rampage.act(
 				element.scorch(scene, V(at.X, GROUND, at.Z), (way * V(1, 0, 1)).Unit)
 			end
 
-			if share >= BREAK then
+			if time >= AT.impact then
 				for _, block in city.blocks do
-					if not block.hit and share > ROAR and share < LAST then
-						if block.foot.Z > scene.runner - (if blowing then REACH else LEAD) then
-							wreck(block)
-						end
+					if
+						not block.hit
+						and hatched
+						and block.foot.Z > scene.runner - (if blowing then REACH else LEAD)
+					then
+						wreck(block)
 					end
 				end
 				blowProps(false)
@@ -1392,7 +1389,7 @@ function Rampage.act(
 				end
 				element.step(scene)
 				stage.sky = stage.sky:Lerp(
-					NIGHT:Lerp(element.sky, smooth(BREAK, 0.5, share)),
+					NIGHT:Lerp(element.sky, smooth(AT.impact, AT.fire, time)),
 					math.min(passed * 5, 1)
 				)
 			end
@@ -1405,13 +1402,20 @@ function Rampage.act(
 				end
 			end
 			city.step()
-			stage.tremble = if share < BREAK
-				then 0.05
+			stage.tremble = if time < AT.impact
+				then 0.2 + 0.4 * time / AT.impact
 				elseif blowing then 0.45
 				elseif running then 0.28
 				else 0.15
+			if not last and not flooded and time >= seconds - Timing.FLOOD then
+				flooded = true
+				Core.flood(stage, realm.glow, Timing.FLOOD)
+			end
 		end,
 		finish = function()
+			if title then
+				title.close()
+			end
 			-- What still flies comes down while the creature is shown.
 			stage.backdrop = function()
 				local now = os.clock()
@@ -1426,17 +1430,30 @@ function Rampage.act(
 			end
 		end,
 	}
-	local opening = { STREET, ABOVE, LOW }
-	for _, list in
-		{
-			opening[random:NextInteger(1, #opening)],
-			ENTRANCE,
-			CHASES[random:NextInteger(1, #CHASES)],
-			ENDING,
+	local ending: { Director.Shot } = if last
+		then {
+			{
+				at = AT.land + 0.3,
+				look = V(0, 8, 0),
+				far = 62,
+				high = 16,
+				lens = 66,
+				ease = "brake",
+			},
+			-- Show.Result goes on from here.
+			{ at = seconds, look = V(0, 3, 0), far = 30, high = 1, lens = 60, ease = "soft" },
 		}
-	do
+		-- Closer and closer, then it grows.
+		else {
+			{ at = seconds, look = V(0, 6, 0), far = 26, high = 0, lens = 72, ease = "rush" },
+		}
+	local flight = FLIGHTS[random:NextInteger(1, #FLIGHTS)]
+	local chase = CHASES[random:NextInteger(1, #CHASES)]
+	for _, list in { flight, ENTRANCE, chase, ending } do
 		for _, shot in list do
-			table.insert(story.shots, shot)
+			local timed = table.clone(shot)
+			timed.at = shot.at / seconds
+			table.insert(story.shots, timed)
 		end
 	end
 

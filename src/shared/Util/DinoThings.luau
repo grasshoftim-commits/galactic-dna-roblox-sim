@@ -11,23 +11,21 @@ local DinoThings = {}
 export type Kind =
 	"grove"
 	| "monkeytail"
-	| "longneck"
+	| "remains"
 	| "skull"
 	| "nest"
 	| "geyser"
 	| "hoodoo"
 	| "crater"
 	| "amber"
-	| "horsetail"
-	| "ammonite"
+	| "palm"
+	| "shroom"
 	| "dig"
 	| "mudspring"
 	| "log"
-	| "hatchling"
+	| "shell"
 	| "camp"
-	| "stego"
-	| "trike"
-	| "raptor"
+	| "outpost"
 	| "lookout"
 	| "arch"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
@@ -48,8 +46,8 @@ DinoThings.OBSTACLES = {
 	{ kind = "monkeytail", at = v(-363, -10), radius = 5, height = 74, turn = 80 },
 	{ kind = "monkeytail", at = v(284, -181), radius = 5, height = 72, turn = 20 },
 	{ kind = "monkeytail", at = v(-117, -270), radius = 5, height = 60, turn = 50 },
-	{ kind = "longneck", at = v(-214, 99), radius = 24, height = 30, turn = 125 },
-	{ kind = "longneck", at = v(175, -43), radius = 24, height = 30, turn = 235 },
+	{ kind = "remains", at = v(-214, 99), radius = 24, height = 30, turn = 125 },
+	{ kind = "remains", at = v(175, -43), radius = 24, height = 30, turn = 235 },
 	{ kind = "skull", at = v(112, 124), radius = 13, height = 22, turn = 205 },
 	{ kind = "skull", at = v(-249, -99), radius = 13, height = 24, turn = 150 },
 	{ kind = "nest", at = v(-86, 61), radius = 11, height = 9, turn = 0 },
@@ -61,7 +59,7 @@ DinoThings.OBSTACLES = {
 	{ kind = "geyser", at = v(84, -241), radius = 8, height = 8, turn = 0 },
 	{ kind = "hoodoo", at = v(-330, 209), radius = 13, height = 54, turn = 20 },
 	{ kind = "hoodoo", at = v(372, -49), radius = 14, height = 60, turn = 70 },
-	{ kind = "hoodoo", at = v(-356, -140), radius = 14, height = 62, turn = 140 },
+	{ kind = "hoodoo", at = v(-371, -112), radius = 14, height = 62, turn = 140 },
 	{ kind = "hoodoo", at = v(178, -249), radius = 14, height = 60, turn = 200 },
 	{ kind = "hoodoo", at = v(300, 150), radius = 12, height = 46, turn = 260 },
 	{ kind = "crater", at = v(28, 34), radius = 13, height = 4, turn = 30 },
@@ -71,39 +69,32 @@ DinoThings.OBSTACLES = {
 	{ kind = "amber", at = v(-36, -107), radius = 8, height = 19, turn = 180 },
 	{ kind = "amber", at = v(122, 218), radius = 7, height = 16, turn = 200 },
 	{ kind = "amber", at = v(-216, -193), radius = 8, height = 20, turn = 160 },
-	{ kind = "horsetail", at = v(-99, 315), radius = 6, height = 30, turn = 0 },
-	{ kind = "horsetail", at = v(269, 86), radius = 6, height = 34, turn = 60 },
-	{ kind = "horsetail", at = v(-193, -91), radius = 6, height = 36, turn = 120 },
-	{ kind = "horsetail", at = v(-338, 36), radius = 6, height = 38, turn = 200 },
-	{ kind = "ammonite", at = v(99, 312), radius = 9, height = 18, turn = 160 },
-	{ kind = "ammonite", at = v(-36, -272), radius = 9, height = 22, turn = 180 },
+	{ kind = "shroom", at = v(-99, 315), radius = 8, height = 16, turn = 0 },
+	{ kind = "palm", at = v(269, 86), radius = 6, height = 34, turn = 60 },
+	{ kind = "shroom", at = v(-193, -91), radius = 8, height = 16, turn = 120 },
+	{ kind = "palm", at = v(-338, 36), radius = 6, height = 38, turn = 200 },
+	{ kind = "shroom", at = v(99, 312), radius = 10, height = 20, turn = 160 },
+	{ kind = "amber", at = v(-36, -272), radius = 9, height = 24, turn = 180 },
 	{ kind = "dig", at = v(117, 46), radius = 16, height = 12, turn = 200 },
 	{ kind = "mudspring", at = v(-135, 112), radius = 9, height = 4, turn = 0 },
 	{ kind = "mudspring", at = v(211, 15), radius = 9, height = 4, turn = 70 },
 	{ kind = "log", at = v(-229, 8), radius = 9, height = 12, turn = 160 },
 	{ kind = "log", at = v(142, -104), radius = 9, height = 12, turn = 250 },
-	{ kind = "hatchling", at = v(41, -86), radius = 14, height = 29, turn = 170 },
+	{ kind = "shell", at = v(41, -86), radius = 17, height = 27, turn = 165 },
 	{ kind = "camp", at = v(-94, -71), radius = 17, height = 15, turn = 217 },
-	{ kind = "stego", at = v(124, -297), radius = 26, height = 23, turn = 131 },
-	-- The herd of the horned giants drinks at a spring.
+	{ kind = "outpost", at = v(124, -297), radius = 28, height = 36, turn = 157 },
+	-- Woods of mushrooms around a spring.
 	{ kind = "mudspring", at = v(246, 303), radius = 9, height = 4, turn = 20 },
-	{ kind = "trike", at = v(210, 300), radius = 16, height = 16, turn = 289 },
-	{ kind = "trike", at = v(270, 238), radius = 15, height = 15, turn = 156 },
-	{ kind = "trike", at = v(221, 260), radius = 9, height = 8, turn = 286 },
-	-- Packs of raptors: one hunts a calf, one steals eggs.
-	{ kind = "trike", at = v(-175, 312), radius = 9, height = 8, turn = 280 },
-	{ kind = "raptor", at = v(-204, 300), radius = 6, height = 10, turn = 247 },
-	{ kind = "raptor", at = v(-197, 327), radius = 6, height = 11, turn = 305 },
-	{ kind = "raptor", at = v(-222, 318), radius = 6, height = 9, turn = 277 },
-	{ kind = "raptor", at = v(288, 36), radius = 6, height = 10, turn = 58 },
-	{ kind = "raptor", at = v(276, -14), radius = 6, height = 9, turn = 152 },
+	{ kind = "shroom", at = v(210, 300), radius = 14, height = 28, turn = 289 },
+	{ kind = "shroom", at = v(270, 238), radius = 13, height = 26, turn = 156 },
+	{ kind = "shroom", at = v(221, 260), radius = 9, height = 18, turn = 286 },
+	{ kind = "shroom", at = v(-175, 312), radius = 11, height = 22, turn = 280 },
 	-- Hunters keep watch.
 	{ kind = "lookout", at = v(-59, -43), radius = 8, height = 27, turn = 209 },
 	{ kind = "lookout", at = v(176, 232), radius = 8, height = 27, turn = 231 },
 	{ kind = "lookout", at = v(-255, -250), radius = 8, height = 27, turn = 150 },
-	{ kind = "raptor", at = v(-138, -84), radius = 6, height = 8, turn = 254 },
 	-- Valley of bones.
-	{ kind = "longneck", at = v(-329, -194), radius = 24, height = 32, turn = 60 },
+	{ kind = "remains", at = v(-318, -208), radius = 24, height = 32, turn = 60 },
 	{ kind = "skull", at = v(-282, -199), radius = 13, height = 26, turn = 190 },
 	{ kind = "skull", at = v(340, 130), radius = 13, height = 22, turn = 240 },
 	{ kind = "skull", at = v(56, -226), radius = 12, height = 21, turn = 170 },
@@ -112,9 +103,8 @@ DinoThings.OBSTACLES = {
 	{ kind = "geyser", at = v(-286, 84), radius = 8, height = 7, turn = 0 },
 	{ kind = "mudspring", at = v(-256, 52), radius = 9, height = 4, turn = 40 },
 	{ kind = "geyser", at = v(-326, -66), radius = 8, height = 9, turn = 0 },
-	-- Where a whole swarm of meteorites came down.
-	{ kind = "crater", at = v(352, -150), radius = 13, height = 5, turn = 10 },
-	{ kind = "crater", at = v(292, -236), radius = 16, height = 6, turn = 60 },
+	-- Where a star fell, and a splinter of it.
+	{ kind = "crater", at = v(292, -236), radius = 22, height = 27, turn = 129 },
 	{ kind = "crater", at = v(251, -277), radius = 9, height = 3, turn = 120 },
 	{ kind = "hoodoo", at = v(305, -200), radius = 12, height = 50, turn = 10 },
 	-- Woods.
@@ -133,23 +123,21 @@ DinoThings.OBSTACLES = {
 	{ kind = "grove", at = v(152, 172), radius = 15, height = 32, turn = 88 },
 	{ kind = "grove", at = v(-40, -191), radius = 15, height = 32, turn = 50 },
 	{ kind = "grove", at = v(236, -70), radius = 15, height = 32, turn = 98 },
-	{ kind = "horsetail", at = v(-60, 120), radius = 6, height = 32, turn = 30 },
-	{ kind = "horsetail", at = v(110, -60), radius = 6, height = 34, turn = 20 },
-	{ kind = "horsetail", at = v(337, -23), radius = 6, height = 38, turn = 60 },
-	{ kind = "horsetail", at = v(-180, 221), radius = 6, height = 30, turn = 0 },
-	{ kind = "horsetail", at = v(199, 56), radius = 6, height = 32, turn = 6 },
-	{ kind = "horsetail", at = v(-62, -304), radius = 6, height = 36, turn = 0 },
+	{ kind = "shroom", at = v(-60, 120), radius = 8, height = 16, turn = 30 },
+	{ kind = "palm", at = v(110, -60), radius = 6, height = 34, turn = 20 },
+	{ kind = "shroom", at = v(337, -23), radius = 8, height = 16, turn = 60 },
+	{ kind = "palm", at = v(-180, 221), radius = 6, height = 30, turn = 0 },
+	{ kind = "shroom", at = v(199, 56), radius = 8, height = 16, turn = 6 },
+	{ kind = "shroom", at = v(-62, -304), radius = 8, height = 16, turn = 0 },
 	{ kind = "nest", at = v(-152, -196), radius = 11, height = 9, turn = 200 },
-	{ kind = "ammonite", at = v(-232, -142), radius = 9, height = 21, turn = 150 },
+	{ kind = "shroom", at = v(-232, -142), radius = 10, height = 20, turn = 150 },
 	{ kind = "log", at = v(54, -26), radius = 9, height = 12, turn = 100 },
-	{ kind = "horsetail", at = v(-140, 48), radius = 6, height = 33, turn = 30 },
+	{ kind = "palm", at = v(-140, 48), radius = 6, height = 33, turn = 30 },
 	{ kind = "mudspring", at = v(295, -78), radius = 9, height = 4, turn = 0 },
 	{ kind = "log", at = v(108, -200), radius = 9, height = 12, turn = 300 },
-	{ kind = "horsetail", at = v(200, -304), radius = 6, height = 36, turn = 60 },
+	{ kind = "palm", at = v(200, -304), radius = 6, height = 36, turn = 60 },
 	{ kind = "amber", at = v(-234, -46), radius = 8, height = 18, turn = 220 },
-	{ kind = "raptor", at = v(-150, -318), radius = 6, height = 10, turn = 250 },
-	{ kind = "raptor", at = v(-161, -297), radius = 6, height = 9, turn = 250 },
-	-- Nursery around the hatchling.
+	-- Nursery around the giant egg.
 	{ kind = "nest", at = v(84, -74), radius = 11, height = 9, turn = 20 },
 	{ kind = "nest", at = v(60, -122), radius = 11, height = 9, turn = 70 },
 	-- Gates of stone.
@@ -159,7 +147,7 @@ DinoThings.OBSTACLES = {
 	{ kind = "arch", at = v(202, -181), radius = 19, height = 30, turn = 140 },
 	{ kind = "amber", at = v(343, -64), radius = 8, height = 20, turn = 110 },
 	{ kind = "amber", at = v(-90, 20), radius = 8, height = 17, turn = 200 },
-	{ kind = "ammonite", at = v(262, 120), radius = 9, height = 20, turn = 200 },
+	{ kind = "amber", at = v(262, 120), radius = 9, height = 22, turn = 200 },
 	{ kind = "log", at = v(-196, 59), radius = 9, height = 12, turn = 60 },
 	{ kind = "log", at = v(84, 170), radius = 9, height = 12, turn = 20 },
 	{ kind = "hoodoo", at = v(-380, 50), radius = 13, height = 56, turn = 100 },

@@ -82,15 +82,14 @@ local function buildRim(root: Instance, rng: Random)
 				local tint = if i % 4 == 0 then ROSE elseif i % 4 == 1 then CREAM else WHITE
 				local size = Vector3.new(width * 1.5, rng:NextNumber(30, 46), 30)
 				local cloud = turn * CFrame.new(0, 12, -(radius + 6))
-				OlympusShapes.cloud(root, cloud, size, 2, tint, rng)
+				OlympusShapes.cloud(root, cloud, size, 3, tint, rng)
 			end
 			-- Towers of clouds farther out.
-			if i % 2 == 0 then
-				local size = Vector3.new(rng:NextNumber(70, 110), rng:NextNumber(46, 80), 40)
-				local far = turn * CFrame.new(0, rng:NextNumber(14, 34), -(radius + 48))
-				local tint = WHITE:Lerp(if i % 4 == 0 then LILAC else ROSE, 0.5)
-				OlympusShapes.cloud(root, far, size, 2, tint, rng)
-			end
+			local size = Vector3.new(rng:NextNumber(80, 120), rng:NextNumber(50, 90), 44)
+			local far = turn * CFrame.new(0, rng:NextNumber(14, 34), -(radius + 48))
+			local tint =
+				WHITE:Lerp(if i % 4 == 0 then LILAC else ROSE, if i % 2 == 0 then 0.5 else 0)
+			OlympusShapes.cloud(root, far, size, 4, tint, rng)
 		end
 	end
 end
@@ -186,8 +185,6 @@ local function buildThing(root: Instance, thing: OlympusMap.Thing, index: number
 		OlympusShapes.tholos(root, foot, radius, height)
 	elseif kind == "ruin" then
 		OlympusShapes.ruin(root, frame, radius, height)
-	elseif kind == "horse" then
-		OlympusShapes.horse(root, frame, height)
 	elseif kind == "island" then
 		-- It rests on a whirl of clouds, and its water falls into a basin.
 		OlympusShapes.island(root, frame * CFrame.new(0, height * 0.72, 0), radius * 1.7, true)
@@ -239,22 +236,14 @@ local function buildThing(root: Instance, thing: OlympusMap.Thing, index: number
 		OlympusWonders.theatre(root, frame)
 	elseif kind == "oracle" then
 		OlympusWonders.oracle(root, frame)
-	elseif kind == "owl" then
-		OlympusWonders.owl(root, frame, height)
 	elseif kind == "sundial" then
 		OlympusWonders.sundial(root, frame)
 	elseif kind == "altar" then
 		OlympusWonders.altar(root, frame)
-	elseif kind == "medusa" then
-		OlympusWonders.medusa(root, frame)
 	elseif kind == "labyrinth" then
 		OlympusWonders.labyrinth(root, frame)
-	elseif kind == "pegasus" then
-		OlympusWonders.pegasus(root, frame)
 	elseif kind == "stoa" then
 		OlympusWonders.stoa(root, frame)
-	elseif kind == "foal" then
-		OlympusWonders.foal(root, frame, height)
 	else
 		OlympusShapes.brazier(root, foot, height)
 	end
@@ -323,10 +312,10 @@ function OlympusPlanet.build(parent: Instance)
 	end
 
 	-- Small clouds that lie on the ground.
-	for i = 1, 22 do
+	for i = 1, 40 do
 		local at = spot(26)
 		if at then
-			local size = Vector3.new(rng:NextNumber(10, 19), rng:NextNumber(3, 5.5), 7)
+			local size = Vector3.new(rng:NextNumber(13, 24), rng:NextNumber(4, 7), 9)
 			local frame = CFrame.new(up(at, 0.4)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
 			OlympusShapes.cloud(root, frame, size, 2, if i % 4 == 0 then ROSE else WHITE, rng)
 		end

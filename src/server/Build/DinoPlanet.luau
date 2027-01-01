@@ -1,6 +1,7 @@
 --!strict
 -- The dinosaur planet: a prehistoric valley between layered cliffs, with palm ferns, tar pits, nests,
--- geysers and bones as large as houses. DinoThings and DinoMap decide where the large things are,
+-- geysers and bones as large as houses. No dinosaur stands here that is not a creature: players
+-- would hunt it. DinoThings and DinoMap decide where the large things are,
 -- small ones are scattered around them; DinoVolcano adds the landmark. The clients draw the
 -- meteorites, see StrikeFx.
 
@@ -33,7 +34,7 @@ local STONE, SLATE = Enum.Material.Sandstone, Enum.Material.Slate
 local CHALK, NEON = Enum.Material.Limestone, Enum.Material.Neon
 
 local RIM_SEGMENTS = 50
-local WATERFALLS = { [9] = true, [41] = true } -- pieces of the rim, left and right of the volcano
+local WATERFALLS = { [9] = true, [41] = true } -- pieces of the rim, left and right of the volcano; see DinoMap.SOFT
 
 local part, disc = Kit.part, Kit.disc
 local ghost, up = WildShapes.ghost, WildShapes.up
@@ -49,6 +50,13 @@ local function buildRim(root: Instance, rng: Random)
 			local turn = CFrame.new(origin) * CFrame.Angles(0, angle, 0)
 			local low = rng:NextNumber(12, 20)
 			local high = rng:NextNumber(10, 20)
+			local tall = rng:NextNumber(50, 82)
+			if WATERFALLS[i] then
+				local wall = turn * CFrame.new(0, 32, -(radius + 18))
+				part(root, V(width, 76, 22), wall, RUST, STONE)
+				DinoWonders.waterfall(root, turn * CFrame.new(0, 0, -(radius + 7)))
+				continue
+			end
 			local foot = turn * CFrame.new(0, low / 2 - 4, -(radius - 3))
 			part(root, V(width, low + 4, 17), foot, if i % 5 == 0 then BASALT else RUST, STONE)
 			local middle = turn * CFrame.new(0, low + high / 2 - 3, -(radius + 1))
@@ -63,7 +71,6 @@ local function buildRim(root: Instance, rng: Random)
 					if i % 3 == 0 then GRASS else STONE
 				)
 			)
-			local tall = rng:NextNumber(50, 82)
 			local wall = turn * CFrame.new(0, tall / 2 - 6, -(radius + 18))
 			part(root, V(width, tall, 22), wall, RUST:Lerp(ASH, rng:NextNumber(0, 0.6)), STONE)
 			ghost(
@@ -85,9 +92,7 @@ local function buildRim(root: Instance, rng: Random)
 				local name = if (i * 2 + side) % 5 < 2 then "dino_high2" else "dino_high1"
 				Kit.look(root, name, hang, V(1, tallness, 1))
 			end
-			if WATERFALLS[i] then
-				DinoWonders.waterfall(root, turn, radius, low, high)
-			elseif i % 4 == 0 then
+			if i % 4 == 0 then
 				local place = (turn * CFrame.new(
 					rng:NextNumber(-8, 8),
 					low + high - 3,
@@ -167,16 +172,12 @@ local function buildThing(root: Instance, thing: DinoThings.Thing, index: number
 	local foot = DinoMap.ORIGIN + thing.at
 	local turn = math.rad(thing.turn)
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
-	if thing.kind == "hatchling" then
-		DinoRelics.hatchling(root, frame)
+	if thing.kind == "shell" then
+		DinoRelics.shell(root, frame)
 	elseif thing.kind == "camp" then
 		DinoRelics.camp(root, frame)
-	elseif thing.kind == "stego" then
-		DinoRelics.stego(root, frame)
-	elseif thing.kind == "trike" then
-		DinoRelics.trike(root, frame, thing.height / 16)
-	elseif thing.kind == "raptor" then
-		DinoRelics.raptor(root, frame, thing.height / 10)
+	elseif thing.kind == "outpost" then
+		DinoRelics.outpost(root, frame)
 	elseif thing.kind == "lookout" then
 		DinoRelics.lookout(root, frame)
 	elseif thing.kind == "arch" then
@@ -185,8 +186,8 @@ local function buildThing(root: Instance, thing: DinoThings.Thing, index: number
 		DinoShapes.grove(root, foot, thing.radius, thing.height, turn, rng)
 	elseif thing.kind == "monkeytail" then
 		DinoShapes.monkeytail(root, foot, thing.height, turn)
-	elseif thing.kind == "longneck" then
-		DinoShapes.longneck(root, frame, thing.height)
+	elseif thing.kind == "remains" then
+		DinoShapes.remains(root, frame)
 	elseif thing.kind == "skull" then
 		DinoShapes.skull(root, frame, thing.height)
 	elseif thing.kind == "nest" then
@@ -196,19 +197,19 @@ local function buildThing(root: Instance, thing: DinoThings.Thing, index: number
 	elseif thing.kind == "hoodoo" then
 		DinoShapes.hoodoo(root, foot, thing.radius, thing.height, turn)
 	elseif thing.kind == "crater" then
-		DinoShapes.crater(root, foot, thing.radius, thing.height, turn)
-	elseif thing.kind == "horsetail" then
-		DinoWonders.horsetail(root, foot, thing.height, turn)
-	elseif thing.kind == "ammonite" then
-		DinoWonders.ammonite(root, frame, thing.height)
+		DinoShapes.crater(root, frame, thing.radius)
+	elseif thing.kind == "palm" then
+		DinoShapes.palmFern(root, foot, thing.height, turn, index)
+	elseif thing.kind == "shroom" then
+		DinoWonders.shroom(root, frame, thing.radius)
 	elseif thing.kind == "dig" then
 		DinoWonders.dig(root, frame)
 	elseif thing.kind == "mudspring" then
 		DinoWonders.mudspring(root, foot, thing.radius, turn)
 	elseif thing.kind == "log" then
-		DinoWonders.log(root, frame, thing.height, index)
+		DinoWonders.log(root, frame, thing.height)
 	else
-		DinoShapes.amber(root, frame, thing.radius, thing.height, index)
+		DinoShapes.amber(root, frame, thing.radius, thing.height)
 	end
 end
 
@@ -289,8 +290,22 @@ function DinoPlanet.build(parent: Instance)
 		end
 	end
 
-	-- Small things.
-	local spot = WildShapes.scatter(DinoMap, rng)
+	-- Small things. They stay close to large ones and to the edge, so that creatures stand out on the
+	-- open ground.
+	local anywhere = WildShapes.scatter(DinoMap, rng)
+	local function spot(gap: number): Vector3?
+		for _ = 1, 12 do
+			local at = anywhere(gap)
+			if not at then
+				return nil
+			end
+			local offset = at - origin
+			if DinoMap.isBlocked(offset, 16) or offset.Magnitude > radius - 44 then
+				return at
+			end
+		end
+		return nil
+	end
 	for i = 1, 26 do
 		local at = spot(20)
 		if at then
@@ -339,8 +354,8 @@ function DinoPlanet.build(parent: Instance)
 		if at then
 			-- Lost bones.
 			local frame = CFrame.new(up(at, 0.8)) * CFrame.Angles(0.1, i * 1.7, 0)
-			local stand = CFrame.new(at) * CFrame.Angles(0, i * 1.7, 0)
-			local group = Kit.look(root, "dino_bones", stand)
+			local stand = CFrame.new(at) * CFrame.Angles(0, i * 1.7 + math.pi / 2, 0)
+			local group = Kit.look(root, "dino_bone", stand, Vector3.one * 2.7)
 			ghost(part(group, V(1.2, 1.2, 8), frame, BONE, CHALK))
 			for _, side in { -1, 1 } do
 				ghost(
@@ -349,7 +364,7 @@ function DinoPlanet.build(parent: Instance)
 			end
 		end
 	end
-	for i = 1, 16 do
+	for i = 1, 8 do
 		local at = spot(18)
 		if at then
 			-- Splinters of meteorites, still hot.

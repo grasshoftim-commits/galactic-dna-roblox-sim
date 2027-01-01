@@ -45,10 +45,15 @@ local ACTIVE_LABEL_DISTANCE = 180 -- stunned or angry: the player needs the coun
 local BRICK_DISTANCE, BRICK_CREATURES = 85, 14
 local BRICK_DISTANCE_TOUCH, BRICK_CREATURES_TOUCH = 50, 7
 local BRICK_INTERVAL = 0.2
+-- The nearest wild creatures have an outline in the colour of their rarity, so that nobody takes
+-- them for a part of the landscape.
+local OUTLINE_DISTANCE, OUTLINES, OUTLINES_TOUCH = 140, 12, 6
+local OUTLINE_ALPHA = 0.15
 local BRICK_FAR_DISTANCE = 1500
 local TIP_APPROACH, TIP_INTERVAL = 20, 1 -- way to the creature after the shot; seconds
 local PEN_LABEL_DISTANCE = 34 -- up to twenty of them share one enclosure
 
+local WHITE = Color3.new(1, 1, 1)
 local ANGRY_RED = Color3.fromRGB(255, 35, 25)
 local STAR_YELLOW = Color3.fromRGB(255, 225, 80)
 
@@ -632,13 +637,46 @@ local function showBricks(visual: Visual, detail: number)
 	end
 end
 
+type Entry = { visual: Visual, distance: number }
+local outlines: { Highlight } = {}
+
+-- `sorted`: the nearest ones first.
+local function updateOutlines(sorted: { Entry }, most: number)
+	local used = 0
+	for _, entry in sorted do
+		local visual = entry.visual
+		if used >= most or entry.distance > OUTLINE_DISTANCE then
+			break
+		end
+		if visual.state ~= "Pen" and visual.model and visual.def then
+			used += 1
+			local outline = outlines[used]
+			if not outline then
+				outline = Instance.new("Highlight")
+				outline.DepthMode = Enum.HighlightDepthMode.Occluded
+				outline.FillTransparency = 1
+				outline.OutlineTransparency = OUTLINE_ALPHA
+				outline.Parent = folder
+				outlines[used] = outline
+			end
+			outline.Adornee = visual.model
+			outline.OutlineColor = Creatures.RARITY_COLORS[visual.def.tier]:Lerp(WHITE, 0.35)
+			outline.Enabled = true
+		end
+	end
+	for index = used + 1, #outlines do
+		outlines[index].Enabled = false
+		outlines[index].Adornee = nil
+	end
+end
+
 -- All creatures are built from plates; only the ones nearby bend.
 local function updateBricks(camera: CFrame)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local reach = if touch then BRICK_DISTANCE_TOUCH else BRICK_DISTANCE
 	local most = if touch then BRICK_CREATURES_TOUCH else BRICK_CREATURES
-	local all: { { visual: Visual, distance: number } } = {}
-	local later: { { visual: Visual, distance: number } } = {} -- on another planet
+	local all: { Entry } = {}
+	local later: { Entry } = {} -- on another planet
 	for hitbox, visual in visuals do
 		if #visual.sculpts == 0 then
 			continue
@@ -660,6 +698,7 @@ local function updateBricks(camera: CFrame)
 	table.sort(all, function(a, b)
 		return a.distance < b.distance
 	end)
+	updateOutlines(all, if touch then OUTLINES_TOUCH else OUTLINES)
 
 	-- A second creature of the same kind costs nothing, and neither does bending.
 	local wanted: { [string]: boolean } = {}

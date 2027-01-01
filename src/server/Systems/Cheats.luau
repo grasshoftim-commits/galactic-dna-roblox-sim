@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local Index = require(script.Parent.Index)
+local Lab = require(script.Parent.Parent.Build.Lab)
 local Machine = require(script.Parent.Parent.Build.Machine)
 local Treadmill = require(script.Parent.Parent.Build.Treadmill)
 local Mutation = require(script.Parent.Mutation)
@@ -84,6 +85,12 @@ function Cheats.start()
 			if lab then
 				profile.treadmillLevel = profile.treadmillLevel % (#Config.TREADMILL_COSTS + 1) + 1
 				Treadmill.showLevel(lab.treadmill, profile.treadmillLevel)
+			end
+		elseif command == "Rocket" then
+			local lab = Plots.labOf(player)
+			if lab then
+				profile.rocketLevel = #Config.ROCKET_COSTS + 1
+				Lab.setRocketLevel(lab, profile.rocketLevel)
 			end
 		else
 			return

@@ -57,7 +57,7 @@ local function render()
 	note.Text = if lobby and free > Config.LOBBY_SPEED_MAX
 		then `LOBBY-LIMIT {Config.LOBBY_SPEED_MAX}`
 		else `REGLER {math.round(pace * 100)} %`
-	note.TextColor3 = if lobby and free > Config.LOBBY_SPEED_MAX then COLORS.gold else COLORS.muted
+	note.TextColor3 = if lobby and free > Config.LOBBY_SPEED_MAX then COLORS.gold else WHITE
 end
 
 local function send()
@@ -84,20 +84,20 @@ function SpeedRegulator.init()
 		Size = UDim2.new(0.22, 0, 0, 52),
 		Parent = gui,
 	}, { Ui.sizeLimit(Vector2.new(166, 52), Vector2.new(250, 52)) })
-	Ui.pinLeft(holder, 164)
+	Ui.pinLeft(holder, 182)
 	-- The music button sits in front of it.
-	local panel = Ui.panel({
+	local panel = Ui.tile({
 		Active = true, -- taps must not fire the stun gun
 		Position = UDim2.fromOffset(62, 0),
 		Size = UDim2.new(1, -62, 1, 0),
 		Parent = holder,
-	}, COLORS.green)
-	note = Ui.label("REGLER", 10, {
+	}, Color3.fromRGB(138, 84, 236))
+	note = Ui.tileLabel("REGLER", 10, {
 		Position = UDim2.fromOffset(10, 5),
 		Size = UDim2.new(0.66, -10, 0, 11),
 		Parent = panel,
 	})
-	number = Ui.digits(20, COLORS.green, {
+	number = Ui.tileLabel("0", 18, {
 		Position = UDim2.new(0.66, 0, 0, 2),
 		Size = UDim2.new(0.34, -9, 0, 18),
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -118,7 +118,7 @@ function SpeedRegulator.init()
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(1, 0, 0, 20),
 		Parent = track,
-	}, { Ui.corner(7) })
+	}, { Ui.corner(7), Ui.stroke(Ui.INK, 2) })
 	for index = 1, STEPS do
 		-- The cells grow like the bars of an engine display.
 		cells[index] = Ui.new("Frame", {
@@ -136,6 +136,7 @@ function SpeedRegulator.init()
 		Parent = track,
 	}, {
 		Ui.corner(5),
+		Ui.stroke(Ui.INK, 2.5),
 		Ui.new("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new(Color3.fromRGB(250, 252, 255), Color3.fromRGB(120, 128, 165)),

@@ -24,6 +24,18 @@ local SINK = 0.08 -- paths and water begin a little above the disc, pictures mus
 local EDGE_SINK = 0.11 -- the small slabs at the edge do not meet the joints
 local FLAT = 4 -- paths, water and fields are wider than this
 local PER_FRAME = 24
+-- What the slabs feel like; where nothing stands here they are smooth.
+local STRUCTURE: { [string]: Enum.Material } = {
+	magma = Enum.Material.Slate,
+	desert = Enum.Material.Sand,
+	jungle = Enum.Material.Slate,
+	horror = Enum.Material.Slate,
+	medieval = Enum.Material.Slate,
+	shadow = Enum.Material.Slate,
+	dino = Enum.Material.Slate,
+	ice = Enum.Material.Snow,
+	electro = Enum.Material.Metal,
+}
 
 -- The disc that carries the planet.
 function Ground.floorOf(place: Place): BasePart?
@@ -117,7 +129,9 @@ function Ground.build(place: Place): { Vector3 }?
 	local function lay(shape: Blocks.Shape, offset: Vector3, turns: number)
 		local foot = CFrame.new(place.origin + offset - Vector3.yAxis * SINK)
 			* CFrame.Angles(0, turns * math.pi / 2, 0)
-		Blocks.place(shape, place.folder, foot, Vector3.one).Name = "Ground"
+		local slab = Blocks.place(shape, place.folder, foot, Vector3.one)
+		slab.Name = "Ground"
+		slab.Material = STRUCTURE[place.id] or slab.Material
 		laid += 1
 		if laid % PER_FRAME == 0 then
 			task.wait()

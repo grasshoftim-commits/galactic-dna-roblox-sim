@@ -718,10 +718,17 @@ JungleBodies.temple_golem = {
 		mesh("temple_golem_body", V(11.193, 10.95, 5.25), V(0, 1.729, 0.587)),
 		mesh(
 			"temple_golem_head",
-			V(5.425, 5.438, 4.171),
-			V(0, 2.702, -0.781),
+			V(5.425, 5.438, 4.12),
+			V(0, 2.702, -0.755),
 			"head",
 			V(0, 1.004, 0.012)
+		),
+		mesh(
+			"temple_golem_jaws",
+			V(3.224, 1.541, 2.595),
+			V(0, 1.241, -1.639),
+			"head",
+			V(0, 1.702, -0.36)
 		),
 		mesh(
 			"temple_golem_left_arm",

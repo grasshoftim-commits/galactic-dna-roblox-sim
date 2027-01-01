@@ -13,7 +13,6 @@ export type Kind =
 	"statue"
 	| "tholos"
 	| "ruin"
-	| "horse"
 	| "island"
 	| "harp"
 	| "atlas"
@@ -26,14 +25,10 @@ export type Kind =
 	| "brazier"
 	| "theatre"
 	| "oracle"
-	| "owl"
 	| "sundial"
 	| "altar"
-	| "medusa"
 	| "labyrinth"
-	| "pegasus"
 	| "stoa"
-	| "foal"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- `span` lies between the middles of its two pillars, `radius` is the size of a pillar.
@@ -49,7 +44,7 @@ local THINGS: { Thing } = {
 	{ kind = "tholos", at = v(184, -226), radius = 17, height = 42, turn = 0 },
 	{ kind = "ruin", at = v(136, 171), radius = 18, height = 32, turn = 20 },
 	{ kind = "ruin", at = v(-182, -224), radius = 18, height = 38, turn = 65 },
-	{ kind = "horse", at = v(-226, 90), radius = 15, height = 46, turn = 140 },
+	{ kind = "amphora", at = v(-226, 90), radius = 10, height = 28, turn = 140 },
 	{ kind = "island", at = v(228, 108), radius = 13, height = 74, turn = 200 },
 	{ kind = "island", at = v(-290, -39), radius = 14, height = 88, turn = 130 },
 	{ kind = "island", at = v(287, -101), radius = 14, height = 96, turn = 230 },
@@ -72,20 +67,16 @@ local THINGS: { Thing } = {
 	{ kind = "theatre", at = v(94, 224), radius = 18, height = 9, turn = 130 },
 	{ kind = "oracle", at = v(123, -48), radius = 7, height = 15, turn = 200 },
 	{ kind = "oracle", at = v(-197, 149), radius = 7, height = 15, turn = 140 },
-	{ kind = "owl", at = v(-81, 283), radius = 4, height = 24, turn = 200 },
-	{ kind = "owl", at = v(81, 281), radius = 4, height = 24, turn = 160 },
-	{ kind = "owl", at = v(-197, -31), radius = 4, height = 28, turn = 150 },
+	{ kind = "brazier", at = v(-81, 283), radius = 4, height = 17, turn = 0 },
+	{ kind = "brazier", at = v(81, 281), radius = 4, height = 17, turn = 0 },
 	{ kind = "sundial", at = v(-92, 13), radius = 11, height = 9, turn = 0 },
 	{ kind = "altar", at = v(250, 31), radius = 7, height = 9, turn = 240 },
-	{ kind = "medusa", at = v(-110, -259), radius = 16, height = 33, turn = 230 },
+	{ kind = "ruin", at = v(-110, -259), radius = 16, height = 32, turn = 230 },
 	{ kind = "labyrinth", at = v(-268, -97), radius = 31, height = 19, turn = 250 },
-	{ kind = "pegasus", at = v(114, -268), radius = 15, height = 46, turn = 130 },
+	{ kind = "tholos", at = v(114, -268), radius = 15, height = 36, turn = 0 },
 	-- Halls with columns on both sides of the last piece of the golden path.
 	{ kind = "stoa", at = v(-72, -196), radius = 34, height = 34, turn = 270 },
 	{ kind = "stoa", at = v(72, -196), radius = 34, height = 34, turn = 90 },
-	-- Winged horses at their watering place.
-	{ kind = "foal", at = v(-164, 104), radius = 7, height = 20, turn = 260 },
-	{ kind = "foal", at = v(-106, 124), radius = 7, height = 18, turn = 60 },
 	-- The bath of a goddess.
 	{ kind = "statue", at = v(106, 12), radius = 8, height = 32, turn = 80 },
 	{ kind = "column", at = v(60, -28), radius = 3.6, height = 28, turn = 0 },
@@ -96,11 +87,9 @@ local THINGS: { Thing } = {
 	{ kind = "chariot", at = v(322, -60), radius = 14, height = 20, turn = 190 },
 	{ kind = "brazier", at = v(300, -2), radius = 4, height = 17, turn = 0 },
 	{ kind = "grove", at = v(230, -74), radius = 14, height = 22, turn = 70 },
-	{ kind = "owl", at = v(158, -76), radius = 4, height = 26, turn = 240 },
 	-- Harvest at the pool in the south.
 	{ kind = "amphora", at = v(176, 146), radius = 10, height = 26, turn = 210 },
 	{ kind = "altar", at = v(246, 208), radius = 7, height = 9, turn = 140 },
-	{ kind = "owl", at = v(150, 220), radius = 4, height = 22, turn = 60 },
 	{ kind = "cloud", at = v(184, 276), radius = 13, height = 24, turn = 20 },
 	-- Heroes and what is left of a sunken temple.
 	{ kind = "statue", at = v(172, -168), radius = 8, height = 36, turn = 215 },

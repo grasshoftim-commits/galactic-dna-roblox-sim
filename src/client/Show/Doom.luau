@@ -1,26 +1,26 @@
 --!strict
 -- The end of the big city. The creature grows until it is as tall as the towers, its breath sweeps
--- over all of them, and then its element comes down from the sky: a sun of lava, a star of ice, the
--- heart of a thunderstorm or a planet of sand. What is left stays behind Show.Result.
+-- over all of them and ends on the tallest one, and that bursts: a wave runs over the whole city and
+-- the element of the creature rises out of the middle. What is left stays behind Show.Result.
 
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local UserInputService = game:GetService("UserInputService")
-
-local Types = require(Shared.Types)
 
 local Bolt = require(script.Parent.Parent.Bolt)
 local Breath = require(script.Parent.Breath)
 local City = require(script.Parent.City)
+local Core = require(script.Parent.Core)
 local Cosmos = require(script.Parent.Cosmos)
 local Director = require(script.Parent.Director)
 local Fx = require(script.Parent.Fx)
 local Gait = require(script.Parent.Parent.Gait)
 local Kit = require(script.Parent.Kit)
+local Look = require(script.Parent.Look)
 local Metro = require(script.Parent.Metro)
 local Monuments = require(script.Parent.Monuments)
 local Paint = require(script.Parent.Paint)
 local Realm = require(script.Parent.Realm)
 local Score = require(script.Parent.Score)
+local Timing = require(script.Parent.Timing)
 
 local V = Vector3.new
 local BASE, WHITE, BLACK = Kit.BASE, Kit.WHITE, Kit.BLACK
@@ -28,17 +28,16 @@ local TAU = math.pi * 2
 local GROUND, HEART = City.GROUND, Metro.HEART
 local smooth = Kit.smooth
 
-local BUDGET = 0.002 -- seconds of a frame that building may take
-local SECONDS = { 11, 11, 11, 11, 11, 12, 13, 14.5, 16 } -- by rank
+local BUDGET = 0.003 -- seconds of a frame that building may take
 -- Shares of the scene.
-local GROW, GROWN, CHARGE, FIRE, CEASE, HUSH, FALL, BLAST, BACK =
-	0.09, 0.19, 0.24, 0.31, 0.6, 0.63, 0.71, 0.755, 0.93
+local GROW, GROWN, CHARGE, FIRE, CEASE, BLAST, BACK =
+	0.03, 0.15, 0.17, 0.27, Timing.BLAST - 0.015, Timing.BLAST, 0.86
 local LARGE = 7 -- times its usual size
 local STAND = V(0, GROUND, 58) -- where it stands then
 local STREET = -16 -- and where Show.Result needs it
 local JET_SPEED = 330
 local REACH = 660 -- studs that the last shock wave travels
-local WAVE = 2.1 -- seconds it takes
+local WAVE = 1.5 -- seconds it takes
 local MAX_GRIPS = 12 -- towers that hands from below pull into the ground
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -46,111 +45,81 @@ local function rgb(r: number, g: number, b: number): Color3
 end
 
 -- What an element does to a city.
-type Look = {
+type Ruins = {
 	state: string, -- picture of the fronts afterwards
 	kinds: number,
 	sky: Color3,
 	dust: Color3,
-	star: string,
 }
-local LOOKS: { [string]: Look } = {
+local LOOKS: { [string]: Ruins } = {
 	magma = {
 		state = "burnt",
 		kinds = 2,
 		sky = rgb(44, 13, 9),
 		dust = rgb(52, 38, 38),
-		star = "magma",
 	},
 	electro = {
 		state = "dead",
 		kinds = Paint.TOWERS,
 		sky = rgb(12, 14, 50),
 		dust = rgb(70, 84, 140),
-		star = "electro",
 	},
 	ice = {
 		state = "frozen",
 		kinds = 2,
 		sky = rgb(16, 32, 56),
 		dust = rgb(214, 236, 250),
-		star = "ice",
 	},
 	desert = {
 		state = "sand",
 		kinds = 2,
 		sky = rgb(50, 29, 15),
 		dust = rgb(206, 156, 88),
-		star = "desert",
 	},
 	jungle = {
 		state = "sand",
 		kinds = 2,
 		sky = rgb(12, 40, 22),
 		dust = rgb(110, 150, 70),
-		star = "jungle",
 	},
 	horror = {
 		state = "haunted",
 		kinds = 2,
 		sky = rgb(24, 42, 34),
 		dust = rgb(116, 140, 98),
-		star = "horror",
 	},
 	olympus = {
 		state = "dead",
 		kinds = Paint.TOWERS,
 		sky = rgb(44, 56, 110),
 		dust = rgb(230, 222, 196),
-		star = "olympus",
 	},
 	medieval = {
 		state = "burnt",
 		kinds = 2,
 		sky = rgb(40, 18, 26),
 		dust = rgb(96, 84, 84),
-		star = "medieval",
 	},
 	shadow = {
 		state = "dead",
 		kinds = Paint.TOWERS,
 		sky = rgb(24, 8, 48),
 		dust = rgb(80, 50, 120),
-		star = "shadow",
 	},
 	dino = {
 		state = "burnt",
 		kinds = 2,
 		sky = rgb(56, 24, 12),
 		dust = rgb(120, 92, 70),
-		star = "dino",
 	},
 }
 
 local SHOTS: { Director.Shot } = {
-	-- The whole city, still at peace.
-	{ at = 0, look = V(0, 30, 190), far = 470, turn = 0.75, high = 250, lens = 70 },
-	{ at = GROW, look = V(0, 40, 120), far = 330, turn = 0.4, high = 150, lens = 62 },
-	-- It grows.
-	{
-		at = GROW + 0.005,
-		look = V(0, 40, 50),
-		far = 150,
-		turn = 0.25,
-		high = -24,
-		lens = 74,
-		ease = "cut",
-	},
+	-- Out of the light, and back from the creature as quickly as it grows.
+	{ at = 0, look = V(0, 8, STREET), far = 34, turn = 0.05, high = -3, lens = 76 },
 	{ at = GROWN + 0.01, look = V(0, 62, 50), far = 215, turn = -0.1, high = -34, lens = 72 },
-	{
-		at = CHARGE,
-		look = V(0, 62, 60),
-		far = 190,
-		turn = -0.5,
-		high = 20,
-		lens = 60,
-		ease = "flow",
-	},
-	-- From behind: the jet shoots into the city.
+	-- Around it: the jet shoots into the city.
+	{ at = CHARGE, look = V(0, 62, 60), far = 205, turn = -0.14, high = -20, lens = 66 },
 	{
 		at = FIRE,
 		look = V(0, 50, 190),
@@ -171,56 +140,28 @@ local SHOTS: { Director.Shot } = {
 	},
 	-- Between the towers, looking at its face.
 	{ at = 0.412, look = V(0, 66, 70), far = 290, turn = 2.72, high = 12, lens = 66, ease = "cut" },
-	{ at = 0.5, look = V(0, 72, 70), far = 225, turn = 2.95, high = 26, lens = 72, ease = "flow" },
-	-- High above everything.
+	{ at = 0.5, look = V(0, 72, 70), far = 225, turn = 2.86, high = 26, lens = 72, ease = "flow" },
+	-- With the jet to the tallest tower.
 	{
 		at = 0.502,
-		look = V(0, 0, 200),
-		far = 380,
-		turn = -0.7,
-		high = 320,
-		lens = 72,
-		ease = "cut",
-	},
-	{
-		at = HUSH,
-		look = V(0, 30, 210),
-		far = 440,
-		turn = -0.25,
-		high = 230,
-		lens = 70,
-		ease = "flow",
-	},
-	-- Something appears in the sky.
-	{
-		at = HUSH + 0.003,
-		look = V(0, 200, 246),
-		far = 330,
+		look = V(0, 50, 200),
+		far = 350,
 		turn = 0.5,
-		high = -178,
-		lens = 78,
+		high = 90,
+		lens = 70,
 		ease = "cut",
-	},
-	{
-		at = FALL,
-		look = V(0, 190, 246),
-		far = 300,
-		turn = 0.36,
-		high = -160,
-		lens = 74,
-		ease = "flow",
 	},
 	{
 		at = BLAST - 0.004,
-		look = V(0, 120, 246),
-		far = 270,
+		look = V(0, 95, 246),
+		far = 265,
 		turn = 0.3,
-		high = -60,
-		lens = 66,
+		high = -20,
+		lens = 62,
 		ease = "rush",
 	},
 	{
-		at = 0.8,
+		at = 0.74,
 		look = V(0, 90, 246),
 		far = 610,
 		turn = 0.2,
@@ -228,16 +169,8 @@ local SHOTS: { Director.Shot } = {
 		lens = 76,
 		ease = "brake",
 	},
-	{
-		at = 0.87,
-		look = V(0, 80, 230),
-		far = 560,
-		turn = -0.05,
-		high = 150,
-		lens = 72,
-		ease = "flow",
-	},
-	{ at = BACK, look = V(0, 30, 110), far = 330, turn = -0.2, high = 70, lens = 66 },
+	-- Back to the creature, which is as small as before.
+	{ at = BACK, look = V(0, 50, 170), far = 430, turn = 0, high = 110, lens = 70, ease = "flow" },
 	{ at = 1, look = V(0, 6, STREET), far = 44, turn = 0, high = 5, lens = 60, ease = "soft" },
 }
 
@@ -249,15 +182,16 @@ end
 
 function Doom.act(
 	stage: Kit.Stage,
-	def: Types.CreatureDef,
+	pet: Look.Pet,
 	rank: number,
 	raze: () -> ()
 ): (Kit.Act, () -> ())
+	local def = pet.def
 	local realm = Realm.of(def.planet)
 	local planet = if LOOKS[def.planet] then def.planet else "electro"
 	local stormy = planet == "electro" or planet == "olympus" -- lightning all the time
 	local look = LOOKS[planet]
-	local seconds = SECONDS[rank]
+	local seconds = Timing.RUIN[rank]
 	local random = Random.new()
 	local thrift = if UserInputService.TouchEnabled then 0.5 else 1
 	local floats = def.motion == "Float"
@@ -288,10 +222,7 @@ function Doom.act(
 	end
 
 	local home: Folder -- what stays until the show is over
-	local model: Model
-	local sculpts, limbs
-	local full, low = 1, 0
-	local bricked = false
+	local beast: Look.Creature
 	local breath: Breath.Breath
 	local muzzle: Part
 	local jets: { ParticleEmitter } = {}
@@ -302,8 +233,6 @@ function Doom.act(
 	local vortex: Paint.Disc
 	local cracks: Paint.Disc
 	local rings: { Paint.Disc } = {}
-	local star: BasePart
-	local starFire: ParticleEmitter
 	local pillar: Part
 	local front: { Part } = {}
 	local hearths: { Part } = {}
@@ -652,14 +581,12 @@ function Doom.act(
 			home.Name = "Doom"
 			home.Parent = stage.home
 			stage.glow = 0.4
+			Core.open(stage, realm.glow, 0.35)
 			Score.bed("choir")
-			Score.rise("riseWild", GROWN * seconds, 0.8)
+			Score.rise("riseHuge", BLAST * seconds)
 
-			model, sculpts, limbs = Kit.creature(stage.folder, def, nil, Kit.RESULT_SIZE)
-			local scale, _, feet = Kit.fit(model)
-			full, low = scale, feet
-			bricked = Kit.brickUp(sculpts)
-			breath = Breath.new(stage.folder, realm, model, sculpts, limbs)
+			beast = Look.creature(stage.folder, pet)
+			breath = Breath.new(stage.folder, realm, beast.model, beast.sculpts, beast.limbs)
 			Kit.lamp(stage.folder, V(-70, 130, -60), realm.glow:Lerp(WHITE, 0.6), 60, 2)
 
 			pillar = Kit.part(stage.folder, V(900, 1, 1), realm.pale)
@@ -793,23 +720,6 @@ function Doom.act(
 				hearths[index] = hearth
 			end
 
-			-- What comes down from the sky.
-			star = Paint.ball(stage.folder, `star {look.star}`, realm.glow)
-			star.Size = Vector3.one * 0.1
-			star.CFrame = BASE * CFrame.new(0, -900, 0)
-			starFire = Fx.film(star, Fx.JET, {
-				Enabled = false,
-				Color = colors,
-				Shape = Enum.ParticleEmitterShape.Sphere,
-				ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
-				LockedToPart = true,
-				Rate = 110 * thrift,
-				Lifetime = NumberRange.new(0.5, 1),
-				Speed = NumberRange.new(8, 30),
-				Rotation = NumberRange.new(0, 360),
-				Size = Fx.keys({ { 0, 14 }, { 0.4, 34 }, { 1, 12 } }),
-				Transparency = Fx.keys({ { 0, 1 }, { 0.25, 0.45 }, { 1, 1 } }),
-			})
 			glare = Paint.disc(stage.folder, "glow", realm.glow, 2, true)
 			vortex = Paint.disc(home, "swirl", realm.glow, 1.7)
 			cracks = Paint.disc(home, "cracks", realm.glow, 2.4, true)
@@ -888,12 +798,6 @@ function Doom.act(
 				end,
 			},
 			{
-				at = CHARGE,
-				run = function()
-					Score.rise(realm.rise, (FIRE - CHARGE) * seconds)
-				end,
-			},
-			{
 				at = FIRE,
 				run = function()
 					Score.play("nova", 0.9)
@@ -936,26 +840,9 @@ function Doom.act(
 				end,
 			},
 			{
-				at = HUSH,
-				run = function()
-					Score.hush(0.25)
-					Score.play("drop", 0.9, 0.8)
-					Score.rise("riseHuge", (BLAST - HUSH) * seconds)
-					starFire.Enabled = true
-				end,
-			},
-			{
-				at = FALL,
-				run = function()
-					Score.play(realm.voice, 1, 0.7)
-				end,
-			},
-			{
 				at = BLAST,
 				run = function()
 					blastAt = os.clock()
-					starFire.Enabled = false
-					star.Transparency = 1
 					Score.play("nova", 1)
 					Score.play("slam", 1, 0.6)
 					Score.play(realm.sting, 0.9)
@@ -980,7 +867,7 @@ function Doom.act(
 				end,
 			},
 			{
-				at = 0.81,
+				at = 0.7,
 				run = function()
 					Score.play("slam", 0.8, 0.7)
 					Score.play(realm.voice, 0.8, 0.8)
@@ -998,21 +885,20 @@ function Doom.act(
 			local passed = math.min(time - lastTime, 0.1)
 			lastTime = time
 			local eye = stage.eye or V(0, 100, -200)
-			if not bricked then
-				bricked = Kit.brickUp(sculpts)
-			end
+			beast.step(time)
 
-			-- Sweeps from one end of the city to the other and back again.
+			-- Sweeps from one end of the city to the other, and back to the tallest tower.
 			local firing = share >= FIRE and share < CEASE
 			local sweep = math.clamp((share - FIRE) / (CEASE - FIRE), 0, 1)
-			local swing = -math.cos(sweep * TAU * 1.25) * mix(1.15, 0.5, sweep)
-			local reach = mix(170, 400, 0.5 - 0.5 * math.cos(sweep * TAU * 1.9))
+			local swing = -math.cos(sweep * TAU * 0.75) * mix(1.15, 0.5, sweep)
+			local reach = mix(HEART.Z - STAND.Z, 400, math.sin(sweep * math.pi))
 			local target = STAND + V(math.sin(swing) * reach, 6, math.cos(swing) * reach)
 
 			-- The creature. First it looks at us, then at the city.
 			local grown = smooth(GROW, GROWN, share) * (1 - smooth(BACK - 0.02, 0.985, share))
 			local bulk = 1
 				+ (LARGE - 1) * grown * (1 + math.sin(math.min(grown, 1) * math.pi) * 0.12)
+			local model, full = beast.model, beast.full
 			if math.abs(model:GetScale() - full * bulk) > 0.002 * full then
 				model:ScaleTo(full * bulk)
 			end
@@ -1026,7 +912,7 @@ function Doom.act(
 			end
 			local loud = math.max(
 				smooth(GROWN - 0.01, GROWN, share) * (1 - smooth(CHARGE - 0.02, CHARGE, share)),
-				smooth(FALL, BLAST, share) * (1 - smooth(0.84, 0.87, share))
+				smooth(CEASE, BLAST, share) * (1 - smooth(0.74, 0.79, share))
 			)
 			rear += (math.max(charge, loud * 0.8) - rear) * math.min(passed * 7, 1)
 			thrust += ((if firing then 1 else 0) - thrust) * math.min(passed * 12, 1)
@@ -1034,10 +920,10 @@ function Doom.act(
 			local hover = if floats then (2 + math.sin(time * 1.6)) * bulk * 0.8 else 0
 			model:PivotTo(
 				BASE
-					* CFrame.new(spot.X, GROUND - low * bulk + hover, spot.Z)
+					* CFrame.new(spot.X, GROUND - beast.feet * bulk + hover, spot.Z)
 					* CFrame.Angles(0, math.pi * away - facing * 0.75, 0)
 			)
-			Gait.move(limbs, {
+			Gait.move(beast.limbs, {
 				phase = time * 2.4,
 				time = time * 0.7,
 				moving = 0.14,
@@ -1058,10 +944,10 @@ function Doom.act(
 
 			pillar.Size = V(
 				900,
-				60 * (1 - math.abs(share - GROW) / 0.06),
-				60 * (1 - math.abs(share - GROW) / 0.06)
+				60 * (1 - math.abs(share - GROW) / 0.05),
+				60 * (1 - math.abs(share - GROW) / 0.05)
 			):Max(Vector3.one * 0.1)
-			pillar.Transparency = if math.abs(share - GROW) < 0.055 then 0.35 else 1
+			pillar.Transparency = if math.abs(share - GROW) < 0.045 then 0.35 else 1
 			pillar.CFrame = BASE * CFrame.new(0, 440, spot.Z) * CFrame.Angles(0, 0, math.pi / 2)
 
 			if charge > 0 or firing then
@@ -1071,7 +957,9 @@ function Doom.act(
 			if firing then
 				local wait = length / JET_SPEED * 0.7
 				for _, tower in metro.towers do
-					if not doomed[tower] then
+					-- The tallest one stands until the jet rests on it.
+					local tallest = (tower.foot - HEART).Magnitude < 1
+					if not doomed[tower] and not tallest then
 						local gap = V(tower.foot.X - target.X, 0, tower.foot.Z - target.Z).Magnitude
 						-- Also what stands in the way.
 						local way = V(target.X - STAND.X, 0, target.Z - STAND.Z)
@@ -1102,36 +990,7 @@ function Doom.act(
 				end
 			end
 
-			-- The end comes from above.
-			if share >= HUSH and share < BLAST then
-				local near = smooth(HUSH, FALL, share)
-				local fall = math.clamp((share - FALL) / (BLAST - FALL), 0, 1) ^ 2.4
-				local at = HEART + V(0, mix(330, 40, fall), 0)
-				local size = (46 + near * 114) * (1 + math.sin(time * 14) * 0.03)
-				star.Size = Vector3.one * size
-				star.CFrame = BASE * CFrame.new(at) * CFrame.Angles(0.3, time * 0.9, 0.1)
-				glare.step(Paint.facing(at, eye), size * 4.4, 0.25)
-				vortex.step(
-					CFrame.new(at) * CFrame.Angles(0.16, time * 1.9, 0.08),
-					near * 640,
-					0.2 + fall * 0.3
-				)
-				if time > nextBolt then
-					nextBolt = time + (if stormy then 0.07 else 0.3)
-					if stormy then
-						local turn = random:NextNumber(0, TAU)
-						local to = HEART
-							+ V(math.cos(turn), 0, math.sin(turn)) * random:NextNumber(60, 260)
-						Bolt.draw(BASE * at, BASE * to, {
-							width = 3,
-							color = realm.glow,
-							seconds = 0.25,
-							branches = 3,
-							halo = true,
-						})
-					end
-				end
-			elseif blastAt then
+			if blastAt then
 				local since = now - blastAt
 				local grow = 1 - (1 - math.clamp(since / WAVE, 0, 1)) ^ 2
 				local radius = grow * REACH
@@ -1238,11 +1097,9 @@ function Doom.act(
 			stage.tremble = if share < GROWN
 				then smooth(0.04, GROWN, share) * 0.5
 				elseif firing then 0.7
-				elseif share < HUSH then 0.25
-				elseif share < BLAST then smooth(HUSH, BLAST, share) * 1.4
+				elseif share < BLAST then 0.9
 				else math.max(1.3 - (share - BLAST) * 8, 0.15)
 		end,
-		finish = function() end,
 	})
 	act.prepare = function()
 		work(false)

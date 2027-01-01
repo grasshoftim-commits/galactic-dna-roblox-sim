@@ -195,12 +195,6 @@ local function buildMoon(root: Instance, look: CFrame)
 			trim(root, V(cloud.Z - k * 26, 8, 4), at, ROOF:Lerp(EARTH, k * 0.5))
 		end
 	end
-	for i = 1, 9 do
-		local at = look
-			* CFrame.new(-110 + i * 23, 150 + math.sin(i * 2.1) * 40, -10 + i % 4 * 24)
-			* CFrame.Angles(0.2, i * 1.3, math.sin(i) * 0.3)
-		HorrorShapes.bat(root, at, 1.5 + i % 3 * 0.6)
-	end
 end
 
 function HorrorMansion.build(root: Instance)

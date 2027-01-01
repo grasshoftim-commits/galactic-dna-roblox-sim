@@ -65,6 +65,7 @@ Lab.BACK = DEPTH + 2 -- edge of the terrace, the ridge begins there
 Lab.RAMP = 20 -- length of the ramp in front of the terrace
 
 local METAL, PANEL, DARK = Kit.METAL, Kit.PANEL, Kit.DARK
+local FLOOR_STEEL = Color3.fromRGB(30, 34, 50)
 local PLATE = Color3.fromRGB(106, 122, 200)
 local HULL = Color3.fromRGB(74, 86, 152)
 local part, neon, disc = Kit.part, Kit.neon, Kit.disc
@@ -78,8 +79,7 @@ local GATE_HEIGHT = 12.2
 local MACHINE = CFrame.new(0, 0.4, -4)
 local PAD = 40 -- sideways distance of the rocket pad
 local FRONT_BLOCKS, SIDE_BLOCKS = 5, 10 -- along the edges of the terrace, 16 studs each
-local RAMP_COLOR = Color3.fromRGB(62, 74, 138)
-local DECKS = 5 -- pieces of the terrace beside the hall
+
 local WALLS = 3 -- pieces of a side wall
 local WALL_PIECE = 50 -- length of it in tools/worlds/lobby.py
 
@@ -105,20 +105,7 @@ local function buildTerrace(
 	-- The floor of the lab hides the plates below it.
 	local start = origin * CFrame.new(middle, 0.05, Lab.FRONT)
 	local seed = math.round(math.abs(origin.X * 3 + origin.Z * 7)) + height
-	-- In front of the hall and beside it; the first thing holds all the simple plates.
-	local step = (ENTRANCE - 0.6) - Lab.FRONT
-	local deck = Kit.skin(
-		folder,
-		"step",
-		origin * CFrame.new(middle, 0.05, Lab.FRONT + step / 2),
-		Vector3.new(1, 1, step / 9.4)
-	)
-	local long = (depth - step) / DECKS
-	for i = 1, DECKS do
-		local place = CFrame.new(side * (HALF + 13), 0.05, Lab.FRONT + step + (i - 0.5) * long)
-		Kit.skin(folder, "deck", origin * place, Vector3.new(1, 1, long / 32))
-	end
-	Paving.lay(deck, start, width, depth, Paving.DECK, seed, function(x, z)
+	Paving.lay(folder, start, width, depth, Paving.DECK, seed, function(x, z)
 		return math.abs(x + middle) < HALF - 7 and z > ENTRANCE - Lab.FRONT + 7
 	end)
 
@@ -145,7 +132,7 @@ local function buildTerrace(
 		end
 		local ramp = Vector3.new(28, height, Lab.RAMP)
 		local rampAt = origin * CFrame.new(0, -height / 2, Lab.FRONT - Lab.RAMP / 2)
-		Kit.wedge(folder, ramp, rampAt, RAMP_COLOR, Enum.Material.SmoothPlastic)
+		Kit.wedge(folder, ramp, rampAt, Kit.FLOOR, Enum.Material.DiamondPlate)
 	end
 	for _, x in { -14, 14 } do
 		local a = origin * Vector3.new(x, -height + 0.15, Lab.FRONT - Lab.RAMP)
@@ -168,30 +155,33 @@ end
 
 -- Piece of the room: floor with tiles and both side walls. It starts at `at` and runs to +Z.
 -- `hiddenFrom`: from this distance on the enclosure hides the floor, except along the walls.
--- `walls` and `floor` hold what things out of Blender replace.
+-- `walls` holds what things out of Blender replace.
 local function buildSegment(
 	parent: Instance,
 	walls: Instance,
 	at: CFrame,
 	length: number,
 	color: Color3,
-	hiddenFrom: number?,
-	floor: Instance?
+	hiddenFrom: number?
 )
 	local width = HALF * 2
 	local middle = at * CFrame.new(0, 0, length / 2)
-	part(parent, Vector3.new(width, 0.22, length), middle * CFrame.new(0, 0.11, 0), DARK, STEEL)
+	part(
+		parent,
+		Vector3.new(width, 0.22, length),
+		middle * CFrame.new(0, 0.11, 0),
+		FLOOR_STEEL,
+		Enum.Material.Metal
+	)
 	local paving = Paving.glowing(Paving.LAB, color)
-	if floor then
-		paving.vents = 0 -- only those in the middle
-	end
+
 	local seed = math.round(math.abs(at.X * 3 + at.Z * 7))
 	local top = at * CFrame.new(0, 0.4, 0)
-	Paving.lay(floor or parent, top, width, length, paving, seed, function(x, z)
+	Paving.lay(parent, top, width, length, paving, seed, function(x, z)
 		return hiddenFrom ~= nil and z > hiddenFrom and math.abs(x) < 20
 	end, function(x)
 		return math.abs(x) < 1 -- grates all along the middle
-	end, parent)
+	end)
 	Reactor.walls(parent, walls, at, length, color)
 end
 
@@ -295,14 +285,7 @@ end
 -- Entrance hall with front wall, sign and beams. Returns the sign.
 local function buildShell(folder: Folder, walls: Instance, origin: CFrame, color: Color3): TextLabel
 	local start = START
-	local long = PENS_START - start
-	local floor = Kit.skin(
-		folder,
-		"labfloor",
-		origin * CFrame.new(0, 0.4, start + long / 2),
-		Vector3.new(1, 1, long / 46.5)
-	)
-	buildSegment(folder, walls, origin * CFrame.new(0, 0, start), long, color, nil, floor)
+	buildSegment(folder, walls, origin * CFrame.new(0, 0, start), PENS_START - start, color)
 	-- The tallest treadmills need the glass above them.
 	local glassEnd = -9
 	Reactor.roof(folder, origin * CFrame.new(0, 0, start), glassEnd - start, color, 1)
@@ -386,14 +369,17 @@ function Lab.build(
 	sign.Text = `Labor {index}\nfrei`
 
 	-- New arrivals look out over the avenue.
+	-- Nobody sees or touches it.
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Size = Vector3.new(7, 0.3, 7)
-	spawn.Color = Kit.neonColor(color)
-	spawn.Material = NEON
+	spawn.Transparency = 1
+	spawn.CastShadow = false
+	spawn.CanCollide = false
+	spawn.CanQuery = false
 	spawn.CFrame = origin * CFrame.new(-8.6, 0.5, -22)
 	spawn.Parent = folder
 

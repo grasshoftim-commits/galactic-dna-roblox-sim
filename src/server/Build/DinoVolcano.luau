@@ -1,6 +1,6 @@
 --!strict
--- The far end of the dinosaur planet: a smoking volcano with lava on its slopes, and in front of it
--- the skull of a gigantic T-Rex. Its open jaws are a cave with a glowing egg in it.
+-- The far end of the dinosaur planet: a smoking volcano with lava on its slopes, two falls of
+-- lava, and between them the skull of a gigantic T-Rex. Its open jaws are a cave with a glowing egg in it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -117,16 +117,49 @@ local function buildCone(root: Instance, rng: Random)
 			local wide = 12 + (#EDGES - i) * 3
 			local from, to = point(high, turn + before), point(low, turn + sway)
 			WildShapes.blade(root, from, to, wide, 7, LAVA, NEON)
-			WildShapes.blade(root, from + V(0, 1, 0), to + V(0, 1, 0), wide * 0.4, 7.6, HOT, NEON)
 		end
 	end
+end
+
+-- Lava pours out of the rock beside the skull into a pool; `look` is the middle of its foot.
+local function buildLavafall(parent: Instance, look: CFrame)
+	local root = Kit.look(parent, "dino_lavafall", look)
+	for _, side in { -1, 1 } do
+		part(root, V(15, 78, 28), look * CFrame.new(side * 12.6, 35, 3), BASALT, SLATE)
+	end
+	part(root, V(12, 72, 14), look * CFrame.new(0, 32, 4), RUST, STONE)
+	local flow = ghost(part(root, V(12, 70, 2), look * CFrame.new(0, 34, -8), LAVA, NEON))
+	local pool =
+		ghost(Kit.disc(root, 15, 0.8, (look * CFrame.new(0, 0.4, -34)).Position, LAVA, NEON))
+	Kit.light(flow, LAVA, 50, 3)
+	Kit.light(pool, LAVA, 44, 3)
+	local heat = ghost(part(root, V(16, 1, 16), look * CFrame.new(0, 1.4, -32), HOT))
+	heat.Transparency = 1
+	DinoShapes.smoke(heat, 5, 4, Color3.fromRGB(120, 96, 96), 9)
+	Kit.emitter(heat, {
+		Name = "Sparks",
+		Texture = Kit.SPARKLE,
+		Rate = 9,
+		Lifetime = NumberRange.new(1, 2.2),
+		Speed = NumberRange.new(6, 14),
+		SpreadAngle = Vector2.new(30, 30),
+		LightEmission = 1,
+		LightInfluence = 0,
+		Size = NumberSequence.new(1.4, 0.2),
+		Color = ColorSequence.new(HOT, LAVA),
+	})
 end
 
 -- Towers of layered rock close the gap between the skull and the rim.
 local function buildShoulders(root: Instance, rng: Random)
 	local tints = { BASALT, RUST, CLAY, CREAM, CLAY }
 	for _, side in { -1, 1 } do
-		for i, spot in { V(64, 0, -318), V(94, 0, -300), V(122, 0, -326), V(80, 0, -356) } do
+		for i, spot in { V(64, 0, -318), V(104, 0, -304), V(122, 0, -326), V(80, 0, -356) } do
+			if i == 1 then
+				local foot = at(side * spot.X, 0, spot.Z)
+				buildLavafall(root, foot * CFrame.Angles(0, math.pi, 0))
+				continue
+			end
 			local tall = ({ 74, 52, 88, 112 })[i]
 			local y = -4
 			local stand = at(side * spot.X, 0, spot.Z)

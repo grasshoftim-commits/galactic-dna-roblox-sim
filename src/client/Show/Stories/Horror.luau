@@ -17,7 +17,6 @@ local Tale = require(Show.Tale)
 type Story = Director.Story
 
 local V = Vector3.new
-local ZERO = Vector3.zero
 local BASE, BLACK = Kit.BASE, Kit.BLACK
 local TAU = math.pi * 2
 local smooth, mix = Kit.smooth, Tale.mix
@@ -160,10 +159,6 @@ function Horror.gate(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 	local lamp: PointLight
 
 	local beats: { Director.Beat } = {
-		beat(0.2, function()
-			Score.play("clank", 0.9, 0.7)
-			Score.play("crack", 0.7, 0.5)
-		end),
 		beat(wakeAt, function()
 			light(giantFace, realm.glow)
 			lamp.Brightness = 5
@@ -174,7 +169,6 @@ function Horror.gate(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 			Score.rise("riseHuge", (burstAt - wakeAt) * seconds)
 		end),
 		sound(flyAt + 0.01, "whip", 1, 1.2),
-		sound(0.54, "whip", 0.8, 1.4),
 		beat(shownAt, function()
 			Score.play("roar", 1.2, 0.5)
 			Kit.hit(stage, 1.2)
@@ -411,11 +405,6 @@ function Horror.gate(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 			lamp = Kit.lamp(stage.folder, heart + V(0, 6, -40), realm.glow, 60, 1)
 		end,
 		shots = {
-			shot(0, V(-84, 84, 58), 58, -0.3, -20, 60, nil, -0.06),
-			shot(0.18, V(-84, 80, 58), 112, 0.2, -34, 62, "flow"),
-			shot(0.245, V(0, 16, -10), 130, 0.18, 4, 62, "brake"),
-			shot(0.42, V(0, 21, 30), 84, 0, 0, 62),
-			shot(0.47, V(0, 21, 30), 66, 0, -6, 56, "brake"),
 			shot(0.6, sign, 176, 0.06, -66, 64),
 			shot(0.71, V(0, 92, 120), 162, -0.1, -58, 56, "flow", 0.05),
 			shot(burstAt, heart, 72, 0, -4, 46, "rush"),
@@ -541,10 +530,6 @@ function Horror.gate(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 				then math.exp(-1.5 * gone)
 				else quake * 0.4 + smooth(0.24, wakeAt, share) * 0.2 + swell * 0.8
 		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 160, 44)
-		end,
 	}
 end
 
@@ -588,9 +573,6 @@ function Horror.whistler(stage: Kit.Stage, realm: Realm.Realm, seconds: number):
 	end
 
 	local beats: { Director.Beat } = {
-		beat(0.05, function()
-			Score.play("clank", 0.35, 0.6)
-		end),
 		beat(darkAt, function()
 			-- The moon was the last light.
 			Score.hush(0.25)
@@ -599,8 +581,6 @@ function Horror.whistler(stage: Kit.Stage, realm: Realm.Realm, seconds: number):
 			Kit.fade(craters, 1)
 			Kit.hit(stage, 0.6)
 		end),
-		sound(0.505, "beat", 1.4, 0.7),
-		sound(0.53, "beat", 1.6, 0.7),
 		beat(landAt, function()
 			Score.play("slam", 1.2, 0.6)
 			Score.play("launch", 0.5, 0.7)
@@ -612,7 +592,6 @@ function Horror.whistler(stage: Kit.Stage, realm: Realm.Realm, seconds: number):
 			end)
 			Score.rise("riseHuge", (tearAt - landAt) * seconds)
 		end),
-		sound(0.62, "hit", 0.6, 1.3),
 		sound(0.665, "hit", 0.8, 1.1),
 		beat(0.7, function()
 			Score.play("roar", 0.9, 0.7)
@@ -817,10 +796,6 @@ function Horror.whistler(stage: Kit.Stage, realm: Realm.Realm, seconds: number):
 			Cosmos.nebula(stage.folder, V(0, 4, 90), V(130, 8, 230), fog, NIGHT, 26, 42)
 		end,
 		shots = {
-			shot(0, V(0, 30, 90), 176, 0.32, 44, 62),
-			shot(0.2, V(0, 24, 60), 116, 0.06, 4, 58),
-			shot(0.42, V(0, 25, 34), 74, -0.08, 0, 50, "flow", 0.05),
-			shot(0.555, V(0, 26, 34), 80, 0.1, -4, 54, "flow", -0.05),
 			shot(0.6, V(0, 22, 40), 118, 0, 8, 62, "brake", 0),
 			shot(0.76, V(0, 21, 40), 66, -0.12, -2, 46),
 			shot(0.86, V(0, 58, 24), 190, -0.45, 6, 72, "brake"),
@@ -912,10 +887,6 @@ function Horror.whistler(stage: Kit.Stage, realm: Realm.Realm, seconds: number):
 					0.61,
 					share
 				)) * 0.6
-		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 160, 44)
 		end,
 	}
 end

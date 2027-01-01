@@ -1,6 +1,6 @@
 --!strict
 -- The glacier fortress at the far end of the ice age planet: rings of ice towers that rise to a
--- huge spire, and a cave like an open jaw in which a giant mammoth sleeps in a block of ice.
+-- huge spire, and a cave like an open jaw in which the bones of a giant mammoth lie in a block of ice.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -181,9 +181,9 @@ local function buildCave(parent: Instance, rng: Random)
 	end
 	ghost(part(parent, Vector3.new(cave.half * 2, 0.2, depth), at(0, 0.04, centre), ICE, CLEAR))
 
-	-- The sleeping giant, its tusks have already broken through the ice.
+	-- The bones of a giant from the ice age.
 	local bed = at(0, 0, cave.back + 23) * CFrame.Angles(0, math.pi, 0)
-	IceShapes.mammoth(parent, bed * CFrame.new(0, 2, 0), 1.5)
+	IceShapes.skeleton(parent, bed * CFrame.new(0, 2, 0), 30)
 	local size = Vector3.new(30, 38, 37)
 	local block = part(parent, size, bed * CFrame.new(0, 18, 0), ICE, Enum.Material.Glass)
 	block.Transparency = 0.62

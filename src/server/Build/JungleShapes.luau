@@ -1,6 +1,6 @@
 --!strict
--- Shapes for the jungle planet: giant trees with monkeys, giant flowers, mushrooms, ruins, totems
--- and plants that bite. What looks somewhere looks along -Z of its frame.
+-- Shapes for the jungle planet: giant trees with monkeys, giant flowers, mushrooms, ruins and
+-- totems. What looks somewhere looks along -Z of its frame.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -417,35 +417,6 @@ function JungleShapes.rocks(
 	)
 	ghost(disc(root, radius * 0.56, 1.4, up(foot, height * 0.94), MOSS, GRASS))
 	WildShapes.fern(root, up(foot, height), 6, turn, 5, { LIME, LEAF })
-end
-
--- Two jaws with teeth on a stem.
-function JungleShapes.trap(parent: Instance, frame: CFrame, height: number)
-	local root = Kit.look(parent, "jungle_trap", frame, V(1, height / 19, 1))
-	local red, white = rgb(214, 36, 80), rgb(250, 244, 214)
-	Kit.beam(root, frame.Position, frame * V(0, height * 0.4, 2.6), 2, EMERALD, GRASS)
-	Kit.beam(
-		root,
-		frame * V(0, height * 0.4, 2.6),
-		frame * V(0, height * 0.66, 0.4),
-		1.7,
-		LEAF,
-		GRASS
-	)
-	WildShapes.fern(root, frame.Position, 8, 0.4, 5, { EMERALD, TEAL })
-	local throat = frame * CFrame.new(0, height * 0.7, 1.4)
-	for _, side in { -1, 1 } do
-		local jaw = throat
-			* CFrame.Angles(side * 0.44 + 0.2, 0, 0)
-			* CFrame.new(0, side * 0.6, -4.2)
-		part(root, V(9, 1.6, 9), jaw, LIME, GRASS)
-		ghost(part(root, V(7.4, 0.6, 7.6), jaw * CFrame.new(0, side * -0.8, -0.2), red, NEON))
-		for i = -1, 1, 2 do
-			local tooth = jaw * CFrame.new(i * 3.2, side * -1.5, -4.2) * CFrame.Angles(0, 0.78, 0)
-			ghost(part(root, V(0.9, 2.8, 0.9), tooth, white))
-		end
-	end
-	ghost(part(root, V(3, 0.5, 8), throat * CFrame.new(0, -1.6, -6), MAGENTA))
 end
 
 function JungleShapes.bamboo(

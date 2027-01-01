@@ -158,6 +158,8 @@ function Ui.label(text: string, maxSize: number, props: Props): TextLabel
 end
 
 local OUTLINE = 3 -- pixels
+-- Almost black rim around tiles, buttons and their letters, as on the painted menu buttons.
+Ui.INK = Color3.fromRGB(10, 12, 28)
 
 -- Lighter than the fill of the button, so that it stands out from it.
 local function outlineOf(color: Color3): Color3
@@ -166,11 +168,11 @@ end
 
 -- Calm coloured outline of a button. Everything else gets one that is switched off, so that callers
 -- can treat both alike.
-function Ui.neon(target: GuiObject, color: Color3, thickness: number?, _glow: number?): UIStroke
+function Ui.neon(target: GuiObject, _color: Color3, thickness: number?, _glow: number?): UIStroke
 	return Ui.new("UIStroke", {
 		Name = "Neon",
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Color = outlineOf(color),
+		Color = Ui.INK,
 		Enabled = target:IsA("GuiButton"),
 		Thickness = thickness or OUTLINE,
 		Parent = target,
@@ -186,7 +188,7 @@ end
 local function paint(target: GuiObject, color: Color3)
 	local line = target:FindFirstChild("Neon")
 	if line and line:IsA("UIStroke") then
-		line.Color = outlineOf(color)
+		line.Color = if target:GetAttribute("Accent") then outlineOf(color) else Ui.INK
 	end
 	local fill = target:FindFirstChild("PanelFill")
 	if fill and fill:IsA("UIGradient") then
@@ -232,6 +234,59 @@ function Ui.panel(props: Props, accent: Color3): Frame
 	end
 	panel.Parent = props.Parent
 	return panel
+end
+
+local function tileFill(color: Color3): ColorSequence
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, color:Lerp(WHITE, 0.42)),
+		ColorSequenceKeypoint.new(0.5, color),
+		ColorSequenceKeypoint.new(0.85, color:Lerp(BLACK, 0.06)),
+		ColorSequenceKeypoint.new(0.87, color:Lerp(BLACK, 0.34)),
+		ColorSequenceKeypoint.new(1, color:Lerp(BLACK, 0.38)),
+	})
+end
+
+-- Shiny coloured surface with a thick dark rim, a darker lower edge and a glint at the top left: the
+-- same look as the painted buttons of the menus.
+function Ui.tile(props: Props, color: Color3): Frame
+	local tile = Ui.new("Frame", { BackgroundColor3 = WHITE }, {
+		Ui.corner(14),
+		Ui.stroke(Ui.INK, 4),
+		Ui.new("UIGradient", { Name = "TileFill", Color = tileFill(color), Rotation = 90 }),
+		Ui.new("Frame", {
+			Name = "Glint",
+			BackgroundColor3 = WHITE,
+			BackgroundTransparency = 0.12,
+			Position = UDim2.fromOffset(8, 5),
+			Size = UDim2.fromOffset(11, 4),
+			ZIndex = 2,
+		}, { Ui.corner(3) }),
+	})
+	for key, value in props do
+		if key ~= "Parent" then
+			tile[key] = value
+		end
+	end
+	tile.Parent = props.Parent
+	return tile
+end
+
+function Ui.tintTile(tile: GuiObject, color: Color3)
+	local fill = tile:FindFirstChild("TileFill")
+	if fill and fill:IsA("UIGradient") then
+		fill.Color = tileFill(color)
+	end
+end
+
+-- White letters with the thick dark rim that belong on a tile.
+function Ui.tileLabel(text: string, maxSize: number, props: Props): TextLabel
+	local label = Ui.label(text, maxSize, props)
+	local rim = label:FindFirstChild("TextRim")
+	if rim and rim:IsA("UIStroke") then
+		rim.Color = Ui.INK
+		rim.Thickness = math.clamp(maxSize * 0.1, 1.8, 3.4)
+	end
+	return label
 end
 
 -- Row in a list: like a panel, but brighter.

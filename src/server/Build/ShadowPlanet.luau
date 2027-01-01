@@ -1,6 +1,6 @@
 --!strict
 -- The shadow planet: a black and violet plateau with glowing cracks, dead trees, broken portals and
--- eyes in the rock. ShadowMap decides where the large things are, small ones are scattered around
+-- riddles. ShadowMap decides where the large things are, small ones are scattered around
 -- them. ShadowCitadel adds the landmark. The violet fog on the ground hurts, see Harm.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,7 +19,7 @@ local ShadowPlanet = {}
 local NIGHT, ROCK, STONE = ShadowShapes.NIGHT, ShadowShapes.ROCK, ShadowShapes.STONE
 local PALE = ShadowShapes.PALE
 local VIOLET, MAGENTA = ShadowShapes.VIOLET, ShadowShapes.MAGENTA
-local GHOST, AMBER = ShadowShapes.GHOST, ShadowShapes.AMBER
+local GHOST = ShadowShapes.GHOST
 local GROUND = Color3.fromRGB(100, 84, 140)
 local MOSS = Color3.fromRGB(134, 104, 186)
 
@@ -70,15 +70,6 @@ local function buildRim(root: Instance, rng: Random)
 				ShadowShapes.thorn(group, bend, 21, tall * 0.75, ROCK)
 			else
 				DesertShapes.pyramid(group, claw, 34, tall, ROCK:Lerp(NIGHT, 0.4), BASALT)
-			end
-			if i % 5 == 0 then
-				-- Something looks out of the cliff.
-				for _, side in { -1, 1 } do
-					local eye = cliff
-						* CFrame.new(side * 3.6, height * 0.24, 8.3)
-						* CFrame.Angles(0, 0, side * 0.35)
-					ghost(part(root, V(4.2, 1.5, 0.5), eye, ShadowShapes.AMBER, NEON))
-				end
 			end
 		end
 	end
@@ -165,11 +156,7 @@ local function buildThing(root: Instance, thing: ShadowMap.Thing, index: number)
 	elseif kind == "obelisk" then
 		ShadowShapes.obelisk(root, frame, height, if index % 2 == 0 then MAGENTA else VIOLET)
 	elseif kind == "tree" then
-		ShadowShapes.tree(root, foot, height, math.rad(thing.turn), index % 2 == 0)
-	elseif kind == "eye" then
-		ShadowShapes.eye(root, frame, radius, height)
-	elseif kind == "hand" then
-		ShadowShapes.hand(root, frame, height)
+		ShadowShapes.tree(root, foot, height, math.rad(thing.turn))
 	elseif kind == "ruin" then
 		ShadowShapes.ruin(root, frame, radius, height)
 	elseif kind == "floater" then
@@ -265,12 +252,12 @@ function ShadowPlanet.build(parent: Instance)
 		end
 	end
 
-	-- Small things: glowing mushrooms, thorns, tilted stones with runes, eyes that peep out.
-	for i = 1, 66 do
+	-- Small things: glowing mushrooms, thorns, tilted stones with runes, crystals.
+	for i = 1, 53 do
 		local at = spot(17)
 		if at then
 			local frame = CFrame.new(at) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
-			local kind = i % 5
+			local kind = i % 4
 			if kind == 0 then
 				local group =
 					Kit.look(root, "shadow_bloom", frame, Vector3.one * (1.4 + i % 3 * 0.3))
@@ -298,15 +285,6 @@ function ShadowPlanet.build(parent: Instance)
 				part(group, V(4.2, 6.4, 1.6), stone, STONE, SLATE)
 				local sign = stone * CFrame.new(0, -0.8, -0.9)
 				ShadowShapes.runes(group, sign, 2, 2.4, 2.6, VIOLET)
-			elseif kind == 3 then
-				local bulk = rng:NextNumber(3, 6)
-				local group = Kit.look(root, "shadow_peeper", frame, Vector3.one * bulk / 3)
-				local rock = frame * CFrame.new(0, bulk * 0.3, 0) * CFrame.Angles(0.3, 0, 0.2)
-				part(group, V(bulk * 1.3, bulk, bulk), rock, ROCK, BASALT)
-				for _, side in { -1, 1 } do
-					local eye = frame * CFrame.new(side * bulk * 0.2, bulk * 0.45, -bulk * 0.62)
-					ghost(part(group, V(0.9, 0.5, 0.6), eye, AMBER, NEON))
-				end
 			else
 				local group = Kit.look(root, "shadow_glowshard", frame)
 				local shard = frame * CFrame.Angles(0.2, 0, 0.2) * CFrame.new(0, 1.6, 0)

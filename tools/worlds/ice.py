@@ -1,4 +1,4 @@
-"""The ice age planet: blue glacier, snow on everything, frozen vikings and mammoths, northern lights."""
+"""The ice age planet: blue glacier, snow on everything, a hall of the vikings, northern lights."""
 from kit import *
 
 SNOW, FROST, PALE, ICE, DEEP, NAVY = "f2f7ff", "c6def6", "a6d0f4", "6fb0e8", "3f76c8", "2c4680"
@@ -197,52 +197,6 @@ with m.push((0, 16, -9.5), (6, 0, 0)):
 for x, z, r in ((0, 4, 6.5), (3, 12, 4.5), (-3, -2, 4)):
     snow(m, r, 1.7 + r * .1, (x, 0, z), 8, r * 9, SNOW if x else FROST)
 
-m = Model("ice_mammoth", 13)                        # woolly giant, 20 high, its legs stand at z -3 and 8.6
-m.box((11, 10, 16), (0, 11, 3.4), FUR, (-3, 0, 0), bev=2, top=.82)
-m.box((9.4, 5, 9), (0, 16.6, -.6), MANE, bev=1.5, top=.7)
-for s in (-1, 1):
-    for z in (-3, 8.6):
-        m.box((4.2, 9, 4.4), (s * 3.7, 4.4, z), MANE, bev=.8, top=1.1)
-        for k in (-1, 1):
-            m.box((1.4, 1, .6), (s * 3.7 + k * .9, .5, z - 2.1), OLD, edges=False)
-    for k in range(5):                              # long hair
-        z = -4 + k * 3.5
-        m.spike((s * 5.3, 9.4, z), (s * 5.1, 2.6 + k % 2 * 1.5, z + .5), 3.2, 1.3, MANE if k % 2 else "714632", belly=.1, roll=90)
-    m.box((1.4, 5.8, 4.4), (s * 5, 14.2, -6.6), MANE, (0, s * -28, s * -14), bev=.5, top=1.15)
-    m.gem((1.3, 1.5, 1), (s * 2.7, 15.4, -11.7), WARM, sides=6)
-    m.box((3, 1, 1.5), (s * 2.5, 16.7, -11.6), MANE, (0, 0, s * -14), edges=False)
-    m.box((2.4, 2.4, 2), (s * 2.5, 11.8, -11), OLD, bev=.5)
-    horn(m, BONE, [(s * 2.5, 11.8, -11.4, 1.8), (s * 5.6, 6.6, -14.4, 1.7), (s * 5.9, 6.2, -18.6, 1.3), (s * 2.9, 10.4, -21.6, .2)], "fff6de", sides=5)
-m.box((8.4, 9.4, 7.6), (0, 15, -8), FUR, bev=1.8, top=.84)
-m.box((5.4, 3.6, 5), (0, 20.2, -7.4), MANE, bev=1.2, top=.7)
-horn(m, FUR, [(0, 14.4, -11.6, 3.2), (0, 9.4, -13.6, 2.7), (0, 4.8, -13.2, 2.2), (0, 2.2, -14.8, 1.7), (0, 2.6, -16.6, 1.2)], "714632")
-m.box((8, 1.3, 11), (0, 16.6, 5.4), SNOW, (-5, 0, 0), bev=.5, edges=False, top=.8)
-m.box((4.4, 1, 4), (0, 22.1, -7.4), SNOW, edges=False, bev=.35)
-m.spike((0, 13, 11), (0, 6.5, 13), 1.6, color=MANE, belly=.1)
-
-m = Model("ice_frozen", 17)                         # sabre cat; the server keeps the clear block 11 x 17 x 14.5 around it
-COAT, STRIPE = "e49a50", "8c4c30"
-m.box((4.4, 4.4, 8.4), (0, 7.6, 1.6), COAT, (-5, 0, 0), bev=1)
-for z in (-.6, 1.6, 3.8):
-    m.box((4.5, 1.4, .8), (0, 9.5, z), STRIPE, edges=False)
-m.box((4.4, 4, 4), (0, 10.4, -3), COAT, bev=1)
-m.box((2.6, 1.8, 1.8), (0, 9.5, -5.2), CREAM, bev=.4)
-m.box((1, .7, .5), (0, 10.3, -6.1), DARKOAK, edges=False)
-m.box((2, .7, 2), (0, 7.9, -4.3), RED, (14, 0, 0), edges=False)
-for s in (-1, 1):
-    m.spike((s * .85, 9, -5.9), (s * .85, 5.9, -5.4), .75, color=BONE, belly=.1)
-    m.box((1, .8, .4), (s * 1.15, 11.1, -5.05), WARM, (0, 0, s * -14), edges=False)
-    m.spike((s * 1.5, 12, -2.6), (s * 1.9, 14, -2.4), 1.4, .9, COAT, belly=.1)
-    m.beam((s * 1.6, 8, -1.4), (s * 2, 3.2, -4.2), 1.7, color=COAT, edges=False)
-    m.box((1.9, 1, 2.4), (s * 2, 2.9, -4.8), CREAM, edges=False)
-    m.beam((s * 1.6, 7.6, 4.6), (s * 1.8, 2.6, 5), 1.9, color=COAT, edges=False)
-    for k in range(2):
-        m.crystal((s * 5.8, -.5, k * 9 - 5), (s * 7, 6 + k * 4, k * 10 - 6), 2.8, [ICE, DEEP][k], sides=5)
-horn(m, COAT, [(0, 8.6, 5.6, 1), (.8, 11.4, 6.6, .9), (.2, 13.2, 5.2, .7)], STRIPE, edges=False)
-m.box((11.8, 1.6, 15.2), (0, 17, 0), SNOW, (2, 0, 3), bev=.6, wild=.03)
-drops(m, [(x, 16.4, -7.4) for x in (-4.4, -2, 1.6, 4)], 3, 1.1)
-snow(m, 9, 1.9, sides=9)
-
 m = Model("ice_boreal", 19)                         # shrine of the northern lights, 16 in radius
 m.drum(15.4, .8, (0, .3, 0), FROST, sides=14, bev=.2)
 m.drum(7, 1.6, (0, 1.4, 0), DEEP, sides=8, bev=.3)
@@ -353,27 +307,6 @@ for s in (-1, 1):                                   # antlers above the door
 m.box((1.8, 1.8, 1.2), (0, 5, -10.9), BONE, edges=False)
 m.drum(1, 2.4, (3.4, 7.6, 2.6), IRON, sides=6)
 snow(m, 2.6, 1.2, (5.6, 0, -8.6), 7)
-
-m = Model("ice_snowman", 35)                        # wears the helmet of a viking
-m.gem((5.4, 4.6, 5.4), (0, 2, 0), SNOW, sides=8)
-m.gem((4, 3.6, 4), (0, 5.4, 0), SNOW, (0, 20, 0), sides=8)
-m.gem((3, 2.8, 3), (0, 7.9, 0), SNOW, (0, 10, 0), sides=8)
-m.drum(1.75, .8, (0, 6.7, 0), RED, sides=8)
-m.box((.9, 2.4, .5), (.9, 5.6, -1.9), RED, (8, 0, 8), edges=False)
-m.drum(1.7, 1.5, (0, 9.4, 0), STEEL, sides=8, top=.55, bev=.3)
-m.ring(1.55, .4, .6, (0, 8.8, 0), GOLD, sides=8)
-m.spike((0, 7.9, -1.3), (.2, 7.7, -3.4), .7, color="ff8c3c")
-for s in (-1, 1):
-    horn(m, BONE, [(s * 1.4, 9.3, 0, .8), (s * 2.6, 9.8, 0, .7), (s * 3.1, 11.4, -.2, .1)], edges=False)
-    m.box((.5, .55, .3), (s * .55, 8.35, -1.42), NAVY, edges=False)
-    pole(m, (s * 1.6, 5.6, 0), (s * 4.2, 7.4, 0), .35, DARKOAK)
-    m.spike((s * 3.6, 7, 0), (s * 4, 8.6, -.4), .3, color=DARKOAK)
-for y in (4.6, 5.6):
-    m.box((.45, .45, .3), (0, y, -2), NAVY, edges=False)
-with m.push((-4.1, 0, -.2), (0, 0, 3)):
-    pole(m, (0, 0, 0), (0, 9.6, 0), .4, OAK)
-    m.plate([(0, 9), (-2.2, 9.9), (-2.4, 6.6), (0, 7.5)], .35, color=STEEL)
-snow(m, 3.6, .9, sides=8, color=FROST)
 
 m = Model("ice_brazier", 37)                        # cold fire, 14 high
 m.rock((5.4, 1.9, 5.4), (0, -.2, 0), STONE, top=.84)
@@ -611,41 +544,6 @@ for x, z in ((12.4, -12), (13.6, -9.4)):
     m.ring(1.4, .25, .5, (x, 2, z), IRON, sides=7)
 for x, z, r in ((-13, -8, 3.4), (-12.6, 8, 4), (12.6, 9, 4)):
     snow(m, r, 1.8, (x, 0, z), 7, r * 31)
-
-m = Model("ice_viking", 55)                         # the last one of them; the server keeps clear ice 17 x 21 x 12 around him
-SKIN, BEARD = "f0bc98", "e07a34"
-for s in (-1, 1):
-    m.box((3, 2, 4), (s * 2.1, 2.9, -.6), FUR, bev=.5)
-    m.box((2.5, 4, 2.6), (s * 2, 5.4, 0), IRON, edges=False, bev=.4)
-m.box((7, 7.6, 4.6), (0, 10.6, 0), TEAL, bev=1, top=1.1)
-m.box((7.6, 1.5, 5), (0, 7.8, 0), DARKOAK, edges=False, bev=.3)
-m.gem((2, 2, 1), (0, 7.8, -2.6), GOLD, sides=6)
-m.box((9.6, 2.8, 5.6), (0, 14, 0), FUR, bev=.9, top=.8)
-m.box((4.2, 4, 4), (0, 16.6, -.4), SKIN, bev=.8)
-m.box((4.8, 3.2, 2), (0, 15, -2), BEARD, bev=.5, top=1.05)
-for k in (-1, 0, 1):
-    m.spike((k * 1.5, 14, -2.2), (k * 1.1, 10.6 + abs(k), -3.2), 1.7, color=BEARD, belly=.15)
-m.box((1.1, 1.1, .9), (0, 16.6, -2.7), "e4a684", edges=False)
-m.drum(2.9, 2.8, (0, 19, -.3), STEEL, sides=8, top=.55, bev=.5)
-m.ring(2.6, .5, .9, (0, 18, -.3), GOLD, sides=8)
-m.box((.7, 2, .5), (0, 17.6, -2.9), GOLD, edges=False)
-for s in (-1, 1):
-    m.box((.9, .6, .3), (s * 1, 17, -2.5), CYAN, edges=False)
-    horn(m, BONE, [(s * 2.4, 18.8, -.3, 1.3), (s * 4.4, 19.6, -.3, 1.2), (s * 5.2, 23.4, -.6, .1)], OLD)
-m.beam((-4.4, 13.6, 0), (-6, 9.4, -2.6), 2.4, color=SKIN, edges=False)
-shield(m, 3.5, (-5.2, 8.6, -4.6), (0, 14, 0), RED, CREAM)
-m.beam((4.4, 13.6, 0), (6.2, 18.4, -1), 2.4, color=SKIN, edges=False)
-m.box((1.9, 1.9, 1.9), (6.4, 19.2, -1.2), SKIN, bev=.4)
-with m.push((6.4, 19, -1.2), (0, 0, -8)):            # his axe has broken through the ice
-    pole(m, (0, -5, 0), (0, 12, 0), .9, OAK)
-    m.plate([(.3, 7.4), (4.6, 5), (5.4, 9), (4.6, 13), (.3, 10.6)], .9, color=STEEL, bev=.3)
-    m.plate([(-.3, 7.6), (-3, 6.4), (-3.4, 9), (-3, 11.6), (-.3, 10.4)], .9, color=STEEL, bev=.3)
-    rune(m, (2.5, 9, -.55), .9, 1, CYAN)
-m.rock((19, 2.4, 14), (0, -.3, 0), DEEP, top=.86, wild=.04)
-for w, h, c in ((40, 9, ICE), (100, 13, DEEP), (150, 8, PALE), (215, 14, ICE), (265, 7, DEEP), (325, 6, PALE)):
-    m.crystal(polar(w, 7.6, -.6), polar(w, 10, h), 3.4, c, sides=5)
-m.box((13, 1.5, 10), (-2, 22, .6), SNOW, (-4, 0, 4), edges=False, bev=.5)
-snow(m, 10.4, 1.3, sides=9)
 
 # ---- fortress: towers 30 wide and 100 high up to the roof, they are stretched to their place
 def tower(name, seed, body, second, glow, crooked):

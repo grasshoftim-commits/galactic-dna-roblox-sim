@@ -10,7 +10,7 @@ local ElectroMap = {}
 
 export type Coil = { at: Vector3, height: number, radius: number }
 -- Oversized electric things. `turn` is the direction something looks to, in degrees; 0 is away
--- from the landing zone. Only robots have a `scale`.
+-- from the landing zone.
 export type GadgetKind =
 	"globe"
 	| "battery"
@@ -18,7 +18,6 @@ export type GadgetKind =
 	| "bulb"
 	| "plug"
 	| "switch"
-	| "robot" -- sits there without power
 	| "mainboard" -- its capacitors are steps
 	| "dish"
 export type Gadget = {
@@ -26,7 +25,6 @@ export type Gadget = {
 	at: Vector3,
 	radius: number,
 	turn: number,
-	scale: number?,
 }
 
 ElectroMap.ORIGIN = Vector3.new(6000, 0, 0)
@@ -102,8 +100,8 @@ ElectroMap.GADGETS = {
 	{ kind = "plug", at = v(199, -66), radius = 9, turn = 140 },
 	{ kind = "switch", at = v(30, 164), radius = 7, turn = 165 },
 	{ kind = "switch", at = v(-180, 95), radius = 7, turn = 240 },
-	{ kind = "robot", at = v(44, 19), radius = 16, turn = 156 },
-	{ kind = "robot", at = v(114, -158), radius = 24, turn = 144, scale = 1.5 },
+	{ kind = "battery", at = v(44, 19), radius = 9, turn = 200 },
+	{ kind = "dish", at = v(114, -158), radius = 14, turn = 144 },
 	{ kind = "mainboard", at = v(-57, -38), radius = 20, turn = 180 },
 	{ kind = "dish", at = v(177, 95), radius = 14, turn = 100 },
 	{ kind = "dish", at = v(-151, -63), radius = 14, turn = 215 },

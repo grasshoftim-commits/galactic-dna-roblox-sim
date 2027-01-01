@@ -1,5 +1,5 @@
 --!strict
--- Shapes for the horror planet: carved pumpkins, dead trees, tombstones, lanterns, crows and
+-- Shapes for the horror planet: carved pumpkins, dead trees, tombstones, lanterns and
 -- crooked fences. What looks somewhere looks along -Z of its frame; every frame stands on the
 -- ground. HorrorVillage puts the buildings together from the same pieces.
 
@@ -136,27 +136,6 @@ function HorrorShapes.sign(root: Instance, size: Vector3, frame: CFrame, text: s
 	label.Font = Enum.Font.Creepster
 end
 
-function HorrorShapes.crow(parent: Instance, frame: CFrame, s: number)
-	local root = Kit.look(parent, "horror_crow", frame, Vector3.one * s)
-	local body = frame * CFrame.new(0, 1.6 * s, 0) * CFrame.Angles(0.35, 0, 0)
-	trim(root, V(1.5, 1.5, 3) * s, body, NIGHT)
-	trim(root, V(1.1, 0.4, 2) * s, body * CFrame.new(0, 0.1 * s, 2 * s), IRON)
-	local head = frame * CFrame.new(0, 2.9 * s, -1.4 * s)
-	trim(root, V(1.2, 1.2, 1.2) * s, head, NIGHT)
-	trim(root, V(1.3, 0.3, 0.3) * s, head * CFrame.new(0, 0.2 * s, -0.4 * s), GLOW, NEON)
-	trim(root, V(0.4, 0.4, 1.2) * s, head * CFrame.new(0, -0.2 * s, -1.1 * s), PUMPKIN)
-end
-
--- Bat with open wings, high in the air.
-function HorrorShapes.bat(parent: Instance, frame: CFrame, s: number)
-	local root = Kit.look(parent, "horror_bat", frame, Vector3.one * s)
-	trim(root, V(1.7, 1.7, 2.6) * s, frame, NIGHT)
-	for _, side in { -1, 1 } do
-		local wing = frame * CFrame.Angles(0, 0, side * 0.42) * CFrame.new(side * 3.2 * s, 0, 0)
-		trim(root, V(5, 0.4, 2.8) * s, wing, IRON)
-	end
-end
-
 -- Giant carved pumpkin out of ribs. Its light comes from the face.
 function HorrorShapes.pumpkin(parent: Instance, frame: CFrame, radius: number, height: number)
 	local size = V(radius / 10, height / 18, radius / 10)
@@ -235,7 +214,7 @@ function HorrorShapes.lantern(parent: Instance, frame: CFrame, height: number, g
 	trim(root, V(0.6, 1.5, 1.5), curl, IRON, METAL)
 end
 
--- Dead twisted tree with a face and, by turns, a lantern or a crow.
+-- Dead twisted tree, every other one with a lantern.
 function HorrorShapes.tree(parent: Instance, frame: CFrame, height: number, index: number)
 	local h = height
 	local root = Kit.look(parent, "horror_tree", frame, Vector3.one * h / 60)
@@ -264,16 +243,7 @@ function HorrorShapes.tree(parent: Instance, frame: CFrame, height: number, inde
 	end
 	if index % 2 == 0 then
 		HorrorShapes.hanging(parent, perch, h * 0.1, 1.7, if index % 4 == 0 then GLOW else EMBER)
-	else
-		HorrorShapes.crow(parent, CFrame.new(perch) * frame.Rotation, 1.5)
 	end
-	-- The face looks out of the second piece of the trunk.
-	for _, side in { -1, 1 } do
-		local eye = frame * CFrame.new((side * 0.036 + 0.005) * h, 0.27 * h, -0.062 * h)
-		spike(root, eye, V(h * 0.045, h * 0.035, h * 0.02), side, GLOW)
-	end
-	local mouth = frame * CFrame.new(0.015 * h, 0.21 * h, -0.066 * h) * CFrame.Angles(0, 0, 0.12)
-	trim(root, V(h * 0.075, h * 0.02, h * 0.02), mouth, GLOW, NEON)
 end
 
 -- Slanted tombstone of one of three kinds; only the large ones are solid.
@@ -381,7 +351,6 @@ function HorrorShapes.gate(
 	end
 	local board = frame * CFrame.new(0, height * 0.98, 0) * CFrame.Angles(0, 0, 0.05)
 	HorrorShapes.sign(parent, V(half * 1.5, height * 0.2, 0.8), board, text)
-	HorrorShapes.crow(parent, frame * CFrame.new(0, height * 1.22, 0), 1.3)
 end
 
 -- Thin fog that crawls over the ground, out of an invisible plate.

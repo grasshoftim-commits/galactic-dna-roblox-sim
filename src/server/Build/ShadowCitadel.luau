@@ -21,7 +21,7 @@ local BASALT = Enum.Material.Basalt
 local SLATE = Enum.Material.Slate
 local NEON = Enum.Material.Neon
 
-local FRONT = 84 - (ShadowMap.map.RADIUS + 58) -- z of the portal; steps and guards stand before it
+local FRONT = 84 - (ShadowMap.map.RADIUS + 58) -- z of the portal; steps and obelisks stand before it
 local PORTAL = Vector3.new(0, 72, FRONT) -- its middle
 local PORTAL_RADIUS = 58
 local V = Vector3.new
@@ -181,25 +181,9 @@ local function buildPortal(root: Instance, origin: Vector3, rng: Random)
 		ghost(part(steps, V(size.X, 0.6, 0.4), edge, VIOLET, NEON))
 	end
 	for _, side in { -1, 1 } do
-		-- Guardians of stone with burning eyes.
+		-- Tall obelisks at both sides.
 		local base = CFrame.new(origin + V(side * 74, 0, FRONT + 22))
-			* CFrame.Angles(0, math.pi + side * 0.3, 0)
-		local guard = Kit.look(root, "shadow_guardian", base)
-		part(guard, V(24, 12, 24), base * CFrame.new(0, 6, 0), ROCK, BASALT)
-		part(guard, V(16, 28, 13), base * CFrame.new(0, 26, 0), NIGHT, BASALT)
-		part(guard, V(26, 9, 15), base * CFrame.new(0, 40, 0), STONE, SLATE)
-		part(guard, V(11, 12, 12), base * CFrame.new(0, 50, -2), NIGHT, BASALT)
-		for _, x in { -1, 1 } do
-			local horn = base * CFrame.new(x * 5, 54, 0) * CFrame.Angles(0, 0, -x * 0.5)
-			DesertShapes.pyramid(guard, horn, 5, 17, STONE, BASALT)
-			local eye = base * CFrame.new(x * 2.7, 51, -8.2) * CFrame.Angles(0, 0, x * 0.3)
-			ghost(part(guard, V(3.6, 1.6, 0.8), eye, AMBER, NEON))
-			part(guard, V(7, 26, 8), base * CFrame.new(x * 13, 26, -3), ROCK, BASALT)
-		end
-		-- They lean on swords of light.
-		ghost(part(guard, V(3.4, 34, 1.6), base * CFrame.new(0, 20, -14), MAGENTA, NEON))
-		part(guard, V(14, 3, 3), base * CFrame.new(0, 36, -14), STONE, SLATE)
-		part(guard, V(3, 9, 3), base * CFrame.new(0, 41, -14), NIGHT, BASALT)
+		ShadowShapes.obelisk(root, base, 62, if side < 0 then MAGENTA else VIOLET)
 		-- Chains from the towers hold the ring.
 		local hold = middle * CFrame.Angles(0, 0, -side * 1.05) * V(0, r + 14, 0)
 		local tower = origin + V(side * 96, 128, FRONT - 42)

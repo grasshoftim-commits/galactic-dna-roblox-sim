@@ -80,7 +80,7 @@ function MedievalQuarters.watermill(root: Instance, frame: CFrame, height: numbe
 	MedievalQuarters.barrels(root, frame * turned(-5.5, -16, 0.6))
 end
 
--- Six sides of wooden fence, open at the front, and sheep around their hay.
+-- Six sides of wooden fence, open at the front, around a pile of hay.
 function MedievalQuarters.pasture(root: Instance, frame: CFrame)
 	for i = 1, 5 do
 		local foot = frame * CFrame.Angles(0, i * math.pi / 3, 0) * CFrame.new(0, 0, -9.6)
@@ -89,9 +89,6 @@ function MedievalQuarters.pasture(root: Instance, frame: CFrame)
 		part(rail, V(11, 3, 0.6), foot * CFrame.new(0, 2.4, -0.5), WOOD, TIMBER)
 	end
 	MedievalShapes.hay(root, frame * turned(2, 3, 1), 6)
-	for i, spot in { V(-4, 0, 1), V(0, 0, -5), V(6, 0, -3), V(-3, 0, 6) } do
-		MedievalWonders.sheep(root, frame * turned(spot.X, spot.Z, i * 2.3), i)
-	end
 end
 
 -- What has just been unloaded: carts, barrels and hay around a stall.

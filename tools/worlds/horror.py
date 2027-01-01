@@ -149,7 +149,7 @@ def roots(m, r, count, long, y, color, thick, seed=0):
 # ---------------------------------------------------------------- walls and ground
 
 def crypts(m, r):
-    """Roots creep over old masonry; something looks out of the holes."""
+    """Roots creep over old masonry"""
     n = int(m.name[-1])
     for i in range(2):                              # thick roots from above
         x = (-9, 7)[i] + r.uniform(-2, 2)
@@ -161,12 +161,8 @@ def crypts(m, r):
         pts.append((x, y, -4.6, 0))
         m.chain(BARK if i else BARK_D, pts, edges=False)
         m.spike((pts[1][0], pts[1][1], -5), (pts[1][0] + 4, pts[1][1] - 5, -6), 1.3, color=BARK_L, sides=3)
-    if n == 1:                                      # eyes in a hollow
+    if n == 1:                                      # a hollow
         m.gem((9, 6.4, 3), (1, 13, -4.6), "1c1a24", sides=7)
-        for s in (-1, 1):
-            tri(m, (1 + s * 1.9, 13.2, -6.2), 2.6, 1.9, s, WARM, .5)
-        for k in range(4):
-            m.spike((-2 + k * 2, 10.3, -5.6), (-2 + k * 2, 12, -6.2), 1.2, color=BONE)
     elif n == 2:                                    # a coffin has come out of the wall
         with m.push((1, 15, -4.6), (0, 0, 24)):
             m.plate([(-1.7, -5), (1.7, -5), (2.8, 2.4), (1.5, 5), (-1.5, 5), (-2.8, 2.4)], 3, (0, 0, 0), WOOD, bev=.5)
@@ -201,10 +197,6 @@ for k in range(3):
 m.gem((3.1, 2.3, 3.1), (0, -4, 0), PUMP, sides=8)
 m.gem((2.7, 2.6, 2.7), (0, -4, 0), PUMP_D, (0, 22.5, 0), sides=8)
 slab(m, (.5, .7, .5), (0, -2.6, 0), MOSS_D, (0, 0, 8))
-for s in (-1, 1):
-    tri(m, (s * .5, -3.6, -1.44), .7, .6, s, WARM, .3)
-m.plate([(-.9, -4.1), (.9, -4.1), (.5, -4.7), (-.5, -4.7)], .3, (0, 0, -1.44), WARM)
-slab(m, (.3, .3, .2), (.15, -4.2, -1.6), PUMP_D)
 m = Model("horror_post", 85)                        # the lantern hangs at (0, 8.1, -2)
 m.rock((2.5, 1.2, 2.3), (0, -.1, 0), STONE_D, (0, 20, 0), edges=False)
 m.chain(BARK_D, [(0, .6, 0, 1.2), (.5, 4, .5, 1), (-.1, 7.6, .3, .85), (0, 8.9, -1.1, .6), (0, 8.5, -2.7, .5), (0, 7.5, -3.3, 0)], edges=False)
@@ -264,26 +256,6 @@ m.drum(1.8, .3, (0, .1, -.4), BONE_D, sides=7, top=.8, bev=0)
 
 m = Model("horror_lamp", 90)                        # carved pumpkin, 1.9 wide (it is scaled)
 pumpkin(m, .95, 1.5, ribs=7, leaf=False, stem=MOSS_D)
-m = Model("horror_crow", 91)                        # feet at the ground, 3.6 high
-with m.push((0, 1.6, 0), (20, 0, 0)):
-    m.box((1.5, 1.5, 2.8), (0, 0, 0), NIGHT, top=.8, edges=False)
-    for s in (-1, 1):
-        m.spike((s * .8, .4, -1), (s * .7, -.3, 2.9), .4, 1.5, PLUM_D, belly=.3, roll=90)
-    slab(m, (.9, .2, 2), (0, .2, 2), "3c3550")
-brick(m, (1.25, 1.2, 1.3), (0, 2.9, -1.3), "3a3146")
-m.spike((0, 2.75, -1.8), (0, 2.5, -3.2), .55, color=PUMP_L)
-slab(m, (1.34, .3, .3), (0, 3.15, -1.6), WARM)
-for s in (-1, 1):
-    slab(m, (.16, 1, .16), (s * .35, .5, 0), PUMP_L)
-m = Model("horror_bat", 92, ground=False)
-m.gem((1.8, 2, 2.4), (0, 0, 0), PLUM_D, sides=6)
-for s in (-1, 1):
-    m.spike((s * .5, .7, -.4), (s * .8, 1.9, -.5), .6, color=PLUM)
-    slab(m, (.4, .4, .2), (s * .4, .2, -1.1), WARM)
-    m.plate([(0, -.8), (0, .9), (s * 2.6, 2.1)], .3, (s * .6, 0, 0), PLUM, (60, 0, 0))
-    m.plate([(0, -.8), (s * 2.6, 2.1), (s * 2.9, -1)], .28, (s * .6, 0, 0), PLUM_D, (60, 0, 0))
-    m.plate([(0, -1), (-s * .3, 2.1), (s * 2.9, .2)], .26, (s * 3.5, 0, 0), PLUM, (60, 0, 0))
-
 m = Model("horror_cage", 93, ground=False)          # lantern on a chain, its hook at y = 0
 slab(m, (.3, .8, .3), (0, .1, 0), IRON)
 hat(m, 2.9, 1.5, [ROOF, ROOF_D], (0, -.7, 0), n=1, bend=(0, 6))
@@ -326,15 +298,6 @@ def tree(name, seed, flip):
             bend = tip + w * (2.6 - abs(k) * .8) + side * k * 3.4 + V((0, 3.4, 0))
             stick(m, tip, bend, 1.3, BARK_L, .8)
             m.spike(bend - V((0, .3, 0)), bend + w * 4.4 * (1 if flip else .4) + V((0, -3.4 if flip else 4, 0)) - side * k * .8, 1.3, color=BARK_L, belly=.1, sides=3)
-    # the face
-    with m.push((.3, 15.9, -3.9), (-10, 0, 9 if flip else -6)):
-        m.plate([(-2.4, -3.4), (2.2, -3.6), (2.8, -.8), (-2.8, -.4)], 1, (0, 0, .1), NIGHT)
-        for s in (-1, 1):
-            tri(m, (s * 1.9, 1.9, 0), 2.9, 2.5, s, GREEN, .9)
-            brick(m, (3.6, 1, 1.5), (s * 2, 4, -.3), BARK_L, (0, 0, s * 22))
-        for k in range(4):
-            m.spike((-1.9 + k * 1.2, -.6, -.5), (-1.9 + k * 1.2, -2.2, -.5), .9, color=BONE_D, sides=3)
-        m.spike((0, 1.6, -.2), (0, -.4, -2.4), 1.5, color=BARK_L)
     return m
 
 
@@ -815,21 +778,6 @@ for k in range(6):
     q = lambda x: -46 + (x / 7) ** 2 * .62
     m.plate([(x, q(x) * .98), (x + 14, q(x + 14) * .98), (x + 14, q(x + 14) + 13 - abs(x + 14) * .2), (x, q(x) + 13 - abs(x) * .2)], 4, (0, 6, 0), "b4682c", tone=1)
 
-m = Model("horror_gargoyle", 131)                   # on a pillar of 14
-brick(m, (8.4, 12, 8.4), (0, 5.6, 0), STONE_D, bev=.7)
-brick(m, (9.8, 2.4, 9.8), (0, 12.8, 0), STONE, bev=.5)
-with m.push((0, 14, 0)):
-    brick(m, (5.4, 6.4, 6), (0, 3, 1), STONE, (-24, 0, 0), bev=1, top=.85)
-    brick(m, (4.6, 3.8, 4.4), (0, 7.4, -2), STONE_L, bev=.8)
-    brick(m, (3.4, 1.6, 2), (0, 6.2, -4.4), STONE)
-    for s in (-1, 1):
-        tri(m, (s * 1.1, 7.9, -4.2), 1.5, 1, s, WARM, .5)
-        m.chain(STONE_D, [(s * 1.5, 9, -1.4, 1.2), (s * 2.6, 10.8, -.8, 1), (s * 2.2, 13, -1.6, 0)], edges=False)
-        brick(m, (2, 4.4, 2.2), (s * 2.3, 1.7, -2.8), STONE_D)
-        m.spike((s * 1, 5.8, -5.2), (s * 1, 4.4, -5.3), .8, color=BONE, sides=3)
-        m.plate([(0, -1), (0, 2), (s * 7, 8.6)], .8, (s * 2, 5, 2.6), STONE_D, (0, -s * 14, 0))
-        m.plate([(0, -1), (s * 7, 8.6), (s * 6, -1.4)], .7, (s * 2, 5, 2.6), STONE, (0, -s * 14, 0))
-
 m = Model("horror_fartower", 133)                   # crooked tower on its mountain, 150 high
 for i in range(4):
     m.rock((92, 96 + i % 2 * 30, 70), polar(i * 90 + 20, 26, -8), ("2e4a50", "35565a")[i % 2], (0, i * 50, 0), top=.34, edges=False, bev=5)
@@ -899,50 +847,6 @@ with m.push((0, 0, 0), (9, 0, 8)):
         m.plate([(-2, -.6), (2, -.6), (0, 3.2)], 1.5, (s * 5, 4.6, 0), IRON_L, (0, 0, -s * 30))
     m.spike((-.6, 8, -1), (.6, 2.4, -1.4), 1.5, .5, MOSS, belly=.3)
 
-m = Model("horror_hand", 145)                       # of bones, 24 high, with a ring
-for i in range(5):
-    m.rock((5.4, 2.6, 4), polar(i * 72 + 10, 4.6, -.6), (EARTH, EARTH_D)[i % 2], (16, -i * 72, 0), edges=False)
-for x, w, z in ((-1.6, 2.8, 0), (1.9, 2, .4)):
-    m.beam((x, -1, z), (x, 7.4, z), w, color=BONE_D, edges=False)
-brick(m, (9, 6, 3), (0, 9, 0), BONE, top=1.1, bev=.6)
-for i in range(-2, 2):
-    long = 6.4 - abs(i + .5) * .8
-    a = V((i * 2.5 + 1.2, 11.6, 0))
-    b = a + V((i * .7 + .3, long, -1.4))
-    c = b + V((i * .2, long * .62, -3.6))
-    m.beam(a, b, 1.8, color=BONE, end=.8, edges=False)
-    slab(m, (1.9, 1.5, 1.9), b, BONE_D, (20, 0, 0))
-    m.spike(b, c + (c - b) * .3, 1.7, color=BONE, belly=.1)
-    if i == 0:
-        m.drum(1.7, 1.2, a.lerp(b, .5), PUMP_L, (-12, 0, 0), sides=6, bev=0)
-        m.gem((1.7, 1.7, 1.4), a.lerp(b, .5) + V((0, 0, -1.7)), GREEN, sides=5)
-m.beam((3.6, 8, 0), (8.4, 12.6, -2), 1.9, color=BONE, edges=False)
-m.spike((8.2, 12.2, -1.9), (8.7, 18, -4.6), 1.8, color=BONE, belly=.1)
-
-m = Model("horror_web", 147)                        # 26 high, its owner is at home
-for s in (-1, 1):
-    m.chain(BARK_D, [(s * 10, -1, 0, 3), (s * 10.8, 12, .5, 2.6), (s * 9, 26, 0, 2.2), (s * 15, 31, 1, 0)], edges=False)
-    m.spike((s * 9, 25, 0), (s * 5, 32, .6), 1.5, color=BARK)
-    m.spike((s * 10, 14, 0), (s * 15, 18, 1), 1.4, color=BARK)
-hub = V((0, 13.5, 0))
-ends = [hub + V((math.cos(i * math.pi / 4 + .2) * 9.4, math.sin(i * math.pi / 4 + .2) * 11.6, 0)) for i in range(8)]
-for i in range(8):
-    stick(m, hub, ends[i], .3, "e4ecec")
-    for k in (.5, .86):
-        stick(m, hub.lerp(ends[i], k), hub.lerp(ends[(i + 1) % 8], k), .26, "e4ecec")
-with m.push((1.4, 14.6, -1.6)):
-    m.gem((4.6, 5, 3.6), (0, 1.8, 0), PLUM, sides=7)
-    m.plate([(-.9, 0), (.9, 0), (0, 1.5)], .4, (0, 2, -1.9), PUMP)
-    m.plate([(-.9, 0), (.9, 0), (0, -1.5)], .4, (0, 2, -1.88), PUMP)
-    m.gem((3, 2.8, 2.8), (0, -1.9, -.3), PLUM_D, sides=6)
-    for s in (-1, 1):
-        slab(m, (.8, .9, .4), (s * .7, -2, -1.7), WARM, (0, 0, s * 12))
-        m.spike((s * .5, -2.9, -1.4), (s * .3, -4, -1.5), .5, color=BONE, sides=3)
-        for i in (-1, 0, 1):
-            knee = V((s * 4.4, i * 2.6 + 1, -1.8))
-            stick(m, (s * 1, i * .8, 0), knee, .7, PLUM)
-            stick(m, knee, (s * 5.8, i * 4 - .8, 1.2), .6, PLUM_D, .4)
-
 m = Model("horror_coffins", 149)                    # three, one is open and shines
 SHAPE = [(-1.5, -5.6), (1.5, -5.6), (2.5, 1.8), (1.4, 5.6), (-1.4, 5.6), (-2.5, 1.8)]
 for i, (at, rot) in enumerate((((-3, 1.5, 0), 0), ((3.6, 1.5, .6), 14), ((-1.6, 4.7, .2), -29))):
@@ -958,117 +862,13 @@ for i, (at, rot) in enumerate((((-3, 1.5, 0), 0), ((3.6, 1.5, .6), 14), ((-1.6, 
             slab(m, (.8, .3, 6.4), (0, 2.15, 0), BONE)
             slab(m, (2.8, .3, .8), (0, 2.17, 1.6), BONE)
 
-m = Model("horror_ghost", 151, ground=False)        # friendly, floats, about 6 high
-GHOST_L, GHOST_D = "d8fff0", "a4dcc8"
-m.loft([[(x * w, y, z * d + back) for x, z in ((1, -.5), (1, .5), (.5, 1), (-.5, 1), (-1, .5), (-1, -.5), (-.5, -1), (.5, -1))]
-        for y, w, d, back in ((3.4, 1.5, 1.2, .5), (6.9, 1.75, 1.45, 0), (8.5, .95, .85, 0))], GHOST_L)
-for i in range(5):
-    m.spike(polar(i * 72 + 36, 1.05, 4), (polar(i * 72 + 36, 1.3)[0], 1.3 + i % 2 * .8, polar(i * 72 + 36, 1.3)[2] + 1.1), 1.4, color=(GHOST_L, GHOST_D)[i % 2], belly=.1)
-for s in (-1, 1):
-    m.chain(GHOST_D, [(s * 1.5, 5.8, -.2, .9), (s * 2.7, 6.3, -.7, .8), (s * 3.3, 7.6, -1.1, .7)], edges=False)
-    m.plate([(-.3, -.5), (.3, -.5), (.34, .5), (-.34, .5)], .3, (s * .62, 6.9, -1.4), NIGHT)
-    slab(m, (.5, .25, .2), (s * 1.05, 6.05, -1.38), "ffb0a0")
-m.plate([(-.35, 0), (.35, 0), (.25, -.75), (-.25, -.75)], .3, (0, 6.1, -1.42), NIGHT)
-
-m = Model("horror_scarecrow", 153)                  # its head is a pumpkin and extra, at 10.8
-slab(m, (.9, 11, .9), (0, 5.4, 0), WOOD_D, (0, 0, 2))
-with m.push((0, 9, 0), (0, 0, 5.7)):
-    slab(m, (12.4, .8, .8), (0, 0, 0), WOOD)
-    brick(m, (8.6, 2.1, 2.1), (0, 0, 0), PLUM)
-    for s in (-1, 1):
-        for k in range(3):
-            m.spike((s * 4.2, 0, 0), (s * 6.6, -.9 + k * .8, k - 1), .6, color=PUMP_L, sides=3)
-brick(m, (4.2, 5.4, 2.5), (0, 7, 0), PLUM_D, top=.8)
-slab(m, (1.6, 1.5, .3), (.8, 7.4, -1.35), PUMP_D, (8, 0, 9))
-slab(m, (4.4, .6, 2.7), (0, 5.2, 0), BONE_D)
-for k in range(5):
-    m.spike((-1.8 + k * .9, 4.8, 0), (-2.2 + k * 1.1, 2.6 + k % 2 * .7, -.3), 1.2, color=(PLUM, PUMP_L)[k % 2], belly=.1)
-with m.push((0, 14, 0), (6, 0, 6)):
-    m.drum(3.5, .6, (0, 0, 0), NIGHT, sides=7, bev=0)
-    hat(m, 4, 5, [NIGHT, PLUM_D], (0, .2, 0), n=1, bend=(0, 16))
-
 # ---------------------------------------------------------------- new: what children run to
 
-m = Model("horror_ghosttrain", 161, reach=16)       # a monster has swallowed the rails; one can walk through
-GOB, GOB_D, GOB_L = "5f8a4c", "42633c", "8ab460"
+m = Model("horror_witchhut", 165, reach=14)         # hut on crooked poles, 48 high
 for s in (-1, 1):
-    for i in range(3):
-        brick(m, (8, 15, 9.4), (s * 11.4, 7, -7.6 + i * 9), (GOB, WOOD_D, WOOD)[i], (0, s * 2, 0), bev=.8)
-    m.box((7.4, 9, 7), (s * 11.2, 9, -13), GOB_L, (0, s * 12, 0), bev=1.8)      # cheeks
-    # eyes, brows, horns, ears
-    m.drum(5.4, 3, (s * 7.4, 24.6, -13.6), CREAM, (-90, 0, 0), sides=8, bev=.9)
-    m.drum(3.2, 1.2, (s * 6.6, 24, -15.4), WARM, (90, 0, 0), sides=7, bev=0)
-    slab(m, (1.5, 4.4, .9), (s * 6.2, 24, -16.2), NIGHT)
-    m.box((11.6, 3.4, 5), (s * 7.4, 29.6, -14.4), GOB_D, (0, 0, s * 17), bev=.9)
-    m.chain(BONE_D, [(s * 11, 31, -6, 5), (s * 17, 35, -6, 4.2), (s * 19.6, 41, -8, 3), (s * 16.4, 47, -11, 0)], BONE, edges=False)
-    m.plate([(0, -4), (0, 4), (s * 11, 7)], 2, (s * 15, 20, -7), GOB, (0, s * 14, 0), bev=0)
-    for k in range(3):                              # claws hold the ground
-        m.spike((s * (9 + k * 2.8), 2.6, -15), (s * (9 + k * 2.8), -.2, -19.6), 2.8, color=BONE, sides=3)
-    slab(m, (.8, .8, 34), (s * 2.6, .7, -4), IRON_L)
-brick(m, (31, 14, 10), (0, 21.4, -7.8), GOB, top=.9, bev=1.6)
-for i in range(2):
-    brick(m, (30.4 - i, 7, 9.4), (0, 17.6, 1.6 + i * 9), (WOOD, WOOD_D)[i], top=.8, bev=.9)
-    brick(m, (20 - i, 4.4, 9.2), (0, 22.8, 1.6 + i * 9), (WOOD_D, WOOD)[i], top=.7, bev=.9)
-m.box((7, 5.4, 6), (0, 19.4, -14.6), GOB_L, (8, 0, 0), bev=1.6)
-for s in (-1, 1):
-    slab(m, (1.3, 1.5, .8), (s * 1.6, 18.6, -17.7), NIGHT)
-brick(m, (17, 2.4, 4.4), (0, 14.6, -12.6), GOB_D, bev=.6)
-for k in range(5):
-    m.spike((-6 + k * 3, 14, -13.6), (-6 + k * 3, 9.6 + abs(k - 2) * -.5, -14), 3, 1.8, BONE, belly=.05)
-m.loft([[(x, .28, z) for x, z in ((6, -6), (-6, -6), (-5.4, -17), (-2.4, -21), (2.4, -21), (5.4, -17))], [(x * .94, .62, z) for x, z in ((6, -6), (-6, -6), (-5.4, -17), (-2.4, -20.6), (2.4, -20.6), (5.4, -17))]], "c85a78")
-for i in range(8):
-    slab(m, (7.4, .5, 1.5), (0, .32, -18.4 + i * 4.4), WOOD_D if i % 2 else WOOD, (0, i % 3 * 3 - 3, 0))
-for s in (-1, 1):                                   # green light inside
-    for i in range(2):
-        m.plate([(-1.6, -2), (1.6, -2), (0, 2.6)], .5, (s * 7.1, 8, 1.5 + i * 9), GREEN, (0, s * 90, 0))
-for k in range(5):
-    m.spike((-8 + k * 4, 27.6, -6), (-9 + k * 4.5, 35 - k % 2 * 2, -4), 3.6, color=PLUM, belly=.15)
-
-m = Model("horror_jackbox", 163, reach=14)          # box of 15 with a jester on a spring, 44 high
-brick(m, (15, 13.6, 15), (0, 7.4, 0), PLUM, bev=.6)
-for y in (1, 13.8):
-    brick(m, (16.2, 2, 16.2), (0, y, 0), PUMP_L, bev=.4)
-for a in range(4):
-    with m.push((0, 0, 0), (0, a * 90, 0)):
-        slab(m, (1.6, 12, 1.6), (7.95, 7.4, -7.95), PUMP_D)
-        m.plate([(0, -4.6), (4, 0), (0, 4.6), (-4, 0)], .8, (0, 7.4, -7.94), (CREAM, PUMP)[a % 2])
-        if a % 2 == 0:
-            for s in (-1, 1):
-                tri(m, (s * 1.3, 8, -8.4), 1.8, 1.5, s, NIGHT, .4)
-            m.plate([(-1.6, 0), (1.6, 0), (.6, -1.3), (-.6, -1.3)], .4, (0, 6.5, -8.4), NIGHT)
-brick(m, (16, 1.6, 15.4), (0, 21.2, 10.4), PLUM_D, (-68, 0, 0), bev=.4)
-m.chain(IRON_L, [(-8, 7, 0, 1.3), (-10, 7, 0, 1.3), (-10, 10.6, 0, 1.3), (-12.4, 10.6, 0, 1.6)], edges=False)
-m.gem((2.6, 2.6, 2.6), (-12.6, 10.6, 0), PUMP, sides=6)
-for i in range(4):                                  # the spring
-    m.drum(3.6, .9, (math.sin(i * .8) * 1, 15.9 + i * 2.3, math.cos(i) * .4), (IRON_L, CREAM)[i % 2], (0, 0, 13 * (-1) ** i), sides=7, bev=0)
-with m.push((.6, 25, 0), (0, 0, -7)):
-    for i in range(6):                              # collar
-        m.spike((0, 1, 0), polar(i * 60, 7, -.6), 5, 1, (PUMP, CREAM)[i % 2], belly=.6, roll=-i * 60, sides=3)
-    m.box((10.4, 9.6, 9.4), (0, 6, 0), CREAM, bev=2)
-    m.gem((2.9, 2.9, 2.6), (0, 5.8, -5.6), PUMP_D, sides=7)
-    for s in (-1, 1):
-        m.plate([(-1.5, -1.6), (1.5, -1.6), (1.1, 1.8), (-1.1, 1.8)], .6, (s * 2.4, 8, -4.7), NIGHT, (0, 0, -s * 8))
-        slab(m, (1.1, 1.3, .5), (s * 2.2, 8, -5.1), GREEN)
-        slab(m, (1.6, 1.3, .4), (s * 4, 4.6, -4.7), PUMP)
-        m.chain((PLUM, PUMP)[s > 0], [(s * 2.6, 10.4, 0, 6), (s * 7, 14.6, 0, 4.6), (s * 11.4, 13, -.6, 3), (s * 12.6, 9.6, -1, 1.6)], edges=False)
-        m.gem((2.5, 2.5, 2.5), (s * 12.7, 8.4, -1), WARM, sides=5)
-        stick(m, (s * 4, 0, 0), (s * 9.2, 1.4, -2), 2.3, PLUM)
-        stick(m, (s * 9, 1, -1.9), (s * 12, 5, -4), 2.1, PLUM_D)
-        for k in range(3):
-            m.spike((s * 12, 5, -4), (s * (11 + k * 1.8), 9 - abs(k - 1), -5.4), 1.7, color=CREAM, sides=3)
-    m.plate([(-3.4, 3.6), (-1.8, 2), (1.8, 2), (3.4, 3.6)], .7, (0, .2, -4.7), NIGHT)
-    for k in range(4):
-        m.spike((-2 + k * 1.35, 3.9, -5), (-2 + k * 1.35, 2.7, -5), 1, .5, BONE, belly=.05, sides=3)
-    m.chain(PLUM_D, [(0, 11, 1, 6.4), (0, 16, 2.4, 4.6), (0, 20, 6, 2.6), (0, 18.4, 9, 1.6)], edges=False)
-    m.gem((2.5, 2.5, 2.5), (0, 17.4, 9.4), WARM, sides=6)
-
-m = Model("horror_witchhut", 165, reach=14)         # hut on the legs of a chicken, 48 high
-for s in (-1, 1):
-    m.chain(PUMP_D, [(s * 4.6, 18, 0, 4.2), (s * 6, 10.6, 4.4, 2.6), (s * 5.4, 1.4, -.4, 2.2)], edges=False)
-    brick(m, (3.4, 3, 3.2), (s * 6, 10.4, 4.2), PUMP, (30, 0, 0))
-    for a in (-38, 0, 38, 180):
-        x, _, z = polar(a, 5.6 if a != 180 else 3.6)
-        m.spike((s * 5.4, 1.4, -.4), (s * 5.4 + x, 0, z - .4), 2.2, 1.8, PUMP, belly=.15, tip=BONE)
+    for z in (-1, 1):
+        m.chain(BARK_D, [(s * 6, 18, z * 5, 2.6), (s * 6.8, 9, z * 6.2, 2.3), (s * 6.2, -.4, z * 5.6, 2.8)], edges=False)
+    m.beam((s * 6.8, 4, -5.8), (s * 6.4, 13, 5.6), 1.1, color=BARK_L, edges=False)
 with m.push((0, 17, 0), (0, 0, -4)):
     brick(m, (18.6, 2, 16.6), (0, 0, 0), WOOD_D, bev=.4)
     for k in range(4):

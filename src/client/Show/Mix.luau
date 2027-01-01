@@ -1,16 +1,17 @@
 --!strict
 -- How every fusion begins: the DNA of both parents comes together, brick by brick, while the server
 -- is still working. There are four ways to do it, never the same one twice in a row. When the result
--- is there, everything shrinks into one block: the new creature is fused, but nobody knows it yet.
+-- is there, everything melts into one glowing ball, Show.Core, and that shoots up into the sky.
 
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Core = require(script.Parent.Core)
 local Kit = require(script.Parent.Kit)
 local Realm = require(script.Parent.Realm)
 local Score = require(script.Parent.Score)
+local Timing = require(script.Parent.Timing)
 local Title = require(script.Parent.Title)
-local Ui = require(script.Parent.Parent.Ui)
 
 type Stage = Kit.Stage
 
@@ -51,8 +52,8 @@ local STEPS = 22
 local HEIGHT, RADIUS, TWIST = 19, 4.6, 1.35 * TAU
 local BRICK = 1.5
 local MIDDLE = 1 -- height of the DNA
-local SHRINK = 0.45 -- seconds until all bricks are in the middle
-local CLOSING = 1.75 -- seconds from there to the end
+local SHRINK, CLOSING, LAUNCH = Timing.MIX.shrink, Timing.MIX.close, Timing.MIX.launch
+local SIZE = 4.4 -- radius of the core
 local WAIT_AT = 0.86 -- how far the mixing gets before the result is there
 
 local Mix = {}
@@ -223,50 +224,9 @@ local function buildPlace(parent: Instance, stage: Stage)
 	end
 end
 
--- The new creature is in here. Half of the block belongs to each parent.
-local function buildBlock(parent: Instance, stage: Stage): Kit.Rig
-	local rig = Kit.rig(parent)
-	local size = 9
-	for index, theme in { stage.themes[1], stage.themes[2] } do
-		local side = if index == 1 then 1 else -1
-		local place = CFrame.new(side * size / 4, 0, 0)
-		local half =
-			Kit.solid(rig, V(size / 2, size, size), place, theme.glow:Lerp(Kit.BLACK, 0.3), SMOOTH)
-		half.Reflectance = 0.05
-		for z = -1, 1, 2 do
-			local spot = CFrame.new(side * size / 4, size / 2 + 0.5, z * size / 4) * STANDING
-			Kit.solid(rig, V(1, 2.8, 2.8), spot, theme.glow:Lerp(Kit.BLACK, 0.3), SMOOTH, CYLINDER)
-		end
-	end
-	for _, turn in { 0, math.pi / 2, math.pi, -math.pi / 2 } do
-		local face = Kit.attach(
-			rig,
-			V(size, size, 0.1),
-			CFrame.Angles(0, turn, 0) * CFrame.new(0, 0, -size / 2 - 0.08),
-			WHITE
-		)
-		face.Transparency = 1
-		local screen = Ui.new("SurfaceGui", {
-			Face = Enum.NormalId.Front,
-			LightInfluence = 0,
-			PixelsPerStud = 20,
-			SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
-			Parent = face,
-		})
-		local mark = Ui.label("?", 170, {
-			Font = Enum.Font.FredokaOne,
-			Size = UDim2.fromScale(1, 1),
-			TextColor3 = WHITE,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			Parent = screen,
-		})
-		Ui.new("UIStroke", { Color = Color3.fromRGB(8, 8, 20), Thickness = 8, Parent = mark })
-	end
-	return rig
-end
-
--- `expected`: seconds until the result will be there. `least`: seconds it takes at least.
-function Mix.new(stage: Stage, expected: number, least: number): Mix
+-- `expected`: seconds until the result will be there.
+function Mix.new(stage: Stage, core: Core.Core, expected: number): Mix
+	local least = Timing.MIX.least
 	local number = math.random(#WAYS - 1)
 	if number >= lastWay then
 		number += 1
@@ -276,14 +236,13 @@ function Mix.new(stage: Stage, expected: number, least: number): Mix
 
 	local pieces: { Piece }
 	local parts: { BasePart } = {}
-	local block: Kit.Rig
 	local title: Title.Handle?
 	local trail: ParticleEmitter
 	local time = 0
 	local landed = false
 	local closingAt: number? = nil -- when the bricks begin to shrink into the middle
 	local reached, nextHit = 0, 1
-	local fused = false
+	local fused, flying = false, false
 	local thrift = if UserInputService.TouchEnabled then 0.6 else 1
 	local mirror = if stage.mirror then -1 else 1
 
@@ -308,12 +267,6 @@ function Mix.new(stage: Stage, expected: number, least: number): Mix
 			part.Transparency = 1
 		end
 		trail.Enabled = false
-		Kit.fade(block, 0)
-		for _, part in block.parts do
-			if part.Size.Z < 0.2 then
-				part.Transparency = 1 -- only carries the question mark
-			end
-		end
 		crash(1.2)
 		Kit.flash(stage, WHITE, 0.45)
 		Score.play("slam", 0.8)
@@ -337,13 +290,6 @@ function Mix.new(stage: Stage, expected: number, least: number): Mix
 			pieces = buildPieces(stage.folder, stage)
 			for i, piece in pieces do
 				parts[i] = piece.part
-			end
-			block = buildBlock(stage.folder, stage)
-			Kit.fade(block, 1)
-			for _, screen in block.hub:GetDescendants() do
-				if screen:IsA("SurfaceGui") then
-					screen.Enabled = false
-				end
 			end
 			local well = Kit.part(stage.folder, V(7, 14, 7), Kit.BLACK)
 			well.Transparency = 1
@@ -383,12 +329,8 @@ function Mix.new(stage: Stage, expected: number, least: number): Mix
 			local shrink = smooth(0, SHRINK, closing)
 			if closingAt and closing >= SHRINK and not fused then
 				fuse()
-				for _, screen in block.hub:GetDescendants() do
-					if screen:IsA("SurfaceGui") then
-						screen.Enabled = true
-					end
-				end
 			end
+			local up = math.clamp((closing - CLOSING) / LAUNCH + 1, 0, 1)
 			if not fused then
 				local spin = CFrame.new(0, MIDDLE, 0)
 					* CFrame.Angles(0, time * 2 + shrink * 9, math.sin(time * 2) * 0.06)
@@ -423,19 +365,26 @@ function Mix.new(stage: Stage, expected: number, least: number): Mix
 				Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 			else
 				local since = closing - SHRINK
-				local grown = math.max(Kit.overshoot(since / 0.35), 0.05)
-				block.hub.CFrame = BASE
-					* CFrame.new(0, MIDDLE + math.abs(math.sin(since * 7)) * 2.2 * grown, 0)
-					* CFrame.Angles(
-						math.noise(since * 14, 5) * 0.25,
-						(1 - math.min(since / 0.5, 1)) ^ 2 * -8 + math.sin(since * 9) * 0.14,
-						math.noise(since * 14, 9) * 0.25
-					)
+				local grown = math.max(Kit.overshoot(since / 0.3), 0.05)
+				-- It crouches, and then it is out of the picture at the top.
+				local crouch = smooth(CLOSING - LAUNCH - 0.18, CLOSING - LAUNCH, closing)
+				local high = MIDDLE - crouch * 3.5 + up ^ 2 * 52
+				core.step(V(0, high, 0), SIZE * grown)
 			end
 			if title then
 				title.step()
 			end
 			way.camera(stage, reached, mirror)
+			if up > 0 and not flying then
+				flying = true
+				core.tail(true)
+				Score.play("launch", 0.9)
+				Kit.hit(stage, 1)
+				Kit.wave(stage, V(0, MIDDLE - 4, 0), WHITE, 60, 0.5)
+				if title then
+					title.close()
+				end
+			end
 			if closingAt then
 				stage.push += shrink * 6
 				stage.roll *= 1 - shrink

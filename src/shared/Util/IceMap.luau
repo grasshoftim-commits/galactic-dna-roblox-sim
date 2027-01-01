@@ -12,7 +12,6 @@ export type Kind =
 	"spikes"
 	| "grove"
 	| "skeleton"
-	| "frozen"
 	| "igloo"
 	| "brazier"
 	| "geyser"
@@ -21,8 +20,6 @@ export type Kind =
 	| "totem"
 	| "longhall"
 	| "boreal" -- shrine of the northern lights
-	| "viking"
-	| "mammoth"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- `span` lies between the middles of its two feet, `radius` is the size of a foot.
@@ -63,9 +60,6 @@ IceMap.OBSTACLES = {
 	{ kind = "skeleton", at = v(-67, 51), radius = 20, height = 20, turn = 145 },
 	{ kind = "skeleton", at = v(83, -43), radius = 20, height = 20, turn = 215 },
 	{ kind = "skeleton", at = v(-191, -121), radius = 20, height = 20, turn = 120 },
-	{ kind = "frozen", at = v(67, 177), radius = 10, height = 17, turn = 200 },
-	{ kind = "frozen", at = v(-121, -36), radius = 10, height = 17, turn = 150 },
-	{ kind = "frozen", at = v(202, -128), radius = 10, height = 17, turn = 210 },
 	{ kind = "igloo", at = v(-76, 186), radius = 11, height = 9, turn = 150 },
 	{ kind = "igloo", at = v(-107, 206), radius = 10, height = 8, turn = 130 },
 	{ kind = "brazier", at = v(-48, -194), radius = 4, height = 14, turn = 0 },
@@ -78,10 +72,7 @@ IceMap.OBSTACLES = {
 	{ kind = "totem", at = v(233, 49), radius = 5, height = 26, turn = 120 },
 	{ kind = "longhall", at = v(152, 79), radius = 18, height = 22, turn = 110 },
 	{ kind = "boreal", at = v(-80, 6), radius = 16, height = 28, turn = 180 },
-	{ kind = "viking", at = v(51, -130), radius = 11, height = 22, turn = 159 },
-	{ kind = "mammoth", at = v(123, 173), radius = 13, height = 20, turn = 145 },
-	{ kind = "mammoth", at = v(101, -224), radius = 16, height = 25, turn = 155 },
-	{ kind = "mammoth", at = v(-116, 22), radius = 10, height = 14, turn = 230 },
+	{ kind = "grove", at = v(101, -224), radius = 16, height = 24, turn = 155 },
 } :: { Thing }
 
 -- An old longship that the ice has caught. `half` is half of its length.

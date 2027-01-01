@@ -80,13 +80,6 @@ def torus(m, outer, inner, high, color, at=(0, 0, 0), rot=(0, 0, 0), sides=6, lo
         m.solid(v, f, color)
 
 
-def hull(m, rows, color, sides=8, flat=.5):
-    """Body along z through rows of (z, y, half width, half height)."""
-    def ring(z, y, w, h):
-        return [(math.sin(i / sides * math.tau + math.pi / sides) * w, y + math.cos(i / sides * math.tau + math.pi / sides) * h, z) for i in range(sides)]
-    m.loft([ring(*r) for r in rows], color)
-
-
 def watcher(m, at, r, glow=AMB, rot=(0, 0, 0), ball=PALE, lid=OBS_L, mood=14):
     """Eye with a slit and lids of stone, r is its radius; looks along -z."""
     with m.push(at, rot):
@@ -100,12 +93,13 @@ def watcher(m, at, r, glow=AMB, rot=(0, 0, 0), ball=PALE, lid=OBS_L, mood=14):
 # ---------------------------------------------------------------- walls and ground
 
 def powers(m, r):
-    """What the walls hide: an eye, a mirror of energy, runes on plates that float."""
+    """What the walls hide: a giant rune, a mirror of energy, runes on plates that float."""
     n = int(m.name[-1])
     if n == 1:
-        watcher(m, (1, 15, -5), 4.6)
-        for k in (-1, 0, 1):
-            m.spike((1 + k * 3, 18.6, -5.4), (1 + k * 4.4, 22.5 - abs(k), -7.4), 1.3, color=INK, sides=3)
+        m.plate([(-4.6, -7), (4.6, -7), (5.4, 3), (0, 8.6), (-5.4, 3)], 2, (1, 14, -4.6), OBS_L, bev=.6)
+        sign(m, (1, 14, -5.9), 8, 2, MAG, deep=.8)
+        for s in (-1, 1):
+            m.spike((1 + s * 5, 12, -4.6), (1 + s * 7.4, 20, -6.6), 1.8, color=LILAC, sides=3)
     elif n == 2:                                    # cleft full of crystals
         m.plate([(-1, -9), (1.6, -3), (2.2, 5), (.4, 10), (-2.2, 3), (-2.4, -4)], 1, (0, 14, -5), MAG)
         for k, (x, y, a) in enumerate(((-3.6, 5, -24), (3.4, 7, 20), (-3.4, 15, -40), (3.6, 17, 36), (.4, 3, 5))):
@@ -186,13 +180,6 @@ for i in range(5):
     m.spike((.15, 2.2, 0), V(polar(i * 72, 1.3, 3.1)) + V((.15, 0, 0)), .8, .25, (PLUM, WINE)[i % 2], roll=-i * 72, belly=.55, sides=4)
 m.gem((.7, .9, .7), (.15, 2.9, 0), MAG, sides=5)
 m.spike((0, 0, 0), (1.3, .9, .6), .5, .2, SKIN, belly=.5)
-m = Model("shadow_peeper", 74)                      # stone that looks back, 4 wide
-m.rock((4, 2.9, 3.2), (0, -.2, 0), OBS_M, (0, 8, 0), edges=False, wild=.05, bev=.5)
-brick(m, (3.7, .9, 3), (.1, 2.75, .1), OBS_L, (5, 8, 5), bev=.25)
-for s in (-1, 1):
-    m.plate([(-.6, -.25), (.6, -.25), (.45, .35), (-.45, .2)][::s], .5, (s * .8 - .1, 2, -1.62), AMB, (0, 0, -s * 12))
-    slab(m, (.2, .55, .3), (s * .8 - .1, 2, -1.8), INK)
-    m.spike((s * 1.1, 2.9, .3), (s * 1.8, 4.3, .6), .8, color=LILAC, sides=3)
 m = Model("shadow_thorns", 75)                      # three claws that bend over each other
 for i in range(3):
     a, hh = i * 120 + 10, (7.6, 5.4, 4.2)[i]
@@ -255,53 +242,6 @@ for i in range(1, 5):
     for k in range(3):                              # they hover around the twig
         at = b.lerp(c, .3 + k * .42) + way(i * 1.7 + k * 2.2) * 2.4
         m.spike(at, at + V((0, 2.8, 0)) + w * 1.2, 1.5, .5, (MAG, PLUM, SKIN_L)[k], roll=i * 50 + k * 90, sides=4, belly=.5, foot=.1)
-watcher(m, (-.6, 10, -3), 1.9, AMB, (0, 0, 12), lid=OBS_L)
-
-m = Model("shadow_eye", 13, reach=12)               # 30 high; the eye is 10 in radius at y = 15.6
-for a, l, w, c in ((-38, 32, 13, OBS), (36, 29, 14, OBS_M), (-80, 17, 9, OBS_L), (84, 20, 9, OBS)):
-    p, q = V(polar(a, 10, -2)), V(polar(a, 14, l))
-    p.z, q.z = abs(p.z) * .5 + 1, abs(q.z) * .3 + 2
-    shard(m, p, q, w, c, roll=a + 40, foot=1)
-m.gem((19, 19, 15), (0, 15.6, 1.4), PALE, (90, 0, 0), sides=8, flat=.6)
-m.drum(6.4, 1.6, (0, 15.6, -8.4), AMB, (-90, 0, 0), sides=8, top=.86, bev=0)
-m.drum(4.4, 1.2, (0, 15.6, -9.4), GOLD, (-90, 0, 0), sides=8, top=.9, bev=0)
-m.plate([(0, -5.2), (1.5, 0), (0, 5.2), (-1.5, 0)], 1.6, (0, 15.6, -9.8), INK, bev=.3)
-for s in (-1, 1):
-    for i in (-1, 0, 1):                            # lids of stone
-        with m.push((i * 6.6, 15.6 + s * (9 - abs(i) * 2.4), -5.6), (s * -18, 0, 0)), m.push((0, 0, 0), (0, 0, -s * i * 30)):
-            brick(m, (8, 4.6, 9), (0, 0, 0), OBS_L if i == 0 else OBS_M, bev=.9, wild=.04)
-            if s > 0:
-                m.spike((0, 1, -3), (i * 2, 8.4 - abs(i), -5), 2.6, color=OBS, belly=.1)
-            else:
-                m.spike((0, -1, -3), (i, -4.6, -4.6), 1.8, color=LILAC, belly=.1, sides=3)
-for s in (-1, 1):                                   # tears of stone hang in the air
-    m.spike((s * 5, 6, -8), (s * 5, 2 + s, -8), 1.5, color=VIO, belly=.7, sides=4)
-m.rock((9, 3, 6), (0, -.4, -5), OBS_L, edges=False, wild=.06)
-
-m = Model("shadow_hand", 14, reach=10)              # 40 high: a hand in pieces holds an orb
-for i, (y, w, x) in enumerate(((-2, 11, 0), (5.2, 9.6, .5), (10.4, 10.4, 0))):
-    brick(m, (w, (6.6, 4.4, 2.6)[i], w * .86), (x, y + (3.3, 2.2, 1.3)[i], 2.4 - i * .5), (OBS, OBS_M, IRON)[i], (0, i * 7, 0), bev=.9)
-slab(m, (7.6, 14, 6.6), (0, 7, 1.8), VIO)
-with m.push((0, 17, 0), (-7, 0, 0)):
-    m.plate([(-6.6, -4.6), (6.6, -4.6), (7.8, 4.4), (-7.8, 5)], 6, (0, 0, 0), OBS_L, bev=1)
-    sign(m, (0, 0, 3.2), 6, 2, VIO)
-for i in range(4):
-    x, long = (i - 1.5) * 3.9, 1 - abs(i - 1.4) * .13
-    a, b = V((x, 21.9, .4)), V((x * 1.16, 21.6 + 8.4 * long, 1.8))
-    c, d = V((x * 1.1, 21.6 + 15 * long, -3)), V((x * .9, 21.6 + 17 * long, -8.6))
-    for k, (p, q, w) in enumerate(((a, b, 3.7), (b, c, 3.3), (c, d, 2.8))):
-        m.beam(p.lerp(q, .1), p.lerp(q, .9), w, color=(OBS_M, OBS_L)[(i + k) % 2], end=.9, edges=False, bev=.5)
-    m.spike(d, d + (d - c).normalized() * 4.4, 2.2, color=INK, belly=.1, foot=1, sides=4)
-for p, q, w, c in (((-7.4, 15, 0), (-11.6, 20, -3), 4, OBS_M), ((-11.7, 21, -3.4), (-9.9, 26, -7.6), 3.3, OBS_L)):
-    m.beam(p, q, w, color=c, end=.9, edges=False, bev=.5)
-m.spike((-9.8, 26.2, -7.8), (-7.4, 29.4, -9.6), 2.4, color=INK, belly=.1, sides=4)
-m.gem((9, 10.4, 9), (0, 27.4, -6.4), MAG, (0, 20, 12), sides=6, flat=.35)
-with m.push((0, 27.4, -6.4), (28, 0, 14)):
-    for i in range(6):
-        slab(m, (3, .9, 1), polar(i * 60, 7.4), IVORY, (0, -i * 60, 0))
-for i in range(6):
-    with m.push((0, 0, 0), (0, i * 60 + 20, 0)):
-        m.rock((6.4, 4, 4), (0, -1.6, -9), (OBS, OBS_L, OBS_M)[i % 3], (38, 0, i * 9), edges=False, wild=.07)
 
 m = Model("shadow_ruin", 15, reach=12)              # 30.6 wide, 42 high: wall of a hall
 H, bay = 42, 10.2
@@ -527,46 +467,6 @@ for s in (-1, 1):
     for z in (-1, 1):
         shard(m, (s * 22, 0, z * 5), (s * 27, 9 + z, z * 7), 4.4, OBS, foot=1, sides=4)
 
-# ---------------------------------------------------------------- the one that lives below
-
-def tentacle(m, long, thick, pieces, curl, skin=(SKIN, SKIN_L)):
-    """Rises, bends to the front and rolls up; same way as in ShadowWonders."""
-    last, s = V((0, -thick * .4, 0)), long / pieces
-    for i in range(1, pieces + 1):
-        share = i / pieces
-        bend = -.32 + curl * share ** 2.2
-        way = V((math.sin(share * 5) * .16, math.cos(bend), -math.sin(bend))).normalized()
-        point = last + way * s * (1.25 - share * .5)
-        wide = thick * (1.06 - share * .84)
-        high = (point - last).length
-        inside = V((0, -math.sin(bend), -math.cos(bend)))
-        if i == pieces:
-            m.spike(last - way * wide * .2, point + way * wide * .8, wide * 1.1, color=skin[i % 2], belly=.1, foot=1, sides=6)
-        else:
-            with m.push(last - way * wide * .1, along(way)):
-                m.drum(wide * .6, high + wide * .24, (0, high / 2, 0), skin[i % 2], sides=6, top=.86, bev=0)
-        mid = (last + point) / 2
-        if i > 1 and i < pieces:
-            m.push(mid + inside * wide * .5, along(inside))
-            m.drum(wide * .32, wide * .24, (0, 0, 0), LILAC, sides=6, top=.8, bev=0)
-            if i % 2 == 0:
-                m.drum(wide * .17, wide * .1, (0, wide * .14, 0), MAG, sides=5, bev=0)
-            m.pop()
-        if i < pieces:                              # plates of armour on its back
-            m.spike(mid - inside * wide * .36 - way * high * .3, mid - inside * wide * 1.02 + way * high * .62, wide * .8, wide * .36, OBS if i % 2 else OBS_L, belly=.3, roll=0, sides=4)
-        last = point
-
-
-m = Model("shadow_tentacle", 26, reach=10)          # radius 8, 46 high
-m.drum(7.4, .5, (0, .1, 0), MAG, sides=8, bev=0)
-m.drum(5.9, .9, (0, .15, 0), INK, sides=8, bev=0)
-tentacle(m, 62, 7.6, 8, 4)
-for i in range(6):
-    with m.push((0, 0, 0), (0, i * 60 + 12, 0)):
-        brick(m, (6.6, 1.9, 5), (0, 1, -7.4), (LILAC, OBS_M, OBS_L)[i % 3], (40, 0, i * 11 - 24), bev=.45, wild=.05)
-m = Model("shadow_arm", 27, reach=40)               # behind the cliffs: 370 long, 48 thick
-tentacle(m, 370, 48, 10, 4.2, ("4a2a72", "6a3e92"))
-
 # ---------------------------------------------------------------- riddles
 
 m = Model("shadow_stairs", 28, reach=9)             # radius 10: winds up to a door in the air
@@ -730,32 +630,6 @@ for i in range(6):                                  # its small ones circle arou
     a = i * 60 + 12
     brick(m, (2.2, 2.2, 2.2), polar(a, 14.4, 21 + math.sin(math.radians(a)) * 5), (LILAC, OBS_L)[i % 2], (i * 31, a, 20), bev=.3)
 
-m = Model("shadow_whale", 34, ground=False, reach=10)   # swims through the air with a tower on its back
-with m.push((0, 20, 0), (-6, 0, 0)):
-    hull(m, [(-18, .6, 3.4, 2.8), (-15.6, .6, 6.8, 5.4), (-8, .8, 8.2, 6.8), (1, 1, 7.2, 6.2), (9, 1.8, 4.6, 4), (16, 3.6, 2.2, 1.9), (20, 5.2, 1.1, .9)], OBS_M)
-    hull(m, [(-17.6, -2.4, 3.6, 2.2), (-15, -2.9, 6.5, 3.6), (-8, -3.2, 7.3, 4.2), (0, -2.6, 6, 3.7), (7, -.9, 3.6, 2.4)], PALE)
-    for i in range(4):                              # furrows that glow
-        slab(m, (.5, .8, 11), ((i - 1.5) * 2.5, -7.2 + abs(i - 1.5) * .45, -7), VIO, (-1, 0, (i - 1.5) * 12))
-    for s in (-1, 1):
-        m.drum(1.5, .8, (s * 7.5, .9, -12.2), IVORY, (0, 0, -s * 90), sides=6, top=.8, bev=0)
-        m.drum(.9, .6, (s * 7.9, .9, -12.5), INK, (0, 0, -s * 90), sides=6, bev=0)
-        slab(m, (.5, .5, .5), (s * 8.3, 1.3, -12.8), TEAL)
-        slab(m, (1, .9, 3.8), (s * 7.5, 2.9, -12.2), OBS_L, (0, s * 8, -s * 10))
-        m.spike((s * 6, -2.4, -6), (s * 19, -6, 1), 5.6, 1.1, OBS, belly=.35, foot=.7, roll=90)
-        m.spike((0, 5, 18.6), (s * 9.4, 8, 25), 4.6, 1, OBS, belly=.4, foot=.7, roll=90 - s * 20)
-        for k in range(3):                          # stars on its skin
-            m.gem((.5, 1, 1), (s * (7.7 - k * .9), 2.6 - k * 1.5, -5 + k * 4.4), TEAL, sides=4)
-    for i, (z, h, w) in enumerate(((-9, 3.6, 2.4), (3, 5, 2.8), (7, 3.8, 2.2), (11, 2.6, 1.6))):
-        shard(m, (i % 2 * 1.6 - .8, 5.2 - i * .5, z), (i % 2 * 3 - 1.5, 7 + h - i * .5, z + 2), w, (PLUM, LILAC)[i % 2], sides=4)
-    with m.push((0, 7, -3.4), (6, 0, 3)):           # someone lives up there
-        brick(m, (5, 1.6, 5), (0, .2, 0), OBS_L, bev=.3)
-        brick(m, (3.8, 6, 3.8), (0, 3.6, 0), OBS, bev=.35, top=.88)
-        m.spike((0, 6.4, 0), (.8, 13, 0), 6.4, color=WINE, belly=.06, foot=.9, roll=45)
-        m.plate([(-.7, 0), (.7, 0), (.7, 1.6), (0, 2.4), (-.7, 1.6)], .5, (0, 3, -1.85), VIO)
-for i, (x, y, z) in enumerate(((11, 2, -7), (13.4, 6.4, -1), (12.6, 11, 5), (10.4, 16, 10), (8, 20.6, 14))):
-    m.drum(2.8, 1.2, (x, y, z), (LILAC, OBS_L)[i % 2], (0, i * 20, 0), sides=6, top=.95, bev=0)
-    m.spike((x, y - .5, z), (x + .3, y - 3.8, z), 4, color=OBS, sides=5, belly=.05, foot=1)
-
 m = Model("shadow_hourglass", 35, reach=9)          # 42 high: its sand runs upwards
 for s, y in ((1, 0), (-1, 42)):
     with m.push((0, y, 0), (0, 0, 0 if s > 0 else 180)):
@@ -864,27 +738,6 @@ for i in range(4):
             brick(m, (part - .5, 3, 12 - (k == 1) * .6), ((k - 1) * part, 0, 0), (OBS_L, LILAC, OBS_M)[(i + k) % 3], bev=.35)
         slab(m, (w * .7, .6, .6), (0, .3, 6), VIO)
 
-m = Model("shadow_guardian", 57, reach=14)          # 70 high, leans on a sword of light
-brick(m, (24, 12, 24), (0, 6, 0), OBS_L, bev=1.8, top=.9)
-m.plate([(-6, 12), (6, 12), (11, 34), (9, 44), (-9, 44), (-11, 34)], 13, (0, 0, 0), OBS, bev=2)
-for k in range(3):                                  # robe of splinters
-    m.spike(((k - 1) * 7, 34, -5), ((k - 1) * 9, 10, -11 + abs(k - 1) * 3), 8, 3, (OBS_M, PLUM, OBS_M)[k], belly=.5, sides=4)
-m.gem((8, 9, 3), (0, 35, -7), OBS_L, sides=6, flat=.3)
-for x in (-1, 1):
-    with m.push((x * 14, 42, 0), (0, 0, -x * 16)):
-        brick(m, (13, 8, 16), (0, 0, 0), LILAC, bev=1.8, top=.8)
-        m.spike((x * 2, 3, 0), (x * 7, 15, 2), 5, color=OBS, belly=.1)
-    m.beam((x * 15, 40, -2), (x * 12.4, 25, -7), 6.4, color=OBS_M, edges=False, bev=1)
-    m.beam((x * 12.6, 27, -6), (x * 2.6, 35, -14), 5.4, color=OBS_L, end=.8, edges=False, bev=.8)
-    m.chain(LILAC, [(x * 4, 55, 0, 4.4), (x * 10, 60, 0, 3.6), (x * 9, 72, -2, 0)], edges=False)
-    m.plate([(-1.8, -.6), (1.8, -.9), (1.7, .5), (-1.6, 1)][::x], 1, (x * 2.7, 51, -8.2), AMB, (0, 0, x * 10))
-brick(m, (11, 13, 12), (0, 50, -2), OBS, bev=2.2, top=.86)
-m.plate([(-4, 47), (0, 42), (4, 47), (0, 49.6)], 2, (0, 0, -7.6), OBS_L, bev=.5)
-m.spike((0, 33, -14), (0, 1, -14), 4.6, 1.8, MAG, belly=.2, foot=.8)
-brick(m, (14, 2.8, 3.2), (0, 36, -14), GOLD, bev=.7)
-slab(m, (2.4, 8, 2.4), (0, 40, -14), OBS_L)
-m.gem((4, 4, 4), (0, 45.4, -14), MAG, sides=5)
-
 m = Model("shadow_moon", 58, ground=False, ao=.6, reach=20)   # radius 62, a third of it has burst off
 lat = [(-1, .1), (-.8, .62), (-.35, .95), (.35, .95), (.8, .62), (1, .1)]
 n = 10
@@ -955,31 +808,6 @@ with m.push((0, 29, 0), (14, 20, 10)):
         with m.push((0, 0, 0), (78, 0, 0)):
             m.spike(polar(w, 5.2), polar(w + 9, 7.4), 1.2, color=MAG, sides=3)
 m.spike((0, 18, 0), (1.6, 27, 1), 2, color=IRON_L, sides=5, belly=.4)
-
-m = Model("shadow_moth", 93, reach=10)              # radius 11, 38 high: a moth drinks light from a crystal
-for k, (a, r, h, w) in enumerate(((0, 0, 22, 9), (70, 5, 13, 6), (160, 6, 10, 5), (230, 5.4, 15, 6), (310, 6, 9, 5))):
-    shard(m, polar(a, r, -1), polar(a, r * 1.5 + .6, h), w, (OBS_L, OBS, PLUM, OBS_M, LILAC)[k], roll=k * 37)
-m.gem((4, 5, 4), (0, 22.4, -3.4), TEAL, sides=5)
-with m.push((0, 25, 0), (-38, 0, 0)):
-    hull(m, [(-5.4, .4, .9, .9), (-3.4, .8, 2.3, 2.2), (-.6, .6, 2.6, 2.5), (1.4, .2, 1.7, 1.7)], LILAC, sides=6)
-    hull(m, [(.8, .1, 1.8, 1.7), (4, -.2, 2.4, 2.2), (9, -1, 1.5, 1.4), (12, -1.6, .2, .2)], PLUM, sides=6)
-    for z in (4.2, 7.2):
-        torus(m, 2.62 - (z - 4.2) * .14, 1.5, .8, PALE, (0, -.3 - (z - 4) * .15, z), (90, 0, 0), sides=6)
-    for s in (-1, 1):
-        m.gem((1.7, 1.9, 1.5), (s * 1.5, 1.5, -4.4), AMB, sides=5)
-        m.chain(IVORY, [(s * .7, 2, -4.6, .5), (s * 2.4, 4.4, -6.4, .45), (s * 5, 5.2, -6.6, 0)], edges=False)
-        for k in range(3):
-            stick(m, (s * 1.6, -.9, -3 + k * 1.6), (s * (3.4 + k * .5), -4.4, -3.6 + k * 2), .6, OBS)
-        with m.push((s * 1.8, 1.9, -1.4), (0, 0, s * 20)):  # wings: a large one, a small one, each with an eye
-            far = [(0, -1.4), (s * 7, -7), (s * 16, -7.6), (s * 17.4, -3), (s * 13, 3.4), (s * 4, 3.4), (0, 1.4)]
-            near = [(0, 0), (s * 5, 1), (s * 12, 2.6), (s * 11.6, 8), (s * 7, 12.4), (s * 3.6, 9)]
-            m.plate([(x, -z) for x, z in far], .8, (0, .5, 0), SKIN, (-90, 0, 0), bev=.25)
-            m.plate([(x, -z) for x, z in near], .7, (0, -.5, .4), WINE, (-90, 0, 0), bev=.2)
-            m.plate([(x * .8 + s * 2, -z * .8) for x, z in far[1:5]], .4, (0, 1, .1), SKIN_L, (-90, 0, 0))
-            m.drum(2.3, .5, (s * 11.4, 1.35, -3), PALE, sides=7, bev=0)
-            m.drum(1.3, .5, (s * 11.4, 1.6, -3), TEAL, sides=6, bev=0)
-            m.drum(1.6, .5, (s * 7.6, -.02, 6.8), PALE, sides=6, bev=0)
-            m.drum(.9, .5, (s * 7.6, .2, 6.8), INK, sides=5, bev=0)
 
 from flicker import settle
 settle()

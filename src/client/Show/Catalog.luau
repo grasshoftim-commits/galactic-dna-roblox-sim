@@ -1,6 +1,6 @@
 --!strict
--- Which scenes a fusion gets. Every planet has two or three stories in space (see Show.Stories), and every
--- creature always gets the same one. Common results only see the DNA burst in the machine.
+-- How rare a result counts in the show, and which story of its home world the core flies into. Every
+-- planet has two or three of them (see Show.Stories), and a creature always gets the same one.
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Hybrids = require(Shared.Hybrids)
@@ -10,6 +10,7 @@ local Types = require(Shared.Types)
 local Director = require(script.Parent.Director)
 local Kit = require(script.Parent.Kit)
 local Realm = require(script.Parent.Realm)
+local Timing = require(script.Parent.Timing)
 local Stories = script.Parent.Stories
 local Desert = require(Stories.Desert)
 local Dino = require(Stories.Dino)
@@ -23,24 +24,121 @@ local Olympus = require(Stories.Olympus)
 local Shadow = require(Stories.Shadow)
 
 type Make = (stage: Kit.Stage, realm: Realm.Realm, seconds: number) -> Director.Story
+type Heart = (share: number, stage: Kit.Stage) -> Vector3
+-- Where the core flies in a story. Shares are those of the whole story, of which only the end is told.
+export type Scene = {
+	make: Make,
+	strike: number, -- share at which the core hits and everything breaks
+	heart: Heart, -- its goal, and where it is afterwards
+	size: number, -- radius once it has taken up the light there
+	rides: boolean?, -- the heart has its whole way; otherwise it flies there from the camera
+}
 
--- Seconds in space by rank: the tier of the result, more for the best of a planet and for Gold,
--- Diamond and Rainbow.
-local SPACE = { 0, 0, 0, 4.2, 5.4, 7.4, 9, 11.5, 13 }
+local V = Vector3.new
+local smooth = Kit.smooth
 local BEST_OF_PLANET = 8 -- least rank
 
+local function still(x: number, y: number, z: number): Heart
+	local at = V(x, y, z)
+	return function()
+		return at
+	end
+end
+local MIDDLE = still(0, 0, 0)
+
+-- Up with the light of the pyramid into the galaxy.
+local function alongBeam(share: number): Vector3
+	return V(0, 50, 0):Lerp(V(0, 520, 0), smooth(0.52, 0.69, share) ^ 1.6)
+end
+-- Through the gate, always ahead of the camera, to the hole at the other end.
+local function throughGate(share: number, stage: Kit.Stage): Vector3
+	if share < 0.62 then
+		return V(0, 0, smooth(0.56, 0.62, share) * 60)
+	end
+	return V(0, 0, math.min(stage.look.Z + 40, 640))
+end
+-- The snake catches it and shoots towards the camera with it.
+local function withSnake(share: number): Vector3
+	return V(0, 0, -150 * smooth(0.68, 0.86, share))
+end
+-- Out of the sack and over the roofs.
+local function outOfSack(share: number): Vector3
+	local t = math.clamp((share - 0.775) / 0.075, 0, 1)
+	local up = 1 - (1 - t) ^ 2
+	return V(0, 19, 40):Lerp(V(0, 80, 14), t) + V(0, (up - t) * 90, 0)
+end
+local function outOfPumpkin(share: number): Vector3
+	return V(0, 20, 30):Lerp(V(0, 34, 30), smooth(0.775, 0.85, share))
+end
+-- From a catapult in the dark into the castle.
+local function boulder(share: number): Vector3
+	local at = V(-190, 190, -330):Lerp(V(0, 46, 0), math.clamp((share - 0.51) / 0.19, 0, 1) ^ 1.4)
+	return at:Lerp(Vector3.zero, smooth(0.7, 0.82, share))
+end
+-- An asteroid, and from the crater down into the planet, which then splits around it.
+local function asteroid(share: number): Vector3
+	local crater = V(-20, 44, -52)
+	local at = V(-300, 260, -520):Lerp(crater, math.clamp(share / 0.56, 0, 1) ^ 1.7)
+	return at:Lerp(Vector3.zero, smooth(0.58, 0.78, share))
+end
+-- Across space onto the planet, and into its middle.
+local function comet(share: number): Vector3
+	local start, goal = V(-120, 90, -560), V(0, 0, 330)
+	local surface = goal - (goal - start).Unit * 58
+	local at = start:Lerp(surface, math.clamp((share - 0.1) / 0.5, 0, 1) ^ 1.9)
+	return at:Lerp(goal, smooth(0.6, 0.68, share))
+end
+-- Down onto the world together with the golden bolt.
+local function withSpear(share: number): Vector3
+	local fall = math.clamp((share - 0.52) / 0.16, 0, 1) ^ 2
+	return V(0, 330, 0):Lerp(V(0, 20, 0), fall):Lerp(Vector3.zero, smooth(0.68, 0.74, share))
+end
+
 -- By planet id. Other planets borrow the ones of the electric planet.
-local STORIES: { [string]: { Make } } = {
-	magma = { Magma.supernova, Magma.dive, Magma.comet },
-	electro = { Electro.pulsar, Electro.warp, Electro.storm },
-	ice = { Ice.zero, Ice.rings, Ice.crystal },
-	desert = { Desert.hourglass, Desert.eclipse, Desert.gate },
-	jungle = { Jungle.worldTree, Jungle.serpent },
-	horror = { Horror.gate, Horror.whistler },
-	olympus = { Olympus.temple, Olympus.spear },
-	medieval = { Medieval.sword, Medieval.siege },
-	shadow = { Shadow.hands, Shadow.mirror },
-	dino = { Dino.impact, Dino.egg },
+local STORIES: { [string]: { Scene } } = {
+	magma = {
+		{ make = Magma.supernova, strike = 0.46, heart = MIDDLE, size = 16 },
+		{ make = Magma.dive, strike = 0.84, heart = still(0, 0, 250), size = 17 },
+		{ make = Magma.comet, strike = 0.6, heart = comet, size = 27, rides = true },
+	},
+	electro = {
+		{ make = Electro.pulsar, strike = 0.74, heart = MIDDLE, size = 13 },
+		{ make = Electro.storm, strike = 0.72, heart = MIDDLE, size = 28 },
+	},
+	ice = {
+		{ make = Ice.zero, strike = 0.82, heart = MIDDLE, size = 15 },
+		{ make = Ice.rings, strike = 0.68, heart = MIDDLE, size = 24 },
+		{ make = Ice.crystal, strike = 0.7, heart = MIDDLE, size = 20 },
+	},
+	desert = {
+		{ make = Desert.hourglass, strike = 0.62, heart = MIDDLE, size = 16 },
+		{ make = Desert.eclipse, strike = 0.52, heart = alongBeam, size = 14 },
+		{ make = Desert.gate, strike = 0.52, heart = throughGate, size = 17 },
+	},
+	jungle = {
+		{ make = Jungle.worldTree, strike = 0.7, heart = still(0, 154, 0), size = 14 },
+		{ make = Jungle.serpent, strike = 0.66, heart = withSnake, size = 11 },
+	},
+	horror = {
+		{ make = Horror.gate, strike = 0.775, heart = outOfPumpkin, size = 22 },
+		{ make = Horror.whistler, strike = 0.775, heart = outOfSack, size = 17 },
+	},
+	olympus = {
+		{ make = Olympus.temple, strike = 0.76, heart = MIDDLE, size = 16 },
+		{ make = Olympus.spear, strike = 0.68, heart = withSpear, size = 33, rides = true },
+	},
+	medieval = {
+		{ make = Medieval.sword, strike = 0.64, heart = MIDDLE, size = 34 },
+		{ make = Medieval.siege, strike = 0.7, heart = boulder, size = 24, rides = true },
+	},
+	shadow = {
+		{ make = Shadow.hands, strike = 0.76, heart = MIDDLE, size = 32 },
+		{ make = Shadow.mirror, strike = 0.76, heart = still(0, 0, 340), size = 18 },
+	},
+	dino = {
+		{ make = Dino.impact, strike = 0.56, heart = asteroid, size = 33, rides = true },
+		{ make = Dino.egg, strike = 0.68, heart = still(0, 4, 0), size = 27 },
+	},
 }
 -- By the creature whose body the result has; all others are spread by their name.
 local CHOSEN: { [string]: number } = {
@@ -57,12 +155,12 @@ local CHOSEN: { [string]: number } = {
 	tesla_colossus = 1,
 	storm_mammoth = 1,
 	volt_griffin = 2,
-	storm_dragon = 3,
-	storm_kraken = 3,
-	volt_wyvern = 2,
+	storm_dragon = 2,
+	storm_kraken = 2,
+	volt_wyvern = 1,
 	thunder_reaper = 1,
 	omega_guard = 2,
-	galaxy_serpent = 3,
+	galaxy_serpent = 2,
 	storm_god = 1,
 	giant_mammoth = 1,
 	ice_dragon = 3,
@@ -94,7 +192,7 @@ local CHOSEN: { [string]: number } = {
 
 local Catalog = {}
 
-Catalog.MAX_RANK = #SPACE
+Catalog.MAX_RANK = #Timing.HOME
 Catalog.CITY_RANK = 5 -- from here on the creature wrecks a city
 
 local function bodyOf(def: Types.CreatureDef): string
@@ -122,20 +220,11 @@ function Catalog.rank(def: Types.CreatureDef, trait: Types.Trait?): number
 	return math.clamp(rank, 1, Catalog.MAX_RANK)
 end
 
-function Catalog.mirrored(def: Types.CreatureDef): boolean
-	return number(`{bodyOf(def)} side`) % 2 == 1
-end
-
--- The story in space, if this rank has one.
-function Catalog.story(stage: Kit.Stage, rank: number, def: Types.CreatureDef): Kit.Act?
-	local seconds = SPACE[rank]
-	if seconds == 0 then
-		return nil
-	end
+-- The story of its home world.
+function Catalog.scene(def: Types.CreatureDef): Scene
 	local body = bodyOf(def)
 	local list = STORIES[def.planet] or STORIES.electro
-	local make = list[CHOSEN[body] or number(body) % #list + 1]
-	return Director.act(stage, make(stage, Realm.of(def.planet), seconds))
+	return list[CHOSEN[body] or number(body) % #list + 1]
 end
 
 return Catalog

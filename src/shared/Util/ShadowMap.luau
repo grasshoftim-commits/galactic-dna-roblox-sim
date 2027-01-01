@@ -12,8 +12,6 @@ local RADIUS = WorldSize.radius("shadow")
 export type Kind =
 	"obelisk"
 	| "tree"
-	| "eye"
-	| "hand"
 	| "ruin"
 	| "floater"
 	| "heart"
@@ -22,18 +20,15 @@ export type Kind =
 	| "clock"
 	| "lantern"
 	| "brazier"
-	| "tentacle"
 	| "stairs"
 	| "books"
 	| "chess"
 	| "mask"
 	| "cage"
 	| "cube"
-	| "whale"
 	| "hourglass"
 	| "throne"
 	| "orrery"
-	| "moth"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 -- `span` lies between the middles of its two feet, `radius` is the size of a foot.
@@ -73,11 +68,8 @@ local THINGS: { Thing } = {
 	{ kind = "obelisk", at = v(46, 249), radius = 6, height = 36, turn = 200 },
 	{ kind = "obelisk", at = v(-145, 7), radius = 6, height = 48, turn = 130 },
 	{ kind = "obelisk", at = v(317, -31), radius = 6, height = 50, turn = 230 },
-	{ kind = "eye", at = v(-150, 191), radius = 16, height = 30, turn = 160 },
-	{ kind = "eye", at = v(-208, -249), radius = 17, height = 38, turn = 145 },
-	{ kind = "eye", at = v(206, 70), radius = 14, height = 28, turn = 220 },
-	{ kind = "hand", at = v(138, 206), radius = 13, height = 40, turn = 200 },
-	{ kind = "hand", at = v(-268, -164), radius = 13, height = 44, turn = 130 },
+	{ kind = "ruin", at = v(-150, 191), radius = 16, height = 40, turn = 160 },
+	{ kind = "obelisk", at = v(138, 206), radius = 6, height = 44, turn = 200 },
 	{ kind = "ruin", at = v(-256, 126), radius = 17, height = 42, turn = 125 },
 	{ kind = "ruin", at = v(213, -249), radius = 17, height = 48, turn = 215 },
 	{ kind = "floater", at = v(264, 148), radius = 12, height = 66, turn = 30 },
@@ -105,8 +97,6 @@ local THINGS: { Thing } = {
 	{ kind = "tree", at = v(329, 99), radius = 6, height = 34, turn = 10 },
 	{ kind = "brazier", at = v(-46, 104 - RADIUS), radius = 4, height = 17, turn = 0 },
 	{ kind = "brazier", at = v(46, 104 - RADIUS), radius = 4, height = 17, turn = 0 },
-	{ kind = "tentacle", at = v(-60, 126), radius = 8, height = 46, turn = 160 },
-	{ kind = "tentacle", at = v(172, -75), radius = 9, height = 58, turn = 320 },
 	{ kind = "stairs", at = v(145, 155), radius = 10, height = 34, turn = 160 },
 	{ kind = "books", at = v(92, 181), radius = 8, height = 16, turn = 155 },
 	{ kind = "books", at = v(-109, -22), radius = 8, height = 16, turn = 200 },
@@ -115,7 +105,7 @@ local THINGS: { Thing } = {
 	{ kind = "cage", at = v(-36, 7), radius = 4, height = 20, turn = 270 },
 	{ kind = "cage", at = v(203, 198), radius = 4, height = 20, turn = 140 },
 	{ kind = "cube", at = v(-123, -290), radius = 12, height = 40, turn = 150 },
-	{ kind = "whale", at = v(-254, 196), radius = 14, height = 41, turn = 200 },
+	{ kind = "crystals", at = v(-254, 196), radius = 13, height = 46, turn = 200 },
 	{ kind = "hourglass", at = v(290, 29), radius = 10, height = 48, turn = 250 },
 	-- The court of the empty throne, right of the citadel.
 	{ kind = "throne", at = v(125, -292), radius = 13, height = 46, turn = 180 },
@@ -128,17 +118,15 @@ local THINGS: { Thing } = {
 	{ kind = "stairs", at = v(-205, -14), radius = 10, height = 34, turn = 110 },
 	{ kind = "books", at = v(-232, 52), radius = 8, height = 16, turn = 130 },
 	{ kind = "tree", at = v(-85, -66), radius = 6, height = 36, turn = 210 },
-	-- Where the moth drinks, and the grove around it.
-	{ kind = "moth", at = v(-205, -194), radius = 11, height = 38, turn = 150 },
+	-- Crystals, and the grove around them.
+	{ kind = "crystals", at = v(-205, -194), radius = 11, height = 38, turn = 150 },
 	{ kind = "tree", at = v(-188, -150), radius = 6, height = 38, turn = 60 },
 	{ kind = "tree", at = v(-165, -222), radius = 7, height = 42, turn = 300 },
 	{ kind = "books", at = v(-166, -254), radius = 8, height = 16, turn = 160 },
 	{ kind = "obelisk", at = v(-300, -112), radius = 6, height = 46, turn = 120 },
-	{ kind = "tentacle", at = v(-66, -188), radius = 8, height = 50, turn = 150 },
 	{ kind = "cage", at = v(-118, -112), radius = 4, height = 20, turn = 150 },
-	-- The eastern ruins: time, hands and crystals around the third portal.
+	-- The eastern ruins: time and crystals around the third portal.
 	{ kind = "clock", at = v(247, -62), radius = 10, height = 48, turn = 230 },
-	{ kind = "hand", at = v(288, -103), radius = 13, height = 42, turn = 235 },
 	{ kind = "stairs", at = v(163, -170), radius = 10, height = 36, turn = 215 },
 	{ kind = "tree", at = v(194, -188), radius = 6, height = 40, turn = 170 },
 	{ kind = "cube", at = v(88, -6), radius = 12, height = 38, turn = 220 },
@@ -153,7 +141,6 @@ local THINGS: { Thing } = {
 	{ kind = "cage", at = v(-76, 78), radius = 4, height = 20, turn = 160 },
 	{ kind = "tree", at = v(-84, 172), radius = 6, height = 32, turn = 120 },
 	-- Near the rockets.
-	{ kind = "moth", at = v(203, 292), radius = 11, height = 34, turn = 210 },
 	{ kind = "obelisk", at = v(158, 243), radius = 6, height = 36, turn = 205 },
 	{ kind = "cage", at = v(107, 241), radius = 4, height = 20, turn = 200 },
 	{ kind = "tree", at = v(262, 203), radius = 6, height = 36, turn = 20 },

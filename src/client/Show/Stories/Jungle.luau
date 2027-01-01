@@ -37,17 +37,16 @@ function Jungle.worldTree(stage: Kit.Stage, realm: Realm.Realm, seconds: number)
 	local seed: Cosmos.Orb
 	local world: Cosmos.Globe
 	local heart: Cosmos.Orb
-	local trunk: { { part: Part, place: CFrame, size: Vector3, at: number } } = {}
+	local trunk: { { part: Part, size: Vector3, at: number, done: boolean } } = {}
 	local petals: { { rig: Kit.Rig, angle: number, row: number } } = {}
 	local random = Random.new()
 	local green: { boolean } = {}
 	local function bough(from: Vector3, to: Vector3, wide: number, at: number, color: Color3)
 		local part = Kit.part(stage.folder, V(0.05, 0.05, 0.05), color)
 		part.Material, part.Color = if color == BARK then WOOD else GRASS, color
-		local place = BASE * CFrame.lookAt((from + to) / 2, to, Vector3.xAxis)
-		part.CFrame = place
+		part.CFrame = BASE * CFrame.lookAt((from + to) / 2, to, Vector3.xAxis)
 		local size = V(wide, wide, (to - from).Magnitude * 1.15)
-		table.insert(trunk, { part = part, place = place, size = size, at = at })
+		table.insert(trunk, { part = part, size = size, at = at, done = false })
 	end
 	return {
 		seconds = seconds,
@@ -102,12 +101,8 @@ function Jungle.worldTree(stage: Kit.Stage, realm: Realm.Realm, seconds: number)
 				end
 			end
 			Kit.lamp(stage.folder, V(0, 60, -70), realm.glow, 60, 3)
-			Score.rise("whoosh", 0.16 * seconds)
 		end,
 		shots = {
-			shot(0, V(0, 170, 0), 26, -0.4, 6, 62),
-			shot(0.16, V(0, 34, 0), 60, -0.2, 34, 70, "rush"),
-			shot(0.24, ZERO, 125, 0.1, 16, 60, "brake"),
 			shot(0.4, V(0, 50, 0), 120, 0.8, -10, 64),
 			shot(0.6, V(0, 128, 0), 96, 1.8, -34, 66, "soft", 0.14),
 			shot(0.68, top, 92, 2.1, 70, 60, "soft"),
@@ -115,14 +110,6 @@ function Jungle.worldTree(stage: Kit.Stage, realm: Realm.Realm, seconds: number)
 			shot(1, top, 5, 3.3, 6, 106, "rush", 0.9),
 		},
 		beats = {
-			beat(0.16, function()
-				Score.play("slam")
-				Cosmos.blast(stage, V(0, radius, 0), realm, 90, 30)
-				Score.rise("riseWild", 0.52 * seconds)
-			end),
-			sound(0.26, "crack"),
-			sound(0.36, "crack", 1, 1.2),
-			sound(0.46, "crack", 1, 1.4),
 			beat(0.7, function()
 				Score.play("bell")
 				Score.play("nova", 0.7)
@@ -152,9 +139,10 @@ function Jungle.worldTree(stage: Kit.Stage, realm: Realm.Realm, seconds: number)
 				return if spread > 0 and spread < 1 then math.max(0.12 - near, 0) * 60 else 0
 			end)
 			for _, piece in trunk do
-				local grown = Kit.overshoot(math.clamp((share - piece.at) / 0.07, 0, 1))
-				if share > piece.at and share < piece.at + 0.1 then
-					piece.part.Size = piece.size * math.max(grown, 0.02)
+				if share > piece.at and not piece.done then
+					local grown = math.clamp((share - piece.at) / 0.07, 0, 1)
+					piece.done = grown >= 1
+					piece.part.Size = piece.size * math.max(Kit.overshoot(grown), 0.02)
 				end
 			end
 			local open = Kit.overshoot(math.clamp((share - 0.69) / 0.1, 0, 1))
@@ -171,10 +159,6 @@ function Jungle.worldTree(stage: Kit.Stage, realm: Realm.Realm, seconds: number)
 			end
 			heart.step(top + V(0, 4, 0), smooth(0.66, 0.8, share) * 9 + smooth(0.9, 1, share) * 14)
 			stage.tremble = if share > 0.16 and share < 0.6 then 0.3 else smooth(0.85, 1, share)
-		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 150, 40)
 		end,
 	}
 end
@@ -239,11 +223,8 @@ function Jungle.serpent(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 			Kit.solid(jaw, V(13, 3, 20), CFrame.new(0, 0, -9), LEAF)
 			Kit.attach(jaw, V(1.4, 0.6, 26), CFrame.new(0, 2, -14), Color3.fromRGB(255, 40, 80))
 			Kit.lamp(stage.folder, V(0, 40, -90), realm.pale, 60, 4)
-			Score.rise("riseWild", 0.6 * seconds)
 		end,
 		shots = {
-			shot(0, V(0, 6, 0), 74, -0.9, -22, 72),
-			shot(0.2, ZERO, 150, 0.1, 34, 60),
 			shot(0.42, V(0, 14, 0), 104, 1.2, 40, 56, "soft", 0.12),
 			shot(0.62, ZERO, 84, 1.7, 8, 46, "soft", -0.08),
 			shot(0.7, ZERO, 250, 0, 34, 70, "brake"),
@@ -251,9 +232,6 @@ function Jungle.serpent(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 			shot(1, V(0, 0, -150), 26, 0, 2, 100, "rush", 0.3),
 		},
 		beats = {
-			sound(0.18, "crack"),
-			sound(0.3, "beat", 1.2),
-			sound(0.4, "crack", 1, 0.8),
 			sound(0.48, "beat", 1.5),
 			sound(0.55, "crack", 1.2, 0.7),
 			beat(0.63, function()
@@ -297,10 +275,6 @@ function Jungle.serpent(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 			stage.tremble = if burst > 0
 				then 0.8 * math.exp(-2 * burst) + dive * 0.5
 				else squeeze * 0.7
-		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 150, 40)
 		end,
 	}
 end

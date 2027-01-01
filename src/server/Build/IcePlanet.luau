@@ -173,35 +173,11 @@ local function buildThing(root: Instance, thing: IceMap.Thing, index: number, rn
 		end
 	elseif thing.kind == "skeleton" then
 		IceShapes.skeleton(root, frame, thing.height)
-	elseif thing.kind == "frozen" then
-		IceShapes.frozen(root, frame, thing.height)
 	elseif thing.kind == "igloo" then
 		buildIgloo(root, frame, thing.height)
 	else
 		IceShapes.brazier(root, foot, thing.height)
 	end
-end
-
-local function buildSnowman(parent: Instance, frame: CFrame)
-	local root = Kit.look(parent, "ice_snowman", frame)
-	local function ball(size: number, y: number)
-		local p = part(root, Vector3.one * size, frame * CFrame.new(0, y, 0), SNOW, POWDER)
-		p.Shape = Enum.PartType.Ball
-	end
-	ball(5, 2)
-	ball(3.6, 5.3)
-	ball(2.6, 7.7)
-	local coal = Color3.fromRGB(34, 38, 60)
-	for _, side in { -1, 1 } do
-		local eye = frame * CFrame.new(side * 0.5, 8.1, -1.15)
-		ghost(Kit.ellipsoid(root, Vector3.one * 0.35, eye, coal))
-		local shoulder = frame * Vector3.new(side * 1.6, 5.6, 0)
-		ghost(Kit.beam(root, shoulder, frame * Vector3.new(side * 4, 7.2, 0), 0.3, coal))
-	end
-	local nose = frame * CFrame.new(0, 7.7, -1.8)
-	ghost(part(root, Vector3.new(0.4, 0.4, 1.6), nose, WARM))
-	local scarf = Color3.fromRGB(235, 60, 110)
-	ghost(disc(root, 1.45, 0.6, frame * Vector3.new(0, 6.6, 0), scarf, Enum.Material.Fabric))
 end
 
 function IcePlanet.build(parent: Instance)
@@ -263,11 +239,6 @@ function IcePlanet.build(parent: Instance)
 	end
 	for _, arch in IceMap.ARCHES do
 		IceShapes.arch(root, arch)
-	end
-	-- They wave at everybody who comes out of the rockets.
-	for _, side in { -1, 1 } do
-		local at = CFrame.new(origin + IceMap.LANDING + Vector3.new(side * 24, 0, -54))
-		buildSnowman(root, at * CFrame.Angles(0, math.pi + side * 0.4, 0))
 	end
 
 	-- Small crystals that glow.

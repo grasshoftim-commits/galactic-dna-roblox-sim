@@ -219,8 +219,6 @@ local function buildThing(root: Instance, thing: DesertMap.Thing, index: number,
 		DesertShapes.ribs(Kit.look(root, "desert_ribs", frame), frame, thing.height)
 	elseif thing.kind == "columns" then
 		buildColumns(root, frame, thing.height)
-	elseif thing.kind == "guardian" then
-		DesertStatues.guardian(root, frame)
 	else
 		DesertShapes.brazier(Kit.look(root, "desert_brazier", frame), foot, thing.height)
 	end

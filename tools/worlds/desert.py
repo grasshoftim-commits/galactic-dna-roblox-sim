@@ -283,15 +283,6 @@ block(m, (4, 7.6, 1), (0, 6.4, 18.5), GLOW, top=(.8, 1), bev=.2)
 for s in (-1, 1):
     for k, kind in enumerate(("eye",)):
         sign(m, kind, (s * 8.9, 9, 19.5), 5.6, (RED, LAPIS)[k % 2], deep=.6)
-    with m.push((s * 7, 2.3, -22), (0, 0, 0)):      # two cats keep watch
-        brick(m, (4, 1.6, 5), (0, .8, 0), CLAY)
-        block(m, (2.6, 4.6, 3.4), (0, 3.8, .3), NIGHT, (-8, 0, 0), top=.72)
-        block(m, (2.4, 2, 2.5), (0, 7, -.5), NIGHT, bev=.4)
-        block(m, (2.6, .7, 2.6), (0, 5.8, -.1), GOLD, bev=.15)
-        block(m, (2, 1.2, 2), (0, 2, -1.3), GOLD, bev=.25)
-        for t in (-1, 1):
-            m.spike((t * .8, 7.6, -.3), (t * 1.1, 9.6, -.3), 1.1, .8, NIGHT, belly=.1)
-            brick(m, (.6, .36, .3), (t * .6, 7.2, -1.8), GLOW)
 for i, (x, z, c) in enumerate(((8, 12, STONE), (-7, 8, CLAY), (6, 1, PALE))):
     m.drum(1.75, 5, (x, 4, z), c, Matrix.Rotation(math.radians((i + 1) * 74.5), 4, "Y") @ Matrix.Rotation(math.pi / 2, 4, "Z"), sides=6, bev=0)
 
@@ -353,69 +344,6 @@ m.drum(3.5, .8, (0, 12.7, 0), GOLD, sides=8, bev=0)
 m.drum(2.9, .3, (0, 13.1, 0), GLOW, sides=8, bev=0)
 for k in range(4):
     m.chain(GOLD, [polar(k * 90 + 45, 2.6, 11) + (1,), polar(k * 90 + 45, 4.2, 12.6) + (.9,), polar(k * 90 + 45, 4, 15.4) + (0,)], edges=False)
-
-# ---- jackal god that guards the stairs: 36 high
-m = Model("desert_guardian", 47)
-block(m, (13, 4, 13), (0, 2, 0), PALE, bev=.5)
-block(m, (13.8, 1, 13.8), (0, 3.9, 0), CLAY, bev=.25)
-for k, kind in enumerate(("ankh", "eye", "ankh")):
-    sign(m, kind, (-4 + k * 4, 1.9, -6.5), 2.6, GLOW if k == 1 else LAPIS, deep=.4)
-m.box((7.4, 16, 6.6), (0, 11.5, 1), NIGHT, (10, 0, 0), bev=1.5, top=(1.12, .84))
-block(m, (6, 5, 5), (0, 20.6, -1), INK, bev=.9)
-for i in range(2):
-    block(m, (8.8 - i * 1.6, 1.7, 7.4 - i), (0, 19 - i * 1.9, -1.2 - i * .7), (GOLD, LAPIS)[i], bev=.35)
-m.box((6, 5.8, 6.6), (0, 25.2, -1.2), NIGHT, bev=1.2, top=.9)
-block(m, (3, 3, 6), (0, 24.1, -6.2), NIGHT, (4, 0, 0), bev=.6, top=.8)
-block(m, (1.9, 1.3, 1.2), (0, 24.9, -9), GOLD, bev=.3)
-brick(m, (3.2, .3, 4.6), (0, 23.2, -6.8), INK, (4, 0, 0))
-block(m, (7.6, 2, 7.2), (0, 27.7, -.6), LAPIS, top=.9)
-block(m, (8.4, 9, 3), (0, 23, 2.2), LAPIS, bev=.6)
-for s in (-1, 1):
-    block(m, (2.5, 13, 2.7), (s * 2.6, 10.6, -4.2), NIGHT, bev=.55)
-    block(m, (2.9, 1.5, 3.1), (s * 2.6, 12.6, -4.2), GOLD, bev=.25)
-    block(m, (3, 1.9, 4.4), (s * 2.6, 4.9, -4.8), GOLD, bev=.4)
-    block(m, (3.4, 6.6, 8.6), (s * 4.4, 7.2, 2), INK, bev=1.2)
-    m.spike((s * 1.9, 27.6, -.4), (s * 3.2, 36.4, .4), 3, 2, NIGHT, belly=.3, roll=0)
-    m.spike((s * 1.95, 28.8, -1.3), (s * 2.9, 34.4, -.5), 1.5, .9, GOLD, belly=.3)
-    block(m, (1.7, .9, .6), (s * 1.7, 26.2, -4.4), GLOW, (0, 0, s * 14), bev=.15)
-    block(m, (1.8, 7, 2), (s * 4.3, 21.4, -2.4), (LAPIS), (0, 0, s * -6), bev=.3)
-m.beam((6.6, 3.9, -6.2), (6.6, 25, -6.2), .8, color=GOLD, edges=False)        # staff
-with m.push((6.6, 27, -6.2)):
-    sign(m, "ankh", (0, 0, 0), 5, GOLD, deep=.8)
-
-# ---- the golden scarab that lifts the sun: 58 high
-m = Model("desert_scarab", 49)
-block(m, (25, 3, 20), (0, 1.5, 0), CLAY, bev=.6)
-block(m, (21, 3, 16.8), (0, 4.5, 0), PALE, bev=.6)
-block(m, (16, 5.2, 12.8), (0, 8.5, 0), STONE, bev=.7)
-for k, kind in enumerate(("bird", "sun", "ankh")):
-    sign(m, kind, (-5 + k * 5, 8.5, -6.4), 3.6, GLOW if k == 1 else RED, deep=.6)
-for s in (-1, 1):
-    m.box((8.6, 19, 10.4), (s * 4.2, 20.6, .2), LAPIS, (0, 0, s * 5), bev=2.8, top=(.9, .94))
-    for k in range(3):
-        block(m, (1, 4.2, 1.2), (s * (3.4 + k * .1), 14.6 + k * 5.4, -4.9), SEA, (0, 0, s * 5), bev=.25)
-block(m, (1.6, 19, 2), (0, 20.6, -4.9), GOLD, bev=.4)
-m.box((16.4, 7.6, 10.6), (0, 32, -.3), GOLD, bev=2, top=(.86, .9))
-block(m, (9, 1.2, .8), (0, 32, -5.5), BRONZE, bev=.25)
-m.box((9.6, 5.6, 8.4), (0, 37.4, -.8), LAPIS, bev=1.5)
-for k in range(5):
-    m.spike(((k - 2) * 1.9, 39, -1.6), ((k - 2) * 2.9, 43 - abs(k - 2) * .7, -2.4), 1.9, color=GOLD, belly=.2)
-for s in (-1, 1):
-    block(m, (2.2, 1.8, 1.4), (s * 2.8, 37.8, -4.8), SUN, (0, 0, s * 12), bev=.35)
-    for leg in range(2):
-        m.chain(GOLD, [(s * 7, 24 - leg * 7, -2, 2.1), (s * (13 - leg), 21.4 - leg * 5, -5, 1.8), (s * (10 - leg * 2), 10.8, -5.6, 1)], BRONZE, edges=False)
-    m.chain(GOLD, [(s * 6, 33, -1, 2.3), (s * 11.4, 40, -2.4, 2), (s * 7, 47.4, -1, 1.2)], BRONZE, edges=False)
-    for i in range(5):
-        long = 23.6 - i * 2.6
-        with m.push((s * 6, 27, 2 + i * .7), (0, 0, -s * (76 - i * 14))):
-            m.plate([(-1.4, 1), (1.4, 1), (2.5, long * .8), (0, long + 2.4), (-2.5, long * .8)], .9, (0, 0, 0), (GOLD, SEA, LAPIS)[i % 3])
-            if i % 2 == 0:
-                brick(m, (1.2, long * .5, .4), (0, long * .68, -.5), (BRONZE, CREAM, SEA)[i % 3])
-m.drum(8.4, 2, (0, 51, -1), GOLD, (90, 0, 0), sides=12, bev=.5)
-m.drum(6.6, 2.8, (0, 51, -1.2), SUN, (90, 0, 0), sides=12, bev=.5)
-with m.push((0, 51, -1), (90, 0, 0)):
-    for k in range(10):
-        m.spike(polar(k * 36, 8), polar(k * 36, 14 if k % 2 else 11.6), 2.2, 1.3, GOLD, belly=.1)
 
 # ---- hourglass: 38 high; glass and the trickling grains are parts of the server
 m = Model("desert_hourglass", 51)
@@ -602,48 +530,6 @@ for k, (x, z, w, h, a) in enumerate(((-6, .8, 7, .5, 14), (0, 0, 7.4, .8, 0), (6
              (x - w / 2 * (k != 0) - (k == 0) * w * .3, h, z + .5), (x + w / 2 * (k != 2) + (k == 2) * w * .3, h, z + .5)],
             [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4), (0, 3, 2, 1)], ("f6d090", "f8d89c", "f2ca86")[k])
 
-# ---- new: a mummy steps out of its coffin, 28 high
-m = Model("desert_mummy", 73)
-WRAP, WRAP2, GAP = "f0e2c0", "d8c294", "8c7454"
-block(m, (22, 2, 20), (0, .9, 0), CLAY, bev=.5)
-block(m, (18, 1.4, 16), (0, 2.5, 1), PALE, bev=.4)
-with m.push((0, 3, 5), (7, 0, 0)):                  # the coffin stands, open to the front
-    m.plate([(-5, 0), (5, 0), (7.4, 17), (5.4, 24.6), (-5.4, 24.6), (-7.4, 17)], 1.6, (0, 0, 3), LAPIS)
-    m.plate([(-4.2, .8), (4.2, .8), (6.2, 17), (4.6, 23.6), (-4.6, 23.6), (-6.2, 17)], .8, (0, 0, 2), INK)
-    for s in (-1, 1):
-        m.beam((s * 5.2, 0, .4), (s * 7.4, 17.2, .4), 1.7, 5.4, GOLD, edges=False)
-        m.beam((s * 7.4, 16.8, .4), (s * 5.2, 25, .4), 1.7, 5.4, LAPIS, edges=False)
-        for k in range(3):
-            block(m, (2, 1.5, 5.8), (s * (5.8 + k * .64), 3.6 + k * 5, .4), (RED, SEA)[k % 2], (0, 0, s * -7), bev=.2)
-    block(m, (12.4, 2, 5.6), (0, 25, .4), GOLD, bev=.5)
-    m.drum(2.6, 1.4, (0, 27.6, .4), SUN, (90, 0, 0), sides=8, bev=.3)
-    for s in (-1, 1):
-        m.spike((s * 1.8, 25.8, .4), (s * 4.6, 30, .4), 1.6, 1.2, GOLD)
-for k in range(4):                                  # body, band by band
-    block(m, (8.2 + k * .5 - (k == 1) * .5, 2.9, 5 + k % 2 * .5), ((k % 2) * .3, 11.6 + k * 2.4, -.6 - k * .2), (WRAP, WRAP2)[k % 2], (0, 0, 4 - k % 2 * 9), bev=.4)
-m.box((6.8, 6, 6.2), (.3, 24, -1.6), WRAP, (0, 0, 6), bev=1.1)
-block(m, (7.1, 1.5, 6.6), (.3, 26, -1.6), WRAP2, (0, 0, -7), bev=.25)
-block(m, (7.1, 1.4, 6.6), (.4, 22.2, -1.6), WRAP2, (0, 0, 12), bev=.25)
-block(m, (5.6, 1.9, .9), (.3, 24.1, -4.5), INK, (0, 0, 4), bev=.3)
-for s in (-1, 1):
-    block(m, (1.5, 1.2, .8), (.3 + s * 1.4, 24.1 + s * .1, -4.9), GLOW, (0, 0, 4), bev=.3)
-    for k in range(3):                              # arms stretched to the front
-        block(m, (2.6 - k * .2, 2.8 - k * .2, 3.4), (s * (5.4 - k * .3), 19 + k * .5 + s * .6, -2.6 - k * 3), (WRAP2, WRAP, WRAP2)[k], (-9, 0, s * (k * 20 - 20)), bev=.35)
-    for k in range(3):
-        m.spike((s * (4.7 + (k - 1) * .8), 20 + s * .6, -10), (s * (4.7 + (k - 1) * 1.2), 19.2 + s * .6 + (k == 1) * .6, -12.6), 1, color=WRAP, belly=.1)
-for s, z, l in ((-1, -3.4, 0), (1, .6, 0)):         # one foot is already outside
-    for k in range(3):
-        block(m, (3.2, 2.8, 3.3), (s * 2.1, 9.3 - k * 2.5, -.4 + (z + .4) * (k + 1) / 3), (WRAP, WRAP2)[k % 2], (0, 0, 8 - k * 9), bev=.35)
-    block(m, (3.2, 1.7, 5), (s * 2.1, 3.9, z - 1.1), WRAP, bev=.45)
-for x, y, z, tx, ty, tz in ((4.6, 20.2, -8.4, 5.6, 13, -8), (-5, 18.6, -6, -6.2, 12.6, -5), (2, 14, -3.4, 3.4, 7.6, -5.4), (-3, 25, 1, -5.4, 17, 2)):
-    m.spike((x, y, z), (tx, ty, tz), 1.3, .35, WRAP2, belly=.5)               # loose ends
-with m.push((-11.4, 4.6, -2), (0, 24, 62)):         # the lid
-    m.plate([(-3.6, -9), (3.6, -9), (5, 3), (3.6, 9), (-3.6, 9), (-5, 3)], 1.5, (0, 0, 0), GOLD, (0, 90, 0), bev=.3)
-with m.push((12, 2, -6)):                           # jars
-    for k in range(3):
-        m.drum(1.2, 2.8, (k * .9 - 2, 1.2, k * 2.6 - 1), (PALE, SEA, CLAY)[k], sides=6, top=1.15, bev=0)
-        block(m, (1.5, 1.6, 1.6), (k * .9 - 2, 3.2, k * 2.6 - 1), (INK, GOLD, NIGHT)[k], top=.8)
-
 # ---- new: ship of the sun, stranded on the dunes. 44 long, its side looks along -z, deck at 7
 m = Model("desert_sunboat", 75)
 HULL = (WOOD, "b87a46", DARKWOOD)
@@ -698,44 +584,6 @@ for k in range(4):
     brick(m, (3.6, .5, .5), (-4.6, 1.3 + k * 1.6, -14.5 + k * 2.65), DARKWOOD)
 for a, d, w, h in ((200, 7, 15, 3), (165, 9, 14, 2.4), (270, 14, 11, 3), (325, 11, 9, 2)):
     m.rock((w, h, 7), polar(a, d, -.5), (SAND, PALE)[a % 2], (0, a * 2 % 30 - 15, 0), top=.45, edges=False, bev=.6)
-
-# ---- new: the golden cobra on its treasure, 33 high
-m = Model("desert_cobra", 77)
-SKIN, BELLY = "3a9c8c", "f2d08a"
-m.ring(9, 5, 4.6, (0, 1.9, 1), SKIN, sides=9, color2="2c7c78", bev=1.1)
-m.ring(6.6, 4.4, 4, (.6, 5.8, 2), "46ac98", (4, 15, 3), sides=8, color2=SKIN, bev=1)
-for k in range(10):
-    a = (k + .5) * 36
-    x, _, z = polar(a, 9)
-    if k % 2 == 0:
-        block(m, (2.6, .8, 2.6), (x, 4.2, z + 1), GOLD, (0, 45 - a, 0), bev=.2)
-m.chain(SKIN, [(0, 6, 7, 5), (0, 11, 7.6, 5.4), (0, 16, 5.4, 5.6), (0, 21.6, 2.4, 5.4), (0, 27, 0, 4.6)], "2c7c78", edges=False)
-for s in (-1, 1):                                   # hood
-    m.plate([(0, 11), (s * 5, 13.6), (s * 9.4, 19), (s * 9, 24), (s * 5.4, 28.4), (0, 29.6)], 1.8, (0, 0, 2.4), SKIN, (-16, s * 9, 0))
-    m.plate([(s * 1.6, 14), (s * 4.8, 15.6), (s * 7.4, 19.6), (s * 7, 23.2), (s * 4.4, 26), (s * 1.6, 26.4)], 1, (0, 0, .9), GOLD, (-16, s * 9, 0))
-    m.plate([(s * 2.6, 17.6), (s * 5, 18.4), (s * 6, 20.8), (s * 5, 23), (s * 2.6, 23.6)], .8, (0, 0, .2), LAPIS, (-16, s * 9, 0))
-    block(m, (1.5, 2.6, .7), (s * 4, 20.4, -5.2), GLOW, (-16, s * 9, 0), bev=.2)
-for k in range(6):
-    block(m, (5 - abs(k - 2) * .3, 2.3, 1.4), (0, 11.4 + k * 2.8, 4.1 - k * 1.25), (BELLY, GOLD)[k % 2], (-24, 0, 0), bev=.35)
-with m.push((0, 29, -2.6), (8, 0, 0)):              # head
-    m.box((7.6, 4.4, 8.4), (0, 1, 0), SKIN, bev=1.2, top=.84)
-    m.box((5.8, 2.8, 5), (0, .6, -5.4), "46ac98", bev=.8, top=.86)
-    m.box((5.4, 1.3, 7.6), (0, -2.9, -3), BELLY, (16, 0, 0), bev=.35)
-    block(m, (4, .8, 6), (0, -1.6, -2.8), "b0304c", (8, 0, 0), bev=.2)
-    for s in (-1, 1):
-        block(m, (1.2, 1.7, 2.2), (s * 3.5, 1.6, -2.6), GLOW, (0, s * -12, s * 16), bev=.3)
-        block(m, (1.8, 1, 3.6), (s * 3.4, 3, -2.4), GOLD, (6, 0, s * 18), bev=.25)
-        m.spike((s * 1.9, -.4, -7), (s * 1.9, -4.2, -6.6), 1.1, color=CREAM, belly=.1)
-        m.spike((s * .2, -2, -6.4), (s * 1.3, -2.6, -11.6), .7, .4, "e0405c")
-    m.drum(2.4, 1.2, (0, 5.6, .4), GOLD, (90, 0, 0), sides=8, bev=.25)
-    m.drum(1.6, 1.6, (0, 5.6, .3), RED, (90, 0, 0), sides=8, bev=.25)
-for k in range(6):                                  # treasure
-    x, _, z = polar(k * 62 + 160, 12.4 + k % 3 * 1.1)
-    if k % 3 == 0:
-        m.gem((2, 2, 2), (x, .8, z), (RED, SEA, LAPIS)[k // 3], (20, k * 30, 10), sides=6)
-    else:
-        m.drum(1.3, .5, (x, .2 + k % 2 * .2, z), GOLD, (k % 2 * 14, k * 40, 0), sides=7, bev=0)
-m.chain(SKIN, [(9, 2, 4, 3.2), (13, 1.4, 6.4, 2.6), (15.6, 1.2, 3, 1.8), (14.6, 1.2, -1.4, 0)], "2c7c78", GOLD, edges=False)
 
 # ---- four kings in the canyon wall: 98 wide, 72 high, wall at z = 6
 m = Model("desert_kings", 79, open_back=True, reach=14)
@@ -914,15 +762,6 @@ brick(m, (.2, 1.9, .2), (0, .9, 0), LEAF)
 for i in range(5):
     m.spike((0, 1.7, 0), polar(i * 72, .9, 2.8), .6, .3, ("6c9cf0", "f4f0ff")[i % 2], roll=i * 72)
 m.gem((.5, .5, .5), (0, 2.1, 0), GOLD, sides=5)
-m = Model("desert_beetle", 99)                      # rolls a ball of sand
-m.box((1.6, 1.1, 2), (0, .8, .8), LAPIS, bev=.3, top=.7)
-block(m, (1.4, .8, .8), (0, .75, -.4), GOLD, bev=.2)
-brick(m, (.16, .2, 1.6), (0, 1.36, .8), GOLD)
-m.gem((2.2, 2.2, 2.2), (0, 1.1, -2), CLAY, sides=6)
-for s in (-1, 1):
-    for k in range(3):
-        m.spike((s * .6, .7, k * .7 - .1), (s * 1.6, 0, k * 1 - .4), .3, color=INK, sides=3)
-
 # ---- on the walls and along the ways
 m = Model("desert_ledge", 101, ground=False, open_back=True)
 for i in range(-2, 3):

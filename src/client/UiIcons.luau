@@ -33,7 +33,7 @@ local TUBE = Enum.PartType.Cylinder
 local NEON = Enum.Material.Neon
 
 local FIELD_OF_VIEW = 24
-local FILL = 0.94 -- share of the picture that the model may take
+local FILL = 0.86 -- share of the picture that the model may take
 
 local UiIcons = {}
 

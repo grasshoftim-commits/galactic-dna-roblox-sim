@@ -38,7 +38,7 @@ local TIMBER = Enum.Material.Wood
 local NEON = Enum.Material.Neon
 
 local RIM_SEGMENTS = 44
-local DRAGON_SEGMENT = 5 -- no peak there, it would hide the dragon
+local CRAG_SEGMENT = 5 -- no peak there, it would hide the castle on the crag
 
 local V = Vector3.new
 local part, trim, disc = Kit.part, Kit.trim, Kit.disc
@@ -97,7 +97,7 @@ local function buildRim(root: Instance, rng: Random)
 			if i % 2 == 0 then
 				local foot = hill * V(rng:NextNumber(-10, 10), tall / 2 - 1, 0)
 				MedievalShapes.pine(root, foot, rng:NextNumber(30, 48), angle)
-			elseif i % 4 == 1 and i ~= DRAGON_SEGMENT then
+			elseif i % 4 == 1 and i ~= CRAG_SEGMENT then
 				local peak = turn * CFrame.new(0, tall - 12, -(radius + 26))
 				local size, high = rng:NextNumber(46, 64), rng:NextNumber(50, 90)
 				local scale = V(size, high, size) / 100
@@ -172,7 +172,7 @@ local function buildHill(root: Instance, hill: PlanetMap.Hill, index: number)
 	end
 end
 
-local function buildTournament(root: Instance, rng: Random)
+local function buildTournament(root: Instance)
 	local field, stand = MedievalMap.TOURNAMENT, MedievalMap.STAND
 	local frame = CFrame.new(MedievalMap.ORIGIN + field.at)
 	paint(root, frame, field.width + 4, field.length + 4, 0.09, WOOD_DARK, GROUND)
@@ -221,19 +221,6 @@ local function buildTournament(root: Instance, rng: Random)
 			if row % 2 == 0 then WOOD else WOOD_DARK,
 			PLANKS
 		)
-		if row < 2 then
-			for i = 1, 7 do
-				local x = (i - 4) * 7.4 + rng:NextNumber(-1, 1)
-				local seat = step * CFrame.new(x, 1.5 + row * 1.6, 0)
-				trim(
-					root,
-					V(3.4, 4.4, 2.6),
-					seat * CFrame.new(0, 2.2, 0),
-					TINTS[rng:NextInteger(1, 5)]
-				)
-				trim(root, V(2.4, 2.4, 2.4), seat * CFrame.new(0, 5.6, 0), rgb(255, 214, 170))
-			end
-		end
 	end
 	for i = -3, 3 do
 		local tint = if i % 2 == 0 then RED else rgb(255, 250, 238)
@@ -274,15 +261,6 @@ local function buildField(root: Instance)
 			end
 		end
 	end
-	-- Scarecrow.
-	local crow = frame * CFrame.new(10, 0, 7.2)
-	root = Kit.look(root, "medieval_scarecrow", crow)
-	trim(root, V(0.8, 10, 0.8), crow * CFrame.new(0, 5, 0), WOOD_DARK, TIMBER)
-	trim(root, V(9, 1.6, 1.6), crow * CFrame.new(0, 7, 0), BLUE, Enum.Material.Fabric)
-	trim(root, V(3.4, 4.6, 2), crow * CFrame.new(0, 6, 0), RED, Enum.Material.Fabric)
-	trim(root, V(2.6, 2.6, 2.6), crow * CFrame.new(0, 10, 0), STRAW, GRASS)
-	trim(root, V(4.6, 0.6, 4.6), crow * CFrame.new(0, 11.4, 0), WOOD_DARK)
-	trim(root, V(2.2, 2, 2.2), crow * CFrame.new(0, 12.4, 0), WOOD_DARK)
 end
 
 local function buildGraveyard(root: Instance, rng: Random)
@@ -376,10 +354,8 @@ local function buildThing(root: Instance, thing: MedievalMap.Thing, index: numbe
 		MedievalWonders.wizard(root, frame, height)
 	elseif kind == "helm" then
 		MedievalWonders.helm(root, frame, height)
-	elseif kind == "mimic" then
-		MedievalWonders.mimic(root, frame, height)
-	elseif kind == "lion" then
-		MedievalWonders.lion(root, frame)
+	elseif kind == "torch" then
+		MedievalShapes.torch(root, frame, height, true)
 	elseif kind == "watermill" then
 		MedievalQuarters.watermill(root, frame, height)
 	elseif kind == "pasture" then
@@ -498,9 +474,6 @@ local function buildSmallThings(root: Instance, rng: Random)
 	each(7, 40, function(frame, i)
 		MedievalShapes.torch(root, frame, 8, i == 1)
 	end)
-	each(9, 18, function(frame, i)
-		MedievalWonders.sheep(root, frame, i)
-	end)
 end
 
 function MedievalPlanet.build(parent: Instance)
@@ -526,7 +499,7 @@ function MedievalPlanet.build(parent: Instance)
 	buildRiver(root)
 	buildField(root)
 	buildGraveyard(root, rng)
-	buildTournament(root, rng)
+	buildTournament(root)
 	for index, hill in MedievalMap.HILLS do
 		buildHill(root, hill, index)
 	end

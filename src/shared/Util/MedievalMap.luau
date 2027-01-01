@@ -32,11 +32,10 @@ export type Kind =
 	| "rack"
 	| "wizard"
 	| "helm"
-	| "mimic"
 	| "watermill"
 	| "pasture"
 	| "goods"
-	| "lion"
+	| "torch"
 	| "rampart"
 	| "bastion"
 	| "abbey"
@@ -124,10 +123,9 @@ local THINGS: { Thing } = {
 	{ kind = "hay", at = v(-44, 38), radius = 5, height = 8, turn = 0 },
 	{ kind = "hay", at = v(-138, 62), radius = 5, height = 9, turn = 0 },
 	{ kind = "hay", at = v(-82, 90), radius = 5, height = 7, turn = 0 },
-	-- To marvel at: a crooked tower, the helmet of a giant and a chest that bites.
+	-- To marvel at: a crooked tower and the helmet of a giant.
 	{ kind = "wizard", at = v(-203, 90), radius = 13, height = 62, turn = 215 },
 	{ kind = "helm", at = v(117, 136), radius = 14, height = 22, turn = 135 },
-	{ kind = "mimic", at = v(182, -71), radius = 12, height = 18, turn = 140 },
 	-- The second quarter of the village, with an inn at the tournament and two lonely farms.
 	{ kind = "house", at = v(-196, 272), radius = 14, height = 29, turn = -20 },
 	{ kind = "house", at = v(-240, 232), radius = 14, height = 26, turn = -70 },
@@ -149,13 +147,13 @@ local THINGS: { Thing } = {
 	{ kind = "pavilion", at = v(88, 300), radius = 9, height = 24, turn = 60 },
 	{ kind = "oak", at = v(106, 262), radius = 7, height = 42, turn = 20 },
 	{ kind = "oak", at = v(-94, 306), radius = 7, height = 44, turn = 200 },
-	-- Golden lions guard the road to the castle.
-	{ kind = "lion", at = v(-25, -80), radius = 6, height = 20, turn = 270 },
-	{ kind = "lion", at = v(25, -80), radius = 6, height = 20, turn = 90 },
-	{ kind = "lion", at = v(-25, -148), radius = 6, height = 20, turn = 270 },
-	{ kind = "lion", at = v(25, -148), radius = 6, height = 20, turn = 90 },
-	{ kind = "lion", at = v(-25, -214), radius = 6, height = 20, turn = 270 },
-	{ kind = "lion", at = v(25, -214), radius = 6, height = 20, turn = 90 },
+	-- Torches light the road to the castle.
+	{ kind = "torch", at = v(-25, -80), radius = 3, height = 11, turn = 0 },
+	{ kind = "torch", at = v(25, -80), radius = 3, height = 11, turn = 0 },
+	{ kind = "torch", at = v(-25, -148), radius = 3, height = 11, turn = 0 },
+	{ kind = "torch", at = v(25, -148), radius = 3, height = 11, turn = 0 },
+	{ kind = "torch", at = v(-25, -214), radius = 3, height = 11, turn = 0 },
+	{ kind = "torch", at = v(25, -214), radius = 3, height = 11, turn = 0 },
 	-- The camp of the army in front of the castle.
 	{ kind = "rampart", at = v(-46, -264), radius = 11, height = 15, turn = 0 },
 	{ kind = "rampart", at = v(46, -264), radius = 11, height = 15, turn = 0 },

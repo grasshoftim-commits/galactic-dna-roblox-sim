@@ -18,16 +18,12 @@ export type Kind =
 	| "ribs"
 	| "columns"
 	| "brazier"
-	| "guardian"
-	| "scarab"
 	| "hourglass"
 	| "tent"
 	| "dig"
 	| "well"
 	| "hoodoo"
 	| "sunboat"
-	| "cobra"
-	| "mummy"
 -- `turn` is the direction something looks to, in degrees; 0 is away from the landing zone.
 export type Thing = { kind: Kind, at: Vector3, radius: number, height: number, turn: number }
 export type Circle = { at: Vector3, radius: number }
@@ -74,9 +70,9 @@ DesertMap.OBSTACLES = {
 	{ kind = "columns", at = v(130, -162), radius = 13, height = 28, turn = -35 },
 	{ kind = "brazier", at = v(-34, -165), radius = 4, height = 14, turn = 0 },
 	{ kind = "brazier", at = v(34, -165), radius = 4, height = 14, turn = 0 },
-	{ kind = "guardian", at = v(-34, -211), radius = 10, height = 36, turn = 180 },
-	{ kind = "guardian", at = v(34, -211), radius = 10, height = 36, turn = 180 },
-	{ kind = "scarab", at = v(84, 56), radius = 18, height = 58, turn = 163 },
+	{ kind = "obelisk", at = v(-34, -211), radius = 6, height = 60, turn = 0 },
+	{ kind = "obelisk", at = v(34, -211), radius = 6, height = 60, turn = 0 },
+	{ kind = "columns", at = v(84, 56), radius = 13, height = 24, turn = 25 },
 	{ kind = "hourglass", at = v(-66, -24), radius = 9, height = 38, turn = 190 },
 	{ kind = "tent", at = v(-64, 228), radius = 12, height = 13, turn = 130 },
 	{ kind = "dig", at = v(78, 0), radius = 12, height = 14, turn = 170 },
@@ -85,8 +81,6 @@ DesertMap.OBSTACLES = {
 	{ kind = "hoodoo", at = v(-130, 158), radius = 7, height = 34, turn = 270 },
 	{ kind = "hoodoo", at = v(214, -21), radius = 7, height = 36, turn = 160 },
 	{ kind = "sunboat", at = v(-193, 68), radius = 25, height = 29, turn = 250 },
-	{ kind = "cobra", at = v(183, 57), radius = 15, height = 36, turn = 112 },
-	{ kind = "mummy", at = v(146, -120), radius = 16, height = 33, turn = 135 },
 } :: { Thing }
 
 -- Temple of the four kings, cut into the canyon wall. `out` is where its front stands, seen from

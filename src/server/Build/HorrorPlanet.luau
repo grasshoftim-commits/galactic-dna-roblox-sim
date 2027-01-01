@@ -70,16 +70,7 @@ local function buildRim(root: Instance, rng: Random)
 				* CFrame.new(rng:NextNumber(-6, 6), tall / 2 - 8, -(radius + 20))
 				* CFrame.Angles(0.05, 0, rng:NextNumber(-0.08, 0.08))
 			part(root, V(width + 6, tall, 22), ridge, CLIFF_DARK, GRIT)
-			if i % 3 == 0 then
-				-- Something in the rock watches everybody.
-				for _, side in { -1, 1 } do
-					local eye = cliff
-						* CFrame.new(side * 5, height * 0.2, 8.6)
-						* CFrame.Angles(0, math.pi, 0)
-					local glow = if i % 2 == 0 then GLOW else WINDOW
-					HorrorShapes.spike(root, eye, V(6, 3.6, 1), -side, glow)
-				end
-			elseif i % 3 == 1 then
+			if i % 3 == 1 then
 				local face = top * CFrame.new(rng:NextNumber(-14, 14), 1.4, 2)
 				HorrorShapes.lamp(root, face * CFrame.Angles(0, math.pi, 0), 5)
 			end
@@ -153,7 +144,6 @@ local function buildHill(root: Instance, hill: PlanetMap.Hill, index: number)
 		end
 	elseif index % 3 == 1 then
 		HorrorShapes.tomb(root, top, 9, index, false)
-		HorrorShapes.crow(root, top * CFrame.new(5, 0, -2), 1.3)
 	else
 		-- A dead stump whose cracks still glow.
 		local stump = top * CFrame.new(0, 3, 0) * CFrame.Angles(0.1, 0, 0.14)
@@ -227,7 +217,7 @@ local function buildField(root: Instance, rng: Random)
 					at * CFrame.new(4.4, 1.6, 1) * CFrame.Angles(0.2, 0.5, 0),
 					MOSS
 				)
-				if (i + k) % 2 == 0 then
+				if (i + k) % 5 == 0 then
 					local face = at * CFrame.Angles(0, math.pi + rng:NextNumber(-0.7, 0.7), 0)
 					HorrorShapes.lamp(root, face, rng:NextNumber(2, 3.4))
 				end
@@ -247,9 +237,6 @@ local function buildThing(root: Instance, thing: HorrorMap.Thing, index: number)
 		HorrorVillage.crypt(root, frame, height)
 	elseif kind == "tomb" then
 		HorrorShapes.tomb(root, frame, height, index, true)
-		if index % 2 == 0 then
-			HorrorShapes.crow(root, frame * CFrame.new(-6, 0, -3) * CFrame.Angles(0, 0.7, 0), 1.3)
-		end
 	elseif kind == "tree" then
 		HorrorShapes.tree(root, frame, height, index)
 	elseif kind == "pumpkin" then
@@ -314,8 +301,6 @@ local function buildArch(root: Instance)
 		local size = V(62, 13, 0.8)
 		HorrorShapes.sign(root, size, face * CFrame.new(0, 0, -1), text)
 	end
-	HorrorShapes.crow(root, board * CFrame.new(-16, 8.5, 0), 2)
-	HorrorShapes.crow(root, board * CFrame.new(12, 8.5, 0), 1.7)
 end
 
 local function buildSmallThings(root: Instance, rng: Random)
@@ -346,12 +331,12 @@ local function buildSmallThings(root: Instance, rng: Random)
 		end
 	end
 
-	-- Lanterns out of pumpkins, mushrooms, candles, dry grass and crows; nobody trips over them.
-	each(10, 24, function(frame, i)
+	-- A few lanterns out of pumpkins, mushrooms, candles and dry grass; nobody trips over them.
+	each(4, 24, function(frame, i)
 		local turned = CFrame.new(frame.Position) * CFrame.Angles(0, math.pi + math.sin(i) * 0.9, 0)
 		HorrorShapes.lamp(root, turned, rng:NextNumber(2, 3.6))
 	end)
-	each(9, 26, function(frame, i)
+	each(4, 26, function(frame, i)
 		local group = Kit.look(root, "horror_shroom", frame, Vector3.one * (1.5 + i % 3 * 0.3))
 		for k = 0, 2 do
 			local tall = 1.6 + (i + k) % 3 * 1.1
@@ -379,9 +364,7 @@ local function buildSmallThings(root: Instance, rng: Random)
 			trim(group, V(0.8, 4.6, 0.8), blade * CFrame.Angles(-0.4, 0, 0.1), tint, GRASS)
 		end
 	end)
-	each(7, 30, function(frame)
-		HorrorShapes.crow(root, frame, rng:NextNumber(1, 1.5))
-	end)
+
 	each(6, 44, function(frame)
 		-- A forgotten piece of fence.
 		local group = Kit.look(root, "horror_fence", frame * CFrame.new(-4.5, 0, 0))
@@ -429,14 +412,8 @@ function HorrorPlanet.build(parent: Instance)
 	HorrorWonders.build(root)
 	buildSmallThings(root, rng)
 	local fogs = {
-		V(-180, 0, 65),
 		V(-178, 0, -105),
-		V(-105, 0, -31),
-		V(157, 0, -63),
-		V(188, 0, 94),
 		V(0, 0, -209),
-		V(-63, 0, 115),
-		V(73, 0, 73),
 	}
 	for _, at in fogs do
 		HorrorShapes.mist(root, origin + at, 60, MIST)

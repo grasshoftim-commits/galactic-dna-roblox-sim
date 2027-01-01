@@ -68,23 +68,14 @@ function Shadow.hands(stage: Kit.Stage, realm: Realm.Realm, seconds: number): St
 				eyes[if x < 0 then 1 else 2] = rig
 			end
 			Kit.lamp(stage.folder, V(0, 20, -60), realm.glow, 60, 3)
-			Score.rise("riseHuge", shutAt * seconds)
 		end,
 		shots = {
-			shot(0, ZERO, 120, -0.6, 20, 62),
-			shot(0.2, ZERO, 200, -0.1, 50, 64),
-			shot(0.42, ZERO, 120, 0.6, 10, 58, "soft", 0.12),
-			shot(shutAt, ZERO, 80, 0.8, 0, 44, "rush"),
 			shot(0.58, ZERO, 190, 0, 0, 60, "cut"),
 			shot(openAt, ZERO, 150, 0, 2, 52),
 			shot(0.84, ZERO, 230, -0.3, 60, 70, "brake"),
 			shot(1, ZERO, 4, -1.6, 0, 108, "rush", 1.2),
 		},
 		beats = {
-			sound(0.14, "beat", 1, 0.8),
-			sound(0.25, "beat", 1.2, 0.8),
-			sound(0.35, "beat", 1.4, 0.8),
-			sound(0.44, "beat", 1.7, 0.8),
 			beat(shutAt, function()
 				Score.hush(0.1)
 				Score.play("slam", 0.8, 0.6)
@@ -149,10 +140,6 @@ function Shadow.hands(stage: Kit.Stage, realm: Realm.Realm, seconds: number): St
 			)
 			stage.tremble = if share < shutAt then grab * 0.5 else 0.15 + smooth(openAt, 1, share)
 		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 160, 44)
-		end,
 	}
 end
 
@@ -211,13 +198,8 @@ function Shadow.mirror(stage: Kit.Stage, realm: Realm.Realm, seconds: number): S
 			end
 			Kit.lamp(stage.folder, V(0, 30, -150), WHITE, 60, 4)
 			Kit.lamp(stage.folder, V(0, 30, 330), realm.glow, 60, 4)
-			Score.rise("whoosh", breakAt * seconds)
 		end,
 		shots = {
-			shot(0, V(0, 0, -110), 110, -0.7, 26, 62),
-			shot(0.16, V(0, 0, -40), 120, 0, 6, 58),
-			shot(breakAt, V(0, 0, 10), 14, 0, 0, 88, "rush"),
-			shot(0.52, V(0, 0, 250), 60, 0, 0, 96, "flow", 1.6),
 			shot(0.6, V(0, 0, 340), 190, 0.2, 50, 62, "brake", 0),
 			shot(crashAt, V(0, 0, 340), 120, 0.7, 10, 52),
 			shot(0.84, V(0, 0, 340), 300, 1, 110, 70, "brake"),
@@ -231,7 +213,6 @@ function Shadow.mirror(stage: Kit.Stage, realm: Realm.Realm, seconds: number): S
 				Kit.hit(stage, 1.4)
 				Score.rise("riseHuge", (crashAt - breakAt) * seconds)
 			end),
-			sound(0.44, "whip", 1, 0.7),
 			sound(0.62, "beat", 1.4, 0.8),
 			sound(0.7, "beat", 1.8, 0.8),
 			beat(crashAt, function()
@@ -287,10 +268,6 @@ function Shadow.mirror(stage: Kit.Stage, realm: Realm.Realm, seconds: number): S
 				end
 			end
 			stage.tremble = if gone > 0 then math.exp(-1.4 * gone) else meet * 0.6
-		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 160, 44)
 		end,
 	}
 end

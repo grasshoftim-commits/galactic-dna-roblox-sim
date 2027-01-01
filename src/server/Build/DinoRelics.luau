@@ -1,7 +1,7 @@
 --!strict
--- What lives on the dinosaur planet and who hunts it, and the places that everybody runs to: a baby
--- T-rex that looks out of its egg, the camp of the first hunters, and a stegosaurus that has slept
--- until grass grew on its back. Everything looks along -Z of its frame; the parts here are only the
+-- Places that everybody runs to on the dinosaur planet: an empty egg as large as a house, the camp of
+-- the first hunters, their lookouts and an outpost on a dead giant tree, with a bridge of ropes.
+-- Everything looks along -Z of its frame; the parts here are only the
 -- simple shape, see Kit.look.
 
 local DetailKit = require(script.Parent.DetailKit)
@@ -15,28 +15,25 @@ local rgb = Color3.fromRGB
 local CREAM, CLAY, BONE = DinoShapes.CREAM, DinoShapes.CLAY, DinoShapes.BONE
 local BASALT, ASH, HOLE = DinoShapes.BASALT, DinoShapes.ASH, DinoShapes.HOLE
 local LAVA, HOT, AMBER = DinoShapes.LAVA, DinoShapes.HOT, DinoShapes.AMBER
-local SKIN, SKIN_DARK = rgb(108, 184, 72), rgb(63, 138, 68)
-local TEAL, TEAL_DARK = rgb(79, 143, 128), rgb(52, 100, 89)
 local HIDE, WOOD = rgb(164, 100, 60), rgb(138, 90, 58)
-local RED_BROWN, BLUE = rgb(184, 103, 74), rgb(75, 143, 176)
 local BREATH, SMOKE = rgb(236, 240, 236), rgb(120, 110, 108)
 
 local STONE, TIMBER = Enum.Material.Sandstone, Enum.Material.Wood
 
-function DinoRelics.hatchling(root: Instance, frame: CFrame)
-	local pen = DetailKit.pen(Kit.look(root, "dino_hatchling", frame), frame)
-	Kit.disc(pen.root, 9, 10, (frame * C(0, 5, 0)).Position, CREAM)
-	pen.solid(V(10, 7, 9), C(0, 11, 0.6), SKIN)
-	pen.solid(V(12.6, 9, 10.6), C(0, 18.4, -0.4), SKIN)
-	pen.solid(V(9.6, 7, 6), C(0, 16, -7.4), SKIN)
-	pen.solid(V(9.4, 5, 9), C(1, 25, 0.8), CREAM)
-	for _, side in { -1, 1 } do
-		pen.block(V(2.4, 2.4, 6), C(side * 6, 11, -7), SKIN_DARK)
+-- Players can walk into it, its front is open.
+function DinoRelics.shell(root: Instance, frame: CFrame)
+	local pen = DetailKit.pen(Kit.look(root, "dino_shell_giant", frame), frame)
+	for k = 1, 8 do
+		local turn = CFrame.Angles(0, -(k + 0.5) * math.pi / 5, 0)
+		pen.solid(V(7, 24, 1.4), turn * C(0, 11.4, -10), CREAM)
 	end
-	-- Its egg is still warm.
-	local warm = pen.glow(V(12, 0.4, 2), C(0, 9, -9.4), AMBER)
+	for _, spot in { V(12.4, 5, 5), V(-11.5, 4.6, 7.2) } do
+		pen.solid(V(5, 9, 5), C(spot), CLAY)
+	end
+	-- What is left in it is still warm.
+	local warm = pen.glow(V(8, 0.4, 8), C(0, 1.4, 0), AMBER)
 	warm.Transparency = 1
-	Kit.light(warm, AMBER, 26, 1.8)
+	Kit.light(warm, AMBER, 34, 2.4)
 	DetailKit.sparkle(warm, AMBER, CREAM, 0.6, 5, 3, 0.4, 50)
 end
 
@@ -79,43 +76,27 @@ function DinoRelics.camp(root: Instance, frame: CFrame)
 	DetailKit.smoke(fire, SMOKE, BREATH, 1.2, 2, 5, 3)
 end
 
--- Players can climb over its tail onto its back.
-function DinoRelics.stego(root: Instance, frame: CFrame)
-	local pen = DetailKit.pen(Kit.look(root, "dino_stego", frame), frame)
-	pen.solid(V(15, 11.6, 23), C(0, 6, 1), TEAL)
-	pen.solid(V(8, 2.6, 13), C(0, 12.8, 1), TEAL)
-	pen.solid(V(5, 8, 20), C(0, 18, 1), CLAY)
-	for _, side in { -1, 1 } do
-		pen.solid(V(6, 9, 9.4), C(side * 8, 4.2, 7), TEAL_DARK)
-		pen.solid(V(4.6, 7, 5), C(side * 7.6, 3.4, -6.4), TEAL_DARK)
+-- Hut on a dead giant tree and a rock with a flag; steps lead up the rock, the bridge is 20 high.
+function DinoRelics.outpost(root: Instance, frame: CFrame)
+	local pen = DetailKit.pen(Kit.look(root, "dino_outpost", frame), frame)
+	local tree = frame * C(-13, 0, 1)
+	Kit.disc(pen.root, 7, 19, (tree * C(0, 9.5, 0)).Position, WOOD, TIMBER)
+	pen.solid(V(20.6, 1, 18), C(-13, 19.5, 1), WOOD, TIMBER)
+	pen.solid(V(11, 8, 10), C(-14, 24, 2.6), HIDE)
+	pen.solid(V(13, 1, 5), C(2.5, 19, 1), WOOD, TIMBER)
+	pen.solid(V(15.4, 20, 15.4), C(15, 10, 1), CLAY, STONE)
+	for _, step in
+		{
+			V(10.4, 3.4, -7.4),
+			V(10.8, 6.8, -0.6),
+			V(10.8, 10.2, 6),
+			V(5, 13.6, 10.4),
+			V(-2, 17, 10.4),
+		}
+	do
+		pen.solid(V(6.6, step.Y, 6.6), C(15 + step.X, step.Y / 2, 1 + step.Z), CLAY, STONE)
 	end
-	local spine =
-		{ V(0, 6, 11), V(2.4, 4.2, 17), V(7.4, 2.8, 21.4), V(13.6, 2, 21), V(18, 2, 17.4) }
-	for i = 2, #spine do
-		Kit.beam(pen.root, frame * spine[i - 1], frame * spine[i], 9.4 - i * 1.5, TEAL)
-	end
-	pen.solid(V(7, 6, 8), C(-1.4, 4.4, -13.4), TEAL)
-	pen.solid(V(6.4, 5.4, 9.4), C(-3.8, 2.9, -20.8) * CFrame.Angles(0, math.rad(14), 0), TEAL)
-	-- It breathes slowly.
-	local nose = pen.block(V(3, 0.4, 1), C(-5.2, 3, -27.4), BREATH)
-	nose.Transparency = 1
-	DetailKit.smoke(nose, BREATH, BREATH, 0.8, 1, 2, 3)
-end
-
--- Horned giant that still lives; `s` is less than 1 for a calf.
-function DinoRelics.trike(root: Instance, frame: CFrame, s: number)
-	local pen = DetailKit.pen(Kit.look(root, "dino_trike", frame, Vector3.one * s), frame)
-	pen.solid(V(11, 13, 15) * s, C(V(0, 7, 3.6) * s), RED_BROWN)
-	pen.solid(V(13, 12, 3) * s, C(V(0, 11, -5.4) * s), CLAY)
-	pen.solid(V(7, 7, 11) * s, C(V(0, 7.6, -11) * s), RED_BROWN)
-	pen.solid(V(3, 3, 8) * s, C(V(1, 6, 14) * s), RED_BROWN)
-end
-
-function DinoRelics.raptor(root: Instance, frame: CFrame, s: number)
-	local pen = DetailKit.pen(Kit.look(root, "dino_raptor", frame, Vector3.one * s), frame)
-	pen.solid(V(4, 7.4, 7) * s, C(V(0, 3.7, 0.4) * s), BLUE)
-	pen.solid(V(2.8, 3.6, 6) * s, C(V(0, 8.8, -5) * s), BLUE)
-	pen.block(V(1.8, 1.8, 7) * s, C(V(0, 6.6, 6.4) * s), BLUE)
+	Kit.light(pen.glow(V(1.2, 1.7, 1.2), C(-14, 27.2, -3.8), AMBER), HOT, 30, 1.8)
 end
 
 -- The hunters watch the herds from here.

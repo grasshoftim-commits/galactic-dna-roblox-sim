@@ -864,10 +864,17 @@ MedievalBodies.castle_golem = {
 		mesh("castle_golem_body", V(5.88, 5.05, 4.186), V(0, -1.132, 0.242)),
 		mesh(
 			"castle_golem_head",
-			V(4.5, 6.581, 4.304),
-			V(0, 4.025, 0.039),
+			V(4.184, 6.581, 4.253),
+			V(0, 4.025, 0.065),
 			"head",
 			V(0, 1.293, 0.499)
+		),
+		mesh(
+			"castle_golem_jaws",
+			V(3.432, 1.278, 2.762),
+			V(0, 1.529, -0.807),
+			"head",
+			V(0, 2.2, 0.555)
 		),
 		mesh(
 			"castle_golem_left_arm",

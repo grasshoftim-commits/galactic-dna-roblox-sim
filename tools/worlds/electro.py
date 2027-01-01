@@ -1,4 +1,4 @@
-"""The electric planet: circuit boards, coils, cables and capacitors, robots, a neon city far away."""
+"""The electric planet: circuit boards, coils, cables and capacitors, a neon city far away."""
 from kit import *
 
 STEEL, IRON, DARK, NIGHT, CHROME, WHITE = "8294d2", "5a69ac", "3c4682", "262d58", "c4d0ee", "eef2ff"
@@ -545,43 +545,6 @@ for s in (-1, 1):
     m.gem((1.6, 1.6, 1.6), (s * 4, 17.9, .4), LIME, sides=6)
     tube(m, [COPPER, PURPLE][s > 0], [(s * 4.6, 13, 1.6, .9), (s * 6.6, 9, 1.8, .9), (s * 6.4, .4, 2, .9)], 4)
 
-# ---- new: the robot that has run out of power, 27 high; it sits, its legs reach to z = -13
-m = Model("electro_robot", 43)
-SHELL, SHADE = "f0a848", "c87c38"
-m.box((13, 5, 9), (0, 3, 2.6), DARK, bev=1.2)
-m.box((15, 12, 10), (0, 11, 3), SHELL, (-4, 0, 0), bev=2, top=1.08)
-m.box((9.4, 7.4, 1.4), (0, 11.4, -2.2), NIGHT, (-4, 0, 0), edges=False, bev=.3)  # open chest
-chip(m, (3, .6, 3), (-2, 11.6, -2.9), (-86, 0, 0), 3, ARC)
-can(m, .8, 2, (2, 9.4, -2.7), PURPLE, rot=(-90, 0, 0), sides=6)
-can(m, .8, 2, (3.4, 11.6, -2.7), RED, rot=(-90, 0, 0), sides=6)
-m.box((8.8, 7, .8), (8.8, 10.4, -5.4), SHADE, (0, 64, 0), edges=False)            # its door
-m.drum(3, 2, (0, 18, 2.4), DARK, sides=8, bev=0)
-with m.push((0, 18.6, 2), (10, 9, -7)):
-    m.box((13, 9, 10), (0, 4.6, 0), SHELL, bev=1.8)
-    m.box((10.6, 5, 1.6), (0, 5.2, -4.8), NIGHT, edges=False, bev=.5)
-    m.gem((3.2, 3.2, 1.2), (-2.6, 5.3, -5.8), ARC, sides=8)
-    m.box((3, .7, .6), (2.6, 5.3, -5.7), STEEL, (0, 0, 45), edges=False)           # the other eye is broken
-    m.box((3, .7, .6), (2.6, 5.3, -5.75), STEEL, (0, 0, -45), edges=False)
-    m.box((5, .8, .6), (0, 1.6, -5), SHADE, edges=False)
-    for s in (-1, 1):
-        m.drum(2, 1.8, (s * 7, 4.6, 0), STEEL, (0, 0, -s * 90), sides=8, top=.7)
-    tube(m, CHROME, [(3, 9, 0, .6), (3.4, 11.6, .4, .6), (5.4, 13, .4, .5)], 4)
-    m.gem((1.5, 1.5, 1.5), (5.6, 13.2, .4), RED, sides=6)
-for s in (-1, 1):
-    m.gem((5.6, 5.6, 5.6), (s * 9.4, 14, 3), STEEL, sides=7)
-    m.beam((s * 4.4, 3, -1), (s * 5.2, 3.2, -8.4), 4.4, color=SHELL if s < 0 else SHADE, bev=.9, edges=False)
-    m.drum(2.5, 4.6, (s * 5.2, 3.2, -8.4), DARK, (0, 0, 90), sides=8, bev=0)
-    m.box((5.4, 7, 4), (s * 5.6, 3.4, -12), SHELL, (0, -s * 9, 0), bev=.9)
-    m.box((3.4, 1, .5), (s * 5.9, 4.8, -14.1), YELLOW, (0, -s * 9, 0), edges=False)
-tube(m, DARK, [(-10, 13, 3, 2.6), (-12.6, 8, .6, 2.6), (-12.4, 3.4, -3, 2.6)], 6)
-m.box((5, 2.2, 5.4), (-12.4, 1.1, -5), STEEL, (0, 14, 0), edges=False, bev=.5)    # open hand
-for k in range(3):
-    m.box((1.2, 1.1, 3), (-14 + k * 1.7, 1, -8.6), CHROME, (0, 14, 0), edges=False, bev=.25)
-tube(m, DARK, [(10, 13, 3, 2.6), (12.6, 9, 3.4, 2.6), (11.6, 4, 1, 2.6)], 6)
-m.gem((4.4, 4.4, 4.4), (11.4, 2.2, .2), STEEL, sides=7)
-tube(m, RED, [(3, 7, -2.4, .7), (3.6, 5.6, -5, .7), (1, 1, -6, .7), (-1, .4, -10, .7), (1, .4, -13, .7)], 4)
-m.box((1.8, 1.2, 2.2), (1.3, .5, -14), YELLOW, (0, 20, 0), edges=False, bev=.2)
-
 # ---- new: a computer as a playground, 28 x 28; the capacitors are steps that lead up
 m = Model("electro_mainboard", 45)
 m.box((28, 1.5, 28), (0, .5, 0), BOARD, edges=False, bev=.3)
@@ -658,14 +621,6 @@ for x, z, h, w in ((0, 0, 2.4, 2.2), (1.2, .6, 1.4, 1.4)):
 m = Model("electro_quartz", 59)
 for i, (w, d, h) in enumerate(((0, .2, 2.5), (100, .9, 1.6), (220, .8, 1.9))):
     m.crystal(polar(w, d * .6, -.1), polar(w, d * 1.7, h), .8, ["7c94f8", "a070f0", "60c4e8"][i], sides=5)
-m = Model("electro_bot", 61)                        # little one that has lost its wheel
-m.box((1.7, 1.5, 1.5), (0, 1.1, 0), STEEL, (0, 0, 9), edges=False, bev=.25)
-m.box((1.3, .7, .2), (0, 1.3, -.8), LIME, (0, 0, 9), edges=False)
-m.drum(.5, .4, (-.9, .45, 0), NIGHT, (0, 0, 90), sides=7)
-m.drum(.5, .4, (1.7, .2, -.7), NIGHT, sides=7)
-pole(m, (.2, 1.8, 0), (-.1, 2.8, 0), .16, BRASS)
-m.gem((.5, .5, .5), (-.1, 2.9, 0), RED, sides=5)
-
 # ---- on the walls and along the ways
 m = Model("electro_ledge", 71, ground=False, open_back=True)   # scaffold
 for i in range(-2, 3):

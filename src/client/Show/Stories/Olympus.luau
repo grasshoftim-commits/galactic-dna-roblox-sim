@@ -75,29 +75,14 @@ function Olympus.temple(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 				shocks[i].step(0)
 			end
 			Kit.lamp(stage.folder, ZERO, realm.pale, 60, 5)
-			Score.rise("riseHuge", 0.74 * seconds)
 		end,
 		shots = {
-			shot(0, V(0, 10, 0), 40, -0.6, 4, 74),
-			shot(0.18, ZERO, 170, -0.1, 60, 64),
-			shot(0.4, ZERO, 180, 0.7, 28, 58),
 			shot(0.52, V(0, 4, 0), 34, 1.2, -16, 84, "rush", 0.1),
 			shot(0.7, ZERO, 150, 2.1, -30, 62, "soft"),
 			shot(0.8, ZERO, 330, 2.4, 130, 72, "brake"),
 			shot(1, ZERO, 5, 3.4, 2, 106, "rush", 0.9),
 		},
 		beats = {
-			sound(0.1, "slam", 0.5, 1.3),
-			sound(0.18, "slam", 0.6, 1.2),
-			sound(0.26, "slam", 0.7, 1.1),
-			sound(0.34, "slam", 0.9),
-			beat(0.42, function()
-				Score.play("bell")
-				Score.play("thunder")
-				Kit.flash(stage, realm.pale, 0.5)
-				Kit.hit(stage, 1.2)
-			end),
-			sound(0.55, "thunder", 0.9, 1.1),
 			sound(0.66, "thunder", 1.1, 1.2),
 			beat(0.76, function()
 				Score.play("nova")
@@ -145,10 +130,6 @@ function Olympus.temple(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 				})
 			end
 			stage.tremble = feed * 0.7 * (if burst > 0 then math.exp(-2 * burst) else 1)
-		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 160, 44)
 		end,
 	}
 end
@@ -213,12 +194,8 @@ function Olympus.spear(stage: Kit.Stage, realm: Realm.Realm, seconds: number): S
 			end
 			Kit.lamp(stage.folder, top + V(0, 0, -30), realm.pale, 60, 5)
 			Kit.lamp(stage.folder, V(0, 30, -80), realm.pale, 60, 4)
-			Score.rise("riseElectro", throwAt * seconds)
 		end,
 		shots = {
-			shot(0, V(0, 10, 0), 130, -0.7, 20, 66),
-			shot(0.1, V(0, 60, 0), 90, -0.5, -40, 74),
-			shot(0.34, V(0, 300, 0), 60, 0.6, -50, 82, "rush"),
 			shot(0.42, top, 150, 0.9, 10, 56, "brake"),
 			shot(throwAt, top, 120, 1.1, -20, 50),
 			shot(hitAt, V(0, 40, 0), 110, 1.3, 50, 84, "rush", 0.16),
@@ -226,14 +203,6 @@ function Olympus.spear(stage: Kit.Stage, realm: Realm.Realm, seconds: number): S
 			shot(1, ZERO, 4, 2.8, 0, 106, "rush", -0.8),
 		},
 		beats = {
-			sound(0.14, "thunder", 0.6, 1.2),
-			sound(0.27, "thunder", 0.8, 1.1),
-			beat(0.4, function()
-				Score.play("bell")
-				Score.play("zap")
-				Kit.flash(stage, realm.pale, 0.4)
-				Score.bed("choir")
-			end),
 			beat(throwAt, function()
 				Score.play("launch")
 				Kit.speedLines(stage.root, GOLD)
@@ -297,10 +266,6 @@ function Olympus.spear(stage: Kit.Stage, realm: Realm.Realm, seconds: number): S
 				end
 			end
 			stage.tremble = charge * 0.4 + (if apart > 0 then math.exp(-1.5 * apart) else 0)
-		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 160, 44)
 		end,
 	}
 end

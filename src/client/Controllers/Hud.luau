@@ -26,6 +26,7 @@ local COLORS = Ui.COLORS
 local MAX_TOASTS = 4
 local TOAST_SECONDS = 3.5
 local FADE = TweenInfo.new(0.35)
+local FLASH = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local PULSE = TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 local MOVE = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
@@ -39,6 +40,10 @@ local TOAST_COLORS: { [string]: Color3 } = {
 	Good = COLORS.green,
 	Bad = COLORS.red,
 }
+
+local SPEED_GREEN = Color3.fromRGB(44, 196, 84)
+local MONEY_ORANGE = Color3.fromRGB(255, 160, 22)
+local PLACE_BLUE = Color3.fromRGB(34, 140, 240)
 
 local Hud = {}
 
@@ -140,16 +145,22 @@ local function updateTeleport()
 	end
 end
 
+-- A number that has just risen lights up in yellow.
+local function flash(label: TextLabel)
+	label.TextColor3 = Color3.fromRGB(255, 240, 90)
+	TweenService:Create(label, FLASH, { TextColor3 = Color3.new(1, 1, 1) }):Play()
+end
+
 local function render(snapshot: Snapshot, previous: Snapshot?)
 	speedLabel.Text = Ui.money(snapshot.speed)
 	if previous and snapshot.speed > previous.speed then
-		Ui.flash(speedLabel, COLORS.green)
+		flash(speedLabel)
 		Ui.popIn(speedLabel, 1.12)
 	end
 	moneyLabel.Text = Ui.money(snapshot.money)
 	-- The creatures pay all the time; only money from something else flashes.
 	if previous and snapshot.money - previous.money > snapshot.income * 2.5 then
-		Ui.flash(moneyLabel, COLORS.gold)
+		flash(moneyLabel)
 		Ui.popIn(moneyLabel, 1.12)
 	end
 	updateTeleport()
@@ -158,9 +169,10 @@ local function render(snapshot: Snapshot, previous: Snapshot?)
 	local bonus = if factor > 1 then `  (x{Balance.formatFactor(factor)})` else ""
 	incomeLabel.Text = `⚡ +{Ui.income(snapshot.income)} $/s{bonus}`
 	local planet = Planets.find(snapshot.planet)
-	locationLabel.Text = if snapshot.location == "Planet" and planet
+	local place = if snapshot.location == "Planet" and planet
 		then planet.name
 		else LOCATION_NAMES[snapshot.location] or ""
+	locationLabel.Text = `📍 {place}`
 
 	local carrying = snapshot.carrying
 	banner.Visible = carrying ~= nil
@@ -231,14 +243,20 @@ local function showToast(text: string, kind: string)
 	end)
 end
 
--- Dark display at the left edge with an icon in front.
-local function buildDisplay(gui: ScreenGui, name: string, icon: UiIcons.Kind, color: Color3): Frame
-	local panel = Ui.panel({ Name = name, Parent = gui }, color)
+-- Shiny display at the left edge with a large icon in front.
+local function buildDisplay(
+	gui: ScreenGui,
+	name: string,
+	icon: UiIcons.Kind,
+	size: number,
+	color: Color3
+): Frame
+	local panel = Ui.tile({ Name = name, Parent = gui }, color)
 	local holder = Ui.new("Frame", {
-		AnchorPoint = Vector2.new(0, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 7, 0.5, 0),
-		Size = UDim2.fromOffset(32, 32),
+		Position = UDim2.new(0, 31, 0.47, 0),
+		Size = UDim2.fromOffset(size, size),
 		Parent = panel,
 	})
 	UiIcons.build(icon, holder)
@@ -247,45 +265,50 @@ end
 
 local function buildMoney(gui: ScreenGui)
 	-- Speed sits right above the money.
-	local speedPanel = buildDisplay(gui, "Speed", "Speed", COLORS.green)
+	local speedPanel = buildDisplay(gui, "Speed", "Speed", 38, SPEED_GREEN)
 	speedPanel.Size = UDim2.new(0.22, 0, 0, 50)
 	Ui.pinLeft(speedPanel, 8)
 	Ui.sizeLimit(Vector2.new(166, 50), Vector2.new(250, 50)).Parent = speedPanel
-	Ui.label("TEMPO", 14, {
-		Position = UDim2.fromOffset(51, 5),
-		Size = UDim2.new(1, -62, 0, 16),
-		TextColor3 = COLORS.muted,
+	Ui.tileLabel("TEMPO", 12, {
+		Position = UDim2.fromOffset(60, 3),
+		Size = UDim2.new(1, -70, 0, 14),
 		Parent = speedPanel,
 	})
-	speedLabel = Ui.digits(30, COLORS.green, {
-		Position = UDim2.fromOffset(51, 20),
-		Size = UDim2.new(1, -62, 0, 26),
+	speedLabel = Ui.tileLabel("0", 30, {
+		Position = UDim2.fromOffset(60, 15),
+		Size = UDim2.new(1, -70, 0, 28),
 		Parent = speedPanel,
 	})
 
-	local panel = buildDisplay(gui, "Money", "Coin", COLORS.gold)
+	local panel = buildDisplay(gui, "Money", "Coin", 46, MONEY_ORANGE)
 	panel.Size = UDim2.fromScale(0.22, 0.12)
 	Ui.pinLeft(panel, 68)
 	Ui.sizeLimit(Vector2.new(166, 56), Vector2.new(250, 68)).Parent = panel
-	moneyLabel = Ui.digits(36, COLORS.gold, {
-		Position = UDim2.new(0, 51, 0.1, 0),
-		Size = UDim2.new(1, -62, 0.52, 0),
+	moneyLabel = Ui.tileLabel("0", 34, {
+		Position = UDim2.new(0, 60, 0.04, 0),
+		Size = UDim2.new(1, -70, 0.52, 0),
 		Parent = panel,
 	})
-	incomeLabel = Ui.label("", 17, {
-		Position = UDim2.new(0, 51, 0.63, 0),
-		Size = UDim2.new(1, -62, 0.26, 0),
-		TextColor3 = COLORS.green,
+	incomeLabel = Ui.tileLabel("", 15, {
+		Position = UDim2.new(0, 60, 0.55, 0),
+		Size = UDim2.new(1, -70, 0.27, 0),
+		TextColor3 = Color3.fromRGB(214, 255, 150),
 		Parent = panel,
 	})
 
 	-- Hangs below the money panel, whatever height the constraint gives it.
-	locationLabel = Ui.label("", 18, {
-		Position = UDim2.new(0, 4, 1, 5),
-		Size = UDim2.new(1, -4, 0, 17),
-		TextColor3 = COLORS.cyan,
-		TextStrokeTransparency = 0.4,
+	local placeTile = Ui.tile({
+		Name = "Place",
+		Position = UDim2.new(0, 0, 1, 10),
+		Size = UDim2.new(1, 0, 0, 24),
 		Parent = panel,
+	}, PLACE_BLUE)
+	locationLabel = Ui.tileLabel("", 14, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.new(1, -26, 0, 18),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = placeTile,
 	})
 end
 

@@ -99,8 +99,6 @@ local function buildThing(root: Instance, thing: JungleThings.Thing, index: numb
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
 	if thing.kind == "facegate" then
 		JungleRelics.faceGate(root, frame)
-	elseif thing.kind == "serpent" then
-		JungleRelics.serpent(root, frame)
 	elseif thing.kind == "plane" then
 		JungleRelics.plane(root, frame)
 	elseif thing.kind == "flower" then
@@ -113,8 +111,6 @@ local function buildThing(root: Instance, thing: JungleThings.Thing, index: numb
 		JungleShapes.totem(root, frame, thing.height)
 	elseif thing.kind == "rocks" then
 		JungleShapes.rocks(root, foot, thing.radius, thing.height, turn)
-	elseif thing.kind == "trap" then
-		JungleShapes.trap(root, frame, thing.height)
 	elseif thing.kind == "slim" then
 		JungleGreens.slimTree(root, foot, thing.height, index, 3)
 		JungleGreens.bush(root, foot + frame.RightVector * 5, 8, index, TEAL)

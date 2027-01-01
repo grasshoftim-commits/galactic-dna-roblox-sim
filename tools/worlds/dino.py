@@ -1,5 +1,6 @@
-"""The dinosaur planet: a valley of layered sandstone full of fossils, with monkey puzzle trees,
-giant bones, nests, tar, hot terraces and the skull of the king of all T-rexes."""
+"""The dinosaur planet: a valley of layered sandstone full of fossils under a volcano whose lava falls
+run past the skull of the king of all T-rexes; with waterfalls, a fallen star, giant mushrooms, amber and
+an outpost in a dead tree. Nothing here may look like a living dinosaur: players would hunt it."""
 from wild import *
 
 BASALT, ASH = "4c3e44", "7d6a68"
@@ -10,6 +11,9 @@ BARK, BARK2, WOOD, HIDE = "8a5a3a", "5a3c30", "b98450", "a4643c"
 HOLE, TAR, RED = "2b2026", "241f30", "c8402e"
 AMBER, LAVA, CYAN = "ffc46a*", "ff9450*", "92eef0*"
 GOLD = "f0a032"
+MAGMA, HOT = "ff5a1e*", "ffc24a*"                   # broad streams and their bright middle
+NIGHT, NIGHT2, NIGHT3 = "3a2c3c", "52394a", "6e4444"  # rock of the volcano
+WATER, DEEP, FOAM = "4cc4d2", "2590b4", "eafcfa"
 
 
 def bone(m, a, b, wide, color=BONE, knobs=True):
@@ -43,6 +47,19 @@ def star(m, at, n, far, rise, wide, tints, turned=0, drop=.5, thick=.5):
         f = far * (.84 if k % 2 else 1)
         q = lambda d, e: (x + polar(a, d)[0], y + e, z + polar(a, d)[2])
         frond(m, [q(far * .03, 0), q(f * .45, rise), q(f, -rise * drop)], wide, tints[k % len(tints)], thick)
+
+
+def stream(m, pts, color, thick=2.0):
+    """Liquid that runs down: [(x, y, z, width, angle), ...]; angle: where it looks to, as in polar."""
+    rings = []
+    for i, (x, y, z, w, a) in enumerate(pts):
+        at, side = V((x, y, z)), V(polar(a + 90, w / 2))
+        d = V(pts[min(i + 1, len(pts) - 1)][:3]) - V(pts[max(i - 1, 0)][:3])
+        n = d.cross(side).normalized() * thick / 2
+        if n.dot(V(polar(a, 1, .6))) < 0:
+            n = -n
+        rings.append([at - side + n, at + side + n, at + side * .9 - n, at - side * .9 - n])
+    m.loft(rings, color, 1)
 
 
 def snout(m, tone=BONE, dark=BONE2, glow=None):
@@ -114,13 +131,10 @@ def shells(m, r):
 
 
 def den(m, r):
-    """Hole in the wall: somebody is at home."""
+    """Hole in the wall with a nest in it."""
     m.box((8.4, 6.6, 1.2), (-3, 9, -4), HOLE, top=.8, edges=None)
     for k, (x, y, w, h, a) in enumerate(((-7.6, 8.4, 2.4, 7.6, 8), (1.8, 8.4, 2.4, 7.4, -9), (-3, 13.2, 9.6, 2.2, 3))):
         m.box((w, h, 3.4), (x, y, -4.4), [CREAM, SAND, CREAM][k], (0, 0, a), edges=False, bev=.5)
-    for x, y in ((-5, 9.4), (-1.6, 8.2)):
-        for s in (-.55, .55):
-            m.box((.6, .9, .4), (x + s, y, -4.7), AMBER, (0, 0, s * 30), edges=None)
     egg(m, (-4.6, 5, -5.6), 2.8, CREAM, JADE, (8, 0, 10), n=2)
     egg(m, (-1.8, 5, -5.8), 2.3, "9fd4cc", BONE, (0, 0, -8), n=2)
     bone(m, (6, 20, -4.6), (11, 23, -4.6), 1)
@@ -174,58 +188,40 @@ for t, (y, far, n) in enumerate(((42, 21, 5), (51, 17, 5), (60, 12.4, 4))):
 m.box((13, 4, 12), (0, 69, 0), JADE, edges=False, bev=1.2, top=.8)
 m.box((8, 3, 8), (0, 72, 0), FERN, (0, 30, 0), edges=False, bev=.9, top=.7)
 m.spike((0, 72.6, 0), (0, 79, 0), 4, color=LIME)
-for k in range(3):
-    m.gem((3, 3.6, 3), polar(k * 120 + 30, 11 - k, 48 + k * 4), GOLD, sides=5)
-
-m = Model("dino_horsetail", 39)                     # 34 high
-for i in range(4):
-    a, out = math.degrees(-i * 2.1) + 180, 4 if i else 0
-    x, _, z = polar(a, out)
-    tall = 34 * (1 - i * .17)
-    for k in range(3):
-        h = tall / 3
-        m.drum(1.15 - k * .14, h, (x, h * (k + .5), z), [JADE, FERN][(i + k) % 2], sides=5, bev=0)
-        for j in range(5 if k < 2 else 0):
-            b = j * 72 + k * 36 + i * 20
-            q = polar(b, 1)
-            far = 4.6 - k * 1.2 - i * .4
-            m.spike((x + q[0] * .6, h * (k + 1) - .6, z + q[2] * .6), (x + q[0] * far, h * (k + 1) + 2.4, z + q[2] * far), 1.1, .5, LIME, belly=.3, sides=3)
-    m.spike((x, tall - .3, z), (x, tall + 4.4, z), 2.2, color=AMBER if i == 0 else GOLD, sides=5, belly=.4)
 
 # ---- bones
-m = Model("dino_longneck", 41)                      # 30 high, runs along z, its head at the front
-H = 30
-spine = [(0, H * .97, -21), (0, H * .85, -18.6), (0, H * .72, -16), (0, H * .6, -12.6), (0, H * .5, -9.4), (0, H * .46, -5), (0, H * .46, 0), (0, H * .45, 5),
-         (0, H * .36, 10.4), (.8, H * .24, 14.6), (2, H * .12, 18), (6, .6, 23)]
+m = Model("dino_remains", 41)                       # half sunk skeleton of a giant: 48 long, 18 high, head at the front
+spine = [(3, 1.2, -18, 2.2), (-3.4, 2.4, -13, 2.7), (-3, 8, -8, 3.2), (-.6, 13, -3, 3.6), (0, 14.6, 3, 3.8), (0, 13, 9, 3.6), (1, 8, 14, 3), (4, 2.6, 18, 2.3), (9, .2, 22, 1.6)]
 for i in range(1, len(spine)):
-    w = 2.6 - abs(i - 6) * .2
-    m.beam(spine[i - 1], spine[i], w * .7, color=BONE2, edges=None)
-    if i < 11:
-        x, y, z = spine[i]
-        m.box((w * 1.25, w * 1.1, w * 1.2), (x, y, z), BONE, (30 if i < 5 else 0, 0, 0), edges=False, bev=.35)
-        m.spike((x, y + w * .3, z), (x, y + w * 1.5, z + 1.2), w * .6, w, BONE2, belly=.1)
-for i in range(5):
-    z, y = -7 + i * 3.4, H * .46
-    w = 6.4 - abs(i - 2) * .8
+    a, b = V(spine[i - 1][:3]), V(spine[i][:3])
+    d = (b - a).normalized() * spine[i][3] * .45
+    m.beam(a + d, b - d, spine[i][3] * .6, color=OLD, edges=None)
+    for t in ((0, .5) if i < 7 else (0,)):
+        q, w = a.lerp(b, t), spine[i][3]
+        with m.push(q, along(b - a)):
+            m.box((w * 1.15, w * .8, w * 1.15), (0, 0, 0), BONE if t else BONE2, edges=False, bev=.4)
+    if 3 < i < 7:
+        m.spike(b + V((0, 1, 0)), b + V((0, 5.4, 1.6)), 1.5, 2.4, BONE2, belly=.1)
+for k in range(5):                                  # ribs
+    z = -4.4 + k * 3.5
+    y = 13.4 - abs(k - 2.2) * .8
+    w = 9.4 - abs(k - 1.8) * 1.2
     for s in (-1, 1):
-        frond(m, [(0, y, z), (s * w, y * .84, z), (s * w * 1.02, y * .45, z + .4), (s * w * .5, y * .1, z + .8)], 1.2, BONE, 1, 1)
-for s in (-1, 1):
-    bone(m, (s * 4.4, H * .42, -9), (s * 5.4, 6, -11), 1.6)
-    bone(m, (s * 5.4, 6, -11), (s * 5.6, 1, -9.6), 1.4)
-    bone(m, (s * 4.2, H * .38, 9), (s * 5.6, 6.4, 7.6), 1.7)
-    bone(m, (s * 5.6, 6.4, 7.6), (s * 5.6, 1, 10.4), 1.5)
-    m.box((3, 1.2, 4), (s * 5.6, .5, -10.4), BONE2, edges=False, bev=.3)
-    m.box((3, 1.2, 4), (s * 5.6, .5, 9.8), BONE2, edges=False, bev=.3)
-m.box((7, 1.6, 4), (0, H * .44, 9), BONE2, edges=False, bev=.4)
-with m.push((0, H * .99, -24), (-11, 0, 0)):
+        if (k, s) != (3, 1):                        # one is missing
+            frond(m, [(s * .6, y, z), (s * w * .8, y * .84, z + .3), (s * w, y * .4, z + .8), (s * w * .74, -1.4, z + 1.2)], 2.1, [BONE, BONE2][k % 2], 1.3, 1)
+bone(m, (12, .8, 4), (14, .9, 12), 1.5)
+m.rock((9, 2.4, 7), (-10, -.6, 13), CLAY, (0, 20, 0), edges=False, bev=.6)
+with m.push((5.4, 2.6, -21.4), (6, -18, 9), 1.3):   # its head lies on the ground
     m.box((4.6, 3.6, 5), (0, .4, 0), BONE, bev=.9, top=.8)
-    m.box((3.6, 1.8, 4.6), (0, -.2, -4.2), BONE, edges=False, bev=.5)
-    m.box((3.2, .8, 7), (0, -2.2, -2.4), BONE2, (-10, 0, 0), edges=False, bev=.2)
-    m.box((2.4, 2, 2.6), (0, 2.6, -1), BONE2, edges=False, bev=.6, top=.6)
+    m.box((3.6, 1.8, 4.8), (0, -.5, -4.2), BONE, edges=False, bev=.5)
+    m.box((2.4, 1.6, 2.6), (0, 2.5, -.8), BONE2, edges=False, bev=.6, top=.6)
     for s in (-1, 1):
-        m.box((.7, 1.7, 1.7), (s * 2.1, .8, -.8), HOLE, edges=None)
-        m.box((.8, .9, .9), (s * 2.14, .8, -.8), CYAN, edges=None)
-star(m, (1, 0, 0), 5, 4.6, 2.4, 1.6, [FERN, LIME], 10, -.3, .3)
+        m.box((.7, 1.7, 1.7), (s * 2.1, .7, -.8), HOLE, (45, 0, 0), edges=None)
+        m.box((.5, .5, .4), (s * .8, .2, -6.5), HOLE, edges=None)
+m.box((4.6, 1.2, 7), (.4, 16.8, 3.4), OLIVE, (0, 6, 0), edges=False, bev=.4)
+for x, z, k in ((-1.8, 1, 0), (2, 4.6, 1), (-1.6, 6, 2)):
+    frond(m, [(x, 17, z), (x * 2, 17, z), (x * 2.4, 11 - k, z)], 2, [FERN, LIME, JADE][k], .4, .7)
+star(m, (-11, 0, -3), 5, 5, 3, 1.8, [FERN, LIME], 10, -.3, .3)
 
 m = Model("dino_skull", 43)                         # three horns and a collar, 23 high
 with m.push((0, 6.9, 0), (5.7, 0, 3)):
@@ -241,7 +237,6 @@ with m.push((0, 6.9, 0), (5.7, 0, 3)):
     for s in (-1, 1):
         m.chain(BONE2, [(s * 3.4, 4.6, -3, 3), (s * 5, 8.4, -8, 2.4), (s * 6.2, 12.6, -12.4, 1.9), (s * 6.4, 18, -15, 0)], BONE, GOLD, edges=False)
         m.box((3, 3.4, 3.4), (s * 4.3, 1.4, -2.6), HOLE, (45, 0, 0), edges=None)
-        m.box((1.5, 1.6, 1.6), (s * 5.2, 1.4, -2.7), AMBER, (45, 0, 0), edges=None)
         m.spike((s * 5, -3, 1), (s * 9, -4.6, 1), 3, color=OLD, belly=.1)
     m.spike((0, 1.6, -11), (0, 8.4, -14.4), 2.6, color=BONE2, belly=.1)
 m.box((7, 1.2, 6), (2, 12.6, 1.4), OLIVE, (8, 10, 4), edges=False, bev=.35)
@@ -275,13 +270,6 @@ for k in range(3):
     m.spike((0, 2, z), (0, 9, z + 3), 2.6, 4, BONE2, belly=.1)
 m.beam((0, 0, -14), (0, 0, 14), 4, color=OLD, edges=None)
 
-m = Model("dino_bones", 49)                         # lost bone, 8 long
-with m.push((0, .8, 0), (4, 0, 0)):
-    m.beam((0, 0, -3.2), (0, 0, 3.2), 1.3, color=BONE, edges=None)
-    for s in (-1, 1):
-        for e in (-1, 1):
-            m.gem((1.9, 1.7, 1.9), (e * .75, .1, s * 4.1), [BONE, BONE2][e > 0], sides=5)
-
 # ---- nests, water, fire
 m = Model("dino_nest", 51)                          # radius 11
 m.drum(9.8, 1.9, (0, .95, 0), BARK2, sides=10, top=.92, bev=0)
@@ -297,12 +285,8 @@ for k, (c, d) in enumerate((("9adccf", JADE), ("f3b27c", RED), ("c3a4de", "7a4fa
     egg(m, polar(180 - math.degrees((k + 1) / 3 * math.tau), 4.4, 1.6), 5.4, c, d, (9, k * 60, 6), n=3)
 ring8 = [(math.cos(-i / 8 * math.tau) * 2.9, math.sin(-i / 8 * math.tau) * 2.9) for i in range(8)]   # the big one hatches
 m.loft([[(x * .55, 1.6, z * .55) for x, z in ring8], [(x, 3.4, z) for x, z in ring8], [(x * .98, 5.2 + i % 2 * 1.2, z * .98) for i, (x, z) in enumerate(ring8)], [(x * .7, 4.6, z * .7) for x, z in ring8]], CREAM)
-m.box((3.4, 3, 3.2), (0, 6.6, 0), OLIVE, (0, 10, 0), edges=False, bev=.7)
-m.box((2.6, 1.3, 1.6), (0, 6, -2.1), LIME, (0, 10, 0), edges=False, bev=.3)
-for s in (-1, 1):
-    m.box((1, 1.2, .5), (s * .85 + .2, 7.2, -1.6), "fff8e6", (0, 10, 0), edges=None)
-    m.box((.5, .7, .5), (s * .75 + .3, 7.1, -1.8), HOLE, (0, 10, 0), edges=None)
-m.spike((0, 7.6, .4), (.2, 10.4, 0), 3.6, color=CREAM, sides=6, belly=.05, foot=1)
+m.drum(1.7, .3, (0, 4.72, 0), AMBER, sides=6, bev=0)
+m.box((2.4, .5, 2), (4.2, 2.3, 4.8), CREAM, (16, 30, 20), edges=None, wild=.12)
 
 m = Model("dino_geyser", 53)                        # radius 8, 8.5 high: terraces of hot water
 for k, (r, y, c) in enumerate(((7.8, 0, CREAM), (5.9, 2.8, GOLD), (4.1, 5.6, BONE))):
@@ -339,55 +323,26 @@ for s, x, z, h in ((1, 6, 3, 21), (-1, -5, -5, 13)):
     m.box((8.6, 2, 7.6), (x, h, z), CREAM, (0, 30 * s, 0), edges=False, bev=.6)
 for a in (20, 200):                                  # fire glows in the cracks of its foot
     m.crack([polar(a, 7.4, 9), polar(a + 6, 7.8, 5.6), polar(a - 4, 7.6, 2)], 1.3, LAVA, polar(a, 1), .5)
-m.drum(4.4, 1.6, (0, y + .6, 0), BARK2, sides=8, top=1.15, bev=0)     # the nest of a flying lizard
-for k in range(5):
-    m.spike(polar(k * 72, 3.6, y + .6), polar(k * 72, 6.4, y + 3.4), 1, color=WOOD, sides=3)
-egg(m, (-1, y + .8, -.6), 3.8, "9adccf", JADE, (0, 0, 9), n=2)
-egg(m, (1.6, y + .8, .8), 3.2, CREAM, RED, (6, 0, -12), n=2)
+m.box((8, 2, 7.4), (0, y + .8, 0), OLIVE, (0, 20, 0), edges=False, bev=.6)
+star(m, (0, y + 1.6, 0), 5, 5.4, 3, 1.9, [FERN, LIME], 0, .3, .4)
 
-m = Model("dino_crater", 59)                        # radius 13
-m.drum(13, .3, (0, .04, 0), ASH, sides=12, bev=0)
-m.drum(8.4, .3, (0, .1, 0), HOLE, sides=10, bev=0)
-for k in range(9):
-    a = k * 40
-    with m.push(polar(a, 10.4, .3), (0, -a, 0)):
-        m.box((8.4, 4 + k % 3 * 1.3, 3.2), (0, .6, 0), [BASALT, RUST, ASH][k % 3], (-28, 0, (k % 3 - 1) * 10), edges=False, bev=.6, top=.8)
-for k in range(5):
-    a = k * 72 + 20
-    m.crack([polar(a, 2, .3), polar(a + 9, 5, .3), polar(a - 5, 8.4, .3)], 1.1, LAVA, high=.14)
-with m.push((0, 2.8, 0), (28, 30, 34)):
-    m.gem((7.4, 6.6, 7), (0, 0, 0), BASALT, sides=7, flat=.5)
-    m.box((3, 3, 3), (1.6, 2.2, -1.6), ASH, edges=False, bev=.6)
-    for k in range(3):
-        m.box((2.2, 1.5, 1.2), polar(k * 120 + 20, 3, .4), LAVA, (20, -k * 120 - 20, 30), edges=None)
-    m.crystal((0, 2, 0), (.5, 6.4, 0), 2, CYAN, sides=5)
-    m.crystal((-1, 2, .6), (-3, 5, 1), 1.4, CYAN, sides=5)
-
-m = Model("dino_amber", 61)                         # the clear block around it is a part of the game: 10 x 19 x 13
+m = Model("dino_amber", 61)                         # the clear block in its middle is a part of the game: 10 x 19 x 13
 for k in range(6):
     a = k * 60 + 15
-    m.rock((5, 2.6 + k % 2 * 1.8, 4.2), polar(a, 7, -.3), [RUST, BASALT, CLAY][k % 3], (0, -a, 0), edges=False, bev=.6)
-for k, (a, h) in enumerate(((30, 8.4), (150, 6), (265, 7.4))):
-    m.crystal(polar(a, 6.4, 0), polar(a, 8.6, h), 3, AMBER if k != 1 else GOLD, sides=5)
-with m.push((0, 1.2, .6), (0, 8, 0)):               # a small raptor, caught while it ran
-    SKIN, BELLY = "3f9c6e", "d9e08a"
-    m.box((2.6, 3, 6), (0, 5.4, .2), SKIN, (10, 0, 0), edges=False, bev=.6)
-    m.chain(SKIN, [(0, 6, 2.6, 1.8), (0, 7.4, 4.6, 1.1), (0, 9.6, 5.4, 0)], edges=False)
-    m.beam((0, 6, -2.2), (0, 9.4, -3), 1.7, color=SKIN, edges=False)
-    m.box((2.3, 2.1, 3), (0, 10.2, -3.4), SKIN, edges=False, bev=.5)
-    m.box((1.7, 1, 1.8), (0, 9.8, -5.2), BELLY, edges=False, bev=.3)
-    for s in (-1, 1):
-        m.box((.3, .8, .8), (s * 1.2, 10.5, -3.8), "fff8e6", edges=None)
-        m.chain(SKIN, [(s * 1, 5, 1, 1.3), (s * 1.3, 2.8, -.2 + s, .9), (s * 1.3, .8, 1 + s, .8)], edges=None)
-        m.beam((s * 1, 6, -2), (s * 1.4, 4.8, -3.8), .6, color=BELLY, edges=None)
-    for k in range(4):
-        m.spike((0, 7 + k * .2, 1.6 - k * 1.2), (0, 8.8 + k * .3, 2.4 - k * 1.2), .9, color=RED, sides=3)
-star(m, polar(190, 7.6, 0), 5, 5, 2.6, 1.6, [FERN, JADE], 0, -.2, .3)
+    m.rock((5.6, 2.6 + k % 2 * 1.8, 4.6), polar(a, 7, -.3), [RUST, BASALT, CLAY][k % 3], (0, -a, 0), edges=False, bev=.6)
+for k, (a, far, h, w) in enumerate(((20, 10, 11, 4), (62, 9.4, 17, 4.6), (118, 9, 9, 3.4), (165, 8.6, 21, 5), (222, 10, 13, 4), (258, 8, 18, 4.6), (318, 10.6, 9, 3.6))):
+    m.crystal(polar(a, 6, 0), polar(a, far, h), w, ["ffb338", AMBER, "f08a1e"][k % 3], sides=6)
+frond(m, [(0, 2, 0), (.8, 9, .6), (-1, 15, -1)], 3.4, JADE, .5)   # a leaf and a shell, caught for ever
+for i in range(8):
+    k = .8 ** i
+    w = math.radians(i * 46)
+    m.box((2 * k, 1.5 * k, 1.1), (1.4 + math.sin(w) * 1.9 * k, 7.4 + math.cos(w) * 1.9 * k, -2.6), BONE, (0, 0, -i * 46), edges=None)
+star(m, polar(190, 8.6, 0), 5, 5, 2.6, 1.6, [FERN, JADE], 0, -.2, .3)
 
 m = Model("dino_tar", 63)                           # radius 22; somebody got stuck
-for k in range(11):
-    a = k * 32.7
-    m.rock((m.rng.uniform(7, 11), m.rng.uniform(.9, 2.2), 5), polar(a, 21.4, -.3), [RUST, BASALT, ASH][k % 3], (0, -a, 0), edges=False, bev=.4)
+for k in range(9):
+    a = k * 40
+    m.rock((m.rng.uniform(8, 12), m.rng.uniform(.9, 2.2), 5), polar(a, 21.4, -.3), [RUST, BASALT, ASH][k % 3], (0, -a, 0), edges=False, bev=.4)
 for x, z, s in ((-8, 6, 4.4), (-4, -11, 3.2), (9, 9, 2.6), (12, -8, 3.6)):
     m.gem((s, s * .8, s), (x, .2, z), "4a3c66", sides=7)
 with m.push((6, 0, 0), (0, 20, 0)):
@@ -402,21 +357,6 @@ with m.push((6, 0, 0), (0, 20, 0)):
 for k in range(5):
     m.spike(polar(150 + k * 7, 20.4, 0), polar(150 + k * 8, 21, 7 + k % 2 * 2.4), 1, .6, [OLIVE, LIME][k % 2])
 
-m = Model("dino_ammonite", 65)                      # shell of stone, 20 high, stands on its edge
-m.rock((13, 4, 9), (0, -.4, 0), BASALT, (0, 22, 0), edges=False, bev=.8)
-m.rock((6, 2.6, 5), (6, -.4, -3.4), RUST, (0, 50, 0), edges=False, bev=.6)
-with m.push((0, 10.4, 0), (7, 0, 0)):
-    for i in range(12):
-        k = .86 ** i
-        w = 5.4 * k
-        with m.push((0, 0, 0), (0, 0, math.degrees(i * .68 + .6))):
-            m.box((w * 1.3, w, w * .9 + 1), (0, 7.2 * k, 0), [CREAM, CLAY][i % 2], edges=False, bev=w * .18)
-            if i < 8:
-                m.box((w * .3, w * 1.1, w * .9 + 1.7), (0, 7.3 * k, 0), [RUST, BONE][i % 2], edges=None)
-    for s in (-1, 1):
-        m.box((3, 3, 1.4), (0, 0, s * 1.3), CYAN, (0, 0, 45), edges=None)
-star(m, (-6, 0, -4), 5, 4, 2.2, 1.3, [FERN, LIME], 0, -.3, .3)
-
 m = Model("dino_dig", 67)                           # 24 wide, 18 deep, tent and table behind it
 m.box((24, .3, 18), (0, .03, 0), "7c4a38", edges=None)
 m.box((20, .3, 14), (0, .1, 0), CLAY, edges=None)
@@ -424,7 +364,7 @@ for k in range(8):
     x = -8 + k * 2.2
     z = math.sin(k * .7) * 1.2
     m.box((1.7, 1.5, 1.7), (x, .7, z), [BONE, BONE2][k % 2], edges=False, bev=.3)
-    if 1 <= k <= 5:
+    if k in (1, 3, 5):
         for s in (-1, 1):
             frond(m, [(x, .7, z), (x + .3, 1.5, z + s * 3), (x + 1, .3, z + s * (5.2 - abs(k - 3) * .6))], .9, BONE, .6, 1)
 with m.push((-10.8, 1.6, .2), (0, 82, 8)):
@@ -452,7 +392,7 @@ m.beam((-1, 3.6, 11), (1.4, 6.6, 9.6), .4, color=WOOD, edges=None)       # shove
 m.box((1.6, 2, .3), (1.8, 7.2, 9.4), ASH, (20, 0, -35), edges=None)
 m.rock((6, 2.4, 4), (-9, -.3, -11), CLAY, (0, 15, 0), edges=False, bev=.6)
 
-m = Model("dino_log", 69)                           # hollow trunk 16 long along x; dragonfly at 12
+m = Model("dino_log", 69)                           # hollow trunk 16 long along x
 with m.push((0, 2.4, 0), (0, 6, 2)):
     for k in range(3):
         m.drum(2.9 - k % 2 * .2, 5.6, (-5.4 + k * 5.4, 0, 0), [BARK2, BARK][k % 2], (k * 20, 0, 90), sides=8, bev=0)
@@ -462,14 +402,6 @@ with m.push((0, 2.4, 0), (0, 6, 2)):
     for x, y, w, c in ((-6, 1.2, 2.8, AMBER), (-3.6, 2, 2.2, GOLD), (-1.2, 1, 2.6, AMBER)):
         m.box((w, .8, 2.4), (x, y, -3), c, edges=False, bev=.3, top=.7)
     star(m, (6, 2.6, .6), 5, 3.6, 2, 1, [FERN, LIME], 0, .2, .2)
-with m.push((-2, 12, 0), (8, 40, 0)):
-    m.beam((0, 0, -1), (0, 0, 7.6), 1, color=CYAN, edges=None, end=.5)
-    m.box((2, 2, 3.2), (0, 0, -2), JADE, edges=False, bev=.5)
-    m.box((1.6, 1.4, 1.4), (0, .1, -4.2), OLIVE, edges=False, bev=.3)
-    for s in (-1, 1):
-        m.gem((1.3, 1.5, 1.3), (s * 1, .4, -4.3), RED, sides=5)
-        for k in range(2):
-            frond(m, [(s * .6, .9, -2.6 + k * 1.8), (s * 4, 1.5, -3.4 + k * 3), (s * 7.6, .9, -3.6 + k * 4)], 1.9, "d8f4ee", .2, .5)
 
 m = Model("dino_boulder", 71)                       # 6 wide, a shell sticks in it
 m.rock((5.4, 4.4, 4.8), (0, -.4, 0), RUST, (0, 12, 0), edges=False, bev=.8)
@@ -501,30 +433,68 @@ for k in (-1, 0, 1):
 # ---- the far end
 m = Model("dino_volcano", 81, reach=40)             # middle of the cone; only its front half
 EDGES = [(184, -4), (142, 50), (104, 104), (72, 162), (48, 222)]
+STREAMS = ((-52, 3, 10), (-17, 4, 22), (17, 3, 14), (50, 3, 11))     # angle, how far down, width
+
+
+def slope(a, t, out=0.0):
+    """Point on the cone: t = 0 at the crater, 4 at the foot."""
+    i = min(int(t), 3)
+    (r0, y0), (r1, y1) = EDGES[4 - i], EDGES[3 - i]
+    return polar(a, r0 + (r1 - r0) * (t - i) + out, y0 + (y1 - y0) * (t - i))
+
+
 for i in range(4):
     (low, y0), (high, y1) = EDGES[i], EDGES[i + 1]
     n = 9 - i
+    lean = math.degrees(math.atan2(low - high, y1 - y0))
     for k in range(n):
         a = -105 + (k + .5) * 210 / n
         wide = 2 * low * math.sin(math.radians(105 / n)) + 10
-        lean = math.degrees(math.atan2(low - high, y1 - y0))
-        out = m.rng.uniform(0, 10)
-        mid = (low + high) / 2 - 14 + out
-        with m.push(polar(a, mid, (y0 + y1) / 2), (0, -a, 0)):
-            m.box((wide, math.hypot(low - high, y1 - y0) + 10, 34), (0, 0, 0), [BASALT, RUST, ASH, "5d4440"][(k * 2 + i) % 4], (lean, 0, m.rng.uniform(-4, 4)), edges=False, bev=7, top=(high / low * 1.05, .9))
-for k in range(9):
-    a = -105 + (k + .5) * 210 / 9
-    m.rock((34, 20 + k % 3 * 8, 20), polar(a, 42, 214), [ASH, BASALT][k % 2], (0, -a, 0), edges=False, bev=4)
-m.drum(38, 6, (0, 224, 0), LAVA, sides=9, bev=0)
-for a, n in ((-36, 4), (-11, 3), (15, 4), (40, 2)):
-    pts = []
-    for i in range(n + 1):
-        r, y = EDGES[4 - i]
-        pts.append(polar(a + math.sin(i * 1.7 + a) * 5, r + 15, y + 10))
+        with m.push(polar(a, (low + high) / 2 - 15 + m.rng.uniform(0, 13), (y0 + y1) / 2), (0, -a, 0)):
+            m.box((wide, math.hypot(low - high, y1 - y0) + 10, 34), (0, 0, 0), [NIGHT, NIGHT2, NIGHT3, NIGHT2][(k * 2 + i) % 4], (lean, 0, m.rng.uniform(-3, 3)), edges=False, bev=7, top=(high / low * 1.05, .9))
+for k, a in enumerate((-35, 0, 33)):                            # ridges between the streams
+    for t, w in ((0, 22), (1, 30), (2, 38)):
+        p, q = V(slope(a, t - .1, 9)), V(slope(a + (k % 2 * 2 - 1) * 2, t + 1, 9))
+        with m.push((p + q) / 2, (0, -a, 0)):
+            d = (q - p).length
+            lean = math.degrees(math.atan2(math.hypot(q.x, q.z) - math.hypot(p.x, p.z), p.y - q.y))
+            m.box((w * 1.2, d, w), (0, 0, 0), [NIGHT3, "7d4c46", NIGHT2, NIGHT][(t + k) % 4], (lean, 0, 0), edges=False, bev=w * .22, top=.74)
+for k, (a, h, w) in enumerate(((-100, 30, 34), (-72, 46, 34), (-44, 30, 30), (-24, 15, 16), (16, 22, 24), (38, 50, 32), (66, 34, 34), (96, 44, 34))):
+    m.rock((w, h, 24), polar(a, 43, 214), [NIGHT2, NIGHT, NIGHT3][k % 3], (0, -a, 0), edges=False, bev=4, top=.5)   # broken edge of the crater
+m.drum(40, 8, (0, 227, 0), HOT, sides=10, bev=0)
+for a, n, w in STREAMS:                                             # lava falls from step to step
+    pts, core = [(*slope(a, -.0, -12)[:1], 232, slope(a, 0, -12)[2], w * .8, a)], []
     for i in range(n):
-        m.beam(pts[i], pts[i + 1], 9 + i * 2.4, 9, LAVA, edges=None)
-for a in (-62, -24, 28, 66):                        # old vents on its slope
-    m.spike(polar(a, 128, 50), polar(a, 152, 96), 26, color="5d4440", sides=5, tip=RUST)
+        b = a + math.sin(i * 1.9 + a) * 3
+        wide = w * (1 + i * .22)
+        pts += [(*slope(b, i + .12, 16), wide, a), (*slope(b + 1, i + .72, 15), wide * 1.1, a), (*slope(b + 1, i + .9, 25), wide * 1.3, a)]
+    stream(m, pts, MAGMA, 7)
+    stream(m, [(x + polar(a, 3)[0], y + 2, z + polar(a, 3)[2], ww * (.5 if k % 2 else .32), a) for k, (x, y, z, ww, _) in enumerate(pts)], HOT, 6)
+    for i in range(1, min(n, 3)):                                   # lips of stone that it runs over
+        for s in (-1, 1):
+            b = a + s * (w * (.95 + i * .2)) * 57 / (EDGES[4 - i][0] + 20)
+            m.rock((15 + i * 2, 15, 17), slope(b, i - .06, 14), [NIGHT, NIGHT3][(i + s) % 2], (0, -b + s * 12, 0), edges=False, bev=3)
+for a, t in ((-34, 2.2), (34, 1.5), (64, 2.3), (-70, 1.8)):         # small craters on its slope
+    x, y, z = slope(a, t, 10)
+    m.drum(17, 30, (x, y + 6, z), NIGHT3, sides=7, top=.5, bev=0)
+    m.drum(7, 2, (x, y + 21, z), HOT, sides=6, bev=0)
+
+m = Model("dino_lavafall", 82, ground=False)        # 74 high, 38 wide: it pours out of the rock beside the skull
+for s in (-1, 1):
+    for k, (w, h, d, y) in enumerate(((16, 24, 32, -4), (14, 22, 27, 19), (12.6, 20, 23, 40), (11, 15, 19, 59))):
+        m.box((w, h + 1, d), (s * (12.4 + k * .3), y + h / 2, 2 + (32 - d) / 4), [NIGHT, NIGHT2, NIGHT3, RUST][k], (0, s * (k * 4 - 5), 0), edges=False, bev=2, top=.94, wild=.02)
+        m.box((w + 2, 3, d + 2), (s * (12.6 + k * .3), y + h, 2 + (32 - d) / 4), [RUST, NIGHT3, CLAY, OLIVE][k], (0, s * (k * 4 - 5), 0), edges=False, bev=.8)
+m.box((18, 76, 16), (0, 32, 10), NIGHT, edges=None)
+stream(m, [(0, 69, 6, 10, 0), (0, 68.6, -3, 12, 0), (0, 41, -5, 12, 0), (0, 39, -11, 14, 0), (0, 16, -13, 14, 0), (0, 14, -19, 16, 0), (0, 1.6, -21, 17, 0), (0, .8, -33, 20, 0)], MAGMA, 3)
+stream(m, [(1, 69.8, 4, 4, 0), (1, 69.6, -4, 5, 0), (1, 42, -6.4, 4, 0), (-1, 40, -12.4, 8, 0), (-1, 17, -14.4, 5, 0), (0, 15, -20.4, 9, 0), (0, 2.6, -22.6, 7, 0), (0, 1.6, -31, 12, 0)], HOT, 2.4)
+for y, z, w in ((38, -8, 17), (13, -16, 20)):
+    m.box((w, 5, 9), (0, y - 2.6, z + 2), NIGHT3, edges=False, bev=1.2)
+m.drum(15.4, 1.1, (0, .4, -34), MAGMA, sides=11, bev=0)
+m.drum(9, 1.2, (1, .6, -35), HOT, sides=9, bev=0)
+for k in range(8):
+    a = -132 + k * 37.7
+    x, _, z = polar(a, 16)
+    m.rock((10.5, 3.4 + k % 3 * 1.4, 5.6), (x, -.5, z - 34), [NIGHT, NIGHT3, RUST][k % 3], (0, -a, 0), edges=False, bev=.9)
 
 m = Model("dino_tower", 83, ground=False)           # 74 high, 38 wide
 y = -4
@@ -539,7 +509,6 @@ for s in (-1, 1):
     m.rock((14, 26, 12), (s * 14, -4, -16), [RUST, CLAY][s > 0], (0, s * 20, 0), edges=False, bev=2)
 for k in range(5):
     frond(m, [(-13 + k * 6.5, y, -12), (-14 + k * 7, y + 2, -18), (-15 + k * 7.6, y - 10 - k % 2 * 5, -20)], 6, [FERN, LIME, JADE][k % 3], 1, .6)
-bone(m, (-7, 26, -19), (8, 31, -18.4), 2.6)
 
 m = Model("dino_torch", 85)                         # 15 high: a claw of bone with fire
 m.box((5.2, 1.6, 5.2), (0, .7, 0), BASALT, edges=False, bev=.4)
@@ -565,7 +534,7 @@ for s in (-1, 1):
     m.box((4, 15, 15), (s * 34.4, 53, -5), HOLE, (45, 0, 0), edges=None)
     m.box((24, 19, 8), (s * 25, 66, 3), HOLE, (0, 0, s * 14), edges=None)
     m.drum(6.6, 4, (s * 25, 66, -1.6), LAVA, (90, 0, 0), sides=7, bev=0)
-    m.box((3, 9, 2), (s * 24, 66, -4), HOLE, edges=None)
+    stream(m, [(s * 25, 64, -2, 10, 0), (s * 26, 61, -6, 9, 0), (s * 27, 60, -15, 8, 0), (s * 27, 58.4, -20, 7, 0), (s * 31, 57, -24, 7, s * 90), (s * 32, 43, -25, 5, s * 90)], LAVA, 1.6)
     m.box((33, 10, 24), (s * 27, 79, 6), BONE2, (0, 0, -s * 15), bev=2.6, top=.9)
     m.chain(BONE2, [(s * 32, 82, 8, 13), (s * 40, 93, 11, 10), (s * 43, 104, 8, 8), (s * 40, 117, 1, 0)], BONE, RUST, edges=False)
     m.box((13, 54, 20), (s * 38, 25, 16), BONE, bev=3, top=(.9, 1.2))
@@ -581,11 +550,9 @@ for s in (-1, 1):
             x, z = s * (32 - i * .7), -i * 9.4
             m.spike((x, 7, z), (x + s * .6, 9 + (8 if i % 2 == 0 else 12), z - 1.4), 6, color=FANG, belly=.1)
     m.spike((s * 16, 5, -50), (s * 16, 17, -52), 6, color=FANG, belly=.1)
-    for k in range(3):                              # old scars
-        m.box((1.4, 12 - k * 2, 2), (s * 36.2 if k else s * 36, 62 - k, -8 + k * 4), OLD, (25, 0, 0), edges=None) if s > 0 else None
 for i in range(-2, 3):
     m.spike((i * 8.6, 41, -52), (i * 8.6, 41 - (14 if i % 2 == 0 else 9), -54), 7, color=FANG, belly=.1)
-for k in range(4):                                  # spikes at the back of his head
+for k in (0, 3):                                    # spikes at the back of his head
     x = -27 + k * 18
     m.spike((x, 78, 26), (x * 1.3, 96 - abs(x) * .2, 38), 11, color=BONE2, belly=.1, tip=RUST)
 m.crack([(-15, 81.6, 9), (-12, 80, 3.6), (-14, 74, 2.8)], 2.4, HOLE, (0, .6, -1), .8)
@@ -598,58 +565,32 @@ m.box((76, 44, 8), (0, 20, 27), HOLE, edges=None)
 for k in range(5):
     m.box((16, 30 + k % 2 * 8, 5), (-30 + k * 15, 17, 23), [BASALT, "5d4440"][k % 2], edges=False, bev=1.6, wild=.02)
 m.box((27, .5, 70), (0, .1, -16), "8c3a30", edges=None)
-for k in range(5):
-    m.box((20, .5, 7), (0, .34, 6 - k * 13), ["b5523e", "a34638"][k % 2], (0, 3 - k % 2 * 6, 0), edges=None)
+for k in range(3):
+    m.box((20, .5, 9), (0, .34, -8 - k * 18), ["b5523e", "a34638"][k % 2], (0, 3 - k % 2 * 6, 0), edges=None)
 m.drum(11, 4, (0, 2, 12), BASALT, sides=10, top=.9, bev=0)
 for k in range(7):
     a = k * 51.4
     m.spike(polar(a, 9, 2)[:2] + (polar(a, 9)[2] + 12,), (polar(a, 14)[0], 8, polar(a, 14)[2] + 12), 4, color=[BONE, BONE2][k % 2], belly=.1)
 egg(m, (0, 3.2, 12), 17, CREAM, LAVA, sides=9, n=8)
 
-# ---- what moves over the horizon
-m = Model("dino_titan", 91, ground=False, reach=16) # living giant that eats over the cliffs, 125 high
-SKIN, SKIN2, PALE = "5f9c84", "3d6c60", "d7d7a0"
-for x in (-9, 9):
-    for z in (-12, 15):
-        m.box((9.6, 40, 10), (x, 18, z), SKIN2, edges=False, bev=2)
-m.box((28, 28, 46), (0, 47, 2), SKIN, bev=8)
-m.box((23, 7, 38), (0, 33, 2), PALE, edges=False, bev=2)
-m.box((19, 9, 32), (0, 62, 1), SKIN2, edges=False, bev=3, top=.7)
-neck = [(0, 52, -14, 18), (3, 76, -30, 14), (8.4, 96, -36, 11.4), (14, 112, -42, 10)]
-m.chain(SKIN, neck, SKIN2)
-for k in range(8):
-    t = k / 7
-    a = V((0, 66, 14)).lerp(V((10, 104, -33)), t) if k > 3 else V((0, 65, 16 - k * 9))
-    if k > 3:
-        a = V(((k - 3) * 2.2, 62 + (k - 3) * 11.6, -19 - (k - 4) * 4.6))
-    m.spike(a, a + V((0, 9 - k * .6, 6)), 5, 3, GOLD, belly=.2)
-with m.push((14, 112, -42), (0, 16, 0)):
-    m.box((11, 10, 13), (0, 3, -4), SKIN, bev=2.6)
-    m.box((9, 5.4, 10), (0, 1.4, -13), PALE, edges=False, bev=1.6)
-    m.box((8, 2, 10), (0, -3, -11), SKIN2, (-9, 0, 0), edges=False, bev=.6)
-    m.box((5, 6, 8), (0, 9, -3), SKIN2, edges=False, bev=1.6, top=.6)
-    for s in (-1, 1):
-        m.box((1, 3.4, 3.4), (s * 5.5, 5, -6.4), "fff8e6", edges=None)
-        m.box((1, 2, 1.8), (s * 5.8, 4.8, -7), HOLE, edges=None)
-    frond(m, [(2, -1, -15), (10, 1, -17), (18, -5, -19)], 5, LIME, .8, .5)
-    frond(m, [(-2, -1, -15), (-9, 0, -18), (-14, -7, -18)], 5, FERN, .8, .5)
-m.chain(SKIN, [(0, 48, 22, 15), (5, 36, 42, 10), (14, 22, 62, 6), (22, 16, 78, 0)], SKIN2)
-
-m = Model("dino_flyer", 93, ground=False)           # flying lizard, 60 wide
-m.box((4.4, 3.8, 12), (0, 0, 0), CLAY, edges=False, bev=1)
-m.box((3, 3, 8), (0, 1.4, -8), CREAM, (11, 0, 0), edges=False, bev=.7)
-m.spike((0, 2.2, -11), (0, 1.2, -20), 2, 1.8, GOLD, belly=.1)
-m.spike((0, 1.2, -11), (0, -.4, -18), 1.5, 1, RUST, belly=.1)
-m.spike((0, 3, -8), (0, 8.6, .6), 2.6, 1, RED, belly=.3)
-for s in (-1, 1):
-    m.box((.5, .9, .9), (s * 1.5, 2.6, -9.4), HOLE, edges=None)
-    tip, elbow, hip, neck = V((s * 30, 6, 6)), V((s * 15, 7.4, -7)), V((s * 1.4, .2, 6)), V((s * 1.6, .8, -5))
-    for tri, c in (((neck, elbow, hip), CLAY), ((elbow, V((s * 15, 4, 5)), hip), RUST), ((elbow, tip, V((s * 15, 4, 5))), CLAY)):
-        m.loft([[p + V((0, .35, 0)) for p in tri], [p - V((0, .35, 0)) for p in tri]], c)
-    m.beam(neck, elbow, 1.5, color=CREAM, edges=None)
-    m.beam(elbow, tip, 1.3, color=CREAM, edges=None, end=.4)
-    m.spike(elbow, elbow + V((s * 1, .6, -3.4)), 1, color=HOLE, sides=3)
-    m.beam((s * 1.2, -1, 5), (s * 2, -1.6, 10), 1, color=RUST, edges=None)
+# ---- the horizon
+m = Model("dino_needle", 91, ground=False, reach=16)  # needles of rock behind the walls, 160 high
+for x, z, tall, w, seed in ((0, 0, 150, 46, 0), (-36, 14, 104, 34, 1), (34, 18, 122, 36, 2)):
+    y = -6
+    for k, share in enumerate((.3, .26, .24, .2)):
+        h = tall * share
+        c = mix([RUST, CLAY, RUST, CREAM][(k + seed) % 4], "d8a096", .25)
+        with m.push((x + math.sin(k * 2.2 + seed) * 2.5, y, z), (0, k * 17 + seed * 25, 0)):
+            m.box((w * (1 - k * .13), h * 1.04, w * (.9 - k * .1)), (0, h / 2, 0), c, edges=False, bev=4, top=.93, wild=.02)
+            m.box((w * (1.1 - k * .13), h * .13, w * (1.02 - k * .11)), (0, h * .97, 0), mix([CREAM, RUST, CLAY, OLIVE][(k + seed) % 4], "d8a096", .2), edges=False, bev=1.5)
+        y += h
+    m.box((w * .86, 8, w * .8), (x, y + 2, z), OLIVE, (0, 30, 0), edges=False, bev=3)
+    m.box((w * .5, 12, w * .5), (x + 2, y + 9, z), FERN, (0, 55, 0), edges=False, bev=4, top=.7)
+    for k in range(2):
+        q = polar(k * 90 - 50 + seed * 20, w * .46)
+        frond(m, [(x + q[0] * .7, y + 4, z + q[2] * .7), (x + q[0] * 1.15, y + 4, z + q[2] * 1.15), (x + q[0] * 1.2, y - 20 - k * 4, z + q[2] * 1.2)], 9, [FERN, LIME, JADE][k % 3], 2, .7)
+stream(m, [(6, 141, -10, 7, 0), (6, 140, -24, 8, 0), (7, 70, -27, 9, 0), (7, -4, -30, 12, 0)], FOAM, 2)
+m.box((34, 7, 8), (-18, 88, 6), CLAY, (0, -12, -7), edges=False, bev=2)     # a bridge that the wind has left
 
 m = Model("dino_mesa", 95, ground=False, reach=30)  # table mountain, 150 wide and 120 high
 for k, (c, c2) in enumerate(((RUST, CLAY), (CLAY, CREAM), (CREAM, OLIVE))):
@@ -661,50 +602,71 @@ for k, (c, c2) in enumerate(((RUST, CLAY), (CLAY, CREAM), (CREAM, OLIVE))):
         m.box((w + 4, 8, w * .72 + 8), (0, h * .92, 0), c2, edges=False, bev=2.4)
 
 # ---- three places to run to
-m = Model("dino_hatchling", 101)                    # baby T-rex that looks out of its egg, 25 high
-S1, S2, S3 = "6cb848", "3f8a44", "f2e7a0"
-n = 9
-ring9 = [(math.cos(-(i + .5) / n * math.tau), math.sin(-(i + .5) / n * math.tau)) for i in range(n)]
-m.loft([[(x * 5, 0, z * 5) for x, z in ring9], [(x * 9, 4, z * 9) for x, z in ring9], [(x * 9.2, 7.6, z * 9.2) for x, z in ring9],
-        [(x * 8.8, 9.6 + (i % 2) * 2.8 + (i % 3 == 0) * 1.2, z * 8.8) for i, (x, z) in enumerate(ring9)], [(x * 7.8, 9, z * 7.8) for x, z in ring9]], CREAM)
-for k in range(7):
-    a = k * 51.4 + 10
-    m.box((2.6 - k % 3 * .5, 2.6 - k % 3 * .5, .8), polar(a, 8.4, 4.2 + k % 2 * 2.4), [RED, GOLD][k % 2], (0, -a, 45), edges=None)
-m.crack([polar(-20, 8.9, 10.4), polar(-28, 9, 7.6), polar(-16, 9.1, 5.4), polar(-24, 8.9, 3)], .8, AMBER, polar(-20, 1), .3)
-m.crack([polar(32, 8.9, 9.6), polar(26, 9, 6.8), polar(36, 9, 4.6)], .7, AMBER, polar(32, 1), .3)
-m.box((10, 8, 9), (0, 10.4, .6), S1, bev=2)
-m.box((7, 6, 2), (0, 10.6, -3.8), S3, edges=False, bev=.6)
-with m.push((0, 17.4, -1), (-4, 0, 7)):
-    m.box((12.6, 9, 10.6), (0, 1, .6), S1, bev=2.4)
-    m.box((9.6, 4.4, 6), (0, .2, -6.4), S1, bev=1.4)
-    m.box((8.8, 1.6, 6.6), (0, -4.2, -5), S3, (-10, 0, 0), edges=False, bev=.5)
-    m.box((7.4, 2, 5), (0, -2.7, -5.4), "8c3a30", edges=None)
-    m.box((4, .7, 4.4), (0, -3.3, -6.6), "f08a8a", (-10, 0, 0), edges=None)
-    for s in (-1, 1):
-        m.box((3.6, 4.4, 1.6), (s * 3.9, 3.2, -4.8), "fffaf0", bev=.6)
-        m.box((2, 2.8, 1), (s * 3.5, 3, -5.7), HOLE, edges=False, bev=.3)
-        m.box((.8, .9, .5), (s * 3.1, 3.8, -6.3), "ffffff", edges=None)
-        m.box((4.2, 1, 2), (s * 3.9, 6, -5), S2, (0, 0, s * 10), edges=False, bev=.25)
-        m.box((.8, .8, .5), (s * 1.8, 1.4, -9.5), HOLE, edges=None)
-        m.spike((s * 3.4, -1.8, -8.4), (s * 3.4, -3.8, -8.5), 1.3, color=FANG, belly=.1)
-        m.spike((s * 1.2, -1.8, -9), (s * 1.2, -3.2, -9), 1, color=FANG, belly=.1, sides=3)
-    for k in range(3):
-        m.box((5 - k, .8, 1.8), (0, 5.5, 1 + k * 2.4), S2, edges=None)
-    ring7 = [(math.cos(-i / 7 * math.tau), math.sin(-i / 7 * math.tau)) for i in range(7)]   # his hat
-    m.loft([[(x * 5.8 + 1, 5 - (i % 2) * 1.3, z * 5.4 + 1.6) for i, (x, z) in enumerate(ring7)], [(x * 4.6 + 1.3, 8, z * 4.4 + 1.8) for x, z in ring7], [(x * 1.6 + 1.8, 10.4, z * 1.6 + 2) for x, z in ring7]], CREAM)
-    m.box((2, 2, .8), (1.6, 7.4, -2.6), RED, (-24, 0, 45), edges=None)
-for s in (-1, 1):
-    m.chain(S1, [(s * 5, 11.6, -3.4, 2.4), (s * 6.4, 11.4, -7.4, 2), (s * 6, 10.6, -9.4, 1.8)], S2, edges=False)
-    for k in (-1, 0, 1):
-        m.spike((s * 6 + k * .8, 10.6, -9.6), (s * 6 + k * 1.1, 9, -10.8), .8, color=BONE, sides=3)
-for k, (a, d, h) in enumerate(((35, 12.4, 3), (-40, 12, 2.4), (100, 12.6, 2.6), (200, 12, 3))):     # pieces of the shell
-    with m.push(polar(a, d, h * .3), (24, -a, 20)):
-        m.box((4.6, .6, 3.8), (0, 0, 0), CREAM, edges=None, wild=.12)
+m = Model("dino_shell_giant", 101)                  # empty egg as large as a house, 27 high; open at the front
+SHELL = ((6.4, 0), (10.6, 5), (11.6, 11), (10.2, 17.5))
+n = 10
+for k in range(n):
+    a = (k + .5) * 36
+    if k == 0 or k == n - 1:
+        tall = 1                                    # the door
+    else:
+        tall = 3
+    top = (27, 23.4, 26, 22.4, 25.4, 23)[k % 6]
+    def stave(r, b, y):
+        return V(polar(b, r, y))
+    rings = []
+    rows = [*SHELL[:tall + 1]]
+    if tall == 3:
+        rows.append((7.6, top - 3))
+    for j, (r, y) in enumerate(rows):
+        b0, b1 = a - 18.2, a + 18.2
+        if tall == 1 and j == 1:
+            y = 2.6
+            r = 8.8
+        rings.append([stave(r, b0, y), stave(r, b1, y), stave(r - 1.1, b1, y), stave(r - 1.1, b0, y)])
+    if tall == 3:
+        rings.append([stave(6.2 if k % 2 else 5.4, a, top)])
+    m.loft(rings, ["ffe2ae", "f6cd8e"][k % 2])
+for k in range(8):                                  # its spots
+    a, y = 54 + k * 36, (7, 13, 9, 14.6)[k % 4]
+    r = (10.5, 10.9, 10.7, 10.4)[k % 4]
+    w = (4.4, 3.4, 2.6)[k % 3]
+    m.box((w, w, 2), polar(a, r + .3, y), [RED, "e88a2c", "8c4aa8"][k % 3], (0, -a, 45), edges=None)
+m.drum(8, 1, (0, .6, 0), AMBER, sides=10, bev=0)     # what is left in it still glows
+for k, (a, r, h) in enumerate(((180, 5, 9), (140, 5.6, 6.4), (222, 5.4, 7), (95, 6, 4.4), (265, 6, 5))):
+    m.crystal(polar(a, r, 0), polar(a, r - 1.4, h), 2.6, [GOLD, AMBER][k % 2], sides=5)
+for k, (a, d, h) in enumerate(((16, 14, 1), (-34, 15, .9), (48, 15.4, 1.3))):     # pieces of the shell
+    with m.push(polar(a, d, h), (20, -a, 16)):
+        m.box((6.4 - k, .9, 5), (0, 0, 0), CREAM, edges=None, wild=.14)
 for k in range(8):
-    a = k * 45 + 20
-    m.box((9, 1.8, 2), polar(a, 10.6, .7 + k % 2 * .8), [BARK, WOOD, BARK2][k % 3], (0, -a + 10, (k % 3 - 1) * 8), edges=None)
-star(m, polar(140, 12, 0), 5, 5, 3, 1.8, [FERN, LIME], 0, -.3, .3)
-star(m, polar(-75, 12.4, 0), 5, 4.4, 2.6, 1.6, [JADE, LIME], 20, -.3, .3)
+    a = 45 + k * 38.5
+    m.box((11, 2.4, 2.6), polar(a, 13, 1 + k % 2), [BARK, WOOD, BARK2][k % 3], (0, -a + 10, (k % 3 - 1) * 8), edges=None)
+egg(m, polar(112, 13.4, 1.4), 8, "9adccf", JADE, (0, 0, -10), n=4)
+egg(m, polar(238, 13.6, 1.4), 7, "f3b27c", RED, (8, 0, 10), n=4)
+star(m, polar(150, 14.4, 0), 5, 6, 3.6, 2, [FERN, LIME], 0, -.3, .3)
+star(m, polar(-64, 15, 0), 5, 5, 3, 1.8, [JADE, LIME], 20, -.3, .3)
+
+m = Model("dino_shroom", 102)                       # mushrooms as high as trees: 26 high, radius 13
+def shroom(x, z, h, r, cap, under, lean=0):
+    top, n = (x + lean, h, z), 9 if r > 5 else 7
+    m.chain("ecd6ac", [(x, -.4, z, r * .5), (x + lean * .3, h * .5, z, r * .36), (x + lean, h + .4, z, r * .32)], "d8bb88", edges=None)
+    ring = lambda q, y: [(top[0] + math.cos(-i / n * math.tau) * r * q, h + y * r, z + math.sin(-i / n * math.tau) * r * q) for i in range(n)]
+    m.loft([ring(.9, -.04), ring(1, .1), ring(.84, .42), ring(.46, .66), ring(.14, .72)], cap)
+    m.loft([ring(.3, -.16), ring(.82, -.05)], under)
+    for k in range(7 if r > 8 else 4):              # its warts lie on the cap
+        a, lift = k * 51.4 * (1 if k < 5 else 1.7) + x * 7, (.62, .86)[k % 2]
+        y = .54 if k % 2 == 0 else .36
+        q = polar(a, r * lift)
+        w = r * (.32, .25, .2)[k % 3]
+        m.box((w, r * .1, w), (top[0] + q[0], h + y * r, z + q[2]), "fff0cf", (math.cos(math.radians(a)) * -(28 if k % 2 == 0 else 58), 0, math.sin(math.radians(a)) * -(28 if k % 2 == 0 else 58)), edges=None, top=.8)
+shroom(0, 1, 20, 9, "d2402e", AMBER, 1)
+shroom(-8.4, -3.4, 11.4, 5.6, "e8702c", AMBER, -1)
+shroom(7.4, -5, 7.4, 4.4, "8c4aa8", CYAN, .6)
+shroom(4, 8.4, 5, 3, "e8702c", AMBER, .4)
+for k, (x, z) in enumerate(((-4, -9), (9, 3), (-9, 6))):
+    m.rock((4.4, 2, 3.6), (x, -.3, z), [RUST, BASALT, CLAY][k], (0, k * 50, 0), edges=False, bev=.5)
+star(m, (-3, 0, -6), 5, 5, 3, 1.8, [FERN, LIME], 0, -.3, .3)
+star(m, (10, 0, -1), 5, 4, 2.4, 1.5, [JADE, LIME], 30, -.3, .3)
 
 m = Model("dino_camp", 103)                         # of the first hunters: hut, fire, paintings, a wheel
 with m.push((0, 0, 7)):                             # hut of hides on ribs
@@ -717,10 +679,10 @@ with m.push((0, 0, 7)):                             # hut of hides on ribs
     m.box((3.8, 6.4, 2), (0, 3.2, -4.4), HOLE, edges=None, top=.8)
     m.box((7.6, 1.6, 1.8), (0, 7.6, -5.2), BONE, (0, 0, 3), edges=False, bev=.4)
     with m.push((0, 9.8, -4.6), (0, 0, 0), .8):
-        snout(m, glow=AMBER)
+        snout(m)
 with m.push((0, 0, -6)):                            # fire with a roast for giants
-    for k in range(7):
-        m.rock((2, 1.4, 1.7), polar(k * 51.4, 3.2, -.1), [ASH, BASALT][k % 2], (0, k * 40, 0), edges=False, bev=.3)
+    for k in range(6):
+        m.rock((2.3, 1.4, 1.7), polar(k * 60, 3.2, -.1), [ASH, BASALT][k % 2], (0, k * 40, 0), edges=False, bev=.3)
     for k in range(3):
         m.beam(polar(k * 120, 2.2, .3), polar(k * 120 + 180, 1, 2), .9, color=BARK2, edges=None)
     for k in range(3):
@@ -739,13 +701,13 @@ with m.push((12, 0, -1), (0, 32, 0)):               # paintings on a stone
     m.spike((-1.5, 6.6, -.3), (-4, 5.8, -.3), 1, .4, RUST, sides=4)
     for x in (-1, 1.6):
         m.box((.7, 2, .4), (x, 5, -.3), RUST, edges=None)
-    for x, y, a in ((-2.6, 2.6, 20), (0, 2.2, 0), (2.4, 2.6, -15)):                # hunters with spears
+    for x, y, a in ((-2.2, 2.6, 20), (1.8, 2.4, -15)):                # hunters with spears
         m.box((.5, 1.7, .4), (x, y, -.3), HOLE, edges=None)
         m.box((.7, .7, .4), (x, y + 1.3, -.3), HOLE, edges=None)
         m.beam((x - .9, y + .2, -.35), (x + .9, y + 1.1, -.35), .24, .3, HOLE, edges=None)
     m.box((1.5, 1.5, .4), (-2.8, 9.2, -.3), RED, (0, 0, 45), edges=None)
 with m.push((-11.6, 4, -1), (14, 62, 0)):           # the first wheel
-    m.drum(4.2, 1.8, (0, 0, 0), ASH, (90, 0, 0), sides=10, bev=.3)
+    m.drum(4.2, 1.8, (0, 0, 0), ASH, (90, 0, 0), sides=10, bev=0)
     m.drum(1.3, 2.4, (0, 0, 0), HOLE, (90, 0, 0), sides=6, bev=0)
     for k in range(4):
         m.box((.6, 2.2, 2.1), (math.sin(k * 1.571 + .4) * 2.8, math.cos(k * 1.571 + .4) * 2.8, 0), BASALT, (0, 0, -k * 90 - 23), edges=None)
@@ -755,44 +717,59 @@ m.drum(1.6, 2.2, (7.4, 1, -10.6), BARK, sides=7, bev=0)
 m.beam((9, -.3, 5), (10.6, 11, 3.6), .5, color=WOOD, edges=None)            # spear
 m.spike((10.5, 10.4, 3.7), (10.9, 13.6, 3.3), 1.4, .5, ASH, belly=.3)
 
-m = Model("dino_stego", 105)                        # asleep for so long that grass grows on it; 46 long
-S1, S2, S3 = "4f8f80", "346459", "d9c98e"
-m.box((15, 11.6, 23), (0, 6, 1), S1, bev=3.6)
-m.box((10, 5, 15), (0, 11.6, 1), S1, edges=False, bev=2, top=.7)
-m.box((16, 2.6, 20), (0, 1.1, 1), S3, edges=False, bev=.6)
-m.chain(S1, [(0, 6.4, -9, 8.4), (-1.6, 4.4, -14.4, 6.6), (-2.6, 3, -17, 6)], edges=True)
-with m.push((-3.4, 2.9, -19.6), (0, 14, 0)):
-    m.box((6.4, 5.4, 7), (0, 0, 0), S1, bev=1.4)
-    m.box((4.8, 3.4, 4.4), (0, -.7, -4.8), S3, edges=False, bev=.9, top=.8)
-    for s in (-1, 1):
-        m.box((.5, .5, 1.9), (s * 3.15, .7, -1.4), HOLE, (12, 0, 0), edges=None)   # closed eyes
-        m.box((1.4, .9, 3), (s * 2.7, 1.9, -1.2), S2, (0, 0, -s * 12), edges=False, bev=.25)
-        m.box((.6, .6, .4), (s * 1, .2, -7), HOLE, edges=None)
+m = Model("dino_outpost", 105)                      # hut on a dead giant tree, a bridge of ropes, steps up the rock; deck at 20
+TREE, ROCK = (-13, 1), (15, 1)
+with m.push((TREE[0], 0, TREE[1])):
+    for k in range(3):
+        m.drum(7.4 - k * .8, 7.4, (0, 3 + k * 6.4, 0), [BARK2, BARK][k % 2], (0, k * 22, 0), sides=8, top=.9, bev=0)
+    for k in range(6):
+        root(m, k * 60 + 25, 9 + k % 2 * 4, 12.4, 3, [BARK2, BARK][k % 2], 5)
+    for k in range(6):                              # deck
+        m.box((3.5, 1, (17, 20, 21.4, 21.4, 20, 17)[k]), (-8.6 + k * 3.44, 19.5, 0), [WOOD, BARK, "a8753f"][k % 3], edges=None)
+    for a in (20, 110, 200, 290):
+        m.beam(polar(a, 5, 12), polar(a, 9.4, 19), 1, color=BARK2, edges=None)
+    with m.push((-1, 20, 1.6)):                     # the hut
+        for s in (-1, 1):
+            m.box((1, 8, 10), (s * 5, 4, 0), [HIDE, CLAY][s > 0], edges=None)
+            m.box((3.4, 8, 1), (s * 3.2, 4, -4.8), WOOD, edges=None)
+            m.box((8.4, .9, 13), (s * 3.5, 10, 0), [RED, "a8352a"][s > 0], (0, 0, -s * 36), edges=None)
+            bone(m, (s * .8, 12.6, -6.4), (-s * 2.6, 15.4, -6.4), .8)
+        m.box((9, 8, .8), (0, 4, 4.6), BARK, edges=None)
+        m.box((4, 1.6, 1), (0, 7.2, -4.9), BARK2, edges=None)
+        m.box((1.2, 1.7, 1.2), (0, 7.2, -6.4), AMBER, edges=None)
+        m.plate([(-5, 8), (0, 12), (5, 8)], .8, (0, 0, -4.7), CREAM)
+    for a in (125, 180, 235, 300, 340, 20):         # rail
+        x, _, z = polar(a, 9.6)
+        m.box((.8, 4, .8), (x, 21.8, z), BARK2, edges=None)
+    for a, b in ((125, 180), (180, 235), (300, 340), (340, 20)):
+        m.beam(polar(a, 9.6, 23), polar(b, 9.6, 23), .45, color=GOLD, edges=None)
+    for k, (a, h) in enumerate(((250, 36), (190, 31))):                     # what is left of its crown
+        m.chain(BARK2, [(*polar(a, 5, 15), 3), (*polar(a, 9.4, 25), 2.2), (*polar(a + 20, 9, h), 1.3)], BARK, edges=None)
+        star(m, polar(a + 20, 9, h), 6, 8, 3, 3.2, [FERN, LIME, JADE], k * 30, .7, .6)
+with m.push((ROCK[0], 0, ROCK[1])):
+    for k, (w, h, y, c) in enumerate(((17, 7, -.5, BASALT), (15.4, 7, 6.5, RUST), (14, 5.5, 13.5, CLAY))):
+        m.box((w, h, w), (0, y + h / 2, 0), c, (0, k * 8 - 8, 0), edges=False, bev=1.2, wild=.02)
+    m.box((15.4, 1.5, 15.4), (0, 19.3, 0), OLIVE, (0, 5, 0), edges=False, bev=.5)
+    for k, (x, z, y) in enumerate(((10.4, -7.4, 3.4), (10.8, -.6, 6.8), (10.8, 6, 10.2), (5, 10.4, 13.6), (-2, 10.4, 17))):     # steps
+        m.box((6.4, y + .6, 6.4), (x, y / 2 - .3, z), [RUST, CLAY][k % 2], (0, k * 4 - 8, 0), edges=False, bev=.5)
+        m.box((6.8, .9, 6.8), (x, y - .4, z), CREAM, (0, k * 4 - 8, 0), edges=None)
+    m.beam((3.6, 20, -4), (4, 34, -4), .9, color=BARK2, edges=None)         # flag with a claw
+    m.plate([(0, 0), (8.6, -1.4), (6.4, -3.4), (8.6, -5.6), (0, -6.4)], .4, (4.2, 33.4, -4), RED)
+    for k in (-1, 0, 1):
+        m.spike((7 + k * .9, 30.6, -4.3), (7 + k * 1.3, 28.2, -4.3), .9, .4, CREAM, sides=3)
+    m.beam((-4, 20, -4), (-4, 23.4, -4), .7, color=BARK2, edges=None)       # telescope
+    m.beam((-4, 23, -1.8), (-4, 25, -6.6), 1.5, color=GOLD, edges=None, end=1.3)
+for k in range(9):                                  # planks on ropes
+    x = -2.4 + k * 1.25
+    sag = -((k - 4) ** 2) * -.07 - 1.1
+    m.box((1, .5, 5), (x, 19.8 + sag, 1), [WOOD, BARK][k % 2], (0, 0, (k - 4) * 4), edges=None)
 for s in (-1, 1):
-    m.box((6, 9, 9.4), (s * 8, 4.2, 7), S2, (0, 0, s * 5), edges=False, bev=2, top=.74)
-    m.box((4.6, 2.4, 6), (s * 9.4, 1, 1.4), S2, edges=False, bev=.6)
-    m.box((4.6, 7, 5), (s * 7.6, 3.4, -6.4), S2, edges=False, bev=1.4, top=.8)
-    m.box((4, 2, 5), (s * 8.4, .9, -9.6), S2, edges=False, bev=.5)
-    for z in (-12.3, 1.6):
-        for k in (-1, 0, 1):
-            x = s * (8.4 if z < 0 else 9.4) + k * 1.3
-            m.spike((x, .7, z - (-.4 if z < 0 else 3)), (x, .4, z - (1.6 if z < 0 else 4.8)), 1.1, color=BONE, sides=3)
-m.chain(S1, [(0, 6, 11, 8.6), (2.4, 4.2, 17, 6.4), (7.4, 2.8, 21.4, 4.6), (13.6, 2, 21, 3.2), (18, 2, 17.4, 2.4)], S2)
-for k in range(4):                                  # thorns of the tail
-    m.spike((15.4 + k % 2 * 2, 2.6, 19.6 - k % 2 * 1.8), (17 + k * 1.6, 8 - k % 2, 21 - (k // 2) * 6), 1.5, color=BONE, belly=.1)
-plates = [(-.4, 8, -12, 3.4), (.2, 12.6, -7.6, 5.4), (0, 14.4, -2.6, 7.4), (0, 14.4, 3, 8), (.2, 12.8, 8.6, 6.4), (1.4, 8.8, 13.6, 4.4), (4.6, 5.8, 18.6, 3)]
-for k, (x, y, z, h) in enumerate(plates):           # two rows of plates
-    for s in (-1, 1):
-        with m.push((x + s * 2.4, y - 1.6, z + s * 1.2), (0, 0, -s * 15)):
-            m.plate([(-h * .3, 0), (-h * .55, h * .62), (0, h * 1.24), (h * .55, h * .62), (h * .3, 0)], 1, (0, 0, 0), [CLAY, GOLD][k % 2], (0, 90, 0))
-            m.plate([(-h * .14, h * .2), (-h * .28, h * .62), (0, h * .98), (h * .28, h * .62), (h * .14, h * .2)], 1.3, (0, 0, 0), RUST, (0, 90, 0))
-m.box((5, 1.2, 8), (5.2, 11.9, 2), OLIVE, (0, 8, -20), edges=False, bev=.4)
-m.box((4, 1, 5), (-5.4, 11.8, 4), LIME, (0, -14, 22), edges=False, bev=.3)
-star(m, (5.6, 12, 4), 5, 3.4, 2.2, 1.2, [FERN, LIME], 0, .2, .3)
-for x, y, z in ((6, 12.6, -.6), (-5.6, 12.6, 2.6), (-6.4, 12, 5.4)):
-    m.box((1.1, 1.1, 1.1), (x, y + .5, z), ["f07a9c", "fff0c0"][z > 2], (40, 0, 40), edges=None)
-for k in range(3):
-    star(m, [(-10.6, 0, -2), (11.6, 0, -4), (-9, 0, 13)][k], 5, 4, 2.4, 1.4, [FERN, LIME, JADE], k * 20, -.3, .3)
+    for a, b in (((-4, 23), (2.6, 21.4)), ((2.6, 21.4), (9, 23))):
+        m.beam((a[0], a[1], 1 + s * 2.6), (b[0], b[1], 1 + s * 2.6), .45, color=GOLD, edges=None)
+    for x in (-3.8, 8.8):
+        m.box((.9, 4.6, .9), (x, 21.6, 1 + s * 2.6), BARK2, edges=None)
+for k, (x, z) in enumerate(((1, -5), (5, 8))):
+    star(m, (x, 0, z), 5, 5.4, 3.2, 2, [FERN, LIME, JADE], k * 20, -.3, .3)
 
 # ---- small things
 m = Model("dino_sprout", 111)                       # young horsetails, 2.6 high
@@ -840,8 +817,8 @@ def height(name, seed, decor):
 def gardens(m, r):
     """A cave with a nest and plants on every ledge."""
     m.box((7, 6, 1.4), (-5, 13.4, -4.6), HOLE, edges=None, top=.75)
-    for s in (-.8, .8):
-        m.box((.9, 1.2, .5), (-5 + s, 13.6, -5.4), AMBER, (0, 0, s * 20), edges=None)
+    egg(m, (-6.2, 10.6, -5.4), 3, "9adccf", JADE, (0, 0, 8), n=2)
+    egg(m, (-3.6, 10.6, -5.4), 2.5, CREAM, RED, (0, 0, -9), n=2)
     for k, (x, y, long) in enumerate(((-12, 29.6, 9), (-7.4, 29.6, 6), (1, 29.6, 11), (6, 29.6, 7), (11.6, 29.6, 9), (9, 18, 7), (3.4, 18, 5), (-11, 8.8, 6), (7, 8.8, 7))):
         frond(m, [(x, y, -4), (x + .4, y + .7, -6.8), (x + r.uniform(-1, 1), y - long, -7.2)], 3.2, [FERN, LIME, JADE][k % 3], .5, .7)
     star(m, (8.6, 18.4, -4), 5, 5, 3.4, 2.2, [JADE, LIME], 10, .1, .5)
@@ -871,54 +848,68 @@ def sunken(m, r):
 
 height("dino_high2", 8, sunken)
 
-# ---- who lives here today
-m = Model("dino_trike", 131)                        # three horns and a collar, 27 long, 15 high
-T1, T2, T3 = "b8674a", "8a4a44", "f0cf9a"
-m.box((11, 9.6, 14), (0, 7.6, 3.6), T1, bev=2.6)
-m.box((8, 2.6, 11), (0, 12.6, 3.6), T2, edges=False, bev=.9, top=.7)
-m.box((9, 2, 12), (0, 2.9, 3.4), T3, edges=False, bev=.4)
+# ---- the great places
+m = Model("dino_falls", 131, ground=False, reach=16)  # 58 wide, 70 high, in front of the high wall at z = 0; its lagoon lies around z = -37
+for s in (-1, 1):
+    for k, (w, h, d, y, c, c2) in enumerate(((19, 19, 20, -1, BASALT, CLAY), (18, 18, 16.6, 18, RUST, CREAM), (17, 17, 13, 36, CLAY, OLIVE), (16, 16, 10, 53, RUST, OLIVE))):
+        j = k * 1.3 * (1 if s > 0 else .6)
+        m.box((w, h, d), (s * (20 + j * .4), y + h / 2, -d / 2 + .6), c, (0, s * (k * 3 - 4), 0), edges=False, bev=2, wild=.03, top=.96)
+        m.box((w * .55, h * .86, 6), (s * (14.6 + j), y + h * .42, -d - .6), mix(c, SAND, .25), (0, s * 9, 0), edges=False, bev=1.4, wild=.04)
+        m.box((w + 2.4, 2.8, d + 2.6), (s * (20 + j * .4), y + h - .4, -d / 2 + .2), c2, (0, s * (k * 3 - 4), 0), edges=False, bev=.8)
+    for k, (x, y, z, long) in enumerate(((14, 69, -10.6, 15), (24, 69, -10.6, 18), (19, 52.6, -14.4, 13), (17, 17.6, -21, 8))):
+        frond(m, [(s * x, y, z + 2), (s * x, y + .6, z - 1.6), (s * (x + .6), y - long * (1 if s > 0 else .8), z - 2)], 4.6, [FERN, LIME, JADE][(k + (s > 0)) % 3], .9, .7)
+m.box((26, 70, 6), (0, 34, -1), BASALT, edges=None)
+m.box((30, 4, 12), (0, 69, -3), CLAY, edges=False, bev=1.2)
+m.box((25, 8, 15), (0, 33, -8), RUST, edges=False, bev=1.6)     # the step in the middle
+m.box((27, 2.4, 16.6), (0, 37, -8), CREAM, edges=False, bev=.8)
+m.box((15, 21, 2), (0, 10.4, -4.4), HOLE, edges=None, top=.7)   # cave behind the water
+stream(m, [(0, 71.4, -2, 14, 0), (0, 71, -9.6, 15, 0), (0, 67, -11, 15, 0), (0, 38.6, -12, 17, 0)], WATER, 1.6)
+stream(m, [(0, 38.8, -7, 17, 0), (0, 38.8, -16.4, 20, 0), (0, 35, -18, 20, 0), (0, .2, -19.4, 22, 0)], WATER, 1.6)
+for x, w, c in ((-4.4, 3, FOAM), (4.2, 3.6, FOAM)):
+    stream(m, [(x, 71.9, -4, w, 0), (x, 71.5, -10, w, 0), (x, 67, -11.8, w, 0), (x, 40, -12.8, w * 1.3, 0)], c, 1)
+    stream(m, [(x * 1.4, 39.6, -9, w, 0), (x * 1.4, 39.4, -17, w, 0), (x * 1.4, 35, -18.9, w, 0), (x * 1.4, .4, -20.4, w * 1.4, 0)], c, 1)
+for k in range(5):                                  # foam where it lands
+    m.gem((7 - k % 3, 3.4 - k % 2, 4.4), (-10 + k * 5, .6, -21 - k % 2 * 1.6), FOAM, sides=5)
 for k in range(3):
-    m.box((8.4 - k, .9, 1.3), (0, 13.6, .6 + k * 3.2), GOLD, edges=None)
-for s in (-1, 1):
-    for z in (-1, 8):
-        m.box((3.8, 5.6, 4), (s * 3.8, 2.5, z), T2, edges=False, bev=.6, top=1.1)
-        m.box((3.4, 1, 1), (s * 3.8, .5, z - 2.2), T3, edges=None)
-m.chain(T1, [(0, 8.4, 10, 5), (1, 6, 14, 3.2), (3, 4.4, 17, 0)], T2, edges=False)
-with m.push((0, 8.4, -6), (5, 0, 0)):
-    for i in range(-2, 3):                          # collar
-        with m.push((0, 0, .6), (0, 0, i * 36)):
-            m.box((5.2, 8, 1.8), (0, 4.4, 0), [T2, T1][i % 2], edges=False, bev=.6, top=1.15)
-            m.box((2.6, 3.6, .5), (0, 5.4, -1), [GOLD, T3][i % 2], edges=None, top=1.15)
-            m.spike((0, 8, 0), (0, 10.4, .3), 1.9, color=T3, sides=4, belly=.1)
-    m.box((7.4, 6.6, 7), (0, 0, -3.2), T1, bev=1.5, top=.85)
-    m.box((5, 4.4, 4.4), (0, -1.1, -7.8), T3, edges=False, bev=1, top=.8)
-    m.spike((0, .2, -9), (0, -3.4, -11.6), 3, color=T2, belly=.1, foot=1)
-    m.spike((0, .9, -8.4), (0, 4.4, -9.6), 1.9, color=BONE, belly=.1)
-    for s in (-1, 1):
-        m.chain(BONE, [(s * 2.3, 2.6, -4, 1.8), (s * 3, 5, -7.6, 1.3), (s * 3.2, 7.6, -10.6, 0)], edges=None)
-        m.box((.6, 1.9, 1.9), (s * 3.6, .8, -4.6), "fff8e6", edges=None)
-        m.box((.6, 1.2, 1.1), (s * 3.8, .8, -5), HOLE, edges=None)
-        m.box((.9, .7, 2.4), (s * 3.6, 2.1, -4.6), T2, (0, 0, -s * 14), edges=None)
+    m.gem((6, 2.6, 3.4), (-6.4 + k * 6.4, 39, -13.4), FOAM, sides=5)
+m.drum(22.5, .5, (0, 0, -37), "8fe0cf", sides=14, bev=0)
+m.drum(20, .5, (0, .1, -37), WATER, (0, 9, 0), sides=14, bev=0)
+m.drum(13, .5, (1, .2, -35), DEEP, (0, 20, 0), sides=12, bev=0)
+for k in range(11):
+    a = -125 + k * 25
+    x, _, z = polar(a, 22.6)
+    m.rock((9.4 - k % 3 * 2, 1.5 + k % 3 * .9, 4.4), (x, -.4, z - 37), [CREAM, CLAY, RUST, SAND][k % 4], (0, -a, 0), edges=False, bev=.5)
+for k, (x, z, r) in enumerate(((-9, -48, 2.6), (-13, -43, 1.9), (10, -50, 2.3), (14, -41, 2.8))):
+    m.drum(r, .3, (x, .5, z), [FERN, OLIVE][k % 2], (0, k * 30, 0), sides=7, bev=0)
+    if k % 2 == 0:
+        for j in range(4):
+            m.spike((x, .6, z), (x + polar(j * 90, 1.3)[0], 2.2, z + polar(j * 90, 1.3)[2]), 1, color="f58ab0", sides=3)
+for k, (x, z) in enumerate(((-24, -31), (25, -34), (19, -53), (-18, -55))):
+    star(m, (x, 0, z), 5, 7.4, 4.6, 2.8, [FERN, LIME, JADE], k * 25, -.2, .4)
 
-m = Model("dino_raptor", 133)                       # thief on two legs, 15 long, 10 high
-R1, R2, R3 = "4b8fb0", "2f5f86", "f3e3ac"
-m.box((3.4, 3.6, 6), (0, 5.4, .4), R1, (8, 0, 0), edges=False, bev=.9)
-m.box((2.6, 1.2, 5), (0, 3.7, .2), R3, (8, 0, 0), edges=None)
-m.chain(R1, [(0, 5.8, 3, 2.4), (0, 6.4, 6, 1.6), (.8, 7.6, 10, 0)], R2, edges=None)
-m.beam((0, 6, -1.8), (0, 8.6, -3.6), 2, color=R1, edges=None)
-m.box((2.8, 2.6, 3.4), (0, 9, -4.4), R1, edges=False, bev=.6)
-m.box((2.1, 1.1, 3), (0, 8.8, -7), R1, edges=False, bev=.3)
-m.box((1.9, .6, 3.2), (0, 7.5, -6.2), R3, (-14, 0, 0), edges=None)
-for s in (-1, 1):
-    m.box((.4, 1.1, 1.1), (s * 1.42, 9.5, -5), GOLD, edges=None)
-    m.box((.4, .8, .4), (s * 1.5, 9.5, -5.2), HOLE, edges=None)
-    m.chain(R2, [(s * 1.6, 5, 1, 1.9), (s * 1.9, 2.6, -.6 + s, 1.2), (s * 1.9, .8, 1.2 + s, .9)], R1, edges=None)
-    m.box((1.5, .6, 2.4), (s * 1.9, .3, .3 + s), R2, edges=None)
-    m.spike((s * 1.6, .5, -.6 + s), (s * 1.6, 1.1, -2 + s), .7, color=BONE, sides=3)
-    m.beam((s * 1.6, 5.4, -1.8), (s * 2, 4, -4), .7, color=R2, edges=None)
-    m.spike((s * .6, 8.3, -8.2), (s * .6, 7.3, -8.3), .5, color=FANG, sides=3)
-for k in range(5):
-    m.spike((0, (10, 8.6, 7, 7, 6.8)[k], -3.6 + k * 1.5), (0, (12.6, 11, 9.4, 9, 8.4)[k], -2 + k * 1.6), 1.1, .5, [RED, GOLD][k % 2], belly=.2)
+m = Model("dino_impact", 133)                       # where a star fell: radius 22, 27 high, open at the front
+VIOLET, GLOW = "8a5cf0*", "7cf0e8*"
+m.drum(22, .3, (0, .04, 0), ASH, sides=14, bev=0)
+m.drum(17, .3, (0, .1, 0), NIGHT2, sides=12, bev=0)
+m.drum(10.6, .3, (0, .16, 0), HOLE, sides=11, bev=0)
+for k in range(11):                                 # broken ground, higher at the back
+    a = 38 + k * 28.4
+    h = 7.4 + 6 * math.sin(math.radians(k * 18)) + k % 2 * 2
+    with m.push(polar(a, 18, -1), (0, -a, 0)):
+        m.box((11, h + 2, 5), (0, h / 2 - .6, 0), [NIGHT, RUST, NIGHT3, CLAY][k % 4], (-24, 0, (k % 3 - 1) * 9), edges=False, bev=1, top=.66)
+for k in range(8):
+    a = k * 45 + 12
+    m.crack([polar(a, 5, .34), polar(a + 9, 9.6, .34), polar(a - 4, 13.6, .34), polar(a + 3, 17, .34)], 1.7, VIOLET if k % 2 else GLOW, high=.16)
+with m.push((0, 7.4, 1), (16, 30, 22)):
+    m.gem((16, 14.6, 15), (0, 0, 0), NIGHT, sides=8, flat=.5)
+    for k in range(5):
+        a = k * 72
+        m.rock((6.4, 4, 5), polar(a, 5.6, 2.4 - k % 2 * 5), [NIGHT2, NIGHT3][k % 2], (k * 30, -a, 20), edges=False, bev=.9)
+        m.box((3.4, 2.4, 1.4), polar(a + 36, 7.3, -.4 + k % 2), [VIOLET, GLOW][k % 2], (10, -a - 36, 30), edges=None)
+for k, (a, lean, h, w) in enumerate(((10, 1.5, 27, 5), (80, 6, 22, 4), (150, 5, 19, 4), (215, 7, 23, 4.4), (290, 6.4, 18, 3.6))):
+    m.crystal(polar(a, 2.6, 9), polar(a, 2.6 + lean, h), w, [GLOW, "6a48c8", GLOW, VIOLET, "6a48c8"][k], sides=5)
+for k, (a, r, h) in enumerate(((60, 12.6, 7), (130, 13, 9), (200, 13.4, 6), (262, 12.4, 8), (312, 13, 5))):
+    m.crystal(polar(a, r, 0), polar(a, r + 2, h), 2.6, ["6a48c8", VIOLET, GLOW][k % 3], sides=5)
 
 m = Model("dino_lookout", 135)                      # the hunters watch the herds from here, 27 high
 for a in (45, 135, 225, 315):

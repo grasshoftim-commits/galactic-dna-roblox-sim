@@ -30,16 +30,13 @@ local SHELL = Color3.fromRGB(236, 222, 190)
 local Dino = {}
 
 ---------------------------------------------------------------------------
--- Riding on the asteroid until it hits; a wall of fire runs around the world.
+-- The core falls like an asteroid until it hits; a wall of fire runs around the world.
 
 function Dino.impact(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 	local radius = 70
 	local from, spot = V(-300, 260, -520), V(-20, 44, -52)
 	local world: Cosmos.Globe
 	local heart: Cosmos.Orb
-	local asteroid: Cosmos.Globe
-	local glow: Cosmos.Orb
-	local tail: Part
 	local moon: Cosmos.Globe
 	local shocks: { Cosmos.Shock } = {}
 	local hitAt = 0.56
@@ -65,16 +62,9 @@ function Dino.impact(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 					else FERN:Lerp(BLACK, index % 4 * 0.1)
 			end)
 			heart = Cosmos.orb(stage.folder, realm.pale, EMBER)
-			asteroid = Cosmos.globe(stage.folder, 15, 40, function(part, index)
-				local hot = index % 4 == 0
-				part.Material = if hot then LAVA else SLATE
-				part.Color = if hot then EMBER else ROCK:Lerp(BLACK, index % 3 * 0.15)
-			end)
-			glow = Cosmos.orb(stage.folder, realm.pale, EMBER)
 			moon = Cosmos.globe(stage.folder, 13, 30, function(part)
 				part.Color = Color3.fromRGB(150, 150, 160)
 			end)
-			tail = Cosmos.tail(stage.folder, Kit.FIRE, realm.pale, EMBER, 30, 80)
 			local face = CFrame.lookAt(spot, spot * 2) * CFrame.Angles(math.pi / 2, 0, 0)
 			for i = 1, 3 do
 				shocks[i] =
@@ -82,10 +72,8 @@ function Dino.impact(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 				shocks[i].step(0)
 			end
 			Kit.lamp(stage.folder, V(0, 80, -110), realm.pale, 60, 5)
-			Score.rise("riseMagma", hitAt * seconds)
 		end,
 		shots = {
-			shot(0, ZERO, 60, 1.6, 10, 64),
 			shot(0.2, ZERO, 54, 2.6, 18, 66),
 			shot(0.42, ZERO, 60, 3.6, 24, 76, "soft", 0.1),
 			shot(0.55, ZERO, 34, 3.7, 16, 96, "rush"),
@@ -114,13 +102,7 @@ function Dino.impact(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 			sound(0.86, "crack", 1.3, 0.6),
 		},
 		step = function(share, time)
-			local at = rockAt(share)
 			local hit = math.max(share - hitAt, 0) * seconds
-			asteroid.step(at, CFrame.Angles(time * 1.6, time, 0), function(index)
-				return if hit > 0 then hit * 200 else (index % 3) * 1.4
-			end)
-			glow.step(at, if hit > 0 then 0 else 12.5)
-			tail.CFrame = BASE * CFrame.new(if hit > 0 then V(0, 3000, 0) else at)
 			local moonGone = math.max(share - 0.355, 0) * seconds
 			moon.step(moonAt, CFrame.identity, function(index)
 				return moonGone * (40 + index % 5 * 30)
@@ -141,17 +123,13 @@ function Dino.impact(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 				local crater = if hit > 0 and far < 0.12 then -16 else 0
 				return edge + crater + split * (12 + index % 5 * 10)
 			end)
-			heart.step(ZERO, radius * 0.84 + split * 10)
+			heart.step(ZERO, radius * (0.84 - split * 0.5)) -- the core drinks it
 			for i, shock in shocks do
 				shock.step(math.max(hit - (i - 1) * 0.16, 0))
 			end
 			stage.tremble = if hit > 0
 				then math.exp(-1.2 * hit) + split
 				else smooth(0.2, hitAt, share) * 0.6
-		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 170, 44)
 		end,
 	}
 end
@@ -231,11 +209,8 @@ function Dino.egg(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 			end
 			galaxy = Cosmos.galaxy(stage.folder, 190, 3, 170, { realm.glow, realm.hot, realm.pale })
 			Kit.lamp(stage.folder, V(-20, 50, -70), WHITE, 60, 3)
-			Score.rise("riseWild", hatchAt * seconds)
 		end,
 		shots = {
-			shot(0, V(0, 6, 0), 200, -1, 60, 60),
-			shot(0.2, V(0, 6, 0), 100, -0.3, 16, 58),
 			shot(0.44, V(0, 10, 0), 76, 0.4, -4, 54, "soft", 0.06),
 			shot(0.62, V(0, 12, 0), 52, 0.8, 4, 44, "soft", -0.05),
 			shot(0.74, ZERO, 330, 1.2, 150, 72, "brake"),
@@ -298,10 +273,6 @@ function Dino.egg(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 			stage.tremble = if gone > 0
 				then math.exp(-1.5 * gone)
 				else cracked * 0.35 + math.abs(jolt) * 0.4
-		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 160, 44)
 		end,
 	}
 end

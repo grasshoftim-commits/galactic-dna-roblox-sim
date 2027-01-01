@@ -1,6 +1,6 @@
 --!strict
--- Three places in the jungle that everybody runs to: the face of a god that swallows the way, a
--- feathered snake of stone that dives through the ground, and the plane of a lost explorer.
+-- Two places in the jungle that everybody runs to: the face of a god that swallows the way and
+-- the plane of a lost explorer.
 -- Everything looks along -Z of its frame; the parts here are only the simple shape, see Kit.look.
 
 local DetailKit = require(script.Parent.DetailKit)
@@ -12,7 +12,6 @@ local JungleRelics = {}
 local V, C = Vector3.new, CFrame.new
 local STONE, DARK, PALE = JungleShapes.STONE, JungleShapes.STONE_DARK, JungleShapes.STONE_PALE
 local GOLD, GLOW, CYAN = JungleShapes.GOLD, JungleShapes.GLOW, JungleShapes.CYAN
-local JADE = Color3.fromRGB(47, 174, 150)
 local RED, CREAM = Color3.fromRGB(224, 82, 60), Color3.fromRGB(240, 226, 192)
 local CRATE = Color3.fromRGB(168, 119, 72)
 local SMOKE, SMOKE_THIN = Color3.fromRGB(70, 72, 76), Color3.fromRGB(150, 154, 156)
@@ -37,40 +36,6 @@ function JungleRelics.faceGate(root: Instance, frame: CFrame)
 	throat.Transparency = 1
 	DetailKit.sparkle(throat, CYAN, GLOW, 0.6, 7, 3, -0.6, 40)
 	Kit.light(throat, CYAN, 20, 1.6)
-end
-
--- Arch of its body; the same curve as in tools/worlds/jungle.py.
-local function arch(
-	pen: DetailKit.Pen,
-	a: Vector3,
-	b: Vector3,
-	high: number,
-	n: number,
-	wide: number
-)
-	local last = a
-	for i = 1, n do
-		local point = a:Lerp(b, i / n) + V(0, high * math.sin(i / n * math.pi), 0)
-		local tint = if i % 2 == 0 then STONE else JADE
-		Kit.beam(pen.root, pen.frame * last, pen.frame * point, wide, tint, COBBLE)
-		last = point
-	end
-end
-
-function JungleRelics.serpent(root: Instance, frame: CFrame)
-	local pen = DetailKit.pen(Kit.look(root, "jungle_serpent", frame), frame)
-	local neck = { V(0, -1, 7), V(-0.8, 7, 9), V(-0.4, 14, 7.4), V(0, 20, 2.4), V(0, 22.6, -3) }
-	for i = 2, #neck do
-		local tint = if i % 2 == 0 then JADE else STONE
-		Kit.beam(pen.root, frame * neck[i - 1], frame * neck[i], 6.4, tint, COBBLE)
-	end
-	arch(pen, V(-4, -1.4, 8), V(-17, -1.4, 3), 13, 5, 5.4)
-	arch(pen, V(6, -1.4, 10), V(17.4, -1.4, 4), 9, 4, 4.4)
-	Kit.beam(pen.root, frame * V(13, -1, -7), frame * V(15, 5, -9), 3, JADE, COBBLE)
-	Kit.beam(pen.root, frame * V(15, 5, -9), frame * V(14, 15, -12), 3, GOLD, COBBLE)
-	pen.solid(V(9.6, 10, 16), C(0, 23, -9), JADE, COBBLE)
-	local eyes = pen.glow(V(11, 2, 2), C(0, 26, -9.6), GLOW)
-	Kit.light(eyes, GLOW, 34, 2)
 end
 
 function JungleRelics.plane(root: Instance, frame: CFrame)

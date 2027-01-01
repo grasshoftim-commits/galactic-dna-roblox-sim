@@ -49,7 +49,6 @@ function Medieval.sword(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 			Score.play("ice", 0.6, 1.4)
 			Kit.flash(stage, WHITE, 0.4)
 			Score.bed("choir")
-			Score.rise("riseHuge", (cutAt - liftAt) * seconds)
 		end),
 		beat(cutAt, function()
 			Score.play("whip")
@@ -118,8 +117,6 @@ function Medieval.sword(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 			Kit.lamp(stage.folder, V(0, 60, -70), realm.pale, 60, 4)
 		end,
 		shots = {
-			shot(0, forge, 64, -0.8, 14, 60),
-			shot(0.3, forge, 82, 0.1, 30, 62, "flow"),
 			shot(0.41, forge, 74, 0.5, 6, 56),
 			shot(0.5, forge, 170, 0.8, -40, 66, "brake"),
 			shot(0.62, V(0, 40, 0), 210, 0.1, 40, 60, "rush"),
@@ -175,23 +172,17 @@ function Medieval.sword(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 			core.step(ZERO, 24 + gone * 9 + smooth(0.88, 1, share) * 18)
 			stage.tremble = if apart > 0 then math.exp(-1.6 * apart) else swing * 0.5
 		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 160, 44)
-		end,
 	}
 end
 
 ---------------------------------------------------------------------------
--- Thousands of burning arrows, a boulder from the dark, and the castle falls.
+-- Thousands of burning arrows, the core comes like a boulder from the dark, and the castle falls.
 
 function Medieval.siege(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Story
 	local random = Random.new()
 	local rock: { Kit.Rig } = {} -- the towers
 	local homes: { CFrame } = {}
 	local ground: Cosmos.Globe
-	local boulder: Cosmos.Globe
-	local tail: Part
 	local arrows: { BasePart } = {}
 	local flights: { { from: Vector3, to: Vector3, at: number } } = {}
 	local core: Cosmos.Orb
@@ -235,12 +226,6 @@ function Medieval.siege(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 				local at = V(math.sin(angle) * 23, 26, math.cos(angle) * 23)
 				tower(CFrame.new(at), 24 + i % 2 * 7, 9, if i % 2 == 0 then realm.hot else GOLD)
 			end
-			boulder = Cosmos.globe(stage.folder, 15, 34, function(part, index)
-				local hot = index % 3 == 0
-				part.Material = if hot then Enum.Material.CrackedLava else Enum.Material.Slate
-				part.Color = if hot then HEAT else Color3.fromRGB(58, 48, 46)
-			end)
-			tail = Cosmos.tail(stage.folder, Kit.FIRE, realm.pale, HEAT, 26, 60)
 			for i = 1, 90 do
 				arrows[i] =
 					Kit.part(stage.folder, V(0.7, 0.7, 13), if i % 3 == 0 then WHITE else HEAT)
@@ -252,12 +237,8 @@ function Medieval.siege(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 				}
 			end
 			Kit.lamp(stage.folder, V(0, 90, -80), realm.pale, 60, 5)
-			Score.rise("riseDesert", hitAt * seconds)
 		end,
 		shots = {
-			shot(0, V(0, 40, 0), 84, -0.8, 6, 62),
-			shot(0.16, V(0, 34, 0), 190, 0, 40, 62),
-			shot(0.3, V(0, 36, 0), 110, 0.7, 34, 70, "soft", 0.08),
 			shot(0.46, V(0, 40, 0), 74, 1.3, 10, 66),
 			shot(0.54, V(-60, 84, -110), 240, 2.62, 24, 74, "brake"),
 			shot(0.68, V(0, 40, 0), 130, 2.9, 60, 74, "rush"),
@@ -265,11 +246,6 @@ function Medieval.siege(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 			shot(1, ZERO, 4, 4.2, 0, 106, "rush", 0.7),
 		},
 		beats = {
-			sound(0.12, "whip"),
-			sound(0.2, "whip", 1, 1.2),
-			sound(0.28, "hit", 0.8, 1.3),
-			sound(0.36, "hit", 0.9, 1.2),
-			sound(0.44, "hit", 1, 1.1),
 			beat(0.53, function()
 				Score.play("launch")
 				Score.play("roar", 0.8, 0.6)
@@ -296,14 +272,6 @@ function Medieval.siege(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 				put(rig, CFrame.new(home.Position + way * out * 130) * turn)
 			end
 			local t = math.clamp((share - 0.53) / (hitAt - 0.53), 0, 1)
-			local at = V(-190, 190, -330):Lerp(V(0, 46, 0), t ^ 1.4)
-			if share < 0.53 or gone > 0 then
-				at = V(0, 3000, 0)
-			end
-			boulder.step(at, CFrame.Angles(time * 3, time * 2, 0), function()
-				return 0
-			end)
-			tail.CFrame = BASE * CFrame.new(at)
 			local places: { CFrame } = {}
 			for i, flight in flights do
 				local own = (share - flight.at) / 0.13
@@ -321,10 +289,6 @@ function Medieval.siege(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 			Workspace:BulkMoveTo(arrows, places, Enum.BulkMoveMode.FireCFrameChanged)
 			stage.tremble = smooth(0.2, 0.5, share) * 0.25
 				+ (if gone > 0 then math.exp(-gone) else t * 0.4)
-		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, ZERO, realm, 160, 44)
 		end,
 	}
 end

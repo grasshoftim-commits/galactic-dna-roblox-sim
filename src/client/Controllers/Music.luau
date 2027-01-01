@@ -105,10 +105,10 @@ function Music.init()
 	local gui = Ui.screen("Music", 5)
 	button = Ui.button("🎵", Ui.COLORS.blue, {
 		Name = "MusicToggle",
-		Size = UDim2.fromOffset(46, 50),
+		Size = UDim2.fromOffset(50, 50),
 		Parent = gui,
 	}, toggle)
-	Ui.pinLeft(button, 164)
+	Ui.pinLeft(button, 183)
 end
 
 function Music.start()

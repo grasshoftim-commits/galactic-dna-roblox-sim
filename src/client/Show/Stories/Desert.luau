@@ -7,7 +7,6 @@ local Workspace = game:GetService("Workspace")
 local Show = script.Parent.Parent
 local Cosmos = require(Show.Cosmos)
 local Director = require(Show.Director)
-local Helix = require(Show.Helix)
 local Kit = require(Show.Kit)
 local Realm = require(Show.Realm)
 local Score = require(Show.Score)
@@ -46,7 +45,6 @@ function Desert.hourglass(stage: Kit.Stage, realm: Realm.Realm, seconds: number)
 	local grains: { BasePart } = {}
 	local seed: { Vector3 } = {}
 	local hole: Cosmos.Hole
-	local dna: Helix.Dna
 	local flips = { 0.2, 0.36, 0.46, 0.53, 0.58 }
 	local tilt = CFrame.Angles(0.35, 0, 0.2)
 	local function turned(share: number): number
@@ -137,15 +135,10 @@ function Desert.hourglass(stage: Kit.Stage, realm: Realm.Realm, seconds: number)
 				{ pale = realm.pale, glow = realm.glow, hot = PURPLE },
 				tilt
 			)
-			dna = Helix.build(stage.folder, stage, realm.glow)
-			dna.model:ScaleTo(0.9)
 			Kit.lamp(stage.folder, V(0, 0, -60), realm.pale, 60, 3)
 			Kit.lamp(stage.folder, V(-50, 50, -30), realm.glow, 60, 3)
-			Score.rise("riseDesert", BREAK * seconds)
 		end,
 		shots = {
-			{ at = 0, look = V(0, 0, 0), far = 22, turn = 0.5, high = 3, lens = 52 },
-			{ at = 0.1, look = ZERO, far = 230, turn = 0.2, high = 40, lens = 60, ease = "brake" },
 			{ at = 0.34, look = ZERO, far = 165, turn = -0.5, high = -20, lens = 62, roll = 0.2 },
 			{ at = 0.55, look = ZERO, far = 200, turn = -1, high = 14, lens = 66, roll = -0.3 },
 			{ at = BREAK, look = ZERO, far = 62, turn = -1.2, lens = 46, ease = "rush" },
@@ -171,33 +164,6 @@ function Desert.hourglass(stage: Kit.Stage, realm: Realm.Realm, seconds: number)
 			},
 		},
 		beats = {
-			{
-				at = 0.04,
-				run = function()
-					Score.play("sand", 0.8)
-				end,
-			},
-			{
-				at = 0.2,
-				run = function()
-					Score.play("whip")
-					Score.play("clank", 0.6)
-				end,
-			},
-			{
-				at = 0.29,
-				run = function()
-					Score.play("hit")
-					Kit.hit(stage, 1)
-				end,
-			},
-			{
-				at = 0.36,
-				run = function()
-					Score.play("whip", 1.1)
-					Score.play("clank", 0.7, 1.15)
-				end,
-			},
 			{
 				at = 0.46,
 				run = function()
@@ -270,15 +236,7 @@ function Desert.hourglass(stage: Kit.Stage, realm: Realm.Realm, seconds: number)
 			end
 			Workspace:BulkMoveTo(grains, places, Enum.BulkMoveMode.FireCFrameChanged)
 			hole.step(time, stage.eye or ZERO, smooth(BREAK + 0.03, BREAK + 0.14, share))
-			dna.rig.hub.CFrame = BASE
-				* CFrame.new(0, if after > 0 then -900 else 0, 0)
-				* CFrame.Angles(0, time * 3, 0)
 			stage.tremble = smooth(0.3, BREAK, share) * 0.6 + pull * 0.6
-		end,
-		finish = function()
-			Score.play("slam")
-			Score.play("sand")
-			Cosmos.blast(stage, ZERO, realm, 160, 44)
 		end,
 	}
 end
@@ -302,7 +260,6 @@ function Desert.eclipse(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 	local beam: Kit.Rig
 	local galaxy: Kit.Rig
 	local rocks: Cosmos.Globe
-	local dna: Helix.Dna
 	local climbed = FIRE_AT + 0.17
 	return {
 		seconds = seconds,
@@ -384,12 +341,9 @@ function Desert.eclipse(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 				part.Material, part.Color = SAND, STONE:Lerp(BLACK, 0.2 + index % 4 * 0.12)
 				part.Size *= 0.16
 			end)
-			dna = Helix.build(stage.folder, stage, realm.glow)
 			Kit.lamp(stage.folder, V(0, 60, -70), realm.glow, 60, 2.5)
-			Score.rise("riseHuge", FIRE_AT * seconds)
 		end,
 		shots = {
-			{ at = 0, look = V(0, 30, 0), far = 330, turn = 0.8, high = 60, lens = 60 },
 			{
 				at = 0.12,
 				look = V(0, 30, 0),
@@ -453,12 +407,6 @@ function Desert.eclipse(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 			},
 		},
 		beats = {
-			{
-				at = 0.18,
-				run = function()
-					Score.play("beat", 1.2)
-				end,
-			},
 			{
 				at = 0.25,
 				run = function()
@@ -559,15 +507,7 @@ function Desert.eclipse(stage: Kit.Stage, realm: Realm.Realm, seconds: number): 
 			rocks.step(V(0, 20, 0), CFrame.Angles(0, time * 0.2, 0), function(index)
 				return 10 + math.sin(time + index) * 5 + fire * 20
 			end)
-			local rise = smooth(FIRE_AT, climbed, share)
-			dna.rig.hub.CFrame = BASE
-				* CFrame.new(V(0, PYRAMID + 26, 0):Lerp(heaven, rise ^ 1.6))
-				* CFrame.Angles(0, time * (3 + rise * 12), 0)
 			stage.tremble = lit * 0.7
-		end,
-		finish = function()
-			Score.play("slam")
-			Cosmos.blast(stage, heaven, realm, 160, 44)
 		end,
 	}
 end
@@ -586,7 +526,6 @@ function Desert.gate(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 	local surfaceAt: { Vector3 } = {}
 	local hoops: { Kit.Rig } = {}
 	local galaxy: Kit.Rig
-	local dna: Helix.Dna
 	local hole: Cosmos.Hole
 	return {
 		seconds = seconds,
@@ -642,14 +581,10 @@ function Desert.gate(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 				{ pale = realm.pale, glow = realm.glow, hot = realm.hot },
 				CFrame.Angles(0.5, 0, 0.2)
 			)
-			dna = Helix.build(stage.folder, stage, realm.glow)
-			dna.model:ScaleTo(1.2)
 			Kit.lamp(stage.folder, V(0, 0, -50), realm.pale, 60, 3)
 			Kit.lamp(stage.folder, V(0, 70, -40), realm.glow, 60, 3)
-			Score.rise("riseDesert", OPEN * seconds)
 		end,
 		shots = {
-			{ at = 0, look = ZERO, far = 30, turn = 1, high = 4, lens = 58 },
 			{ at = 0.12, look = ZERO, far = 320, turn = 0.8, high = 70, lens = 62, ease = "brake" },
 			{ at = 0.3, look = ZERO, far = 200, turn = -0.6, high = 30, lens = 64, roll = 0.2 },
 			{ at = 0.45, look = ZERO, far = 230, turn = -0.2, high = -30, lens = 58, roll = 0 },
@@ -797,18 +732,9 @@ function Desert.gate(stage: Kit.Stage, realm: Realm.Realm, seconds: number): Sto
 			end
 			galaxy.hub.CFrame = BASE * CFrame.new(EXIT) * CFrame.Angles(0.5, -time * 0.8, 0.2)
 			hole.step(time, stage.eye or ZERO, 1, EXIT)
-			local gone = smooth(0.56, 0.62, share)
-			dna.rig.hub.CFrame = BASE
-				* CFrame.new(0, 0, if share < 0.62 then gone * 60 else stage.look.Z + 40)
-				* CFrame.Angles(time * 2, time * 4, 0)
 			stage.tremble = if share > 0.6 and share < 0.78
 				then 0.9
 				else smooth(0.3, OPEN, share) * 0.5
-		end,
-		finish = function()
-			Score.play("slam")
-			Score.play("sand", 0.8)
-			Cosmos.blast(stage, EXIT, realm, 160, 44)
 		end,
 	}
 end

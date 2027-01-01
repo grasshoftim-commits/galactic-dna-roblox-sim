@@ -207,9 +207,9 @@ local HORROR_MOOD: Mood = {
 }
 
 local OLYMPUS_MOOD: Mood = {
-	ambient = rgb(148, 150, 176),
-	outdoor = rgb(162, 164, 190),
-	brightness = 1.4,
+	ambient = rgb(220, 220, 236),
+	outdoor = rgb(232, 232, 244),
+	brightness = 1.5,
 	shift = rgb(60, 45, 10),
 	fogColor = rgb(190, 205, 250),
 	fogEnd = 2800,
@@ -221,8 +221,8 @@ local OLYMPUS_MOOD: Mood = {
 	air = {
 		near = rgb(240, 240, 255),
 		far = rgb(180, 200, 255),
-		density = 0.22,
-		haze = 1.4,
+		density = 0.13,
+		haze = 0.6,
 		mote = rgb(255, 230, 140),
 		sky = "Blue",
 		clouds = { color = rgb(255, 250, 240), cover = 0.66, density = 0.5 },

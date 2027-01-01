@@ -16,18 +16,17 @@ export type Style = {
 }
 
 local GAP = 0.16
-local DARK = Kit.DARK
+local DARK = Color3.fromRGB(30, 34, 50)
 local STEEL = Enum.Material.Metal
 local DIAMOND = Enum.Material.DiamondPlate
-local PLAIN = Enum.Material.SmoothPlastic
 
 Paving.LAB = {
 	tile = 5.5,
 	depth = 0.18,
 	mix = {
-		{ material = PLAIN, color = Color3.fromRGB(88, 102, 168), weight = 5 },
-		{ material = PLAIN, color = Color3.fromRGB(106, 120, 184), weight = 4 },
-		{ material = PLAIN, color = Color3.fromRGB(104, 96, 184), weight = 2 },
+		{ material = DIAMOND, color = Color3.fromRGB(66, 70, 86), weight = 5 },
+		{ material = STEEL, color = Color3.fromRGB(56, 60, 74), weight = 4 },
+		{ material = Enum.Material.Granite, color = Color3.fromRGB(62, 64, 80), weight = 2 },
 	},
 	vents = 0.1,
 	bolts = true,
@@ -50,9 +49,9 @@ Paving.DECK = {
 	tile = 13,
 	depth = 0.3,
 	mix = {
-		{ material = PLAIN, color = Color3.fromRGB(76, 90, 156), weight = 4 },
-		{ material = PLAIN, color = Color3.fromRGB(68, 80, 142), weight = 3 },
-		{ material = PLAIN, color = Color3.fromRGB(92, 92, 176), weight = 3 },
+		{ material = Enum.Material.Concrete, color = Color3.fromRGB(56, 60, 90), weight = 4 },
+		{ material = DIAMOND, color = Color3.fromRGB(58, 62, 94), weight = 3 },
+		{ material = Enum.Material.Granite, color = Color3.fromRGB(50, 54, 84), weight = 3 },
 	},
 	vents = 0,
 	bolts = false,
@@ -101,8 +100,7 @@ function Paving.lay(
 	style: Style,
 	seed: number,
 	skip: ((x: number, z: number) -> boolean)?,
-	grate: ((x: number, z: number) -> boolean)?,
-	grates: Instance? -- holds the vents instead of `parent`
+	grate: ((x: number, z: number) -> boolean)?
 )
 	local random = Random.new(seed)
 	local total = 0
@@ -134,7 +132,7 @@ function Paving.lay(
 			end
 			local top = at * CFrame.new(x, 0, z)
 			if style.glow and (special < style.vents or (grate and grate(x, z))) then
-				vent(grates or parent, top, plateWidth, style.depth, plateLength, style.glow)
+				vent(parent, top, plateWidth, style.depth, plateLength, style.glow)
 				continue
 			end
 			local chosen = style.mix[1]
