@@ -6,6 +6,7 @@
 
 local Looks = script.Parent.LabLooks
 local LookKit = require(Looks.LookKit)
+local Pen = require(script.Parent.Pen)
 local Workshop = require(script.Parent.Workshop)
 
 type Target = { folder: Folder, origin: CFrame }
@@ -100,11 +101,71 @@ local function repaint(part: BasePart, original: Original, skin: LookKit.Look)
 	end
 end
 
+-- The looks are drawn for a shorter enclosure. What is behind it moves back with the wall, and what
+-- stands beside it spreads over the whole length.
+local LONGER = Pen.LENGTH - LookKit.PEN_LENGTH
+local SIDE_FROM, SIDE_TO = LookKit.ROOF_END, LookKit.BACK - 3
+local LONG_PIECE = 9 -- studs along the enclosure; shorter ones keep their length
+
+local function deeper(z: number): number
+	return z + LONGER * math.clamp((z - SIDE_FROM) / (SIDE_TO - SIDE_FROM), 0, 1)
+end
+
+local function spread(skin: Instance, origin: CFrame)
+	local function moved(position: Vector3): Vector3
+		local at = origin:PointToObjectSpace(position)
+		return origin * Vector3.new(at.X, at.Y, deeper(at.Z))
+	end
+	for _, piece in skin:GetChildren() do
+		if piece:IsA("Model") or piece:IsA("Folder") then
+			for _, inner in piece:GetChildren() do
+				if inner:IsA("Model") then
+					local pivot = inner.WorldPivot
+					inner:PivotTo(pivot + moved(pivot.Position) - pivot.Position)
+				end
+			end
+		elseif piece:IsA("BasePart") then
+			if piece.Name == "Anchor" then
+				for _, source in piece:GetChildren() do
+					if source:IsA("Attachment") then
+						source.WorldPosition = moved(source.WorldPosition)
+					end
+				end
+				continue
+			end
+			local frame, size = piece.CFrame, piece.Size
+			local axes = {
+				{ way = frame.XVector, long = size.X, unit = Vector3.xAxis },
+				{ way = frame.YVector, long = size.Y, unit = Vector3.yAxis },
+				{ way = frame.ZVector, long = size.Z, unit = Vector3.zAxis },
+			}
+			local main, most = axes[1], 0
+			for _, axis in axes do
+				local along = math.abs(axis.way:Dot(origin.ZVector)) * axis.long
+				if along > most then
+					main, most = axis, along
+				end
+			end
+			if most < LONG_PIECE then
+				piece.Position = moved(frame.Position)
+				continue
+			end
+			local half = main.way * main.long / 2
+			local from, to = moved(frame.Position - half), moved(frame.Position + half)
+			local way = to - from
+			piece.Size = size + main.unit * (way.Magnitude - main.long)
+			piece.CFrame = CFrame.fromRotationBetweenVectors(main.way, way.Unit) * frame.Rotation
+				+ (from + to) / 2
+		end
+	end
+end
+
 -- Builds the look of a planet at the origin of a lab.
 function LabSkins.build(id: string, origin: CFrame): Model
 	local skin = SKINS[id]
 	local brush = Workshop.new(NAME, origin, skin.theme)
 	skin.build(brush)
+	spread(brush.skin, origin)
 	return brush.skin
 end
 

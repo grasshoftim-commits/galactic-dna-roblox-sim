@@ -57,7 +57,7 @@ local RARITIES: { Rarity } = {
 		name = "Common",
 		color = Color3.fromRGB(200, 205, 215),
 		weight = 30,
-		length = 6,
+		length = 8,
 		stunSeconds = 8,
 		chaseSpeed = 20,
 		near = 0.12,
@@ -67,7 +67,7 @@ local RARITIES: { Rarity } = {
 		name = "Uncommon",
 		color = Color3.fromRGB(95, 220, 110),
 		weight = 24,
-		length = 8,
+		length = 11,
 		stunSeconds = 6.5,
 		chaseSpeed = 25,
 		near = 0.2,
@@ -77,7 +77,7 @@ local RARITIES: { Rarity } = {
 		name = "Rare",
 		color = Color3.fromRGB(70, 150, 255),
 		weight = 16,
-		length = 10.5,
+		length = 14,
 		stunSeconds = 6,
 		chaseSpeed = 32,
 		near = 0.3,
@@ -87,7 +87,7 @@ local RARITIES: { Rarity } = {
 		name = "Epic",
 		color = Color3.fromRGB(185, 90, 255),
 		weight = 9,
-		length = 14,
+		length = 17,
 		stunSeconds = 5.5,
 		chaseSpeed = 40,
 		near = 0.42,
@@ -97,7 +97,7 @@ local RARITIES: { Rarity } = {
 		name = "Legendary",
 		color = Color3.fromRGB(255, 200, 45),
 		weight = 3,
-		length = 19,
+		length = 24,
 		stunSeconds = 5,
 		chaseSpeed = 49,
 		near = 0.53,
@@ -107,7 +107,7 @@ local RARITIES: { Rarity } = {
 		name = "Mythical",
 		color = Color3.fromRGB(255, 60, 80),
 		weight = 0.4,
-		length = 26,
+		length = 30,
 		stunSeconds = 4.6,
 		chaseSpeed = 58,
 		near = 0.62,
@@ -117,7 +117,7 @@ local RARITIES: { Rarity } = {
 		name = "Divine",
 		color = Color3.fromRGB(120, 235, 255),
 		weight = 0.08,
-		length = 36,
+		length = 39,
 		stunSeconds = 4.3,
 		chaseSpeed = 68,
 		near = 0.7,
@@ -127,7 +127,7 @@ local RARITIES: { Rarity } = {
 		name = "Cosmic",
 		color = Color3.fromRGB(150, 85, 255),
 		weight = 0.02,
-		length = 52,
+		length = 54,
 		stunSeconds = 4,
 		chaseSpeed = 78,
 		near = 0.76,
@@ -137,7 +137,7 @@ local RARITIES: { Rarity } = {
 		name = "Eternal",
 		color = Color3.fromRGB(255, 255, 235),
 		weight = 0.005,
-		length = 70,
+		length = 72,
 		stunSeconds = 3.8,
 		chaseSpeed = 88,
 		near = 0.8,
@@ -255,9 +255,11 @@ local PLANET_RARE: { [string]: number } = {
 	shadow = 1.75,
 	dino = 1.8,
 }
--- In the enclosure there is less room. Mutants are up to eight times as large as this.
-local PEN_LENGTH, PEN_LENGTH_STEP = 3, 0.15
-local PEN_ROOM = 40 -- studs that the largest one may take up there with its wings and tail
+local LEAST_HEIGHT = 5.5 -- studs; no wild creature is smaller than a player
+
+-- Mutants of the normal size in the enclosure; the other sizes are up to eight times as large.
+local PEN_LENGTH, PEN_LENGTH_STEP = 9, 0.45
+local PEN_ROOM = 13.6 -- studs that one may take up there with its wings and tail
 
 local rgb = Color3.fromRGB
 local V = Vector3.new
@@ -958,6 +960,12 @@ local function longest(size: Vector3): number
 	return math.max(size.X, size.Y, size.Z)
 end
 
+-- Scale with which the longest side gets this length. Flat creatures become longer, so that nobody
+-- is smaller than a player.
+local function wildScale(size: Vector3, length: number): number
+	return math.max(length / longest(size), LEAST_HEIGHT / size.Y)
+end
+
 -- The rarer, the more light, sparks and flames.
 local function auraOf(rarity: number, planet: string): Types.Aura
 	local tier = math.min(rarity, Hybrids.COMMON_TIERS + 1)
@@ -1029,7 +1037,7 @@ for _, planet in Planets.LIST do
 			minDistance = depth * rarity.near,
 			maxDistance = depth * rarity.far,
 			size = size,
-			scale = rarity.length * (1 + (grade - 1) * 0.4) / longest(size),
+			scale = wildScale(size, rarity.length * (1 + (grade - 1) * 0.4)),
 			motion = species.motion,
 			main = species.main,
 			accent = species.accent,
@@ -1072,7 +1080,7 @@ function Creatures.peek(id: string): CreatureDef?
 		return nil
 	end
 	local def = Hybrids.build(base, other, tier, mixedIncome(base, other, tier), parts)
-	def.scale = RARITIES[tier].length / longest(base.size)
+	def.scale = wildScale(base.size, RARITIES[tier].length)
 	if def.strongBody then
 		def.income *= Config.MUTATION_BODY_BONUS
 	end
@@ -1120,26 +1128,13 @@ local function widthOf(def: CreatureDef): number
 	return reach * 2
 end
 
-local MOST_GROWTH = 1
-for _, size in Config.SIZES do
-	MOST_GROWTH = math.max(MOST_GROWTH, size.scale)
-end
-do
-	local trait = 1
-	for _, entry in Config.TRAITS do
-		trait = math.max(trait, entry.scale)
-	end
-	MOST_GROWTH *= trait
-end
-
--- Scale of the normal size in the enclosure: rarer ones are still bigger, and the largest size of
--- everyone fits between the glass walls.
+-- Scale of the normal size in the enclosure: rarer ones are bigger, and wide wings or a long tail
+-- do not take the room of all others.
 function Creatures.penScale(def: CreatureDef): number
 	local rank = if def.tier > Hybrids.MAX_REGULAR_TIER then Hybrids.MAX_REGULAR_TIER else def.tier
 	return math.min(
-		def.scale,
 		(PEN_LENGTH + PEN_LENGTH_STEP * rank) / longest(def.size),
-		PEN_ROOM / MOST_GROWTH / widthOf(def)
+		PEN_ROOM / widthOf(def)
 	)
 end
 

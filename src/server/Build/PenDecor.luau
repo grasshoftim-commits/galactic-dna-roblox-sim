@@ -50,8 +50,8 @@ end
 -- Glowing crystals grow along the long sides.
 local function crystals(cage: Cage)
 	for _, side in SIDES do
-		for index, z in { 16, 26.5 } do
-			local foot = at(cage, side * (cage.halfWidth - 2.6), 0, z)
+		for index, share in { 0.2, 0.36, 0.64, 0.8 } do
+			local foot = at(cage, side * (cage.halfWidth - 2.6), 0, cage.length * share)
 			Kit.ellipsoid(cage.model, Vector3.new(3.4, 1.2, 4), foot, STONE)
 			for i = -2, 2 do
 				local height = 4.4 - math.abs(i) * 1.1

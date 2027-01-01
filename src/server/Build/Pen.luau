@@ -30,7 +30,7 @@ local DARK, METAL, GOLD = Kit.DARK, Kit.METAL, Kit.GOLD
 
 Pen.FRONT_SPACE = 5.5 -- free floor in front of the glass, the tanks stand there
 
-Pen.LENGTH = 42
+Pen.LENGTH = 98 -- a colossus is longer than most labs
 local WIDTH = 45
 local BASE = 0.6 -- height of the platform
 local HEIGHT = 10.5

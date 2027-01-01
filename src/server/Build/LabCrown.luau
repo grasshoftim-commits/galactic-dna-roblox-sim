@@ -20,10 +20,10 @@ local HALF, WALL, ROOF = Reactor.HALF_WIDTH, Reactor.WALL_HEIGHT, Reactor.ROOF_H
 local SIDES = { -1, 1 }
 local TAU = math.pi * 2
 
-local CLAWS = 5 -- on each side
+local CLAWS = 9 -- on each side
 local CLAW_STEPS = 4
 local WING, WING_ANGLE = 9, math.rad(36) -- length of a folded out piece of the roof
-local RING_HEIGHT, RING_RADIUS = 36, 22
+local RING_HEIGHT, RING_RADIUS = 72, 22
 
 local trim = Kit.trim
 
@@ -184,7 +184,7 @@ function LabCrown.build(parent: Instance, at: CFrame, length: number, middle: nu
 	for _, side in SIDES do
 		for i = 1, CLAWS do
 			local z = 1.5 + (i - 1) * gap
-			claw(parent, at, side, z, 11 + i * 2, tones, color)
+			claw(parent, at, side, z, 13 + (i - 1) / (CLAWS - 1) * 8, tones, color)
 			if i < CLAWS then
 				wing(parent, at, side, z + gap / 2, gap - 3.4, color)
 			end

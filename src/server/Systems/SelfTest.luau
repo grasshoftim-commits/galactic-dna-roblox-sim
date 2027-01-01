@@ -971,8 +971,8 @@ local tests: { [string]: () -> () } = {
 			Normal = { 1 / 32, 1, 1 },
 			Big = { 1 / 2, 1.5, 1.5 },
 			Huge = { 1 / 4, 2, 3 },
-			Mega = { 1 / 8, 3, 5 },
-			Titan = { 1 / 16, 5, 8 },
+			Mega = { 1 / 8, 5, 5 },
+			Titan = { 1 / 16, 6.5, 8 },
 			Colossus = { 1 / 32, 8, 15 },
 		}
 		local steps = 3200
@@ -1005,7 +1005,14 @@ local tests: { [string]: () -> () } = {
 		assert(MutationLogic.sizeInfo("nonsense").scale == 1, "unknown size")
 	end,
 
-	["the largest mutant fits into the enclosure and nothing hangs above it"] = function()
+	["no wild creature is smaller than a player"] = function()
+		for _, def in Creatures.LIST do
+			local height = def.size.Y * def.scale
+			assert(height > 5.49, `{def.id} is only {height} high`)
+		end
+	end,
+
+	["mutants are large, and nothing hangs above the enclosure"] = function()
 		local front = CFrame.new(0, -900, 0)
 		local largest = Config.SIZES[#Config.SIZES].scale
 		for level = 1, #Config.LAB_COSTS + 1 do
@@ -1023,13 +1030,14 @@ local tests: { [string]: () -> () } = {
 			local room = pen.areaSize
 			pen.model:Destroy()
 			assert(not problem, problem)
-			assert(room.X >= 40 and room.Y >= 40, `room {room}`)
+			assert(room.X >= 40 and room.Y >= 90, `room {room}`)
 		end
 		local function check(def: Types.CreatureDef)
 			local normal, colossus = Creatures.penSize(def, 1), Creatures.penSize(def, largest)
-			assert(colossus.X <= 40 and colossus.Z <= 40, `{def.id} is {colossus} large`)
+			-- Ten of the normal size have to find room beside each other.
+			assert(normal.X <= 14 and normal.Z <= 14, `{def.id} is {normal} large`)
 			assert(near(colossus.Y, normal.Y * largest, 1e-3), `{def.id} has another factor`)
-			assert(normal.Y > 0.5, `{def.id} is tiny: {normal}`)
+			assert(math.max(normal.X, normal.Y) > 9, `{def.id} is tiny: {normal}`)
 		end
 		for index, def in Creatures.LIST do
 			task.wait()

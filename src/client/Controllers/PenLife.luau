@@ -19,7 +19,10 @@ local RANGE = 260 -- nobody watches enclosures that are farther away than this
 local TRIES = 5 -- of these goals the one farthest from all other creatures wins
 local ARRIVED = 0.9
 local MARGIN = 2.5 -- studs between two bodies; closer than that they give way
-local WIDEST = 7 -- radius that others keep away from; small ones run between the legs of giants
+local WIDEST = 5 -- radius that others keep away from; small ones run between the legs of giants
+local GIANT_BACK, GIANT_FRONT = 13, 38 -- studs from the last one to the back wall, from the first to the door
+local GIANT_ASIDE = 7 -- two giants in a row stand this far beside the middle
+local GIANT_SPEED = 6 -- studs per second when they make room for a new one
 local FRIENDS = 0.3 -- chance to do something together instead of a walk alone
 local PLAY_SPEED = 1.9
 
@@ -37,6 +40,8 @@ type Resident = {
 	gait: Steer.Gait,
 	fast: Steer.Gait,
 	radius: number,
+	giant: boolean, -- too large to turn around in there
+	settled: boolean, -- a giant that has its place
 	lazy: number,
 	through: boolean,
 	-- Of the enclosure:
@@ -76,6 +81,7 @@ local function measure(resident: Resident): boolean
 	-- Head and tail stay inside the glass in every direction it may look.
 	local size = hitbox.Size
 	local reach = math.max(size.X, size.Z) / 2 + 0.8
+	resident.giant = reach * 2 > math.min(floor.X, floor.Y)
 	resident.limit =
 		Vector2.new(math.max(floor.X / 2 - reach, 0.5), math.max(floor.Y / 2 - reach, 0.5))
 	return true
@@ -110,10 +116,11 @@ end
 
 -- Somebody of a similar size that is close and has nothing better to do.
 local function findFriend(resident: Resident): Resident?
-	local best: Resident?, bestGap = nil, 26
+	local best: Resident?, bestGap = nil, 40
 	for _, other in groupOf(resident) do
 		local ratio = other.radius / resident.radius
-		if other ~= resident and not other.partner and ratio > 0.45 and ratio < 2.2 then
+		local free = other ~= resident and not other.partner and not other.giant
+		if free and ratio > 0.45 and ratio < 2.2 then
 			local gap = (other.at - resident.at).Magnitude
 			if gap < bestGap then
 				best, bestGap = other, gap
@@ -178,8 +185,44 @@ local function avoid(resident: Resident, way: Vector2): Vector2
 	return (way / far + dodge * 1.4) * far
 end
 
+-- Giants stand behind each other like on a photo of a school class, the tallest at the back, and
+-- look over the glass to the door.
+local function pose(resident: Resident, dt: number)
+	local ahead, count = 0, 0
+	local own = resident.hitbox
+	for _, other in groupOf(resident) do
+		if other.giant then
+			count += 1
+			local height, mine = other.hitbox.Size.Y, own.Size.Y
+			if height < mine or (height == mine and other.hitbox.Name < own.Name) then
+				ahead += 1
+			end
+		end
+	end
+	local floor = own:GetAttribute(Contract.PEN_SIZE) :: Vector2
+	local share = if count > 1 then ahead / (count - 1) else 0.5
+	local depth = GIANT_FRONT + share * (floor.Y - GIANT_FRONT - GIANT_BACK) - floor.Y / 2
+	local aside = if count > 1 then (ahead % 2 * 2 - 1) * GIANT_ASIDE else 0
+	local way = Vector2.new(aside, depth) - resident.at
+	local far = way.Magnitude
+	if resident.settled and far < 0.01 then
+		return
+	end
+	local step = if resident.settled then math.min(far, GIANT_SPEED * dt) else far
+	if far > 0 then
+		resident.at += way / far * step
+	end
+	resident.settled = true
+	resident.steer.heading, resident.steer.spin, resident.steer.pace = 0, 0, 0
+	own.CFrame = resident.area * CFrame.new(resident.at.X, own.Size.Y / 2, resident.at.Y)
+end
+
 local function live(resident: Resident, time: number, dt: number)
 	if not measure(resident) then
+		return
+	end
+	if resident.giant then
+		pose(resident, dt)
 		return
 	end
 	local mode, partner = resident.mode, resident.partner
@@ -287,6 +330,8 @@ local function onAdded(instance: Instance)
 			},
 			side = 1,
 			radius = math.min((size.X + size.Z) / 4, WIDEST),
+			giant = false,
+			settled = false,
 			lazy = 1 - lively,
 			through = false,
 			area = CFrame.identity,

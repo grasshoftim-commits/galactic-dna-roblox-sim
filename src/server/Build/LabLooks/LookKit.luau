@@ -3,6 +3,8 @@
 -- brush (see Workshop): the front wall is at FRONT and looks to -Z, the entrance is GATE wide on
 -- both sides, the roof covers the front half up to ROOF_END. Behind it is the open enclosure: nothing
 -- may hang above it or stick into it. Nothing here is solid.
+-- The looks are drawn for an enclosure of 42 studs; LabSkins moves what stands beside and behind it
+-- to where the walls really are.
 
 local Kit = require(script.Parent.Parent.Kit)
 local Reactor = require(script.Parent.Parent.Reactor)
@@ -30,7 +32,8 @@ LookKit.HALF, LookKit.WALL, LookKit.ROOF =
 LookKit.FRONT = -33 -- cladding of the front wall
 LookKit.GATE = 14
 LookKit.ROOF_END = 13.5
-LookKit.BACK = 61 -- inside of the back wall
+LookKit.BACK = 61 -- inside of the back wall, as the looks are drawn
+LookKit.PEN_LENGTH = 42
 LookKit.MAX_PARTS = 360
 
 local HALF, WALL, ROOF = LookKit.HALF, LookKit.WALL, LookKit.ROOF

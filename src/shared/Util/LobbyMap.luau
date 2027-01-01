@@ -9,7 +9,7 @@ local LobbyMap = {}
 export type Coil = { x: number, z: number, height: number, radius: number }
 export type Pad = { from: Vector3, to: Vector3, width: number, color: Color3, label: string }
 
-LobbyMap.HALF_WIDTH = 168 -- of the flat middle
+LobbyMap.HALF_WIDTH = 224 -- of the flat middle
 LobbyMap.NORTH = -204
 LobbyMap.SOUTH = 190
 LobbyMap.NORTH_RADIUS = 100 -- of the rounded corners
@@ -20,25 +20,25 @@ local LOWEST, HIGHEST = 13, 96 -- of the ridge
 
 -- The ground is made of square columns; 0 is the middle of one.
 LobbyMap.CELL = 8
-LobbyMap.REACH_X, LobbyMap.REACH_Z = 31, 37 -- columns from the middle to the end of the map
+LobbyMap.REACH_X, LobbyMap.REACH_Z = 38, 37 -- columns from the middle to the end of the map
 -- Tops of the terraces. The first one is a patch of grass that everybody can simply walk over.
 LobbyMap.LEVELS = { 0.6, 2.6, 6, 10.5, 16, 22, 29, 37, 46, 56, 67, 79, 92 }
 
 -- In order around the island: every tower is connected with the next one, the last with the first.
 LobbyMap.COILS = {
 	{ x = 56, z = -230, height = 78, radius = 12 },
-	{ x = 150, z = -190, height = 72, radius = 12 },
-	{ x = 182, z = -112, height = 66, radius = 11 },
-	{ x = 182, z = -30, height = 62, radius = 10.5 },
-	{ x = 182, z = 54, height = 56, radius = 10 },
-	{ x = 158, z = 172, height = 46, radius = 9 },
+	{ x = 206, z = -190, height = 72, radius = 12 },
+	{ x = 238, z = -112, height = 66, radius = 11 },
+	{ x = 238, z = -30, height = 62, radius = 10.5 },
+	{ x = 238, z = 54, height = 56, radius = 10 },
+	{ x = 214, z = 172, height = 46, radius = 9 },
 	{ x = 82, z = 206, height = 38, radius = 8 },
 	{ x = -82, z = 206, height = 38, radius = 8 },
-	{ x = -158, z = 172, height = 46, radius = 9 },
-	{ x = -182, z = 54, height = 56, radius = 10 },
-	{ x = -182, z = -30, height = 62, radius = 10.5 },
-	{ x = -182, z = -112, height = 66, radius = 11 },
-	{ x = -150, z = -190, height = 72, radius = 12 },
+	{ x = -214, z = 172, height = 46, radius = 9 },
+	{ x = -238, z = 54, height = 56, radius = 10 },
+	{ x = -238, z = -30, height = 62, radius = 10.5 },
+	{ x = -238, z = -112, height = 66, radius = 11 },
+	{ x = -206, z = -190, height = 72, radius = 12 },
 	{ x = -56, z = -230, height = 78, radius = 12 },
 } :: { Coil }
 
@@ -117,7 +117,7 @@ end
 -- Labs, avenue, DNA tower and the place around the leaderboards stay flat.
 local function isFree(x: number, z: number): boolean
 	local side = math.abs(x)
-	return side < 156 and z > -116 and z < 140
+	return side < 212 and z > -116 and z < 140
 		or side < 68 and z >= 140 and z < 196
 		or x ^ 2 + (z + 150) ^ 2 < 52 ^ 2
 end
