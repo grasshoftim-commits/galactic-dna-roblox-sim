@@ -8,6 +8,7 @@ import kit
 
 BUDGET, MOST, LIMIT = 26000, 5000, 180000
 LOBBY = 36500                       # six labs, seven towers, the plaza with its two traders and the island
+SHOW = 56000                        # of these only the things of one planet are built at a time
 
 
 def sheet(models, path):
@@ -144,7 +145,7 @@ if ground:
     BUDGET = 4200
 else:
     importlib.import_module(world)
-    BUDGET = LOBBY if world == "lobby" else BUDGET
+    BUDGET = {"lobby": LOBBY, "show": SHOW}.get(world, BUDGET)
 chosen = args[3:] if job.endswith("sheet") else []
 models = [m for m in kit.MODELS if not chosen or m.name in chosen]
 total = 0

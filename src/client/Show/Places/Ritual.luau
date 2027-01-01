@@ -1,20 +1,22 @@
 --!strict
--- The summoning: the core floats above a magic circle between standing stones. Every rarity wakes one
--- stone and sends up a ring of light. In the end all rings snap into a gate, and the creature steps out.
+-- The summoning: the DNA melts, and the core floats above a magic circle between standing stones. Every rarity wakes its
+-- stones and sends up rings of light. In the end all rings snap into a gate, and the creature steps out.
 
-local Finale = require(script.Parent.Parent.Finale)
+local Place = require(script.Parent.Parent.Place)
 local Fx = require(script.Parent.Parent.Fx)
 local Kit = require(script.Parent.Parent.Kit)
 local Score = require(script.Parent.Parent.Score)
 
 local V = Vector3.new
+local VIOLET = Color3.fromRGB(170, 110, 255)
 local TAU = math.pi * 2
-local G = Finale.GROUND
+local G = Place.GROUND
 local SLATE, ROCK = Enum.Material.Slate, Enum.Material.Basalt
 local TUBE = Enum.PartType.Cylinder
 local WHITE, BLACK = Kit.WHITE, Kit.BLACK
 local STANDING = CFrame.Angles(0, 0, math.pi / 2)
 
+local STONES = 9
 local PIECES = 30 -- of a ring
 local HEART = V(0, 9, 0) -- where the core floats
 local GATE = V(0, 9, 10) -- middle of the gate behind the creature
@@ -25,8 +27,8 @@ end
 
 type Ring = { rig: Kit.Rig, born: number?, tilt: CFrame, speed: number }
 
-return function(set: Finale.Set): Finale.Scene
-	local clock, core, stage, random = set.clock, set.core, set.stage, set.random
+return function(set: Place.Set): Place.Scene
+	local clock, stage, random = set.clock, set.stage, set.random
 	local put = set.put
 	local stone, moss = rgb(74, 62, 108), rgb(44, 36, 72)
 
@@ -35,23 +37,22 @@ return function(set: Finale.Set): Finale.Scene
 	put(V(0.3, 70, 70), CFrame.new(0, G, 0) * STANDING, stone:Lerp(BLACK, 0.4), ROCK, TUBE)
 	-- Lines in the ground: two circles and a star between them.
 	local signs = Kit.rig(set.folder)
-	Kit.ring(signs, CFrame.new(), 33, 0.9, { set.color, set.color:Lerp(WHITE, 0.4) }, 60)
-	Kit.ring(signs, CFrame.new(), 22, 0.6, { set.color, set.color:Lerp(WHITE, 0.4) }, 44)
+	Kit.ring(signs, CFrame.new(), 33, 0.9, { VIOLET, VIOLET:Lerp(WHITE, 0.4) }, 60)
+	Kit.ring(signs, CFrame.new(), 22, 0.6, { VIOLET, VIOLET:Lerp(WHITE, 0.4) }, 44)
 	local points: { Vector3 } = {}
 	for point = 1, 7 do
 		local angle = point / 7 * TAU
 		points[point] = V(math.cos(angle), 0, math.sin(angle)) * 33
 	end
 	for point = 1, 7 do
-		Kit.bar(signs, points[point], points[(point + 2) % 7 + 1], 0.5, set.color)
+		Kit.bar(signs, points[point], points[(point + 2) % 7 + 1], 0.5, VIOLET)
 	end
 	Kit.fade(signs, 0.55)
 
-	-- One stone for every rarity. None stands between the camera and the creature.
-	local count = #set.colors
+	-- None of the stones stands between the camera and the creature.
 	local stones: { { runes: { Part }, at: Vector3 } } = {}
-	for index = 1, count do
-		local angle = math.rad(-20 + (index - 0.5) / count * 220)
+	for index = 1, STONES do
+		local angle = math.rad(-20 + (index - 0.5) / STONES * 220)
 		local at = V(math.cos(angle) * 39, G, math.sin(angle) * 39)
 		local tall = 20 + index % 3 * 5
 		local place = CFrame.lookAt(at, V(0, G, 0))
@@ -70,13 +71,13 @@ return function(set: Finale.Set): Finale.Scene
 		stones[index] = { runes = runes, at = at }
 	end
 	local rings: { Ring } = {}
-	for index, color in set.colors do
+	for index = 1, STONES do
 		local rig = Kit.rig(set.folder)
 		local radius = 7 + index * 1.75
-		Kit.ring(rig, CFrame.new(), radius, 0.7, { color, color:Lerp(WHITE, 0.5) }, PIECES)
+		Kit.ring(rig, CFrame.new(), radius, 0.7, { VIOLET, WHITE }, PIECES)
 		for mark = 1, 4 do
 			local turn = CFrame.Angles(0, mark / 4 * TAU, 0) * CFrame.new(0, 0, -radius)
-			Kit.attach(rig, V(1.3, 1.3, 1.3), turn * CFrame.Angles(0.6, 0.8, 0), color)
+			Kit.attach(rig, V(1.3, 1.3, 1.3), turn * CFrame.Angles(0.6, 0.8, 0), VIOLET)
 		end
 		rig.hub.CFrame = Kit.BASE * CFrame.new(0, -600, 0)
 		rings[index] = {
@@ -96,82 +97,76 @@ return function(set: Finale.Set): Finale.Scene
 	end, function(index, time)
 		local angle = index * 2.399 + time * 0.25
 		local wide = 26 + index % 6 * 5
-		local high = Kit.smooth(0.5, clock.last, time) * (6 + index * 1.3 % 26)
+		local high = (set.stir * 0.4 + set.power * 0.6) * (6 + index * 1.3 % 26)
 		return CFrame.new(
 			math.cos(angle) * wide,
 			G + high + math.sin(time + index),
 			math.sin(angle) * wide * 0.7 + 14
 		) * CFrame.Angles(time * 0.5 + index, index, time * 0.3)
 	end)
-	local pillar: { Part } = {}
-	for layer = 1, 3 do
-		pillar[layer] = put(
-			V(160, 1, 1),
-			CFrame.new(HEART) * STANDING,
-			set.color:Lerp(WHITE, (3 - layer) * 0.35),
-			nil,
-			TUBE
-		)
-		pillar[layer].Transparency = 1
-	end
+	local pillar = set.pillar(HEART)
 	local fog = put(V(70, 1, 50), CFrame.new(0, G, 10), BLACK)
 	fog.Transparency = 1
-	Fx.mist(fog, 18, set.realm.glow:Lerp(rgb(140, 90, 220), 0.5), 12 * set.thrift)
+	Fx.mist(fog, 18, rgb(140, 90, 220), 12 * set.thrift)
 	local lamp = Kit.lamp(set.folder, V(0, 14, -12), rgb(170, 130, 255), 60, 2)
+	local awake, seen = 0, 0
 
 	return {
 		bed = "choir",
 		sky = rgb(16, 7, 34),
 		glow = 0.4,
-		shots = {
-			{ at = 0, look = V(0, G, 0), far = 8, turn = 1.6, high = 74, lens = 56 },
-			{ at = clock.intro, look = V(0, 2, 0), far = 40, turn = 0.9, high = 34, lens = 60 },
+		heart = V(0, 14, 0),
+		seat = function(time)
+			return HEART + V(0, math.sin(time * 2) * 0.5, 0), 3.2
+		end,
+		mixing = {
+			{ at = 0, look = V(0, 4, 0), far = 34, turn = 1.2, high = 50, lens = 58 },
+			{ at = 0.5, look = V(0, 10, 0), far = 48, turn = 0.5, high = 16, lens = 62 },
+			{ at = 1, look = V(0, 12, 0), far = 44, turn = -0.1, high = -3, lens = 62 },
+		},
+		climb = {
+			{ at = 0.45, look = HEART, far = 50, turn = 0.4, high = 16, lens = 62, ease = "flow" },
 			{
-				at = clock.last,
+				at = 1,
 				look = HEART,
-				far = 48,
+				far = 50,
 				turn = -0.5,
 				high = -2,
 				lens = 62,
 				roll = -0.06,
 				ease = "flow",
 			},
-			{
-				at = clock.boom - 0.1,
-				look = HEART,
-				far = 27,
-				turn = -0.1,
-				high = -8,
-				lens = 62,
-				ease = "rush",
-			},
-			{
-				at = clock.boom + 0.25,
-				look = V(0, 8, 0),
-				far = 62,
-				high = -5,
-				lens = 68,
-				ease = "brake",
-			},
-			{ at = clock.seconds, look = V(0, 3, 0), far = 46, high = 1, lens = 60 },
 		},
-		rung = function(index, color, power)
-			for _, rune in stones[index].runes do
-				rune.Material, rune.Color = Enum.Material.Neon, Kit.dim(color)
+		burst = {
+			{ at = 1, look = HEART, far = 27, turn = -0.1, high = -8, lens = 62, ease = "rush" },
+			{ at = 1.25, look = V(0, 10, 0), far = 66, high = -7, lens = 68, ease = "brake" },
+		},
+		rung = function(_, color, power)
+			awake = Place.wake(awake, power, STONES, function(index)
+				for _, rune in stones[index].runes do
+					rune.Material, rune.Color = Enum.Material.Neon, Kit.dim(color)
+				end
+				local ring = rings[index]
+				ring.born = seen
+				for number, part in ring.rig.parts do
+					part.Color = Kit.dim(if number % 2 == 0 then color else color:Lerp(WHITE, 0.5))
+				end
+				Kit.wave(stage, stones[index].at + V(0, 12, 0), color, 26, 0.5)
+			end)
+			for number, part in signs.parts do
+				part.Color = Kit.dim(if number % 2 == 0 then color else color:Lerp(WHITE, 0.4))
 			end
-			rings[index].born = clock.intro + (index - 1) * clock.pace
 			lamp.Color = color
 			Score.play("charge", 0.6, 0.8 + power * 0.5)
-			Kit.wave(stage, stones[index].at + V(0, 12, 0), color, 26, 0.5)
 			Kit.wave(stage, V(0, G, 0), color, 50 + power * 30, 0.7)
 		end,
 		boom = function()
-			core.burst()
 			lamp.Color, lamp.Brightness = set.color, 1.1
 			Score.play("thunder", 0.9)
 			Kit.wave(stage, HEART, set.color, 140, 0.9)
 		end,
 		step = function(time)
+			seen = time
 			local after = time - clock.boom
 			signs.hub.CFrame = Kit.BASE
 				* CFrame.new(0, G + 0.3, 0)
@@ -196,22 +191,7 @@ return function(set: Finale.Set): Finale.Scene
 				end
 			end
 			boulders(time)
-			for layer, part in pillar do
-				if after < 0 or after > 1.6 then
-					part.Transparency = 1
-				else
-					local wide = (8 + layer * 7)
-						* math.min(after / 0.15, 1)
-						* (1 - Kit.smooth(0.5, 1.6, after) * 0.9)
-					part.Size = V(160, wide, wide)
-					part.Transparency = 0.25 + layer * 0.2
-				end
-			end
-			if after < 0 then
-				local way = math.clamp(time / clock.intro, 0, 1)
-				local share = math.clamp(time / clock.last, 0, 1)
-				core.step(V(0, 34 * (1 - way) ^ 2, 0) + HEART, 2.6 + share * 1.6)
-			end
+			pillar(time)
 		end,
 	}
 end

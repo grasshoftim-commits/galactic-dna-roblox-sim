@@ -228,15 +228,23 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 			table.remove(profile.dna, index)
 		end
 	end
+	local beginner = MutationLogic.starterShare(profile.played)
+	local luck, traits = MutationLogic.withStarter(
+		Research.luck(profile.research),
+		Research.traitBonus(profile.research),
+		beginner
+	)
 	local result = MutationLogic.mutate(
 		a.creatureId,
 		b.creatureId,
 		rng,
 		profile.fusionLevel,
-		Research.luck(profile.research),
-		Research.traitBonus(profile.research),
+		luck,
+		traits,
 		(if a.ufo then 1 else 0) + (if b.ufo then 1 else 0)
 	)
+	result.trait = MutationLogic.comfort(result.trait, rng, traits, profile.unlucky, beginner)
+	profile.unlucky = if result.trait == "None" then profile.unlucky + 1 else 0
 	local readyAt = Workspace:GetServerTimeNow() + Config.MUTATION_SECONDS
 	profile.mutatingUntil = readyAt
 	lab.machine.core:SetAttribute("ActiveUntil", readyAt)

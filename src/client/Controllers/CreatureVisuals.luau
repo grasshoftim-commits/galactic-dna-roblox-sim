@@ -50,7 +50,7 @@ local BRICK_INTERVAL = 0.2
 local OUTLINE_DISTANCE, OUTLINES, OUTLINES_TOUCH = 140, 12, 6
 local OUTLINE_ALPHA = 0.15
 local BRICK_FAR_DISTANCE = 1500
-local TIP_APPROACH, TIP_INTERVAL = 20, 1 -- way to the creature after the shot; seconds
+local TIP_INTERVAL = 1 -- seconds
 local PEN_LABEL_DISTANCE = 34 -- up to twenty of them share one enclosure
 
 local WHITE = Color3.new(1, 1, 1)
@@ -371,18 +371,10 @@ end
 -- The training value that is enough to get away from a wild creature, with the gun in the hand.
 local function speedTip(visual: Visual): string
 	local def, snapshot = visual.def, ClientState.get()
-	local planet = def and Planets.find(def.planet)
-	if not def or not snapshot or not planet then
+	if not def or not snapshot then
 		return ""
 	end
-	local home = Planets.outsideSafeZone(planet, visual.hitbox.Position)
-	local wanted = Balance.escapeSpeed(
-		math.max(home, 1),
-		TIP_APPROACH,
-		Balance.stunSeconds(def.id, snapshot.gun),
-		def.chaseSpeed
-	)
-	local training = Balance.trainingFor(wanted, Research.speed(snapshot.research))
+	local training = Balance.tempoFor(def, snapshot.gun, Research.speed(snapshot.research))
 	if not training then
 		return '\n<font color="#FF5A46">Hol dir erst ein besseres Gewehr</font>'
 	end

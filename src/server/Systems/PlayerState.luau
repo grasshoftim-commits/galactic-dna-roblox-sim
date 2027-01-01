@@ -8,6 +8,7 @@ local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Collection = require(ReplicatedStorage.Shared.Collection)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Guns = require(ReplicatedStorage.Shared.Guns)
+local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Research = require(ReplicatedStorage.Shared.Research)
 local Stock = require(ReplicatedStorage.Shared.Util.Stock)
@@ -39,6 +40,8 @@ export type Profile = {
 	storageChanged: boolean, -- the client does not know the inventory yet
 	discovered: Collection.Discovered, -- for the index; a rebirth does not change it
 	skin: string?, -- of the lab, a planet id; a rebirth does not change it either
+	played: number, -- seconds since the first visit, for the luck of a beginner
+	unlucky: number, -- fusions in a row without a mutation
 }
 
 local PlayerState = {}
@@ -66,6 +69,8 @@ function PlayerState.create(player: Player): Profile
 		storage = {},
 		storageChanged = true,
 		discovered = {},
+		played = 0,
+		unlucky = 0,
 	}
 	profiles[player] = profile
 	return profile
@@ -165,6 +170,7 @@ function PlayerState.push(player: Player)
 		storage = {},
 		discovered = profile.discovered,
 		skin = profile.skin,
+		starter = MutationLogic.starterShare(profile.played),
 	}
 	Net.event("State"):FireClient(player, snapshot)
 end
@@ -182,6 +188,7 @@ function PlayerState.start()
 		local elapsed = now - last
 		last = now
 		for player, profile in profiles do
+			profile.played += elapsed
 			profile.money += PlayerState.incomeOf(profile) * elapsed
 			PlayerState.push(player)
 		end

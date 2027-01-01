@@ -5,7 +5,12 @@
 local AssetService = game:GetService("AssetService")
 
 -- `middle`: of the mesh, seen from its foot. `more`: what belongs to it, but shines.
-export type Shape = { part: MeshPart, middle: Vector3, more: { Shape }? }
+export type Shape = {
+	part: MeshPart,
+	middle: Vector3,
+	more: { Shape }?,
+	mesh: EditableMesh?,
+}
 type Quad = {
 	at: { Vector3 }, -- three or four corners
 	normal: Vector3,
@@ -17,7 +22,7 @@ export type Pen = { quads: { Quad } }
 local TRIES, PAUSE = 60, 0.5 -- the creatures may need all the memory for a moment
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 
-local made: { Instance | EditableMesh } = {} -- all patterns and their meshes, see Blocks.release
+local made: { [Instance | EditableMesh]: boolean } = {} -- all patterns and their meshes, see Blocks.release
 
 local Blocks = {}
 
@@ -150,7 +155,7 @@ function Blocks.mesh(pen: Pen, pause: (() -> ())?): Shape
 		mesh:Destroy()
 		return if ok then finished else nil
 	end)
-	table.insert(made, compact)
+	made[compact] = true
 	local part = AssetService:CreateMeshPartAsync(Content.fromObject(compact), {
 		CollisionFidelity = Enum.CollisionFidelity.Box,
 	})
@@ -158,8 +163,8 @@ function Blocks.mesh(pen: Pen, pause: (() -> ())?): Shape
 	part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
 	part.CastShadow = false
 	part.Material = Enum.Material.SmoothPlastic
-	table.insert(made, part)
-	return { part = part, middle = middle }
+	made[part] = true
+	return { part = part, middle = middle, mesh = compact }
 end
 
 -- The place of a part for a foot at `foot`.
@@ -178,9 +183,23 @@ function Blocks.place(shape: Shape, parent: Instance, foot: CFrame, scale: Vecto
 	return part
 end
 
+-- The same for one shape.
+function Blocks.discard(shape: Shape)
+	for _, glow in shape.more or {} do
+		Blocks.discard(glow)
+	end
+	made[shape.part] = nil
+	shape.part:Destroy()
+	local mesh = shape.mesh
+	if mesh then
+		made[mesh] = nil
+		mesh:Destroy()
+	end
+end
+
 -- Gives the memory back. Nothing may show a clone of the patterns any more.
 function Blocks.release()
-	for _, thing in made do
+	for thing in made do
 		thing:Destroy()
 	end
 	table.clear(made)

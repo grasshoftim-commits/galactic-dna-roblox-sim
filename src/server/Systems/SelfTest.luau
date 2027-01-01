@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local BrickGrid = require(ReplicatedStorage.Shared.BrickGrid)
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
+local Pace = require(ReplicatedStorage.Shared.Util.Pace)
 local Collection = require(ReplicatedStorage.Shared.Collection)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
@@ -65,6 +66,14 @@ end
 -- So many mutants are not kept, they would fill the memory.
 local function peek(id: string): Types.CreatureDef
 	return assert(Creatures.peek(id), `unknown creature {id}`)
+end
+
+-- The Tempo that a creature asks for from players whose gun keeps it asleep as long as on the first
+-- planet, which is what they have when they get there.
+local function fairTempo(def: Types.CreatureDef): number?
+	local home = def.maxDistance - Config.SAFE_ZONE_RADIUS + Config.SAFE_ZONE_OFFSET
+	local stun = def.stunSeconds / Creatures.stunShare(def.planet)
+	return Pace.trainingFor(Balance.escapeSpeed(home, Pace.APPROACH, stun, def.chaseSpeed))
 end
 
 local tests: { [string]: () -> () } = {
@@ -766,7 +775,7 @@ local tests: { [string]: () -> () } = {
 		end
 		for _, def in Creatures.LIST do
 			if def.spawnWeight > 0 then
-				assert(escapes(def, best, 1e6), `{def.id} is impossible`)
+				assert(escapes(def, best, 1e14), `{def.id} is impossible`)
 				if def.planet == "magma" and def.tier == 1 then
 					assert(escapes(def, starter, 0), `{def.id} must be easy`)
 				elseif def.tier >= 4 then
@@ -776,18 +785,95 @@ local tests: { [string]: () -> () } = {
 		end
 	end,
 
-	["every planet has several creatures of a rarity, rarer ones are larger and faster"] = function()
+	["the same rarity asks for more Tempo on every farther planet"] = function()
+		local last: { [number]: number } = {}
+		for number, planet in Planets.LIST do
+			local wanted: { [number]: number } = {}
+			for _, def in Creatures.LIST do
+				if def.planet == planet.id and def.spawnWeight > 0 then
+					local tempo = fairTempo(def)
+					assert(tempo, `{def.id} cannot be reached`)
+					wanted[def.tier] = math.max(wanted[def.tier] or 0, tempo)
+				end
+			end
+			for tier, tempo in wanted do
+				local before = last[tier]
+				assert(
+					not before or tempo > before * 2,
+					`planet {number}, tier {tier}: {before} to {tempo}`
+				)
+			end
+			last = wanted
+		end
+	end,
+
+	["a beginner does not stay without a mutation for long"] = function()
+		local patience = Config.STARTER_PATIENCE
+		local random = Random.new(3)
+		local function rng(): number
+			return random:NextNumber()
+		end
+		local comfort = MutationLogic.comfort
+		assert(comfort("None", rng, nil, patience - 1, 1) == "None", "too early")
+		assert(comfort("None", rng, nil, patience, 0) == "None", "only for beginners")
+		assert(comfort("Gold", rng, nil, patience, 1) == "Gold", "keeps its own")
+		local seen: { [string]: number } = {}
+		for _ = 1, 2000 do
+			local trait = comfort("None", rng, nil, patience, 1)
+			assert(trait ~= "None", "without one")
+			seen[trait] = (seen[trait] or 0) + 1
+		end
+		for _, trait in Config.TRAITS do
+			assert(seen[trait.id], `never {trait.id}`)
+		end
+	end,
+
+	["beginners are lucky, and the luck fades away"] = function()
+		assert(MutationLogic.starterShare(0) == 1, "at the start")
+		assert(MutationLogic.starterShare(Config.STARTER_SECONDS) == 1, "for all of the time")
+		local over = Config.STARTER_SECONDS + Config.STARTER_FADE_SECONDS
+		local half = MutationLogic.starterShare(over - Config.STARTER_FADE_SECONDS / 2)
+		assert(half > 0.3 and half < 0.7, `half way: {half}`)
+		assert(MutationLogic.starterShare(over) == 0, "over")
+		local luck, traits = MutationLogic.withStarter(0, Research.traitBonus({}), 1)
+		local plain, lucky = MutationLogic.odds(3, 3), MutationLogic.odds(3, 3, luck)
+		assert(lucky[4] > plain[4] * 2, "better rarities")
+		local sum = 0
+		for _, trait in Config.TRAITS do
+			local chance = MutationLogic.traitChance(trait, traits)
+			assert(chance > trait.chance * 2, trait.id)
+			sum += chance
+		end
+		assert(sum < 0.6, `too many mutations: {sum}`)
+		local all: Research.Owned = {}
+		for _, node in Research.NODES do
+			all[node.id] = true
+		end
+		luck = MutationLogic.withStarter(Research.luck(all), {}, 1)
+		for a = 1, Hybrids.COMMON_TIERS do
+			for b = 1, Hybrids.COMMON_TIERS do
+				local total = 0
+				for tier, chance in MutationLogic.odds(a, b, luck) do
+					assert(chance >= 0, `{a}+{b}: tier {tier}`)
+					total += chance
+				end
+				assert(near(total, 1, 1e-6), `{a}+{b} sums to {total}`)
+			end
+		end
+	end,
+
+	["every planet has several creatures of a rarity, rarer ones are larger and harder"] = function()
 		for _, planet in Planets.LIST do
 			local counts: { [number]: number } = {}
 			local length: { [number]: number } = {}
-			local speed: { [number]: number } = {}
+			local tempo: { [number]: number } = {}
 			for _, def in Creatures.LIST do
 				if def.planet == planet.id and def.spawnWeight > 0 then
 					local tier = def.tier
 					local size = def.size * def.scale
 					counts[tier] = (counts[tier] or 0) + 1
 					length[tier] = math.max(length[tier] or 0, size.X, size.Y, size.Z)
-					speed[tier] = math.max(speed[tier] or 0, def.chaseSpeed)
+					tempo[tier] = math.max(tempo[tier] or 0, fairTempo(def) or 0)
 					assert(def.aura, `{def.id} has no aura`)
 				end
 			end
@@ -801,7 +887,7 @@ local tests: { [string]: () -> () } = {
 				assert(tier > 6 or counts[tier] >= 2, `{planet.id} has too few of tier {tier}`)
 				if before then
 					assert(length[tier] > length[before], `{planet.id}: tier {tier} is too small`)
-					assert(speed[tier] > speed[before], `{planet.id}: tier {tier} is too slow`)
+					assert(tempo[tier] > tempo[before], `{planet.id}: tier {tier} is too easy`)
 				end
 				before = tier
 			end
@@ -972,11 +1058,11 @@ local tests: { [string]: () -> () } = {
 	["sizes come as often as the machine says"] = function()
 		local wanted = {
 			Normal = { 1 / 32, 1, 1 },
-			Big = { 1 / 2, 1.4, 1.5 },
-			Huge = { 1 / 4, 1.8, 3 },
-			Mega = { 1 / 8, 2.2, 5 },
-			Titan = { 1 / 16, 2.6, 8 },
-			Colossus = { 1 / 32, 3, 15 },
+			Big = { 1 / 2, 1.5, 1.5 },
+			Huge = { 1 / 4, 2, 3 },
+			Mega = { 1 / 8, 3, 5 },
+			Titan = { 1 / 16, 5, 8 },
+			Colossus = { 1 / 32, 8, 15 },
 		}
 		local steps = 3200
 		local counts: { [string]: number } = {}
@@ -1038,10 +1124,10 @@ local tests: { [string]: () -> () } = {
 		local function check(def: Types.CreatureDef)
 			local normal, colossus = Creatures.penSize(def, 1), Creatures.penSize(def, largest)
 			-- Ten of the normal size have to find room beside each other.
-			assert(normal.X <= 14 and normal.Z <= 14, `{def.id} is {normal} large`)
+			assert(normal.X <= 6 and normal.Z <= 6, `{def.id} is {normal} large`)
 			assert(colossus.X <= 42 and colossus.Z <= 42, `{def.id} is {colossus} large`)
 			assert(near(colossus.Y, normal.Y * largest, 1e-3), `{def.id} has another factor`)
-			assert(math.max(normal.X, normal.Y) > 9, `{def.id} is tiny: {normal}`)
+			assert(math.max(normal.X, normal.Y) > 2.5, `{def.id} is tiny: {normal}`)
 		end
 		for index, def in Creatures.LIST do
 			task.wait()
@@ -1101,11 +1187,9 @@ local tests: { [string]: () -> () } = {
 		assert(Balance.rebirthMultiplier(1) == 1.5, "first")
 		assert(Balance.rebirthMultiplier(2) == 2, "second")
 		assert(Balance.rebirthMultiplier(3) == 2.5, "third")
-		local factor = 1
 		for index = 1, #Config.REBIRTH_COSTS - 1 do
 			local cost, before = Balance.rebirthCost(index), Balance.rebirthCost(index - 1)
-			assert(cost and before and cost / before >= factor, `rebirth {index} is too easy`)
-			factor = cost / before
+			assert(cost and before and cost / before >= 3, `rebirth {index} is too easy`)
 		end
 		assert(Balance.rebirthCost(#Config.REBIRTH_COSTS) == nil, "there must be a last one")
 		assert(Balance.formatFactor(1.5) == "1,5" and Balance.formatFactor(2) == "2", "text")

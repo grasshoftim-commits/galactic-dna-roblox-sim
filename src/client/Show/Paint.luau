@@ -1,6 +1,5 @@
 --!strict
--- Pictures that the fusion show paints itself, pixel by pixel: the veins of a sun, the fronts of
--- towers with hundreds of windows, rings and rays of light. They are painted bit by bit
+-- Pictures that the fusion show paints itself, pixel by pixel: the veins of a sun, rays of light. They are painted bit by bit
 -- in the background, and whoever asks for one gets it as soon as it is dry.
 
 local AssetService = game:GetService("AssetService")
@@ -18,18 +17,11 @@ local clamp, noise = math.clamp, math.noise
 
 local Paint = {}
 
-Paint.TOWERS = 5 -- kinds of fronts
-
 local ready: { [string]: Content } = {}
 local waiting: { [string]: { Dress } } = {}
 local order: { string } = {}
 local working = false
 local ball: MeshPart? = nil
-local box: MeshPart? = nil
-
-local function mix(a: number, b: number, t: number): number
-	return a + (b - a) * t
-end
 
 ---------------------------------------------------------------------------
 -- What the pictures look like
@@ -200,103 +192,6 @@ local STARS: { [string]: Painter } = {
 	end,
 }
 
--- Night side of a planet: oceans, dark land and the golden lights of its cities.
-local function planet(u: number, v: number): (number, number, number, number)
-	local x, y, z = onBall(u, v)
-	local land = noise(x * 1.8, y * 1.8, z * 1.8) + 0.45 * noise(x * 5, y * 5, z * 5)
-	local coast = clamp(1 - math.abs(land) * 9, 0, 1)
-	if land < 0 then
-		return 0.01 + coast * 0.05, 0.05 + coast * 0.16, 0.2 + coast * 0.3, 1
-	end
-	local town = clamp(noise(x * 9, y * 9, z * 9) * 2.2, 0, 1)
-	local lamp = clamp(noise(x * 47, y * 47, z * 47) * 3.2 - 0.5, 0, 1) * town
-	local road = clamp(1 - math.abs(noise(x * 13, y * 13, z * 13 + 5)) * 16, 0, 1) * town * 0.6
-	local shine = math.max(lamp, road)
-	return 0.03 + shine, 0.05 + shine * 0.72, 0.09 + shine * 0.3, 1
-end
-
--- Fronts of towers: rows of windows, some dark, and lines of neon.
-local BODY = {
-	V(0.05, 0.06, 0.14),
-	V(0.08, 0.05, 0.15),
-	V(0.04, 0.08, 0.13),
-	V(0.08, 0.07, 0.1),
-	V(0.03, 0.04, 0.1),
-}
-local LINES =
-	{ V(0.1, 0.8, 1), V(1, 0.2, 0.85), V(0.55, 0.35, 1), V(1, 0.25, 0.5), V(0.2, 0.55, 1) }
-local COLUMNS, ROWS = 8, 16
-local function front(
-	kind: number,
-	state: "lit" | "dead" | "burnt" | "frozen" | "sand" | "haunted"
-): Painter
-	local body, line = BODY[kind], LINES[kind]
-	return function(u, v)
-		local cx, cy = math.floor(u * COLUMNS), math.floor(v * ROWS)
-		local fx, fy = u * COLUMNS % 1, v * ROWS % 1
-		local pane = fx > 0.2 and fx < 0.85 and fy > 0.22 and fy < 0.8
-		local luck = noise(cx * 3.71 + kind * 9.3 + 0.5, cy * 5.37 + 0.5) * 1.6 + 0.5
-		local grime = noise(u * 9 + kind, v * 14, 2) * 0.5 + 0.5
-		if state == "burnt" then
-			-- Coal with glowing cracks; behind some windows the fire still burns.
-			local crack = clamp(1 - math.abs(noise(u * 5 + kind, v * 9)) * 7, 0, 1) ^ 2
-			local fine = clamp(1 - math.abs(noise(u * 12, v * 22 + kind)) * 8, 0, 1) ^ 3
-			local heat = crack * (0.45 + 0.55 * v) + fine * 0.35
-			if pane then
-				heat += if luck > 0.52 then 0.75 else 0
-			end
-			local coal = 0.035 + grime * 0.05
-			return coal + heat * 1.1, coal * 0.8 + heat ^ 1.7 * 0.5, coal * 0.7 + heat ^ 4 * 0.15, 1
-		elseif state == "frozen" then
-			local frost = clamp(noise(u * 6, v * 10 + kind) + 0.62, 0, 1)
-			local hair = clamp(1 - math.abs(noise(u * 10, v * 18, 5)) * 9, 0, 1) ^ 2
-			local dark = if pane and frost < 0.75 then 0.3 else 0
-			local t = clamp(0.42 + frost * 0.35 + hair * 0.5 - dark, 0, 1)
-			local r, g, b = ramp(FROST, t)
-			return r, g, b, 1
-		elseif state == "sand" then
-			local drift = clamp(v * 1.5 - 0.5 + noise(u * 5, v * 5 + kind) * 0.8, 0, 1)
-			local dark = if pane then 0.55 else 1
-			local tone = (0.5 + grime * 0.35) * mix(dark, 1, drift)
-			return tone * 0.85, tone * 0.58, tone * 0.3, 1
-		elseif state == "haunted" then
-			-- Pointed windows, green or like candles, and slime that runs down the walls.
-			if
-				fy > 0.1
-				and fy < 0.84
-				and math.abs(fx - 0.52) < 0.36 * clamp(fy * 2.2 - 0.2, 0, 1)
-			then
-				if luck < 0.44 then
-					return 0.01, 0.015, 0.02, 1
-				end
-				local power = 0.6 + luck * 0.4
-				if noise(cx * 5.3 + 0.7, cy * 3.1 + kind) > 0 then
-					return power * 0.6, power, power * 0.16, 1
-				end
-				return power, power * 0.46, power * 0.06, 1
-			end
-			local slime = clamp(1 - math.abs(noise(u * 9 + kind, v * 2.4)) * 7, 0, 1) ^ 2
-			slime *= clamp(1.1 - v + noise(u * 7, kind + 0.5) * 0.7, 0, 1)
-			local wall = 0.03 + grime * 0.05
-			return wall + slime * 0.22, wall * 1.1 + slime * 0.6, wall * 1.2 + slime * 0.06, 1
-		end
-		if u < 0.02 or u > 0.98 or (kind % 2 == 1 and math.abs(u - 0.5) < 0.022) then
-			local power = if state == "dead" then 0.1 else 1
-			return line.X * power, line.Y * power, line.Z * power, 1
-		end
-		if pane then
-			if state == "lit" and luck > 0.42 then
-				local warm = clamp(noise(cx * 7.1 + 0.3, cy * 2.9 + kind) + 0.6, 0, 1)
-				local power = 0.62 + luck * 0.38
-				return power, power * mix(0.6, 0.88, warm), power * mix(0.18, 0.66, warm), 1
-			end
-			return 0.03, 0.045, 0.1, 1
-		end
-		local shade = if fy < 0.1 then 1.8 else 0.8 + grime * 0.5
-		return body.X * shade, body.Y * shade, body.Z * shade, 1
-	end
-end
-
 -- Flat pictures. All of them are white, so that they can take any colour.
 local function flat(alpha: (r: number, a: number, x: number, y: number) -> number): Painter
 	return function(u, v)
@@ -306,59 +201,15 @@ local function flat(alpha: (r: number, a: number, x: number, y: number) -> numbe
 end
 
 local FLATS: { [string]: Painter } = {
-	-- Matter that falls into something.
-	swirl = flat(function(r, a)
-		if r >= 1 then
-			return 0
-		end
-		local turn = a + 7 * math.log(r + 0.08)
-		local cx, cy = math.cos(turn), math.sin(turn)
-		local dust = noise(cx * 2.2, cy * 2.2, r * 9) + 0.5 * noise(cx * 5, cy * 5, r * 26)
-		local band = 0.5 + 0.5 * math.sin(r * 60 + dust * 6)
-		return (0.35 + dust * 1.1 + band * 0.25)
-			* clamp((1 - r) * 2.2, 0, 1)
-			* clamp((r - 0.12) * 6, 0, 1)
-	end),
 	rays = flat(function(r, a)
 		local cx, cy = math.cos(a), math.sin(a)
 		local beam = noise(cx * 9, cy * 9, 0.5) + 0.6 * noise(cx * 24, cy * 24, 4)
 		return (0.25 + beam * 1.5) * clamp(1 - r, 0, 1) ^ 1.5 + clamp(1 - r * 3.2, 0, 1) ^ 2
 	end),
-	ring = flat(function(r)
-		return math.exp(-((r - 0.86) / 0.022) ^ 2) + 0.35 * math.exp(-((r - 0.84) / 0.09) ^ 2)
-	end),
 	glow = flat(function(r)
 		return clamp(1 - r, 0, 1) ^ 2.2
 	end),
-	-- The ground breaks open.
-	cracks = flat(function(r, a, x, y)
-		local bend = noise(x * 3, y * 3) * 0.8
-		local arms =
-			clamp(1 - math.abs(noise(math.cos(a) * 3.2 + bend, math.sin(a) * 3.2)) * 9, 0, 1)
-		local net = clamp(1 - math.abs(noise(x * 7 + bend, y * 7, 3)) * 8, 0, 1)
-		return (arms ^ 2 + net ^ 2 * 0.7) * clamp((1 - r) * 2.5, 0, 1)
-	end),
 }
-
--- The streets of the big city from above, with their lamps and cars. See Show.Metro.
-local STREETS = 17
-local function streets(u: number, v: number): (number, number, number, number)
-	local fx, fy = u * STREETS % 1, v * STREETS % 1
-	local dx, dy = math.min(fx, 1 - fx), math.min(fy, 1 - fy)
-	local near = math.min(dx, dy)
-	if near > 0.15 then
-		return 0.05, 0.05, 0.085, 1
-	end
-	local along = if dx < dy then v else u
-	local lane = if dx < dy then u else v
-	local car = noise(along * 160, math.floor(lane * STREETS + 0.5) * 3.7) * 2.4
-	local light = clamp(car - 0.35, 0, 1) * clamp(1 - math.abs(near - 0.06) * 16, 0, 1)
-	local lamp = if near > 0.115 and along * STREETS * 6 % 1 < 0.35 then 0.75 else 0
-	return 0.09 + light + lamp,
-		0.085 + light * 0.75 + lamp * 0.62,
-		0.12 + light * 0.45 + lamp * 0.25,
-		1
-end
 
 ---------------------------------------------------------------------------
 -- The painter
@@ -372,18 +223,6 @@ for id, paint in STARS do
 end
 for id, paint in FLATS do
 	define(id, 256, 256, paint)
-end
-define("planet", 384, 192, planet)
-define("streets", 340, 340, streets)
-for kind = 1, Paint.TOWERS do
-	define(`lit {kind}`, 64, 128, front(kind, "lit"))
-	define(`dead {kind}`, 64, 128, front(kind, "dead"))
-end
-for kind = 1, 2 do
-	define(`burnt {kind}`, 64, 128, front(kind, "burnt"))
-	define(`frozen {kind}`, 64, 128, front(kind, "frozen"))
-	define(`sand {kind}`, 64, 128, front(kind, "sand"))
-	define(`haunted {kind}`, 64, 128, front(kind, "haunted"))
 end
 
 local function put(target: Dress, content: Content)
@@ -541,54 +380,18 @@ local function buildBall(): MeshPart?
 	return finishMesh(mesh)
 end
 
-local function buildBox(): MeshPart?
-	local mesh = newMesh()
-	if not mesh then
-		return nil
-	end
-	local X, Y, Z = Vector3.xAxis, Vector3.yAxis, Vector3.zAxis
-	for _, side in { { X, Y }, { -X, Y }, { Z, Y }, { -Z, Y }, { Y, Z }, { -Y, Z } } do
-		local out, up = side[1], side[2]
-		local right = up:Cross(out)
-		local lid = math.abs(out.Y) > 0.5 -- roofs have no windows
-		local corners: { number }, spots: { number } = {}, {}
-		for index, sign in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
-			corners[index] = mesh:AddVertex((out + right * sign[1] + up * sign[2]) / 2)
-			spots[index] = mesh:AddUV(
-				if lid
-					then Vector2.new(0.14, 0.005)
-					else Vector2.new((sign[1] + 1) / 2, (1 - sign[2]) / 2)
-			)
-		end
-		for _, three in { { 1, 2, 3 }, { 1, 3, 4 } } do
-			local id = mesh:AddTriangle(corners[three[1]], corners[three[2]], corners[three[3]])
-			mesh:SetFaceUVs(id, { spots[three[1]], spots[three[2]], spots[three[3]] })
-		end
-	end
-	return finishMesh(mesh)
-end
-
 -- Once at the start of the game, while there is still plenty of memory.
 function Paint.start()
 	task.spawn(function()
 		local ok, problem = pcall(function()
-			box = buildBox()
 			ball = buildBall()
 		end)
 		if not ok then
 			warn(`[Paint] shapes: {problem}`)
 		end
-		local keys =
-			{ "streets", "lit 1", "lit 2", "swirl", "rays", "ring", "glow", "cracks", "planet" }
+		local keys = { "rays", "glow" }
 		for id in STARS do
 			table.insert(keys, `star {id}`)
-		end
-		for kind = 1, Paint.TOWERS do
-			table.insert(keys, `lit {kind}`)
-		end
-		for _, state in { "burnt", "frozen", "sand", "haunted" } do
-			table.insert(keys, `{state} 1`)
-			table.insert(keys, `{state} 2`)
 		end
 		Paint.order(keys)
 	end)
@@ -601,21 +404,6 @@ function Paint.ball(parent: Instance, key: string, plain: Color3): BasePart
 		return Kit.part(parent, Vector3.one, plain, true)
 	end
 	local part = shape:Clone()
-	part.Color = plain
-	Paint.wear(part, key)
-	part.Parent = parent
-	return part
-end
-
-function Paint.box(parent: Instance, size: Vector3, key: string, plain: Color3): BasePart
-	local shape = box
-	if not shape then
-		local part = Kit.part(parent, size, plain)
-		part.Material, part.Color = Enum.Material.SmoothPlastic, plain
-		return part
-	end
-	local part = shape:Clone()
-	part.Size = size
 	part.Color = plain
 	Paint.wear(part, key)
 	part.Parent = parent

@@ -11,6 +11,7 @@ local Hybrids = require(script.Parent.Hybrids)
 local IceBodies = require(script.Parent.IceBodies)
 local MagmaBodies = require(script.Parent.MagmaBodies)
 local Planets = require(script.Parent.Planets)
+local Pace = require(script.Parent.Util.Pace)
 local Types = require(script.Parent.Types)
 local JungleBodies = require(script.Parent.JungleBodies)
 local HorrorBodies = require(script.Parent.HorrorBodies)
@@ -27,7 +28,6 @@ type Rarity = {
 	weight: number, -- share of all wild creatures
 	length: number, -- longest side in studs
 	stunSeconds: number,
-	chaseSpeed: number,
 	near: number, -- where they live: shares of the way from the rockets to the far end
 	far: number,
 }
@@ -46,7 +46,6 @@ local function signature(name: string, color: Color3, step: number): Rarity
 		weight = 0.002,
 		length = 78 + step * 2,
 		stunSeconds = 3.7,
-		chaseSpeed = 94,
 		near = 0.82,
 		far = 0.985,
 	}
@@ -59,7 +58,6 @@ local RARITIES: { Rarity } = {
 		weight = 30,
 		length = 8,
 		stunSeconds = 8,
-		chaseSpeed = 20,
 		near = 0.12,
 		far = 0.55,
 	},
@@ -69,7 +67,6 @@ local RARITIES: { Rarity } = {
 		weight = 24,
 		length = 11,
 		stunSeconds = 6.5,
-		chaseSpeed = 25,
 		near = 0.2,
 		far = 0.66,
 	},
@@ -79,7 +76,6 @@ local RARITIES: { Rarity } = {
 		weight = 16,
 		length = 14,
 		stunSeconds = 6,
-		chaseSpeed = 32,
 		near = 0.3,
 		far = 0.78,
 	},
@@ -89,7 +85,6 @@ local RARITIES: { Rarity } = {
 		weight = 9,
 		length = 17,
 		stunSeconds = 5.5,
-		chaseSpeed = 40,
 		near = 0.42,
 		far = 0.88,
 	},
@@ -99,7 +94,6 @@ local RARITIES: { Rarity } = {
 		weight = 3,
 		length = 24,
 		stunSeconds = 5,
-		chaseSpeed = 49,
 		near = 0.53,
 		far = 0.93,
 	},
@@ -109,7 +103,6 @@ local RARITIES: { Rarity } = {
 		weight = 0.4,
 		length = 30,
 		stunSeconds = 4.6,
-		chaseSpeed = 58,
 		near = 0.62,
 		far = 0.95,
 	},
@@ -119,7 +112,6 @@ local RARITIES: { Rarity } = {
 		weight = 0.08,
 		length = 39,
 		stunSeconds = 4.3,
-		chaseSpeed = 68,
 		near = 0.7,
 		far = 0.96,
 	},
@@ -129,7 +121,6 @@ local RARITIES: { Rarity } = {
 		weight = 0.02,
 		length = 54,
 		stunSeconds = 4,
-		chaseSpeed = 78,
 		near = 0.76,
 		far = 0.97,
 	},
@@ -139,7 +130,6 @@ local RARITIES: { Rarity } = {
 		weight = 0.005,
 		length = 72,
 		stunSeconds = 3.8,
-		chaseSpeed = 88,
 		near = 0.8,
 		far = 0.98,
 	},
@@ -157,7 +147,6 @@ local RARITIES: { Rarity } = {
 		weight = 0,
 		length = 18,
 		stunSeconds = 4,
-		chaseSpeed = 60,
 		near = 0.7,
 		far = 0.9,
 	},
@@ -168,7 +157,6 @@ local RARITIES: { Rarity } = {
 		weight = 0,
 		length = 22,
 		stunSeconds = 4,
-		chaseSpeed = 60,
 		near = 0.7,
 		far = 0.9,
 	},
@@ -176,31 +164,18 @@ local RARITIES: { Rarity } = {
 
 local ULTRA_FACTOR, ULTRA_LEAST = 12, 300 -- times the income of the better parent
 local GRADE_STEP = 0.18 -- between two creatures of the same rarity
--- Creatures of farther planets are faster.
-local PLANET_SPEED: { [string]: { base: number, factor: number } } = {
-	magma = { base = 0, factor = 1.1 },
-	electro = { base = 32, factor = 0.82 },
-	ice = { base = 44, factor = 0.66 },
-	desert = { base = 52, factor = 0.58 },
-	jungle = { base = 56, factor = 0.54 },
-	horror = { base = 60, factor = 0.5 },
-	olympus = { base = 63, factor = 0.47 },
-	medieval = { base = 66, factor = 0.44 },
-	shadow = { base = 69, factor = 0.41 },
-	dino = { base = 72, factor = 0.38 },
-}
--- And they wake up sooner.
+-- Creatures of farther planets wake up sooner, because the players have better guns there.
 local PLANET_STUN: { [string]: number } = {
 	magma = 1,
-	electro = 0.75,
-	ice = 0.64,
-	desert = 0.56,
-	jungle = 0.5,
-	horror = 0.46,
-	olympus = 0.42,
-	medieval = 0.39,
-	shadow = 0.36,
-	dino = 0.33,
+	electro = 0.56,
+	ice = 0.5,
+	desert = 0.42,
+	jungle = 0.385,
+	horror = 0.35,
+	olympus = 0.32,
+	medieval = 0.28,
+	shadow = 0.256,
+	dino = 0.238,
 }
 -- The later planets all have the same steps up to Eternal; `epic` is what the fourth rarity earns.
 local function later(epic: number): { number }
@@ -257,9 +232,10 @@ local PLANET_RARE: { [string]: number } = {
 }
 local LEAST_HEIGHT = 5.5 -- studs; no wild creature is smaller than a player
 
--- Mutants of the normal size in the enclosure; the largest size is three times as large and just fits.
-local PEN_LENGTH, PEN_LENGTH_STEP = 9, 0.45
-local PEN_ROOM = 13.6 -- studs that one may take up there with its wings and tail
+-- Mutants of the normal size in the enclosure. The largest size is eight times as large: it looks over
+-- the glass and just fits between the walls.
+local PEN_LENGTH, PEN_LENGTH_STEP = 5, 0.16
+local PEN_ROOM = 5.2 -- studs that one may take up there with its wings and tail
 
 local rgb = Color3.fromRGB
 local V = Vector3.new
@@ -1002,8 +978,7 @@ end
 
 local LIST: { CreatureDef } = {}
 local byId: { [string]: CreatureDef } = {}
-for _, planet in Planets.LIST do
-	local pace = PLANET_SPEED[planet.id]
+for number, planet in Planets.LIST do
 	local counts: { [number]: number } = {}
 	for _, species in SPECIES[planet.id] do
 		counts[species.tier] = (counts[species.tier] or 0) + 1
@@ -1016,6 +991,9 @@ for _, planet in Planets.LIST do
 		local index = (seen[tier] or 0) + 1
 		seen[tier] = index
 		local grade = 1 + (index - (counts[tier] + 1) / 2) * GRADE_STEP
+		local stun = rarity.stunSeconds * PLANET_STUN[planet.id]
+		local tempo = Pace.wantedTempo(number, math.min(tier, Hybrids.COMMON_TIERS + 1)) * grade
+		local farthest = depth * rarity.far
 		local wild = sculpted(species.id)
 		local body, size = wild.body, wild.size
 		local def: CreatureDef = {
@@ -1032,10 +1010,15 @@ for _, planet in Planets.LIST do
 					Hybrids.COMMON_TIERS
 				) - 1) / counts[tier],
 			income = incomeOf(planet, tier) * grade,
-			stunSeconds = rarity.stunSeconds * PLANET_STUN[planet.id],
-			chaseSpeed = (pace.base + rarity.chaseSpeed * pace.factor) * (1 + (grade - 1) * 0.2),
+			stunSeconds = stun,
+			-- As fast as the gun that the players have when they get here allows.
+			chaseSpeed = Pace.chaseSpeed(
+				tempo,
+				rarity.stunSeconds,
+				farthest - Config.SAFE_ZONE_RADIUS + Config.SAFE_ZONE_OFFSET
+			),
 			minDistance = depth * rarity.near,
-			maxDistance = depth * rarity.far,
+			maxDistance = farthest,
 			size = size,
 			scale = wildScale(size, rarity.length * (1 + (grade - 1) * 0.4)),
 			motion = species.motion,
@@ -1136,6 +1119,11 @@ function Creatures.penScale(def: CreatureDef): number
 		(PEN_LENGTH + PEN_LENGTH_STEP * rank) / longest(def.size),
 		PEN_ROOM / widthOf(def)
 	)
+end
+
+-- How long creatures of a planet sleep, compared with the same rarity of the first planet.
+function Creatures.stunShare(planetId: string): number
+	return PLANET_STUN[planetId] or 1
 end
 
 -- Room of a creature in the enclosure; `growth` is the scale of its size, see Config.SIZES.

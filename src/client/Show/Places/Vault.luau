@@ -1,20 +1,21 @@
 --!strict
--- The vault: the core flies into the lock of a giant round safe door. Every rarity pulls back one of
--- its bolts, then the door flies open and gold pours out.
+-- The vault: the DNA melts in front of a giant round safe door, and the core flies into its lock. Every
+-- rarity pulls back more of its bolts, then the door flies open and gold pours out.
 
-local Finale = require(script.Parent.Parent.Finale)
+local Place = require(script.Parent.Parent.Place)
 local Kit = require(script.Parent.Parent.Kit)
 local Score = require(script.Parent.Parent.Score)
 
 local V = Vector3.new
 local TAU = math.pi * 2
-local G = Finale.GROUND
+local G = Place.GROUND
 local METAL, MARBLE = Enum.Material.Metal, Enum.Material.Marble
 local TUBE = Enum.PartType.Cylinder
 local AHEAD = CFrame.Angles(0, math.pi / 2, 0) -- turns a cylinder towards the camera
 
 local RADIUS = 17
 local MIDDLE = V(0, G + RADIUS + 2, 33)
+local BOLTS = 10
 local OPEN = math.rad(-118)
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -23,9 +24,10 @@ end
 local STEEL, DARK, PALE = rgb(92, 104, 134), rgb(44, 48, 72), rgb(168, 180, 206)
 local GOLD, LIGHT = rgb(226, 150, 26), rgb(255, 204, 84)
 
-return function(set: Finale.Set): Finale.Scene
-	local clock, core, stage, random = set.clock, set.core, set.stage, set.random
+return function(set: Place.Set): Place.Scene
+	local clock, stage, random = set.clock, set.stage, set.random
 	local put = set.put
+	local tinted: { Part } = {} -- they shine in the colour of the result
 
 	-- The hall: a floor of plates, a wall with a round hole, shelves full of gold.
 	for x = -4, 4 do
@@ -37,7 +39,7 @@ return function(set: Finale.Set): Finale.Scene
 	for _, side in { -1, 1 } do
 		put(V(70, 90, 4), CFrame.new(side * 54, G + 30, 38), DARK, METAL)
 		put(V(3, 70, 120), CFrame.new(side * 62, G + 30, 0), DARK, METAL)
-		put(V(1, 1, 120), CFrame.new(side * 60, G + 22, 0), set.color)
+		table.insert(tinted, put(V(1, 1, 120), CFrame.new(side * 60, G + 22, 0), LIGHT))
 		for column = 0, 2 do
 			local at = CFrame.new(side * 46, G, 26 - column * 22)
 			put(V(5, 50, 5), at * CFrame.new(0, 25, 0), STEEL, METAL)
@@ -102,10 +104,9 @@ return function(set: Finale.Set): Finale.Scene
 		local rim = turn * CFrame.Angles(0, 0, TAU / 12) * CFrame.new(0, 8.2, 0)
 		Kit.solid(wheel, V(8.8, 1.2, 1.2), rim, GOLD, METAL)
 	end
-	local count = #set.colors
 	local bolts: { { weld: Weld, turn: CFrame, lamp: Part } } = {}
-	for index = 1, count do
-		local turn = CFrame.Angles(0, 0, -(index - 1) / count * TAU)
+	for index = 1, BOLTS do
+		local turn = CFrame.Angles(0, 0, -(index - 1) / BOLTS * TAU)
 		local bolt = Kit.solid(door, V(3, 9, 3), center, PALE, METAL)
 		local light = Kit.solid(
 			door,
@@ -120,7 +121,10 @@ return function(set: Finale.Set): Finale.Scene
 
 	local coins = set.swarm(80, function(index)
 		local coin = put(V(0.5, 2.6, 2.6), CFrame.new(0, -500, 0), GOLD, METAL, TUBE)
-		coin.Color = if index % 4 == 0 then set.color else GOLD:Lerp(LIGHT, index % 3 * 0.4)
+		coin.Color = GOLD:Lerp(LIGHT, index % 3 * 0.4)
+		if index % 4 == 0 then
+			table.insert(tinted, coin)
+		end
 		coin.Reflectance = 0.15
 		return coin
 	end, function(index, time)
@@ -143,48 +147,62 @@ return function(set: Finale.Set): Finale.Scene
 
 	local unlocked, spin = 0, 0
 	local unlockedAt: { number } = {}
-	local lights = core.step
 	return {
 		bed = "lab",
 		sky = rgb(12, 10, 26),
-		shots = {
-			{ at = 0, look = V(0, 5, 10), far = 46, high = 2, lens = 62 },
-			{ at = clock.intro - 0.1, look = MIDDLE, far = 47, turn = -0.3, high = -7, lens = 58 },
+		heart = V(0, 16, 12),
+		seat = function()
+			return MIDDLE + V(0, 0, -6.6), 3.6
+		end,
+		mixing = {
+			{ at = 0, look = V(0, 11, 16), far = 66, turn = 0.6, high = 12, lens = 60 },
+			{ at = 0.55, look = V(0, 13, 14), far = 52, turn = 0.1, high = 3, lens = 62 },
+			{ at = 1, look = V(0, 14, 14), far = 42, turn = -0.35, high = -4, lens = 62 },
+		},
+		climb = {
 			{
-				at = clock.last,
+				at = 0.45,
 				look = MIDDLE,
-				far = 36,
+				far = 52,
+				turn = -0.2,
+				high = -8,
+				lens = 60,
+				ease = "flow",
+			},
+			{
+				at = 1,
+				look = MIDDLE,
+				far = 42,
 				turn = 0.35,
 				high = -3,
-				lens = 56,
+				lens = 58,
 				roll = 0.08,
 				ease = "flow",
 			},
-			{ at = clock.boom - 0.12, look = MIDDLE, far = 22, high = 0, lens = 44, ease = "rush" },
-			{
-				at = clock.boom + 0.2,
-				look = V(0, 8, 20),
-				far = 64,
-				high = -4,
-				lens = 74,
-				ease = "brake",
-			},
-			{ at = clock.seconds, look = V(0, 3, 0), far = 46, high = 1, lens = 60 },
 		},
-		rung = function(index, color, power)
-			unlocked = index
-			unlockedAt[index] = os.clock()
-			local light = bolts[index].lamp
-			light.Material, light.Color = Enum.Material.Neon, Kit.dim(color)
+		burst = {
+			{ at = 1, look = MIDDLE, far = 24, high = 0, lens = 46, ease = "rush" },
+			{ at = 1.25, look = V(0, 10, 18), far = 70, high = -5, lens = 74, ease = "brake" },
+		},
+		tell = function()
+			for _, part in tinted do
+				part.Color = if part.Material == METAL then set.color else Kit.dim(set.color)
+			end
+		end,
+		rung = function(_, color, power)
+			unlocked = Place.wake(unlocked, power, BOLTS, function(index)
+				unlockedAt[index] = os.clock()
+				local light = bolts[index].lamp
+				light.Material, light.Color = Enum.Material.Neon, Kit.dim(color)
+				local at = MIDDLE + (bolts[index].turn * V(0, RADIUS, 0)) + V(0, 0, -4)
+				Kit.burst(stage, at, math.round(9 * set.thrift), 22, function(i)
+					return V(0.3, 0.3, 1.4), if i % 2 == 0 then color else LIGHT, nil
+				end)
+			end)
 			lamp.Color = color
 			Score.play("clank", 0.7, 0.8 + power * 0.4)
-			local at = MIDDLE + (bolts[index].turn * V(0, RADIUS, 0)) + V(0, 0, -4)
-			Kit.burst(stage, at, math.round(9 * set.thrift), 22, function(i)
-				return V(0.3, 0.3, 1.4), if i % 2 == 0 then color else LIGHT, nil
-			end)
 		end,
 		boom = function()
-			core.burst()
 			lamp.Color = LIGHT
 			lamp.Brightness = 1.1
 			Score.play("clank", 1, 0.5)
@@ -200,7 +218,7 @@ return function(set: Finale.Set): Finale.Scene
 			end
 			local leaf = hinge * CFrame.Angles(0, swing, 0)
 			door.hub.CFrame = Kit.BASE * leaf
-			spin += passed * (0.4 + unlocked / count * 7)
+			spin += passed * (0.4 + set.power * 7)
 			wheel.hub.CFrame = Kit.BASE
 				* leaf
 				* center
@@ -212,11 +230,6 @@ return function(set: Finale.Set): Finale.Scene
 				bolt.weld.C0 = center * bolt.turn * CFrame.new(0, RADIUS + 1.5 - pulled * 5.5, -1)
 			end
 			coins(time)
-			if since < 0 then
-				local way = math.clamp(time / (clock.intro - 0.1), 0, 1) ^ 2
-				local goal = MIDDLE + V(0, 0, -6.6)
-				lights(V(0, 2, -32):Lerp(goal, way), 1.6 + way * 2.2 + unlocked / count * 0.8)
-			end
 		end,
 	}
 end

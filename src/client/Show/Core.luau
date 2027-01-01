@@ -1,7 +1,7 @@
 --!strict
 -- The thread of the whole fusion show: a glowing ball with the two strands of DNA wound around it.
 -- It is born when the DNA melts together, gains power with every rarity, takes up the element of its
--- home world, falls onto the city, and the creature hatches from it. Every scene moves this one
+-- home world, and the creature hatches from it. Every scene moves this one
 -- object, and the light inside it carries the eye over the cuts (see flood and open).
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")

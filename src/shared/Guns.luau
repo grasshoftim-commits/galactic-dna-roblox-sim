@@ -61,7 +61,7 @@ local LIST: { GunDef } = {
 	{
 		id = "quantum",
 		name = "Quantenbrecher",
-		cost = 60000,
+		cost = 3e5,
 		power = 2,
 		range = 120,
 		body = Color3.fromRGB(35, 25, 60),
@@ -71,7 +71,7 @@ local LIST: { GunDef } = {
 	{
 		id = "sonic",
 		name = "Schallbrecher",
-		cost = 200000,
+		cost = 6e7,
 		power = 2.2,
 		range = 125,
 		body = Color3.fromRGB(25, 95, 105),
@@ -81,7 +81,7 @@ local LIST: { GunDef } = {
 	{
 		id = "crystal",
 		name = "Kristalllanze",
-		cost = 600000,
+		cost = 4e8,
 		power = 2.4,
 		range = 130,
 		body = Color3.fromRGB(75, 45, 110),
@@ -91,7 +91,7 @@ local LIST: { GunDef } = {
 	{
 		id = "twin",
 		name = "Zwillingsdonner",
-		cost = 1.8e6,
+		cost = 4e11,
 		power = 2.6,
 		range = 136,
 		body = Color3.fromRGB(35, 50, 105),
@@ -101,7 +101,7 @@ local LIST: { GunDef } = {
 	{
 		id = "phoenix",
 		name = "Phönixschwinge",
-		cost = 5e6,
+		cost = 4e16,
 		power = 2.85,
 		range = 142,
 		body = Color3.fromRGB(165, 30, 25),
@@ -111,7 +111,7 @@ local LIST: { GunDef } = {
 	{
 		id = "gravity",
 		name = "Schwerkraftwerfer",
-		cost = 2.5e7,
+		cost = 4e20,
 		power = 3.1,
 		range = 148,
 		body = Color3.fromRGB(35, 45, 95),
@@ -121,7 +121,7 @@ local LIST: { GunDef } = {
 	{
 		id = "dragon",
 		name = "Drachenmaul",
-		cost = 1.2e8,
+		cost = 4e24,
 		power = 3.35,
 		range = 154,
 		body = Color3.fromRGB(25, 95, 55),
@@ -131,7 +131,7 @@ local LIST: { GunDef } = {
 	{
 		id = "sun",
 		name = "Sonnenschmiede",
-		cost = 8e8,
+		cost = 2e25,
 		power = 3.6,
 		range = 160,
 		body = Color3.fromRGB(120, 45, 20),
@@ -141,7 +141,7 @@ local LIST: { GunDef } = {
 	{
 		id = "hole",
 		name = "Schwarzlochwerfer",
-		cost = 6e9,
+		cost = 4e28,
 		power = 3.9,
 		range = 165,
 		body = Color3.fromRGB(28, 22, 38),
@@ -151,7 +151,7 @@ local LIST: { GunDef } = {
 	{
 		id = "galaxy",
 		name = "Galaxiensturm",
-		cost = 5e10,
+		cost = 4e32,
 		power = 4.2,
 		range = 170,
 		body = Color3.fromRGB(40, 30, 110),
@@ -161,7 +161,7 @@ local LIST: { GunDef } = {
 	{
 		id = "bang",
 		name = "Urknall",
-		cost = 4e11,
+		cost = 4e36,
 		power = 4.5,
 		range = 175,
 		body = Color3.fromRGB(240, 240, 250),

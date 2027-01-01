@@ -1,15 +1,15 @@
 --!strict
--- The forge: two giant hammers beat the core on an anvil, one blow for every rarity, each hotter than
+-- The forge: the DNA melts above an anvil. Two giant hammers beat the core on an anvil, one blow for every rarity, each hotter than
 -- the one before. At the last one both strike together, and the anvil breaks.
 
-local Finale = require(script.Parent.Parent.Finale)
+local Place = require(script.Parent.Parent.Place)
 local Fx = require(script.Parent.Parent.Fx)
 local Kit = require(script.Parent.Parent.Kit)
 local Score = require(script.Parent.Parent.Score)
 
 local V = Vector3.new
 local TAU = math.pi * 2
-local G = Finale.GROUND
+local G = Place.GROUND
 local METAL, LAVA = Enum.Material.Metal, Enum.Material.CrackedLava
 local SLATE = Enum.Material.Slate
 local TUBE = Enum.PartType.Cylinder
@@ -25,9 +25,10 @@ end
 local IRON, STEEL, COAL = rgb(92, 84, 108), rgb(150, 156, 178), rgb(70, 52, 62)
 local HOT, GLOW = rgb(255, 92, 16), rgb(255, 190, 60)
 
-return function(set: Finale.Set): Finale.Scene
-	local clock, core, stage, random = set.clock, set.core, set.stage, set.random
+return function(set: Place.Set): Place.Scene
+	local clock, stage, random = set.clock, set.stage, set.random
 	local put = set.put
+	local tinted: { Part } = {}
 
 	for x = -4, 4 do
 		for z = -3, 2 do
@@ -121,11 +122,12 @@ return function(set: Finale.Set): Finale.Scene
 	end
 	local lamp = Kit.lamp(set.folder, V(0, 14, -12), GLOW, 60, 1.6)
 	local splash = set.swarm(54, function(index)
-		return put(
-			V(0.9, 0.9, 2.6),
-			CFrame.new(0, -500, 0),
-			if index % 3 == 0 then set.color elseif index % 3 == 1 then GLOW else HOT
-		)
+		local color = if index % 3 == 1 then GLOW else HOT
+		local spark = put(V(0.9, 0.9, 2.6), CFrame.new(0, -500, 0), color)
+		if index % 3 == 0 then
+			table.insert(tinted, spark)
+		end
+		return spark
 	end, function(index, time)
 		local since = time - clock.boom - index * 0.03
 		if since < 0 then
@@ -138,11 +140,13 @@ return function(set: Finale.Set): Finale.Scene
 		return CFrame.lookAt(at, at + out + V(0, 33 - 42 * age, 0))
 	end)
 
-	local count = #set.colors
 	local struck = 0
 	-- How far up a hammer is, 0 on the anvil.
 	local function lift(index: number, time: number): number
 		local up = 1
+		local count = if time < clock.start
+			then 0
+			else math.round((clock.last - clock.intro) / clock.pace) + 1
 		for rung = 1, count do
 			if rung % 2 == index % 2 then
 				local since = time - (clock.intro + (rung - 1) * clock.pace)
@@ -166,38 +170,47 @@ return function(set: Finale.Set): Finale.Scene
 		bed = "lab",
 		sky = rgb(26, 8, 6),
 		glow = 0.4,
-		shots = {
-			{ at = 0, look = V(0, 12, 0), far = 30, turn = 0.9, high = 22, lens = 66 },
-			{ at = clock.intro, look = V(0, 8, 0), far = 38, turn = 0.5, high = -5, lens = 62 },
+		heart = V(0, TOP + 13, 0),
+		seat = function(time)
+			local flat = if struck > 0 then Place.echo(time, struck, 9) else 0
+			return V(0, TOP + 3.2 - flat * 1.4, 0), 3 + flat * 0.7
+		end,
+		mixing = {
+			{ at = 0, look = V(0, 12, 4), far = 60, turn = 0.8, high = 16, lens = 62 },
+			{ at = 0.55, look = V(0, 13, 2), far = 50, turn = 0.3, high = 4, lens = 62 },
+			{ at = 1, look = V(0, 14, 0), far = 42, turn = -0.2, high = -6, lens = 62 },
+		},
+		climb = {
 			{
-				at = clock.last,
-				look = V(0, 7, 0),
-				far = 29,
-				turn = -0.55,
+				at = 0.35,
+				look = V(0, 9, 0),
+				far = 44,
+				turn = 0.4,
 				high = -3,
+				lens = 62,
+				ease = "flow",
+			},
+			{
+				at = 1,
+				look = V(0, 8, 0),
+				far = 34,
+				turn = -0.5,
+				high = 2,
 				lens = 62,
 				roll = -0.1,
 				ease = "flow",
 			},
-			{
-				at = clock.boom - 0.2,
-				look = V(0, 13, 0),
-				far = 26,
-				turn = -0.1,
-				high = -11,
-				lens = 76,
-				ease = "soft",
-			},
-			{
-				at = clock.boom + 0.2,
-				look = V(0, 5, 0),
-				far = 58,
-				high = 7,
-				lens = 66,
-				ease = "brake",
-			},
-			{ at = clock.seconds, look = V(0, 3, 0), far = 46, high = 1, lens = 60 },
 		},
+		burst = {
+			{ at = 0.8, look = V(0, 13, 0), far = 28, turn = -0.1, high = -11, lens = 76 },
+			{ at = 1, look = V(0, 12, 0), far = 27, turn = -0.05, high = -10, lens = 76 },
+			{ at = 1.25, look = V(0, 7, 0), far = 62, high = 6, lens = 68, ease = "brake" },
+		},
+		tell = function()
+			for _, part in tinted do
+				part.Color = Kit.dim(set.color)
+			end
+		end,
 		rung = function(index, color, power)
 			struck = clock.intro + (index - 1) * clock.pace
 			local head = heads[(index + 1) % 2 + 1]
@@ -217,7 +230,6 @@ return function(set: Finale.Set): Finale.Scene
 			)
 		end,
 		boom = function()
-			core.burst()
 			lamp.Color = set.color
 			lamp.Brightness = 1.3
 			Score.play("lava")
@@ -242,15 +254,6 @@ return function(set: Finale.Set): Finale.Scene
 			end
 			drops(time)
 			splash(time)
-			if time < clock.boom then
-				local way = math.clamp(time / (clock.intro - 0.25), 0, 1)
-				local flat = Finale.echo(time, struck, 9) * (if struck > 0 then 1 else 0)
-				local size = 2.4 + math.clamp(time / clock.last, 0, 1) * 1
-				core.step(
-					V(0, TOP + 40 * (1 - way * way) + size - flat * 1.4, 0),
-					size + flat * 0.7
-				)
-			end
 		end,
 	}
 end

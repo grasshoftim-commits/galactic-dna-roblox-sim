@@ -65,6 +65,12 @@ function Models.triangles(planet: string): number
 	return sum
 end
 
+-- Triangles of one thing.
+function Models.cost(name: string): number
+	local text = index()[name]
+	return if text then tonumber((text:match("^[^!]* ([%d.]+)!"))) or 0 else 0
+end
+
 local function pause()
 	if os.clock() - frameStart > BUDGET then
 		task.wait()
@@ -190,6 +196,15 @@ end
 -- The thing with this name, or else what `draw` draws.
 function Models.shape(name: string, draw: (Blocks.Pen) -> ()): Blocks.Shape
 	return Models.get(name) or Blocks.shape(draw)
+end
+
+-- Gives back one thing. Nothing may show a clone of it any more.
+function Models.drop(name: string)
+	local shape = built[name]
+	if shape then
+		built[name] = nil
+		Blocks.discard(shape)
+	end
 end
 
 -- Together with Blocks.release.

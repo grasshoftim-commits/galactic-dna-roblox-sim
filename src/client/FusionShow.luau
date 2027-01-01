@@ -1,10 +1,10 @@
 --!strict
 -- The show of every fusion, seen only by the owner. One thing leads through all of it, the glowing
 -- core of Show.Core. It begins while the server still mixes: in Show.Mix the DNA melts into the core.
--- What follows is another show every time, see Show.Route: a place of its own out of Show.Finales in
--- which the core climbs through the rarities, a flight to the home world (Show.Voyage), or a city that
--- the creature wrecks (Show.Rampage, Show.Doom). Show.Result tells everything about the creature.
--- Weak results only climb (Show.Climb). Times are in Show.Timing. Built far away from everything else, the camera is taken there.
+-- Where that happens is another place every time, see Show.Route, but one and the same from
+-- beginning to end (Show.Place): in there the core climbs through the rarities, and the creature breaks out.
+-- Show.Result tells everything about it. Times are in Show.Timing. All of it is built far away from everything
+-- else, and the camera is taken there.
 -- When the camera must stay where it is, sparks and a card above the running game replace it.
 
 local Lighting = game:GetService("Lighting")
@@ -25,22 +25,18 @@ local Types = require(Shared.Types)
 local Air = require(script.Parent.Air)
 local BrickMesh = require(script.Parent.BrickMesh)
 local Catalog = require(script.Parent.Show.Catalog)
-local Climb = require(script.Parent.Show.Climb)
 local Core = require(script.Parent.Show.Core)
-local Doom = require(script.Parent.Show.Doom)
 local Elements = require(script.Parent.Show.Elements)
-local Finale = require(script.Parent.Show.Finale)
 local Fx = require(script.Parent.Show.Fx)
 local Kit = require(script.Parent.Show.Kit)
 local Mix = require(script.Parent.Show.Mix)
 local Paint = require(script.Parent.Show.Paint)
-local Rampage = require(script.Parent.Show.Rampage)
+local Place = require(script.Parent.Show.Place)
 local Result = require(script.Parent.Show.Result)
 local Route = require(script.Parent.Show.Route)
 local Score = require(script.Parent.Show.Score)
 local Timing = require(script.Parent.Show.Timing)
 local Title = require(script.Parent.Show.Title)
-local Voyage = require(script.Parent.Show.Voyage)
 local Ui = require(script.Parent.Ui)
 
 type Stage = Kit.Stage
@@ -49,7 +45,7 @@ export type Reveal = Result.Reveal
 
 local BASE, WHITE, BLACK = Kit.BASE, Kit.WHITE, Kit.BLACK
 local FIELD_OF_VIEW = 60
-local ROOM = 900
+local ROOM = 450 -- not farther: on weak devices Roblox leaves out what is more than about 500 away
 local FOLLOW = 7 -- how quickly the camera follows
 local AMBIENT = Color3.fromRGB(150, 140, 155) -- so that rocks in space are not just black
 local STARS = { WHITE, WHITE, Color3.fromRGB(170, 205, 255), Color3.fromRGB(255, 220, 170) }
@@ -63,15 +59,20 @@ local gui: ScreenGui
 local stop: (() -> ())? = nil
 -- The show that is mixing and still waits for its result.
 local waiting: ((reveal: Reveal, done: (() -> ())?) -> ())? = nil
-local wanted: Route.Name? = nil -- the test panel chooses the next one
+local wanted: string? = nil -- the test panel chooses the next one
+
+local function apart(a: Color3, b: Color3): number
+	return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B)
+end
 
 -- Six walls that take the colour of the sky, and stars. Returns the walls.
-local function buildRoom(folder: Folder): { Part }
+local function buildRoom(folder: Folder, sky: Color3): { Part }
 	local walls: { Part } = {}
 	for _, axis in { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis } do
 		for _, side in { -1, 1 } do
 			local size = Vector3.one * ROOM * 2 - axis * (ROOM * 2 - 1)
 			local wall = Kit.part(folder, size, BLACK)
+			wall.Color = sky
 			wall.CFrame = BASE * CFrame.new(axis * ROOM * side)
 			table.insert(walls, wall)
 		end
@@ -80,8 +81,8 @@ local function buildRoom(folder: Folder): { Part }
 	for _ = 1, 260 do
 		local bright = random:NextNumber(0.25, 1)
 		local tint = STARS[random:NextInteger(1, #STARS)]
-		local star = Kit.part(folder, Vector3.one * bright * 8, BLACK:Lerp(tint, bright), true)
-		star.CFrame = BASE * CFrame.new(random:NextUnitVector() * 820)
+		local star = Kit.part(folder, Vector3.one * bright * 4.2, BLACK:Lerp(tint, bright), true)
+		star.CFrame = BASE * CFrame.new(random:NextUnitVector() * ROOM * 0.95)
 	end
 	return walls
 end
@@ -269,11 +270,14 @@ local function runActs(
 	firstElements: Elements.Handle,
 	hint: TextLabel,
 	core: Core.Core,
+	place: Place.Place,
 	finish: () -> ()
 ): Runner
 	local room = Instance.new("Folder")
 	room.Name = "Room"
-	local walls = buildRoom(room)
+	local walls = buildRoom(room, stage.sky)
+	-- Written only while it changes: a wall that is written in every frame is never drawn anew.
+	local sky = stage.sky
 	room.Parent = stage.home
 	local acts, elements = { opening }, firstElements
 	local complete, hasty = false, false -- all scenes are known; tapped before that
@@ -325,8 +329,14 @@ local function runActs(
 			end
 		end
 		act.update(math.clamp(time / math.max(act.seconds, 0.01), 0, 1), math.max(time, 0))
-		for _, wall in walls do
-			wall.Color = wall.Color:Lerp(stage.sky, math.min(passed * 9, 1))
+		if sky ~= stage.sky then
+			sky = sky:Lerp(stage.sky, math.min(passed * 9, 1))
+			if apart(sky, stage.sky) < 0.02 then
+				sky = stage.sky
+			end
+			for _, wall in walls do
+				wall.Color = sky
+			end
 		end
 		Kit.moveShards(stage, now)
 		elements.step(passed, math.clamp((before + time) / math.max(total, 0.01), 0, 1))
@@ -380,7 +390,12 @@ local function runActs(
 			return
 		end
 		for _, child in stage.home:GetChildren() do
-			if child ~= room and child ~= elements.folder and child ~= core.folder then
+			if
+				child ~= room
+				and child ~= elements.folder
+				and child ~= core.folder
+				and child ~= place.folder
+			then
 				child:Destroy()
 			end
 		end
@@ -397,6 +412,7 @@ local function runActs(
 		stage.ground, stage.backdrop, stage.fresh = nil, nil, false
 		Score.skip()
 		stage.tone.Saturation, stage.tone.Contrast, stage.tone.Brightness = 0, 0, 0
+		place.skip()
 		begin(#acts)
 	end
 	local function add(list: { Act }, new: Elements.Handle)
@@ -582,8 +598,14 @@ local function open(
 		Parent = root,
 	})
 	local core = Core.new(stage)
-	local mix = Mix.new(stage, core, expected)
-	local runner = runActs(stage, mix.act, Elements.attach(stage, MIX_RANK), hint, core, finish)
+	local native = themes[1].planet == themes[2].planet
+	local name = wanted or Route.next(themes[1].planet, themes[2].planet)
+	wanted = nil
+	local place = Place.open(stage, core, Route.PLACES[name], native and name == themes[1].planet)
+	session.onEnd(place.close)
+	local mix = Mix.new(stage, place, expected)
+	local runner =
+		runActs(stage, mix.act, Elements.attach(stage, MIX_RANK), hint, core, place, finish)
 	Ui.button("", BLACK, {
 		AutoButtonColor = false,
 		BackgroundTransparency = 1,
@@ -632,49 +654,9 @@ local function open(
 		if themes[1].planet == themes[2].planet then
 			stage.color = stage.color:Lerp(themes[1].glow, 0.25)
 		end
-		local odds = reveal.odds
-		local tint = Creatures.RARITY_COLORS[def.tier]
-		-- The number comes back in every scene; `from` and `to` are shares of its time.
-		local function remind(act: Act, from: number, to: number): Act
-			return Title.remind(stage, act, odds, tint, act.seconds * from, act.seconds * to)
-		end
 		core.wear(reveal.trait, reveal.ufo == true, def.tier == Hybrids.ULTRA_TIER)
-		local route = wanted or Route.next(rank)
-		wanted = nil
-		local make = if route then Route.FINALES[route] else nil
-		local acts: { Act } = {}
-		if make then
-			acts[1] = Finale.act(stage, core, reveal, rank, make)
-		else
-			acts[1] = Climb.act(stage, core, def.tier, odds)
-		end
-		local voyage = if route == "World" then Voyage.act(stage, core, def, rank) else nil
-		if voyage then
-			table.insert(acts, remind(voyage, 0.45, 0.85))
-		end
-		if route == "City" then
-			local raze: (() -> ())? = nil
-			local doom, showMetro = Doom.act(stage, reveal, rank, function()
-				if raze then
-					raze()
-				end
-			end)
-			local rampage, razeCity = Rampage.act(stage, core, reveal, rank, showMetro)
-			raze = razeCity
-			table.insert(acts, rampage)
-			if rank >= Timing.RUIN_RANK then
-				table.insert(acts, remind(doom, 0.7, 0.92))
-			else
-				-- The big city only stands behind the street, but it has to be built as well.
-				local street, metro = rampage.prepare, doom.prepare
-				rampage.prepare = function()
-					if street and metro then
-						street()
-						metro()
-					end
-				end
-			end
-		end
+		place.tell(reveal, rank)
+		local acts: { Act } = { place.climb(), place.burst() }
 		table.insert(acts, Result.act(stage, core, reveal, rank))
 		-- Louder from scene to scene, up to the last one before the result.
 		for index, act in acts do
@@ -716,38 +698,28 @@ end
 
 -- For the test panel: one show after the other.
 -- Returns what is shown.
-type Preview = { a: string, b: string, tier: number, trait: string }
+type Preview = { place: string, a: string, b: string, tier: number, trait: string }
 local previewSize = 0 -- another one every time
 local PREVIEWS: { Preview } = {
-	-- The stories of the first planets, then the mutations and the weaker ones, then other planets.
-	{ a = "fire_phoenix", b = "ember_scorpion", tier = 6, trait = "None" },
-	{ a = "volcano_dragon", b = "coal_wolf", tier = 6, trait = "None" },
-	{ a = "comet_lion", b = "magma_bull", tier = 6, trait = "None" },
-	{ a = "tesla_colossus", b = "thunder_ram", tier = 7, trait = "None" },
-	{ a = "volt_griffin", b = "neon_viper", tier = 7, trait = "None" },
-	{ a = "storm_dragon", b = "storm_raven", tier = 7, trait = "None" },
-	{ a = "giant_mammoth", b = "polar_bear", tier = 8, trait = "None" },
-	{ a = "glacier_kraken", b = "snow_hare", tier = 8, trait = "None" },
-	{ a = "ice_dragon", b = "polar_bear", tier = 8, trait = "None" },
-	{ a = "anubis_guard", b = "scarab", tier = 9, trait = "None" },
-	{ a = "horus_falcon", b = "anubis_guard", tier = 9, trait = "None" },
-	{ a = "pharaoh_titan", b = "anubis_guard", tier = 9, trait = "None" },
-	{ a = "volcano_turtle", b = "tesla_colossus", tier = 6, trait = "Gold" },
-	{ a = "giant_mammoth", b = "volcano_turtle", tier = 8, trait = "Diamond" },
-	{ a = "pharaoh_titan", b = "giant_mammoth", tier = 9, trait = "Rainbow" },
-	{ a = "ember_scorpion", b = "spark_hedgehog", tier = 1, trait = "None" },
-	{ a = "shock_eel", b = "thunder_ram", tier = 3, trait = "None" },
-	{ a = "ember_scorpion", b = "thunder_ram", tier = 4, trait = "None" },
-	{ a = "giant_mammoth", b = "shock_eel", tier = 5, trait = "Gold" },
-	{ a = "volcano_turtle", b = "spark_hedgehog", tier = 5, trait = "None" },
-	{ a = "jungle_god", b = "silverback", tier = 9, trait = "None" },
-	{ a = "werewolf", b = "zombie", tier = 9, trait = "None" },
-	{ a = "el_silbon", b = "pumpkin_rider", tier = 9, trait = "None" },
-	{ a = "zeus", b = "minotaur", tier = 12, trait = "None" },
-	{ a = "high_king", b = "goblin_archer", tier = 13, trait = "None" },
-	{ a = "abyss_lord", b = "night_cat", tier = 14, trait = "None" },
-	{ a = "t_rex", b = "raptor", tier = 15, trait = "None" },
-	{ a = "zeus", b = "abyss_lord", tier = 17, trait = "None" },
+	{ place = "magma", a = "volcano_dragon", b = "coal_wolf", tier = 6, trait = "None" },
+	{ place = "electro", a = "volt_griffin", b = "neon_viper", tier = 7, trait = "None" },
+	{ place = "ice", a = "giant_mammoth", b = "polar_bear", tier = 8, trait = "None" },
+	{ place = "desert", a = "pharaoh_titan", b = "anubis_guard", tier = 9, trait = "None" },
+	{ place = "jungle", a = "jungle_god", b = "silverback", tier = 9, trait = "None" },
+	{ place = "horror", a = "werewolf", b = "zombie", tier = 9, trait = "None" },
+	{ place = "olympus", a = "zeus", b = "minotaur", tier = 12, trait = "None" },
+	{ place = "medieval", a = "high_king", b = "goblin_archer", tier = 13, trait = "None" },
+	{ place = "shadow", a = "abyss_lord", b = "night_cat", tier = 14, trait = "None" },
+	{ place = "dino", a = "t_rex", b = "raptor", tier = 15, trait = "None" },
+	{ place = "Vault", a = "volcano_turtle", b = "tesla_colossus", tier = 6, trait = "Gold" },
+	{ place = "Forge", a = "fire_phoenix", b = "ember_scorpion", tier = 6, trait = "None" },
+	{ place = "Concert", a = "pharaoh_titan", b = "giant_mammoth", tier = 9, trait = "Rainbow" },
+	{ place = "Abyss", a = "glacier_kraken", b = "snow_hare", tier = 8, trait = "Diamond" },
+	{ place = "Ritual", a = "zeus", b = "abyss_lord", tier = 17, trait = "None" },
+	-- Weak results.
+	{ place = "magma", a = "ember_scorpion", b = "coal_wolf", tier = 1, trait = "None" },
+	{ place = "electro", a = "shock_eel", b = "thunder_ram", tier = 3, trait = "None" },
+	{ place = "horror", a = "pumpkin_rider", b = "zombie", tier = 2, trait = "None" },
 }
 
 local previewed = 0
@@ -757,11 +729,7 @@ function FusionShow.preview(index: number?): string
 	local entry = PREVIEWS[previewed]
 	local trait = MutationLogic.traitInfo(entry.trait)
 	local def = Creatures.get(Hybrids.id(entry.a, entry.b, entry.tier, Hybrids.ALL_PARTS))
-	local rank = Catalog.rank(def, trait)
-	if rank >= Catalog.CITY_RANK then
-		wanted = Route.NAMES[(previewed - 1) % #Route.NAMES + 1]
-	end
-	local route = wanted
+	wanted = entry.place
 	previewSize = previewSize % #Config.SIZES + 1
 	local size = Config.SIZES[previewSize]
 	FusionShow.play({
@@ -776,7 +744,7 @@ function FusionShow.preview(index: number?): string
 	return `{Creatures.RARITY_NAMES[entry.tier]} {def.planet}`
 		.. (if trait then ` {trait.name}` else "")
 		.. ` {size.name}`
-		.. (if route then ` {route}` else "")
+		.. ` {entry.place}`
 end
 
 function FusionShow.init()

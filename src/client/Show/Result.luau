@@ -100,7 +100,6 @@ function Result.act(stage: Stage, core: Core.Core, reveal: Reveal, rank: number)
 	local halo: Rig
 	local sun: Paint.Disc
 	local shade: Paint.Disc
-	local seen = false -- the scene before has shown the creature already
 	local ufo: Rig?
 	local title: Title.Handle?
 	local shot = rank >= 4 -- thrown at the camera instead of floating out
@@ -135,8 +134,7 @@ function Result.act(stage: Stage, core: Core.Core, reveal: Reveal, rank: number)
 		if reveal.ufo then
 			ufo = buildUfo(stage.folder)
 		end
-		if trait and not seen then
-			-- In the city it was announced when the creature hatched.
+		if trait then
 			announce(`{trait.name:upper()}!`, "MUTATION", color)
 			Score.play("stingTrait", 0.8)
 		else
@@ -154,9 +152,6 @@ function Result.act(stage: Stage, core: Core.Core, reveal: Reveal, rank: number)
 				teaser = nil
 				holder:Destroy()
 			end
-		end
-		if seen then
-			return
 		end
 		if shot then
 			Kit.flash(stage, realm.pale, 0.6)
@@ -237,10 +232,7 @@ function Result.act(stage: Stage, core: Core.Core, reveal: Reveal, rank: number)
 		seconds = 60,
 		begin = function()
 			stage.ready, stage.hurry = false, false
-			seen = stage.ground ~= nil and not stage.fresh
-			local named = trait ~= nil and not seen
-			local calm = (if seen then TIMES.street else TIMES.told)
-				+ (if named then TIMES.trait else 0)
+			local calm = TIMES.told + (if trait then TIMES.trait else 0)
 			growFrom = calm - 0.3
 			growTo = growFrom + TIMES.grow
 			told = if growth > 1 then growTo + TIMES.size else calm
@@ -319,7 +311,7 @@ function Result.act(stage: Stage, core: Core.Core, reveal: Reveal, rank: number)
 			end
 			local pace = 1 - Kit.smooth(0.5, 1.2, since)
 			if ground then
-				-- One leap up to the lens, then it stands on the street.
+				-- One leap up to the lens, then it stands on the floor.
 				grown = 1
 				z = -16 - math.sin(math.min(since / 0.9, 1) * math.pi) * 9
 			end

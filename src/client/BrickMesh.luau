@@ -71,7 +71,9 @@ end
 
 -- Triangles that fit; shrinks when a device has less room. In Studio 138000 fit, and the unfinished
 -- mesh takes the room of 20000.
-local limit = 108000
+local MOST = 108000
+local RECOVERY = 1.25 -- with every new planet or show, as the room may have been short only for a moment
+local limit = MOST
 local reserved = 0 -- triangles of it that the planet needs, see BrickMesh.reserve
 local settledAt = 0 -- until then the planet builds its things, so a failure says nothing
 local SETTLE = 12 -- seconds
@@ -780,6 +782,7 @@ end
 
 -- Keeps room free for the things of a planet; makes it at once, as far as nobody needs the pieces.
 function BrickMesh.reserve(triangles: number)
+	limit = math.min(limit * RECOVERY, MOST)
 	reserved = math.min(triangles, limit // 2)
 	settledAt = os.clock() + SETTLE
 	makeRoom(0)

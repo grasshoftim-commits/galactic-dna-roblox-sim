@@ -346,12 +346,18 @@ function Fusion.build(
 			end
 		end
 
-		local luck = Research.luck(snapshot.research)
+		local luck, traits = MutationLogic.withStarter(
+			Research.luck(snapshot.research),
+			Research.traitBonus(snapshot.research),
+			snapshot.starter
+		)
 		local worst, best = MutationLogic.qualityRange(snapshot.fusionLevel)
 		levelFact.Text = `⚙️ Maschine Stufe {snapshot.fusionLevel}`
 		qualityFact.Text = `💎 Qualität {math.round(worst * 100)} bis {Ui.percent(best)}`
-		luckFact.Text = `🍀 Glück +{Ui.percent(luck)}`
-		badges.update(Research.traitBonus(snapshot.research), ufoParents, #parents == 2)
+		luckFact.Text = if snapshot.starter > 0
+			then `🍀 Anfängerglück! +{Ui.percent(luck)}`
+			else `🍀 Glück +{Ui.percent(luck)}`
+		badges.update(traits, ufoParents, #parents == 2)
 		if #parents == 2 then
 			outcomes.show(parents[1], parents[2], luck)
 		else

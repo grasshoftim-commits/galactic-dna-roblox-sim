@@ -1,64 +1,73 @@
 --!strict
--- Which show a strong result gets. They have nothing in common but the beginning and the end, and none
--- comes back before all others have been seen.
+-- Which place a fusion is shown in. Every planet has one of its own, and five belong to nobody. The
+-- first fusion of a planet is always in its own place, after that none comes back too soon.
 
-local Finales = script.Parent.Finales
-local Abyss = require(Finales.Abyss)
-local Concert = require(Finales.Concert)
-local Forge = require(Finales.Forge)
-local Ritual = require(Finales.Ritual)
-local Vault = require(Finales.Vault)
-local Catalog = require(script.Parent.Catalog)
-local Finale = require(script.Parent.Finale)
+local Places = script.Parent.Places
+local Abyss = require(Places.Abyss)
+local Concert = require(Places.Concert)
+local Desert = require(Places.Desert)
+local Dino = require(Places.Dino)
+local Electro = require(Places.Electro)
+local Forge = require(Places.Forge)
+local Horror = require(Places.Horror)
+local Ice = require(Places.Ice)
+local Jungle = require(Places.Jungle)
+local Magma = require(Places.Magma)
+local Medieval = require(Places.Medieval)
+local Olympus = require(Places.Olympus)
+local Place = require(script.Parent.Place)
+local Ritual = require(Places.Ritual)
+local Shadow = require(Places.Shadow)
+local Vault = require(Places.Vault)
 
--- "City": the creature wrecks a city. "World": the core breaks into the home world of the creature.
-export type Name = "City" | "World" | "Vault" | "Forge" | "Concert" | "Abyss" | "Ritual"
+local PAUSE = 3 -- shows until a place may come back
 
 local Route = {}
 
-Route.LEAST_RANK = 4 -- weaker results are shown at once
-Route.NAMES = { "Vault", "City", "Concert", "World", "Abyss", "Forge", "Ritual" } :: { Name }
-
-Route.FINALES = {
+-- By planet id, or a name of their own.
+Route.PLACES = {
+	magma = Magma,
+	electro = Electro,
+	ice = Ice,
+	desert = Desert,
+	jungle = Jungle,
+	horror = Horror,
+	olympus = Olympus,
+	medieval = Medieval,
+	shadow = Shadow,
+	dino = Dino,
 	Vault = Vault,
 	Forge = Forge,
 	Concert = Concert,
 	Abyss = Abyss,
 	Ritual = Ritual,
-} :: { [string]: Finale.Make }
+} :: { [string]: Place.Make }
+local FREE = { "Vault", "Forge", "Concert", "Abyss", "Ritual" }
 
-local left: { Name } = {}
-local latest: Name? = nil
+local shows = 0
+local seen: { [string]: number } = {} -- the number of the show
 
--- City only if the creature is strong enough for it.
-local function fits(name: Name, rank: number): boolean
-	return name ~= "City" or rank >= Catalog.CITY_RANK
-end
-
-local function draw(rank: number): Name?
-	local choice: { number } = {}
-	for index, name in left do
-		if fits(name, rank) and name ~= latest then
-			table.insert(choice, index)
+function Route.next(first: string, second: string): string
+	shows += 1
+	local choice: { string } = {}
+	local own = if first == second then { first } else { first, second }
+	for _, name in own do
+		if Route.PLACES[name] and not seen[name] then
+			table.insert(choice, name)
 		end
 	end
 	if #choice == 0 then
-		return nil
+		for _, list in { own, FREE } do
+			for _, name in list do
+				local last = seen[name]
+				if Route.PLACES[name] and (not last or shows - last > PAUSE) then
+					table.insert(choice, name)
+				end
+			end
+		end
 	end
-	return table.remove(left, choice[math.random(#choice)])
-end
-
--- nil if the result is too weak for a show.
-function Route.next(rank: number): Name?
-	if rank < Route.LEAST_RANK then
-		return nil
-	end
-	local name = draw(rank)
-	if not name then
-		left = table.clone(Route.NAMES)
-		name = draw(rank)
-	end
-	latest = name
+	local name = choice[math.random(#choice)] or FREE[1]
+	seen[name] = shows
 	return name
 end
 

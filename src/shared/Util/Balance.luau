@@ -5,7 +5,9 @@ local Shared = script.Parent.Parent
 local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Guns = require(Shared.Guns)
+local Types = require(Shared.Types)
 local MutationLogic = require(script.Parent.MutationLogic)
+local Pace = require(script.Parent.Pace)
 
 local Balance = {}
 
@@ -30,15 +32,8 @@ function Balance.stunSeconds(creatureId: string, gunId: string): number
 	return Creatures.get(creatureId).stunSeconds * Guns.get(gunId).power
 end
 
--- Every doubling of the training value makes the player faster by the same step, so training is worth
--- it for ever. `boost` from the upgrade tree makes the start faster; the maximum stays the same.
-function Balance.walkSpeed(speed: number, boost: number?): number
-	local start = Config.WALK_SPEED * (1 + (boost or 0))
-	local wanted = Config.SPEED_STEP * math.log(1 + speed / Config.SPEED_UNIT, 2)
-	-- Close to the maximum the steps get smaller.
-	local room = Config.WALK_SPEED_MAX - start
-	return start + room * (1 - math.exp(-wanted / room))
-end
+Balance.walkSpeed = Pace.walkSpeed
+Balance.trainingFor = Pace.trainingFor
 
 -- What is left of the own speed: `pace` is the share chosen at the regulator, and the lobby has a
 -- limit for everybody.
@@ -47,25 +42,9 @@ function Balance.limitSpeed(walkSpeed: number, pace: number, inLobby: boolean): 
 	return if inLobby then math.min(wanted, Config.LOBBY_SPEED_MAX) else wanted
 end
 
--- The training value that gives this walking speed, the opposite of walkSpeed; nil if nobody can be
--- so fast.
-function Balance.trainingFor(walkSpeed: number, boost: number?): number?
-	local start = Config.WALK_SPEED * (1 + (boost or 0))
-	local room = Config.WALK_SPEED_MAX - start
-	local share = (walkSpeed - start) / room
-	if share <= 0 then
-		return 0
-	elseif share >= 0.98 then
-		return nil
-	end
-	local wanted = -math.log(1 - share) * room
-	return Config.SPEED_UNIT * (2 ^ (wanted / Config.SPEED_STEP) - 1)
-end
-
--- Training value for every gain on a treadmill of this level: 1, 2, 3, 5, 6, 9, ...
+-- Training value for every gain on a treadmill of this level: 1, 2, 4, 7, 13, 25, ...
 function Balance.trainGain(level: number, boost: number?): number
-	local gain = level + (level - 1) ^ 2 // 6
-	return math.max(1, math.round(gain * (1 + (boost or 0))))
+	return math.max(1, math.round(Config.TRAIN_GROWTH ^ (level - 1) * (1 + (boost or 0))))
 end
 
 -- Price of the next level, or nil at the maximum.
@@ -145,6 +124,14 @@ function Balance.escapeSpeed(
 		end
 	end
 	return high * 1.08
+end
+
+-- The Tempo that is enough to rob any creature of this kind with this gun, wherever on the planet it
+-- is; nil if only a better gun helps.
+function Balance.tempoFor(def: Types.CreatureDef, gunId: string, boost: number?): number?
+	local home = def.maxDistance - Config.SAFE_ZONE_RADIUS + Config.SAFE_ZONE_OFFSET
+	local stun = Balance.stunSeconds(def.id, gunId)
+	return Pace.trainingFor(Balance.escapeSpeed(home, Pace.APPROACH, stun, def.chaseSpeed), boost)
 end
 
 -- Income per second, with one decimal while it is small.

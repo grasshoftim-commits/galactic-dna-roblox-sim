@@ -33,6 +33,26 @@ local function strength(tier: number): number
 	return math.min(tier, COMMON_TIERS) + math.max(tier - COMMON_TIERS, 0) * SIGNATURE_STEP
 end
 
+-- How much of the beginner luck is left, from 1 to 0, after playing for so many seconds. In ten steps,
+-- so that menus do not change all the time.
+function MutationLogic.starterShare(played: number): number
+	local share = 1 - (played - Config.STARTER_SECONDS) / Config.STARTER_FADE_SECONDS
+	return math.ceil(math.clamp(share, 0, 1) * 10) / 10
+end
+
+-- The luck of the upgrade tree together with that of a beginner.
+function MutationLogic.withStarter(
+	luck: number,
+	bonus: TraitBonus,
+	share: number
+): (number, TraitBonus)
+	local traits: TraitBonus = {}
+	for id, more in bonus do
+		traits[id] = more + Config.STARTER_TRAITS * share
+	end
+	return luck + Config.STARTER_LUCK * share, traits
+end
+
 -- Better parents, better chance. `luck` is the bonus of the upgrade tree: 0.05 = 5 % more.
 function MutationLogic.ultraChance(tierA: number, tierB: number, luck: number?): number
 	local grown = Config.MUTATION_ULTRA_CHANCE
@@ -73,6 +93,7 @@ function MutationLogic.odds(
 		if low ~= high then
 			upgrade *= Config.MUTATION_MIXED_UPGRADE_FACTOR
 		end
+		upgrade = math.min(upgrade, Config.MUTATION_MOST)
 		odds[above] = regular * upgrade
 	end
 
@@ -81,7 +102,7 @@ function MutationLogic.odds(
 		return odds
 	end
 
-	local keep = Config.MUTATION_KEEP_HIGH_CHANCE * factor
+	local keep = math.min(Config.MUTATION_KEEP_HIGH_CHANCE * factor, Config.MUTATION_MOST)
 	odds[high] = regular * (1 - upgrade) * keep
 	local rest = regular * (1 - upgrade) * (1 - keep)
 	-- Everything below the better one, without the own rarities of other planets.
@@ -134,6 +155,32 @@ function MutationLogic.rollTrait(rng: Rng, bonus: TraitBonus?): string
 		roll -= chance
 	end
 	return "None"
+end
+
+-- A beginner does not stay without a mutation for long: after some fusions in a row without one the
+-- next result has one, the usual ones more often than the rare ones.
+function MutationLogic.comfort(
+	trait: string,
+	rng: Rng,
+	bonus: TraitBonus?,
+	unlucky: number,
+	share: number -- of the beginner luck
+): string
+	if trait ~= "None" or share <= 0 or unlucky < Config.STARTER_PATIENCE then
+		return trait
+	end
+	local sum = 0
+	for _, one in Config.TRAITS do
+		sum += MutationLogic.traitChance(one, bonus)
+	end
+	local roll = rng() * sum
+	for _, one in Config.TRAITS do
+		roll -= MutationLogic.traitChance(one, bonus)
+		if roll < 0 then
+			return one.id
+		end
+	end
+	return Config.TRAITS[1].id
 end
 
 -- The UFO trait is inherited: `parents` says how many of the two have it.

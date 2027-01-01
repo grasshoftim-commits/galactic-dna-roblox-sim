@@ -53,7 +53,7 @@ local SIZES: { Types.Size } = {
 		id = "Big",
 		name = "Groß",
 		chance = 1 / 2,
-		scale = 1.4,
+		scale = 1.5,
 		multiplier = 1.5,
 		color = Color3.fromRGB(110, 230, 120),
 	},
@@ -61,7 +61,7 @@ local SIZES: { Types.Size } = {
 		id = "Huge",
 		name = "Riesig",
 		chance = 1 / 4,
-		scale = 1.8,
+		scale = 2,
 		multiplier = 3,
 		color = Color3.fromRGB(80, 180, 255),
 	},
@@ -69,7 +69,7 @@ local SIZES: { Types.Size } = {
 		id = "Mega",
 		name = "Mega",
 		chance = 1 / 8,
-		scale = 2.2,
+		scale = 3,
 		multiplier = 5,
 		color = Color3.fromRGB(195, 115, 255),
 	},
@@ -77,7 +77,7 @@ local SIZES: { Types.Size } = {
 		id = "Titan",
 		name = "Titan",
 		chance = 1 / 16,
-		scale = 2.6,
+		scale = 5,
 		multiplier = 8,
 		color = Color3.fromRGB(255, 155, 45),
 	},
@@ -85,7 +85,7 @@ local SIZES: { Types.Size } = {
 		id = "Colossus",
 		name = "Koloss",
 		chance = 1 / 32,
-		scale = 3,
+		scale = 8,
 		multiplier = 15,
 		color = Color3.fromRGB(255, 80, 85),
 	},
@@ -94,17 +94,6 @@ local SIZES: { Types.Size } = {
 local SECRET_RECIPES: { Types.Recipe } = {
 	{ a = "ember_scorpion", b = "volcano_turtle", result = "ember_cerberus", chance = 0.05 },
 }
-
--- Prices that grow by the same factor every time, rounded to two digits.
-local function prices(count: number, first: number, growth: number): { number }
-	local list: { number } = {}
-	for index = 1, count do
-		local price = first * growth ^ (index - 1)
-		local unit = 10 ^ (math.floor(math.log10(price)) - 1)
-		list[index] = math.round(price / unit) * unit
-	end
-	return list
-end
 
 return table.freeze({
 	-- World
@@ -116,18 +105,59 @@ return table.freeze({
 	SELL_DNA_SECONDS = 60, -- the same for DNA; two of them bring as much as the creature they make
 	SELL_RANGE = 26, -- how close to the stand you must be to sell
 	-- Price of lab level 2, 3, ...
-	LAB_COSTS = prices(10, 400, 4.5),
-	-- Price of rocket level 2, 3, ...; Planets says which level reaches which planet. By far the
-	-- biggest goal of a planet.
-	ROCKET_COSTS = { 7.5e7, 5e10, 5e13, 4e18, 4e22, 4e26, 4e30, 4e34, 4e38 },
+	LAB_COSTS = { 400, 6000, 2e5, 1.5e8, 1e12, 1e17, 1e21, 1e25, 1e29, 1e33 },
+	-- All prices follow one plan that was played through with a model: the first rebirth after about five
+	-- minutes, the second planet after 20 to 30, every further one later than the one before, and the
+	-- last one after ten hours or more. In between there is always a smaller goal.
+	-- Price of rocket level 2, 3, ...; Planets says which level reaches which planet.
+	ROCKET_COSTS = { 2.5e6, 8e9, 1.1e14, 1.1e19, 5.5e23, 2e28, 3.6e32, 1.5e37, 2e42 },
 
 	-- A rebirth takes everything but the upgrade tree and gives more income and a title for ever.
-	-- The first ones are quick, the last ones are a goal for weeks.
-	REBIRTH_COSTS = { 1e5, 1e6, 2e7, 5e8, 2e10, 1e12, 5e13, 3e15 },
+	-- Four on the first planet, then two on every planet.
+	REBIRTH_COSTS = {
+		2500,
+		5e4,
+		3e5,
+		1e6,
+		1.2e8,
+		3e9,
+		5e12,
+		3e13,
+		2e17,
+		5e18,
+		6e22,
+		4e23,
+		6e26,
+		9e27,
+		3e31,
+		2.5e32,
+		1.4e36,
+		6e36,
+		1.3e41,
+		1e45,
+	},
 	REBIRTH_BONUS = 0.5, -- x1.5 after the first one, x2 after the second one, ...
 
 	-- Fusion machine
-	FUSION_COSTS = prices(17, 600, 3.3), -- of level 2, 3, ...
+	FUSION_COSTS = { -- of level 2, 3, ...
+		600,
+		3000,
+		12000,
+		1.5e5,
+		1e6,
+		1e8,
+		8e8,
+		8e11,
+		8e12,
+		1e17,
+		1e18,
+		1e21,
+		1e22,
+		2e25,
+		2e29,
+		2e33,
+		2e37,
+	},
 	FUSION_QUALITY_STEP = 0.1, -- every level adds this to the worst and the best quality
 	-- "1 in N" of the reveal by tier: just for the show and much rarer than the real chances,
 	-- which the menu lists. Extra mutations multiply it by their `hype`, sizes by their own chance.
@@ -158,10 +188,16 @@ return table.freeze({
 
 	-- Movement
 	WALK_SPEED = 18, -- without any training
-	WALK_SPEED_MAX = 110, -- never quite reached
-	SPEED_STEP = 6.5, -- every doubling of the training value adds about this much
-	SPEED_UNIT = 900, -- training value of the first step
+	WALK_SPEED_MAX = 100,
+	-- Walking speed = WALK_SPEED + SPEED_STEP * doublings ^ SPEED_CURVE, see Util.Pace.
+	SPEED_STEP = 4,
+	SPEED_CURVE = 0.75,
+	SPEED_UNIT = 15, -- training value of the first doubling
 	SPEED_START = 10,
+	-- Training value, called Tempo in the game, that the creatures ask for.
+	TEMPO_FIRST = 15, -- the most common ones of the first planet
+	TEMPO_PER_RARITY = 3, -- times as much for the next rarity
+	TEMPO_PER_PLANET = 8, -- times as much for the same rarity one planet farther
 	LOBBY_SPEED_MAX = 36, -- nobody races through the lobby; the speed lanes still help
 	PACE_MIN = 0.1, -- lowest share of the own speed the player can choose
 	WALK_SPEED_MIN = 10, -- slower than this nobody walks, whatever the regulator says
@@ -170,12 +206,43 @@ return table.freeze({
 	IGNITION_SECONDS = 1.6, -- part of the flight: engines burn, rocket still on the pad
 
 	-- Treadmill
+	TRAIN_GROWTH = 1.9, -- times as much training with every level
 	TRAIN_TICK_SECONDS = 0.5, -- between two gains
 	TRAIN_HIT_BONUS = 8, -- times a gain, for a press inside the green target
 	TRAIN_SWEEP_SECONDS = 1.3,
 	TRAIN_TARGET_WIDTH = 0.2,
 	-- Price of level 2, 3, ...; the last one leads to the maximum level.
-	TREADMILL_COSTS = prices(29, 40, 2.35),
+	TREADMILL_COSTS = {
+		40,
+		120,
+		400,
+		1500,
+		6000,
+		6e4,
+		2.5e5,
+		1e6,
+		3e7,
+		1.5e8,
+		8e8,
+		2e11,
+		1e12,
+		5e12,
+		2e16,
+		1e17,
+		5e17,
+		2e20,
+		1e21,
+		5e21,
+		2e24,
+		1e25,
+		5e25,
+		3e28,
+		3e29,
+		3e32,
+		3e33,
+		3e36,
+		3e37,
+	},
 
 	-- Stun gun
 	GUN_COOLDOWN = 0.5, -- the same for all of them
@@ -222,6 +289,13 @@ return table.freeze({
 
 	-- Mutation
 	MUTATION_SECONDS = 4,
+	-- Beginners are lucky: for the first minutes the better rarities and mutations come more often.
+	STARTER_SECONDS = 600,
+	STARTER_FADE_SECONDS = 300, -- then the luck fades away slowly
+	STARTER_LUCK = 3, -- added to the luck of the upgrade tree: 3 = 300 % more
+	STARTER_TRAITS = 5, -- the same for Gold, Diamond and Rainbow
+	STARTER_PATIENCE = 2, -- after so many fusions without a mutation a beginner surely gets one
+	MUTATION_MOST = 0.85, -- no chance for a better rarity grows above this
 	MUTATION_UPGRADE_CHANCE = { 0, 0.22, 0.17, 0.13, 0.07, 0.03, 0.015, 0.01, 0.01 }, -- chance to reach tier N
 	MUTATION_SIGNATURE_CHANCE = 0.007, -- the same for the own rarity of a later planet
 	MUTATION_MIXED_UPGRADE_FACTOR = 0.5, -- applied when the two tiers differ

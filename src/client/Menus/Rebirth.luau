@@ -1,5 +1,5 @@
 --!strict
--- The rebirth menu: the current title, a portal and the next title, the ladder of all eight steps,
+-- The rebirth menu: the current title, a portal and the next title, the ladder of the steps around it,
 -- what stays and what goes, and the price.
 
 local GuiService = game:GetService("GuiService")
@@ -34,6 +34,8 @@ local MIDDLE = Vector2.new(0.5, 0.5)
 local CENTER = Enum.TextXAlignment.Center
 local CONFIRM_SECONDS = 4
 local STEPS = #Config.REBIRTH_COSTS
+local SHOWN = 8 -- steps on the ladder at the same time
+local BEHIND = 2 -- finished ones among them
 local SPARKS = 14
 local NAME_WIDTH = 84 -- pixels a step needs to show its name
 
@@ -207,10 +209,10 @@ end
 
 local function buildLadder(parent: Frame): (rebirths: number) -> ()
 	local steps: { Step } = {}
-	for index = 1, STEPS do
+	for index = 1, SHOWN do
 		local bar = Ui.new("Frame", {
 			AnchorPoint = Vector2.new(1, 0.5),
-			Size = UDim2.new(1 / STEPS, 0, 0, 5),
+			Size = UDim2.new(1 / SHOWN, 0, 0, 5),
 			Visible = index > 1,
 			Parent = parent,
 		}, { Ui.round() })
@@ -231,8 +233,8 @@ local function buildLadder(parent: Frame): (rebirths: number) -> ()
 		})
 		local name = Ui.label("", 18, {
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.fromScale((index - 0.5) / STEPS, 1),
-			Size = UDim2.new(1 / STEPS, -6, 0.36, 0),
+			Position = UDim2.fromScale((index - 0.5) / SHOWN, 1),
+			Size = UDim2.new(1 / SHOWN, -6, 0.36, 0),
 			TextXAlignment = CENTER,
 			Parent = parent,
 		})
@@ -242,12 +244,12 @@ local function buildLadder(parent: Frame): (rebirths: number) -> ()
 	-- Narrow screens have no room for the names.
 	local function arrange()
 		local size = parent.AbsoluteSize
-		local cell = size.X / STEPS
+		local cell = size.X / SHOWN
 		local named = cell >= NAME_WIDTH
 		local y = if named then 0.3 else 0.5
 		local width = math.max(math.min(cell * 0.76, size.Y * (if named then 0.56 else 0.86)), 1)
 		for index, step in steps do
-			local x = (index - 0.5) / STEPS
+			local x = (index - 0.5) / SHOWN
 			step.node.Position = UDim2.fromScale(x, y)
 			step.node.Size = UDim2.fromOffset(width, width)
 			step.bar.Position = UDim2.fromScale(x, y)
@@ -258,9 +260,12 @@ local function buildLadder(parent: Frame): (rebirths: number) -> ()
 	arrange()
 
 	return function(rebirths)
-		for index, step in steps do
+		-- Only a part of the way is seen; it moves along.
+		local first = math.clamp(rebirths - BEHIND, 0, STEPS - SHOWN)
+		for place, step in steps do
+			local index = first + place
 			local title = Titles.of(index)
-			local first, last = title.colors[1], title.colors[#title.colors]
+			local top, last = title.colors[1], title.colors[#title.colors]
 			local done, coming = index <= rebirths, index == rebirths + 1
 			step.bar.BackgroundColor3 = if done
 				then last
@@ -271,13 +276,13 @@ local function buildLadder(parent: Frame): (rebirths: number) -> ()
 			step.icon.TextColor3 = if done then WHITE else COLORS.muted
 			step.name.Text = if done or coming then title.name else "???"
 			step.name.TextColor3 = if done
-				then first
+				then top
 				elseif coming then COLORS.text
 				else COLORS.muted:Lerp(COLORS.dark, 0.35)
 			-- The later ones only hint at their colour.
 			local dim = if done then 0.15 elseif coming then 0.5 else 0.8
 			step.fill.Color =
-				ColorSequence.new(first:Lerp(COLORS.dark, dim), last:Lerp(COLORS.dark, dim))
+				ColorSequence.new(top:Lerp(COLORS.dark, dim), last:Lerp(COLORS.dark, dim))
 		end
 	end
 end

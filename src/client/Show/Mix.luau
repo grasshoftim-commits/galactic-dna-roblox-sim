@@ -1,12 +1,13 @@
 --!strict
 -- How every fusion begins: the DNA of both parents comes together, brick by brick, while the server
 -- is still working. There are four ways to do it, never the same one twice in a row. When the result
--- is there, everything melts into one glowing ball, Show.Core, and that shoots up into the sky.
+-- is there, everything melts into one glowing ball, Show.Core. All of it happens in the place of the
+-- show, above the machine there.
 
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Core = require(script.Parent.Core)
+local Director = require(script.Parent.Director)
 local Kit = require(script.Parent.Kit)
 local Realm = require(script.Parent.Realm)
 local Score = require(script.Parent.Score)
@@ -29,6 +30,14 @@ type Piece = {
 	alone: CFrame, -- in the DNA of its own parent
 	luck: number,
 }
+-- The place, see Show.Place.
+export type Venue = {
+	heart: Vector3, -- where the DNA comes together
+	shots: { Director.Shot },
+	stir: (share: number) -> (),
+	step: () -> (),
+	hold: (since: number) -> (), -- places the core, seconds after it was made
+}
 type Way = {
 	-- Where the DNA of one parent is; p runs from 0 to 1.
 	base: (side: number, p: number, time: number) -> CFrame,
@@ -36,24 +45,19 @@ type Way = {
 	joined: (piece: Piece, p: number) -> number,
 	arc: number, -- how high the bricks fly on their way
 	hits: { number }, -- moments when something crashes
-	camera: (stage: Stage, p: number, side: number) -> (),
 }
 
 local V = Vector3.new
 local BASE, WHITE = Kit.BASE, Kit.WHITE
-local FLOOR = Kit.FLOOR
 local TAU = math.pi * 2
-local SMOOTH, METAL = Enum.Material.SmoothPlastic, Enum.Material.Metal
+local SMOOTH = Enum.Material.SmoothPlastic
 local CYLINDER = Enum.PartType.Cylinder
-local STANDING = CFrame.Angles(0, 0, math.rad(90))
 local smooth = Kit.smooth
 
 local STEPS = 22
 local HEIGHT, RADIUS, TWIST = 19, 4.6, 1.35 * TAU
 local BRICK = 1.5
-local MIDDLE = 1 -- height of the DNA
-local SHRINK, CLOSING, LAUNCH = Timing.MIX.shrink, Timing.MIX.close, Timing.MIX.launch
-local SIZE = 4.4 -- radius of the core
+local SHRINK, CLOSING = Timing.MIX.shrink, Timing.MIX.close
 local WAIT_AT = 0.86 -- how far the mixing gets before the result is there
 
 local Mix = {}
@@ -65,7 +69,7 @@ local WAYS: { Way } = {
 	-- A zip: from the bottom to the top the strands find each other.
 	{
 		base = function(side, _, time)
-			return CFrame.new(side * 17, MIDDLE + math.sin(time * 1.6 + side) * 0.6, 0)
+			return CFrame.new(side * 17, math.sin(time * 1.6 + side) * 0.6, 0)
 				* CFrame.Angles(0, time * 1.5 * side, side * 0.1)
 		end,
 		joined = function(piece, p)
@@ -73,11 +77,6 @@ local WAYS: { Way } = {
 		end,
 		arc = 2.5,
 		hits = { 0.2, 0.5, 0.8 },
-		camera = function(stage, p, side)
-			stage.orbit = side * (0.5 - p * 0.9)
-			stage.lift = -9 + p * 14
-			stage.push = p * 9
-		end,
 	},
 	-- Two moons that circle closer and closer.
 	{
@@ -85,7 +84,7 @@ local WAYS: { Way } = {
 			local angle = p ^ 1.8 * 17
 			local far = 19 * (1 - smooth(0.1, 0.95, p) * 0.75)
 			local turn = CFrame.Angles(0, angle, 0)
-			return CFrame.new(0, MIDDLE, 0)
+			return CFrame.new(0, 0, 0)
 				* turn
 				* CFrame.new(side * far, math.sin(angle) * 2 * side, 0)
 				* CFrame.Angles(0, -angle * 2, side * 0.25)
@@ -95,18 +94,12 @@ local WAYS: { Way } = {
 		end,
 		arc = 0,
 		hits = { 0.62, 0.9 },
-		camera = function(stage, p, side)
-			stage.orbit = side * p * 0.7
-			stage.lift = 20 - p * 16
-			stage.push = -6 + p * 16
-			stage.roll = side * math.sin(p * math.pi) * 0.12
-		end,
 	},
 	-- Both lie on their sides and ram each other like bulls: twice in vain, then they break.
 	{
 		base = function(side, p, time)
 			local rush = math.abs(math.cos(p * math.pi * 2.5)) * (1 - p * 0.35)
-			return CFrame.new(side * (HEIGHT / 2 + rush * 17), MIDDLE, 0)
+			return CFrame.new(side * (HEIGHT / 2 + rush * 17), 0, 0)
 				* CFrame.Angles(time * 5 * side, 0, 0)
 				* CFrame.Angles(0, 0, side * math.pi / 2)
 		end,
@@ -115,17 +108,11 @@ local WAYS: { Way } = {
 		end,
 		arc = 13,
 		hits = { 0.2, 0.6 },
-		camera = function(stage, p, side)
-			stage.orbit = side * (-0.35 + p * 0.7)
-			stage.lift = -5 + math.sin(p * math.pi) * 8
-			stage.push = if p < 0.6 then 0 else 8
-		end,
 	},
 	-- Brick by brick they are sucked through the air into the machine.
 	{
 		base = function(side, p, time)
-			return CFrame.new(side * 21, MIDDLE - 2, 12)
-				* CFrame.Angles(0, time * (1 + p * 7) * side, 0)
+			return CFrame.new(side * 21, -2, 12) * CFrame.Angles(0, time * (1 + p * 7) * side, 0)
 		end,
 		joined = function(piece, p)
 			local start = piece.luck * 0.68
@@ -133,12 +120,6 @@ local WAYS: { Way } = {
 		end,
 		arc = 11,
 		hits = { 0.3, 0.6, 0.85 },
-		camera = function(stage, p, side)
-			stage.orbit = side * (-0.8 + p * 1.2)
-			stage.lift = 3 - p * 7
-			stage.push = p * 13
-			stage.zoom = 8 - p * 10
-		end,
 	},
 }
 local lastWay = math.random(#WAYS)
@@ -191,42 +172,10 @@ local function buildPieces(parent: Instance, stage: Stage): { Piece }
 	return pieces
 end
 
--- The ground belongs to both parents: on each side stand the rocks, towers, crystals or obelisks of
--- the planet its DNA comes from. In the middle is the mouth of the fusion machine.
-local function buildPlace(parent: Instance, stage: Stage)
-	local random = Random.new()
-	local rig = Kit.rig(parent)
-	for index, theme in { stage.themes[1], stage.themes[2] } do
-		local side = if index == 1 then 1 else -1
-		local realm = Realm.of(theme.planet)
-		local ground = Kit.part(parent, V(210, 2, 320), realm.ground)
-		ground.Material, ground.Color = realm.material, realm.ground:Lerp(Kit.BLACK, 0.35)
-		ground.CFrame = BASE * CFrame.new(side * 105, FLOOR - 1, 90)
-		for i = 0, 4 do
-			local x = side * (36 + random:NextNumber(0, 6) + i * 4)
-			local place = CFrame.new(x, FLOOR - 0.5, i * 25 + random:NextNumber(-4, 4))
-				* CFrame.Angles(0, side * 0.3, 0)
-			realm.build(rig, place, random:NextNumber(20, 34) + i * 4, random)
-		end
-		Kit.lamp(parent, V(side * 24, 6, -12), realm.glow, 60, 1.3)
-		Kit.lamp(parent, V(side * 26, 12, 40), realm.hot, 60, 1.2)
-		local line = Kit.part(parent, V(0.6, 0.3, 26), realm.glow)
-		line.CFrame = BASE
-			* CFrame.new(side * 18, FLOOR + 0.1, 0)
-			* CFrame.Angles(0, math.pi / 2, 0)
-	end
-	local dark = Color3.fromRGB(38, 40, 58)
-	local glow = stage.themes[1].glow:Lerp(stage.themes[2].glow, 0.5):Lerp(WHITE, 0.2)
-	for i, wide in { 28, 23, 18 } do
-		local place = CFrame.new(0, FLOOR + (i - 0.5) * 1.2, 0) * STANDING
-		Kit.solid(rig, V(1.2, wide, wide), place, dark, METAL, CYLINDER)
-		Kit.attach(rig, V(0.3, wide + 0.5, wide + 0.5), place, glow).Shape = CYLINDER
-	end
-end
-
 -- `expected`: seconds until the result will be there.
-function Mix.new(stage: Stage, core: Core.Core, expected: number): Mix
+function Mix.new(stage: Stage, venue: Venue, expected: number): Mix
 	local least = Timing.MIX.least
+	local home = BASE * CFrame.new(venue.heart)
 	local number = math.random(#WAYS - 1)
 	if number >= lastWay then
 		number += 1
@@ -242,16 +191,15 @@ function Mix.new(stage: Stage, core: Core.Core, expected: number): Mix
 	local landed = false
 	local closingAt: number? = nil -- when the bricks begin to shrink into the middle
 	local reached, nextHit = 0, 1
-	local fused, flying = false, false
+	local fused = false
 	local thrift = if UserInputService.TouchEnabled then 0.6 else 1
-	local mirror = if stage.mirror then -1 else 1
 
 	local function crash(power: number)
 		local a, b = stage.themes[1], stage.themes[2]
 		Kit.hit(stage, 0.7 + power)
-		Kit.wave(stage, V(0, MIDDLE, 0), a.glow:Lerp(b.glow, 0.5), 45 + power * 40, 0.6)
+		Kit.wave(stage, venue.heart, a.glow:Lerp(b.glow, 0.5), 45 + power * 40, 0.6)
 		Kit.speedLines(stage.root, a.glow)
-		Kit.burst(stage, V(0, MIDDLE, 0), math.round((12 + power * 16) * thrift), 40, function(i)
+		Kit.burst(stage, venue.heart, math.round((12 + power * 16) * thrift), 40, function(i)
 			local theme = if i % 2 == 0 then a else b
 			return Vector3.one * (0.5 + i % 4 * 0.25),
 				theme.glow,
@@ -263,6 +211,7 @@ function Mix.new(stage: Stage, core: Core.Core, expected: number): Mix
 
 	local function fuse()
 		fused = true
+		venue.hold(0)
 		for _, part in parts do
 			part.Transparency = 1
 		end
@@ -281,19 +230,16 @@ function Mix.new(stage: Stage, core: Core.Core, expected: number): Mix
 		seconds = math.huge,
 		begin = function()
 			local a, b = stage.themes[1], stage.themes[2]
-			stage.sky = Realm.of(a.planet).sky:Lerp(Realm.of(b.planet).sky, 0.5)
-			stage.glow = 0.8
 			Score.bed("lab")
 			Score.play("charge", 0.8)
 			Score.rise(Realm.of(a.planet).rise, math.max(expected, least), 0.8)
-			buildPlace(stage.folder, stage)
 			pieces = buildPieces(stage.folder, stage)
 			for i, piece in pieces do
 				parts[i] = piece.part
 			end
 			local well = Kit.part(stage.folder, V(7, 14, 7), Kit.BLACK)
 			well.Transparency = 1
-			well.CFrame = BASE * CFrame.new(0, MIDDLE, 0)
+			well.CFrame = home
 			trail = Kit.emitter(well, {
 				Texture = Kit.SPARKLE,
 				Color = ColorSequence.new(a.glow, b.glow),
@@ -304,7 +250,7 @@ function Mix.new(stage: Stage, core: Core.Core, expected: number): Mix
 				Size = NumberSequence.new(1.5, 0),
 			})
 			stage.tremble = 0
-			way.camera(stage, 0, mirror)
+			Director.aim(stage, venue.shots, 0)
 		end,
 		update = function(_, now)
 			local passed = math.max(now - time, 0)
@@ -330,9 +276,8 @@ function Mix.new(stage: Stage, core: Core.Core, expected: number): Mix
 			if closingAt and closing >= SHRINK and not fused then
 				fuse()
 			end
-			local up = math.clamp((closing - CLOSING) / LAUNCH + 1, 0, 1)
 			if not fused then
-				local spin = CFrame.new(0, MIDDLE, 0)
+				local spin = CFrame.new(0, 0, 0)
 					* CFrame.Angles(0, time * 2 + shrink * 9, math.sin(time * 2) * 0.06)
 				local first, second = way.base(1, reached, time), way.base(-1, reached, time)
 				local places: { CFrame } = {}
@@ -356,49 +301,29 @@ function Mix.new(stage: Stage, core: Core.Core, expected: number): Mix
 						end
 					end
 					if shrink > 0 then
-						place = place:Lerp(CFrame.new(0, MIDDLE, 0), shrink)
+						place = place:Lerp(CFrame.new(0, 0, 0), shrink)
 					elseif shiver > 0 then
 						place += V(math.noise(i, time * 20), math.noise(time * 20, i), 0) * shiver
 					end
-					places[i] = BASE * place
+					places[i] = home * place
 				end
 				Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 			else
-				local since = closing - SHRINK
-				local grown = math.max(Kit.overshoot(since / 0.3), 0.05)
-				-- It crouches, and then it is out of the picture at the top.
-				local crouch = smooth(CLOSING - LAUNCH - 0.18, CLOSING - LAUNCH, closing)
-				local high = MIDDLE - crouch * 3.5 + up ^ 2 * 52
-				core.step(V(0, high, 0), SIZE * grown)
+				venue.hold(closing - SHRINK)
 			end
 			if title then
 				title.step()
 			end
-			way.camera(stage, reached, mirror)
-			if up > 0 and not flying then
-				flying = true
-				core.tail(true)
-				Score.play("launch", 0.9)
-				Kit.hit(stage, 1)
-				Kit.wave(stage, V(0, MIDDLE - 4, 0), WHITE, 60, 0.5)
-				if title then
-					title.close()
-				end
-			end
-			if closingAt then
-				stage.push += shrink * 6
-				stage.roll *= 1 - shrink
-				stage.orbit *= 1 - shrink
-				stage.lift *= 1 - shrink
-			end
+			venue.stir(reached)
+			venue.step()
+			Director.aim(stage, venue.shots, reached * 0.88 + shrink * 0.12)
 			stage.tremble = if fused then 0.12 else smooth(0.35, 1, reached) * 0.4
 		end,
 		finish = function()
 			if title then
 				title.close()
 			end
-			stage.tremble, stage.zoom, stage.roll = 0, 0, 0
-			stage.push, stage.orbit, stage.lift = 0, 0, 0
+			stage.tremble = 0
 		end,
 	}
 	return {
