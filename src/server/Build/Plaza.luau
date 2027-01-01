@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local Figure = require(script.Parent.Figure)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Kit = require(script.Parent.Kit)
@@ -22,78 +23,20 @@ local Plaza = {}
 
 local METAL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
-local ORANGE = Color3.fromRGB(255, 140, 40)
 local STANDS = 6 -- there is room for three on each side
 
 -- `at` is the floor below the trader, who looks to the -Z side of it.
 local function buildTrader(parent: Instance, at: CFrame): BasePart
-	local model = Kit.taggedModel(parent, "Trader", Contract.TAG_TRADER)
-	local skin = Color3.fromRGB(235, 185, 140)
-	local coat = Color3.fromRGB(28, 30, 40)
-	local shirt = Color3.fromRGB(48, 52, 68)
-	local dark = Kit.DARK
-
-	local root = Kit.part(model, Vector3.one, at * CFrame.new(0, 3, 0), dark)
-	root.Name = "Root"
-	root.Transparency = 1
-	root.CanCollide = false
-	model.PrimaryPart = root
-
-	local function block(group: string, size: Vector3, offset: Vector3, color: Color3): Part
-		local p = Kit.part(model, size, at * CFrame.new(offset), color)
-		p:SetAttribute("Group", group)
-		return p
-	end
-	local function round(group: string, size: Vector3, offset: Vector3, color: Color3): Part
-		local p = Kit.ellipsoid(model, size, at * CFrame.new(offset), color)
-		p:SetAttribute("Group", group)
-		return p
-	end
-	local function glow(p: Part): Part
-		p.Material = Enum.Material.Neon
-		p.Color = Kit.neonColor(p.Color)
-		return p
-	end
-
-	-- Legs do not belong to a group: he stands still.
-	for _, x in { -0.55, 0.55 } do
-		Kit.part(model, Vector3.new(0.9, 1.9, 0.95), at * CFrame.new(x, 1.25, 0), shirt)
-		Kit.part(model, Vector3.new(1, 0.6, 1.4), at * CFrame.new(x, 0.3, -0.2), dark)
-	end
-
-	block("Body", Vector3.new(2.2, 2.3, 1.2), Vector3.new(0, 3.3, 0), shirt)
-	block("Body", Vector3.new(0.8, 2.9, 1.45), Vector3.new(-0.85, 3, 0), coat)
-	block("Body", Vector3.new(0.8, 2.9, 1.45), Vector3.new(0.85, 3, 0), coat)
-	block("Body", Vector3.new(2.5, 2.9, 0.3), Vector3.new(0, 3, 0.7), coat)
-	block("Body", Vector3.new(2.5, 0.35, 1.5), Vector3.new(0, 2.2, 0), dark)
-	glow(block("Body", Vector3.new(0.5, 0.4, 0.2), Vector3.new(0, 2.2, -0.8), Kit.GOLD))
-	glow(block("Body", Vector3.new(0.3, 0.3, 0.1), Vector3.new(-0.85, 3.8, -0.75), Kit.CYAN))
-
-	-- Cool head with sunglasses and a cap.
-	round("Head", Vector3.new(1.8, 1.8, 1.7), Vector3.new(0, 5.35, 0), skin)
-	block("Head", Vector3.new(1.75, 0.45, 0.3), Vector3.new(0, 5.5, -0.8), dark)
-	for _, x in { -0.45, 0.45 } do
-		block("Head", Vector3.new(0.7, 0.5, 0.2), Vector3.new(x, 5.45, -0.92), Color3.new(0, 0, 0)).Reflectance =
-			0.3
-	end
-	block("Head", Vector3.new(0.7, 0.1, 0.1), Vector3.new(0.05, 4.92, -0.78), dark)
-	round("Head", Vector3.new(2, 1.5, 1.95), Vector3.new(0, 5.95, 0.05), coat)
-	block("Head", Vector3.new(1.5, 0.15, 1.1), Vector3.new(0, 5.95, -1.2), coat)
-	glow(block("Head", Vector3.new(0.6, 0.35, 0.1), Vector3.new(0, 6.25, -0.85), ORANGE))
-	for side, group in { [-1] = "ArmL", [1] = "ArmR" } do
-		round(group, Vector3.new(1, 1, 1.1), Vector3.new(side * 1.55, 4.15, 0), coat)
-		block(group, Vector3.new(0.75, 1.7, 0.85), Vector3.new(side * 1.6, 3.3, 0), coat)
-		round(group, Vector3.new(0.8, 0.8, 0.8), Vector3.new(side * 1.6, 2.25, 0), skin)
-	end
-
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Gewehre ansehen"
-	prompt.ObjectText = "Zorp, der Waffenhändler"
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 16
-	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("Menu", "Shop")
-	prompt.Parent = root
+	local root = Figure.build(parent, "Trader", at, {
+		tag = Contract.TAG_TRADER,
+		look = "trader",
+		scale = 0.92,
+		skin = Color3.fromRGB(220, 154, 108),
+		hair = Color3.fromRGB(44, 28, 22),
+		shirt = Color3.fromRGB(43, 47, 60),
+		trousers = Color3.fromRGB(92, 100, 66),
+	})
+	Figure.prompt(root, "Zorp, der Waffenhändler", "Gewehre ansehen", "Shop")
 	return root
 end
 

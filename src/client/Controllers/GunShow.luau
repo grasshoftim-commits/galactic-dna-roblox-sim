@@ -10,22 +10,25 @@ local ClientState = require(script.Parent.Parent.ClientState)
 local Contract = require(Shared.Contract)
 local Guns = require(Shared.Guns)
 
-type Look = { color: Color3, material: Enum.Material, reflectance: number }
-
 local SECRET = "🔒 Geheim"
 local BLACK = Color3.new(0, 0, 0)
 
 local GunShow = {}
 
--- What the plates and the guns really look like; forgotten together with the instances.
-local texts: { [TextLabel]: string } = setmetatable({}, { __mode = "k" }) :: any
-local looks: { [BasePart]: Look } = setmetatable({}, { __mode = "k" }) :: any
+-- What a plate or a gun really looks like is kept in attributes on the thing itself: a table with weak
+-- keys forgets instances that still exist, and then black would pass for the true colour.
+local TEXT, COLOR, MATERIAL, REFLECTANCE =
+	"TrueText", "TrueColor", "TrueMaterial", "TrueReflectance"
+
 local known = 1
 
 local function paint(piece: Instance, open: boolean)
 	if piece:IsA("TextLabel") then
-		local text = texts[piece] or piece.Text
-		texts[piece] = text
+		local text = piece:GetAttribute(TEXT)
+		if typeof(text) ~= "string" then
+			text = piece.Text
+			piece:SetAttribute(TEXT, text)
+		end
 		piece.Text = if open then text else SECRET
 	elseif piece:IsA("Light") or piece:IsA("ParticleEmitter") or piece:IsA("Beam") then
 		piece.Enabled = open
@@ -33,15 +36,21 @@ local function paint(piece: Instance, open: boolean)
 end
 
 local function shade(part: BasePart, open: boolean)
-	local look = looks[part]
-	if not look then
-		look = { color = part.Color, material = part.Material, reflectance = part.Reflectance }
-		looks[part] = look
+	if part:GetAttribute(COLOR) == nil then
+		part:SetAttribute(COLOR, part.Color)
+		part:SetAttribute(MATERIAL, part.Material.Name)
+		part:SetAttribute(REFLECTANCE, part.Reflectance)
 	end
-	-- Neon would stay visible as a glow, and metal would mirror the surroundings.
-	part.Color = if open then look.color else BLACK
-	part.Material = if open then look.material else Enum.Material.SmoothPlastic
-	part.Reflectance = if open then look.reflectance else 0
+	if open then
+		part.Color = part:GetAttribute(COLOR) :: Color3
+		part.Material = (Enum.Material :: any)[part:GetAttribute(MATERIAL)]
+		part.Reflectance = part:GetAttribute(REFLECTANCE) :: number
+	else
+		-- Neon would stay visible as a glow, and metal would mirror the surroundings.
+		part.Color = BLACK
+		part.Material = Enum.Material.SmoothPlastic
+		part.Reflectance = 0
+	end
 end
 
 local function show(exhibit: Instance)

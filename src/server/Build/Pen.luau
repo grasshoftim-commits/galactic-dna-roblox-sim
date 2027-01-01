@@ -30,7 +30,7 @@ local DARK, METAL, GOLD = Color3.fromRGB(30, 34, 50), Color3.fromRGB(66, 72, 108
 
 Pen.FRONT_SPACE = 5.5 -- free floor in front of the glass, the tanks stand there
 
-Pen.LENGTH = 98 -- a colossus is longer than most labs
+Pen.LENGTH = 42
 local WIDTH = 45
 local BASE = 0.6 -- height of the platform
 local HEIGHT = 10.5

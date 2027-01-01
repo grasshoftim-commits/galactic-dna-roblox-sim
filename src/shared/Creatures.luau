@@ -257,7 +257,7 @@ local PLANET_RARE: { [string]: number } = {
 }
 local LEAST_HEIGHT = 5.5 -- studs; no wild creature is smaller than a player
 
--- Mutants of the normal size in the enclosure; the other sizes are up to eight times as large.
+-- Mutants of the normal size in the enclosure; the largest size is three times as large and just fits.
 local PEN_LENGTH, PEN_LENGTH_STEP = 9, 0.45
 local PEN_ROOM = 13.6 -- studs that one may take up there with its wings and tail
 

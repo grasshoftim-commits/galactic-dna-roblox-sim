@@ -1,10 +1,11 @@
 --!strict
--- The stand beside the leaderboards where creatures of the inventory are sold: a green alien behind
+-- The stand beside the leaderboards where creatures of the inventory are sold: a muscular buyer behind
 -- a counter full of coins, below a turning gold coin.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local Figure = require(script.Parent.Figure)
 local Kit = require(script.Parent.Kit)
 local ShopProps = require(script.Parent.ShopProps)
 
@@ -66,10 +67,10 @@ local function buildHouse(folder: Instance, skin: Instance, at: CFrame)
 	local lamp = Kit.neon(
 		folder,
 		Vector3.new(WIDTH - 4, 0.2, 0.5),
-		at * CFrame.new(0, HEIGHT - 0.2, 0),
+		at * CFrame.new(0, HEIGHT - 0.2, -DEPTH / 2 + 1),
 		Kit.PANEL
 	)
-	Kit.light(lamp, Color3.fromRGB(190, 255, 210), 18, 1)
+	Kit.light(lamp, Color3.fromRGB(255, 246, 225), 18, 1.6) -- from the front, on the face of the buyer
 end
 
 local function buildCounter(folder: Instance, skin: Instance, at: CFrame)
@@ -133,62 +134,18 @@ local function buildSign(folder: Instance, at: CFrame)
 	coin.Parent = spinner
 end
 
--- Blocky alien, taller than the counter. Clients animate the groups, see PlazaFx.
+-- Taller than the counter.
 local function buildSeller(parent: Instance, at: CFrame): BasePart
-	local model = Kit.taggedModel(parent, "Buyer", Contract.TAG_SELLER)
-	local skin = Color3.fromRGB(95, 215, 95)
-	local dark = Color3.fromRGB(40, 28, 70)
-	local suit = Color3.fromRGB(120, 60, 200)
-
-	local root = Kit.part(model, Vector3.one, at * CFrame.new(0, 3, 0), dark)
-	root.Name = "Root"
-	root.Transparency = 1
-	root.CanCollide = false
-	model.PrimaryPart = root
-
-	local function block(
-		group: string,
-		size: Vector3,
-		offset: Vector3,
-		color: Color3,
-		material: Enum.Material?
-	)
-		local p = Kit.part(model, size, at * CFrame.new(offset), color, material)
-		p:SetAttribute("Group", group)
-	end
-	for _, x in { -0.55, 0.55 } do
-		Kit.part(model, Vector3.new(0.9, 2.2, 0.95), at * CFrame.new(x, 1.1, 0), dark)
-	end
-	block("Body", Vector3.new(2.3, 2.3, 1.3), Vector3.new(0, 3.3, 0), suit)
-	block("Body", Vector3.new(2.4, 0.35, 1.4), Vector3.new(0, 2.3, 0), dark)
-	block("Body", Vector3.new(0.6, 0.5, 0.2), Vector3.new(0, 2.3, -0.75), GOLD, NEON)
-	block("Body", Vector3.new(0.5, 1.4, 0.15), Vector3.new(0, 3.6, -0.68), GOLD)
-	-- Wide head with three eyes, a grin and two antennas.
-	block("Head", Vector3.new(2.5, 1.7, 1.8), Vector3.new(0, 5.4, 0), skin)
-	for _, x in { -0.75, 0, 0.75 } do
-		local y = if x == 0 then 5.85 else 5.55
-		block("Head", Vector3.new(0.55, 0.55, 0.12), Vector3.new(x, y, -0.92), Kit.PANEL)
-		block("Head", Vector3.new(0.26, 0.3, 0.1), Vector3.new(x, y, -1), Color3.new())
-	end
-	block("Head", Vector3.new(1.3, 0.28, 0.12), Vector3.new(0, 4.95, -0.92), dark)
-	block("Head", Vector3.new(0.3, 0.2, 0.12), Vector3.new(0.3, 4.98, -0.96), GOLD, NEON)
-	for _, x in { -0.7, 0.7 } do
-		block("Head", Vector3.new(0.18, 0.9, 0.18), Vector3.new(x, 6.65, 0), skin)
-		block("Head", Vector3.new(0.45, 0.45, 0.45), Vector3.new(x, 7.2, 0), Kit.CYAN, NEON)
-	end
-	for side, group in { [-1] = "ArmL", [1] = "ArmR" } do
-		block(group, Vector3.new(0.8, 1.9, 0.9), Vector3.new(side * 1.6, 3.5, 0), suit)
-		block(group, Vector3.new(0.85, 0.7, 0.95), Vector3.new(side * 1.6, 2.3, 0), skin)
-	end
-
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Kreaturen und DNA verkaufen"
-	prompt.ObjectText = "Glibb, der Aufkäufer"
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 16
-	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("Menu", "Sell")
-	prompt.Parent = root
+	local root = Figure.build(parent, "Buyer", at, {
+		tag = Contract.TAG_SELLER,
+		look = "buyer",
+		scale = 0.75,
+		skin = Color3.fromRGB(234, 180, 138),
+		hair = Color3.fromRGB(217, 164, 65),
+		shirt = Color3.fromRGB(122, 69, 204),
+		trousers = Color3.fromRGB(46, 42, 74),
+	})
+	Figure.prompt(root, "Glibb, der Aufkäufer", "Kreaturen und DNA verkaufen", "Sell")
 	return root
 end
 

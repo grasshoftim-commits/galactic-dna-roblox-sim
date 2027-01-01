@@ -218,6 +218,7 @@ end
 -- (radians per second); with Upright it only rides along, like the gondola of a ferris wheel.
 type Turning = { parts: { BasePart }, rests: { CFrame }, hub: CFrame, speed: number, pin: Vector3? }
 local turning: { [Instance]: Turning } = {}
+local worn: { [Instance]: BasePart } = {} -- all that is dressed right now
 
 local function addTurning(wrapper: Instance, part: BasePart, frame: CFrame)
 	local hub, speed = wrapper:GetAttribute("Hub"), wrapper:GetAttribute("Turn")
@@ -233,6 +234,11 @@ local function addTurning(wrapper: Instance, part: BasePart, frame: CFrame)
 	end
 	local pin = if wrapper:GetAttribute("Upright") then frame.Position else nil
 	turning[wrapper] = { parts = parts, rests = rests, hub = hub, speed = speed, pin = pin }
+end
+
+-- What covers the simple parts of this wrapper, if anything does.
+function Models.worn(wrapper: Instance): BasePart?
+	return worn[wrapper]
 end
 
 -- Call it every frame.
@@ -277,6 +283,7 @@ function Models.dress(landscape: Instance, folder: Instance, id: string, alive: 
 		local part = Blocks.place(shape, folder, frame, size)
 		part.Name = name
 		dressed[wrapper] = part
+		worn[wrapper] = part
 		part.CastShadow = part.Size.Magnitude > 5
 		addTurning(wrapper, part, frame)
 		local keepLight = wrapper:GetAttribute("KeepLight") == true
@@ -295,6 +302,7 @@ function Models.dress(landscape: Instance, folder: Instance, id: string, alive: 
 			local part = dressed[wrapper]
 			if part then
 				dressed[wrapper] = nil
+				worn[wrapper] = nil
 				turning[wrapper] = nil
 				part:Destroy()
 			end
@@ -302,6 +310,9 @@ function Models.dress(landscape: Instance, folder: Instance, id: string, alive: 
 	folder.Destroying:Once(function()
 		added:Disconnect()
 		removed:Disconnect()
+		for wrapper in dressed do
+			worn[wrapper] = nil
+		end
 		table.clear(dressed)
 		table.clear(turning)
 		-- The simple parts are back.

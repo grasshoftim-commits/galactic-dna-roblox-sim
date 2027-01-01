@@ -972,11 +972,11 @@ local tests: { [string]: () -> () } = {
 	["sizes come as often as the machine says"] = function()
 		local wanted = {
 			Normal = { 1 / 32, 1, 1 },
-			Big = { 1 / 2, 1.5, 1.5 },
-			Huge = { 1 / 4, 2, 3 },
-			Mega = { 1 / 8, 5, 5 },
-			Titan = { 1 / 16, 6.5, 8 },
-			Colossus = { 1 / 32, 8, 15 },
+			Big = { 1 / 2, 1.4, 1.5 },
+			Huge = { 1 / 4, 1.8, 3 },
+			Mega = { 1 / 8, 2.2, 5 },
+			Titan = { 1 / 16, 2.6, 8 },
+			Colossus = { 1 / 32, 3, 15 },
 		}
 		local steps = 3200
 		local counts: { [string]: number } = {}
@@ -1033,12 +1033,13 @@ local tests: { [string]: () -> () } = {
 			local room = pen.areaSize
 			pen.model:Destroy()
 			assert(not problem, problem)
-			assert(room.X >= 40 and room.Y >= 90, `room {room}`)
+			assert(room.X >= 40 and room.Y >= 40, `room {room}`)
 		end
 		local function check(def: Types.CreatureDef)
 			local normal, colossus = Creatures.penSize(def, 1), Creatures.penSize(def, largest)
 			-- Ten of the normal size have to find room beside each other.
 			assert(normal.X <= 14 and normal.Z <= 14, `{def.id} is {normal} large`)
+			assert(colossus.X <= 42 and colossus.Z <= 42, `{def.id} is {colossus} large`)
 			assert(near(colossus.Y, normal.Y * largest, 1e-3), `{def.id} has another factor`)
 			assert(math.max(normal.X, normal.Y) > 9, `{def.id} is tiny: {normal}`)
 		end
@@ -1420,7 +1421,7 @@ local tests: { [string]: () -> () } = {
 				lobby += count
 			end
 		end
-		assert(lobby > 0 and lobby <= 32500 + 4200, `the lobby has {lobby} triangles`)
+		assert(lobby > 0 and lobby <= 36500 + 4200, `the lobby has {lobby} triangles`)
 		local looks = CollectionService:GetTagged(Contract.TAG_LOOK)
 		assert(#looks > 500, "there are too few things")
 		for _, look in looks do

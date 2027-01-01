@@ -518,3 +518,6 @@ for m in MODELS:
         for so in m.solids:
             if not so.color.endswith("*"):
                 so.tone *= .7
+
+import traders
+traders.add()

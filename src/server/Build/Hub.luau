@@ -281,7 +281,7 @@ local function buildSky(root: Folder)
 	local random = Random.new(7)
 	for i = 1, 26 do
 		local angle = i / 26 * math.pi * 2 + random:NextNumber(-0.1, 0.1)
-		local distance = random:NextNumber(350, 470)
+		local distance = random:NextNumber(310, 430)
 		local centre = Vector3.new(
 			math.cos(angle) * distance,
 			random:NextNumber(15, 140),

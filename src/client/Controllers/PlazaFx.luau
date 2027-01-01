@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Contract = require(Shared.Contract)
 local LobbyMap = require(Shared.Util.LobbyMap)
+local Models = require(script.Parent.Parent.Scenery.Models)
 
 local VISIBLE_DISTANCE = 300
 local WAVE_DISTANCE = 45
@@ -20,17 +21,19 @@ local FAR_FRAMES = 4 -- farther away only in one frame out of these
 local LIGHT_STEP = 1 / 15 -- seconds between two looks at the shop lights
 local SIGN_SECONDS = 9 -- one round of the neon sign
 
--- Joints relative to the root part, which sits 3 studs above the floor.
-local JOINTS: { [string]: CFrame } = {
-	Body = CFrame.identity,
-	Head = CFrame.new(0, 1.55, 0),
-	ArmL = CFrame.new(-1.55, 1.2, 0),
-	ArmR = CFrame.new(1.55, 1.2, 0),
+-- Joints of the figures in tools/worlds/traders.py, above the sole; the root sits 3 studs above it.
+local JOINTS: { [string]: Vector3 } = {
+	Body = Vector3.zero,
+	Head = Vector3.new(0, 6.1, 0),
+	ArmL = Vector3.new(-1.95, 5.5, 0),
+	ArmR = Vector3.new(1.95, 5.5, 0),
 }
 
 type Trader = {
 	root: BasePart,
-	parts: { { part: BasePart, group: string, rest: CFrame } }, -- rest: relative to the joint
+	groups: { [string]: Instance }, -- what covers them comes and goes with the scenery
+	rests: { [BasePart]: CFrame }, -- relative to the joint
+	size: number,
 	yaw: number,
 	wave: number,
 }
@@ -56,18 +59,25 @@ local function onTraderAdded(instance: Instance)
 	if not root or not root:IsA("BasePart") or traders[instance] then
 		return
 	end
-	local trader: Trader = { root = root, parts = {}, yaw = 0, wave = 0 }
-	for _, child in instance:GetChildren() do
+	local size = instance:GetAttribute("Size")
+	local trader: Trader = {
+		root = root,
+		groups = {},
+		rests = {},
+		size = if typeof(size) == "number" then size else 1,
+		yaw = 0,
+		wave = 0,
+	}
+	local function add(child: Instance)
 		local group = child:GetAttribute("Group")
-		local joint = if typeof(group) == "string" then JOINTS[group] else nil
-		if joint and child:IsA("BasePart") then
-			table.insert(trader.parts, {
-				part = child,
-				group = group :: string,
-				rest = (root.CFrame * joint):ToObjectSpace(child.CFrame),
-			})
+		if typeof(group) == "string" and JOINTS[group] then
+			trader.groups[group] = child
 		end
 	end
+	for _, child in instance:GetChildren() do
+		add(child)
+	end
+	instance.ChildAdded:Connect(add)
 	traders[instance] = trader
 end
 
@@ -141,6 +151,19 @@ local function animateLights(eye: Vector3, time: number)
 	end
 end
 
+-- A new cover stands at rest.
+local function moveCover(trader: Trader, part: BasePart, joint: CFrame, target: CFrame)
+	local rest = trader.rests[part]
+	if not rest then
+		rest = joint:ToObjectSpace(part.CFrame)
+		trader.rests[part] = rest
+		part.Destroying:Once(function()
+			trader.rests[part] = nil
+		end)
+	end
+	part.CFrame = target * rest
+end
+
 local function animateTrader(trader: Trader, dt: number, time: number)
 	local root = trader.root
 	local character = Players.LocalPlayer.Character
@@ -166,9 +189,20 @@ local function animateTrader(trader: Trader, dt: number, time: number)
 		ArmL = CFrame.Angles(rock * 1.5, 0, -0.08 - rock),
 		ArmR = CFrame.Angles(0, 0, 0.08 + trader.wave * (2.5 + math.sin(time * 9) * 0.3)),
 	}
-	local base = root.CFrame * breath
-	for _, entry in trader.parts do
-		entry.part.CFrame = base * JOINTS[entry.group] * pose[entry.group] * entry.rest
+	local sole = root.CFrame * CFrame.new(0, -3, 0)
+	for group, wrapper in trader.groups do
+		local cover = Models.worn(wrapper)
+		if cover then
+			local joint = sole * CFrame.new(JOINTS[group] * trader.size)
+			-- The feet stay where they are.
+			local target = if group == "Body" then joint else joint * breath * pose[group]
+			moveCover(trader, cover, joint, target)
+			for _, glow in cover:GetChildren() do
+				if glow:IsA("BasePart") then
+					moveCover(trader, glow, joint, target)
+				end
+			end
+		end
 	end
 end
 

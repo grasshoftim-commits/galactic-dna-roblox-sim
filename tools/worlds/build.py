@@ -7,7 +7,7 @@ import bpy
 import kit
 
 BUDGET, MOST, LIMIT = 26000, 5000, 180000
-LOBBY = 32500                       # six labs, seven towers, the plaza and the island
+LOBBY = 36500                       # six labs, seven towers, the plaza with its two traders and the island
 
 
 def sheet(models, path):

@@ -78,9 +78,9 @@ local GATE = 14 -- half width of the entrance
 local GATE_HEIGHT = 12.2
 local MACHINE = CFrame.new(0, 0.4, -4)
 local PAD = 40 -- sideways distance of the rocket pad
-local FRONT_BLOCKS, SIDE_BLOCKS = 5, 10 -- along the edges of the terrace, 16 studs each
+local FRONT_BLOCKS, SIDE_BLOCKS = 5, 7 -- along the edges of the terrace, 16 studs each
 
-local WALLS = 3 -- pieces of a side wall
+local WALLS = 2 -- pieces of a side wall
 local WALL_PIECE = 50 -- length of it in tools/worlds/lobby.py
 
 -- Raised platform with railing and a ramp down to the avenue.
@@ -127,7 +127,12 @@ local function buildTerrace(
 			for _, x in { from, to } do
 				local turn = if x < middle then math.pi else 0
 				local place = CFrame.new(x, -height - 0.25, z) * CFrame.Angles(0, turn, 0)
-				Kit.skin(folder, "plinth", origin * place, tall + Vector3.zAxis * 0.056)
+				Kit.skin(
+					folder,
+					"plinth",
+					origin * place,
+					tall + Vector3.zAxis * (depth / SIDE_BLOCKS / 16 - 1)
+				)
 			end
 		end
 		local ramp = Vector3.new(28, height, Lab.RAMP)
