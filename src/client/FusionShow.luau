@@ -1,10 +1,10 @@
 --!strict
 -- The show of every fusion, seen only by the owner. One thing leads through all of it, the glowing
--- core of Show.Core. It begins while the server still mixes: in Show.Mix the DNA melts into the core,
--- in Show.Climb it shoots up and tells how rare the result is, in Show.Voyage it breaks into its home
--- world, in Show.Rampage it falls onto a city and the creature hatches, which wrecks the city in
--- Show.Doom, and Show.Result tells everything about it. Common results skip the scenes in between.
--- All times are in Show.Timing. Built far away from everything else, the camera is taken there.
+-- core of Show.Core. It begins while the server still mixes: in Show.Mix the DNA melts into the core.
+-- What follows is another show every time, see Show.Route: a place of its own out of Show.Finales in
+-- which the core climbs through the rarities, a flight to the home world (Show.Voyage), or a city that
+-- the creature wrecks (Show.Rampage, Show.Doom). Show.Result tells everything about the creature.
+-- Weak results only climb (Show.Climb). Times are in Show.Timing. Built far away from everything else, the camera is taken there.
 -- When the camera must stay where it is, sparks and a card above the running game replace it.
 
 local Lighting = game:GetService("Lighting")
@@ -29,12 +29,14 @@ local Climb = require(script.Parent.Show.Climb)
 local Core = require(script.Parent.Show.Core)
 local Doom = require(script.Parent.Show.Doom)
 local Elements = require(script.Parent.Show.Elements)
+local Finale = require(script.Parent.Show.Finale)
 local Fx = require(script.Parent.Show.Fx)
 local Kit = require(script.Parent.Show.Kit)
 local Mix = require(script.Parent.Show.Mix)
 local Paint = require(script.Parent.Show.Paint)
 local Rampage = require(script.Parent.Show.Rampage)
 local Result = require(script.Parent.Show.Result)
+local Route = require(script.Parent.Show.Route)
 local Score = require(script.Parent.Show.Score)
 local Timing = require(script.Parent.Show.Timing)
 local Title = require(script.Parent.Show.Title)
@@ -61,6 +63,7 @@ local gui: ScreenGui
 local stop: (() -> ())? = nil
 -- The show that is mixing and still waits for its result.
 local waiting: ((reveal: Reveal, done: (() -> ())?) -> ())? = nil
+local wanted: Route.Name? = nil -- the test panel chooses the next one
 
 -- Six walls that take the colour of the sky, and stars. Returns the walls.
 local function buildRoom(folder: Folder): { Part }
@@ -96,11 +99,16 @@ local function setControls(enabled: boolean)
 	end
 end
 
--- Hides every other screen; returns what brings them back.
-local function hideScreens(): () -> ()
+-- Hides every other screen; returns what brings them back. `keep`: one more that stays.
+local function hideScreens(keep: string?): () -> ()
 	local hidden: { ScreenGui } = {}
 	for _, screen in Players.LocalPlayer:WaitForChild("PlayerGui"):GetChildren() do
-		if screen:IsA("ScreenGui") and screen.Enabled and not KEEP_GUIS[screen.Name] then
+		if
+			screen:IsA("ScreenGui")
+			and screen.Enabled
+			and not KEEP_GUIS[screen.Name]
+			and screen.Name ~= keep
+		then
 			screen.Enabled = false
 			table.insert(hidden, screen)
 		end
@@ -145,6 +153,7 @@ local function buildBars(root: Frame)
 			AnchorPoint = Vector2.new(0, edge),
 			BackgroundColor3 = BLACK,
 			BorderSizePixel = 0,
+			Name = Result.BAR,
 			Position = UDim2.fromScale(0, edge),
 			Size = UDim2.fromScale(1, 0),
 			ZIndex = 4,
@@ -385,7 +394,7 @@ local function runActs(
 		stage.tremble, stage.jolt = 0, 0
 		stage.lift, stage.roll = 0, 0
 		stage.eye, stage.calm = nil, false
-		stage.ground, stage.backdrop = nil, nil
+		stage.ground, stage.backdrop, stage.fresh = nil, nil, false
 		Score.skip()
 		stage.tone.Saturation, stage.tone.Contrast, stage.tone.Brightness = 0, 0, 0
 		begin(#acts)
@@ -482,6 +491,8 @@ end
 local function playQuick(reveal: Reveal, done: (() -> ())?)
 	local session = openSession(reveal.def.id)
 	orderBricks(reveal)
+	-- The player can still walk, so the touch controls stay.
+	session.onEnd(hideScreens("TouchGui"))
 	session.run(playSpark(session.root, reveal, Result.colorOf(reveal), function()
 		session.cancel()
 		if done then
@@ -555,6 +566,7 @@ local function open(
 		glow = 0.9,
 		ready = false,
 		hurry = false,
+		fresh = false,
 		ground = nil,
 		backdrop = nil,
 	}
@@ -627,12 +639,20 @@ local function open(
 			return Title.remind(stage, act, odds, tint, act.seconds * from, act.seconds * to)
 		end
 		core.wear(reveal.trait, reveal.ufo == true, def.tier == Hybrids.ULTRA_TIER)
-		local acts: { Act } = { Climb.act(stage, core, def.tier, odds) }
-		local voyage = Voyage.act(stage, core, def, rank)
+		local route = wanted or Route.next(rank)
+		wanted = nil
+		local make = if route then Route.FINALES[route] else nil
+		local acts: { Act } = {}
+		if make then
+			acts[1] = Finale.act(stage, core, reveal, rank, make)
+		else
+			acts[1] = Climb.act(stage, core, def.tier, odds)
+		end
+		local voyage = if route == "World" then Voyage.act(stage, core, def, rank) else nil
 		if voyage then
 			table.insert(acts, remind(voyage, 0.45, 0.85))
 		end
-		if rank >= Catalog.CITY_RANK then
+		if route == "City" then
 			local raze: (() -> ())? = nil
 			local doom, showMetro = Doom.act(stage, reveal, rank, function()
 				if raze then
@@ -737,6 +757,11 @@ function FusionShow.preview(index: number?): string
 	local entry = PREVIEWS[previewed]
 	local trait = MutationLogic.traitInfo(entry.trait)
 	local def = Creatures.get(Hybrids.id(entry.a, entry.b, entry.tier, Hybrids.ALL_PARTS))
+	local rank = Catalog.rank(def, trait)
+	if rank >= Catalog.CITY_RANK then
+		wanted = Route.NAMES[(previewed - 1) % #Route.NAMES + 1]
+	end
+	local route = wanted
 	previewSize = previewSize % #Config.SIZES + 1
 	local size = Config.SIZES[previewSize]
 	FusionShow.play({
@@ -751,6 +776,7 @@ function FusionShow.preview(index: number?): string
 	return `{Creatures.RARITY_NAMES[entry.tier]} {def.planet}`
 		.. (if trait then ` {trait.name}` else "")
 		.. ` {size.name}`
+		.. (if route then ` {route}` else "")
 end
 
 function FusionShow.init()

@@ -23,7 +23,7 @@ Timing.CLIMB = {
 }
 
 -- The flight to its home world, by rank; 0 means it stays away from there.
-Timing.HOME = { 0, 0, 0, 3.4, 2.6, 3, 3.2, 3.5, 3.7 }
+Timing.HOME = { 0, 0, 0, 4.2, 4.2, 4.4, 4.6, 4.8, 5 }
 Timing.STRIKE = 0.38 -- share of the flight after which the core breaks into the world
 Timing.FLOOD = 0.22 -- until its light fills the screen
 

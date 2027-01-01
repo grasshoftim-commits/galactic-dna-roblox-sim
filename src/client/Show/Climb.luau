@@ -7,13 +7,12 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Hybrids = require(Shared.Hybrids)
-local MutationLogic = require(Shared.Util.MutationLogic)
 
 local Core = require(script.Parent.Core)
 local Kit = require(script.Parent.Kit)
+local Ladder = require(script.Parent.Ladder)
 local Score = require(script.Parent.Score)
 local Timing = require(script.Parent.Timing)
 local Title = require(script.Parent.Title)
@@ -75,29 +74,11 @@ local function crackScreen(root: Frame)
 	return holder
 end
 
--- The rarities on the way: those that every planet has, then the one that is only found where this
--- creature comes from.
-local function ladder(tier: number): { number }
-	local rungs: { number } = {}
-	for step = 1, math.min(tier, Hybrids.COMMON_TIERS) do
-		rungs[step] = step
-	end
-	if tier > Hybrids.COMMON_TIERS then
-		table.insert(rungs, tier)
-	end
-	return rungs
-end
-
--- What the number passes at the end of a rarity, as exact as the result.
-local function goal(tier: number?): number
-	return if tier then MutationLogic.exact(Config.SHOW_ODDS[tier], `rung {tier}`) else 1
-end
-
 -- `target`: the N of "1 in N" where the number ends.
 function Climb.act(stage: Stage, core: Core.Core, tier: number, target: number): Kit.Act
 	local random = Random.new()
 	local thrift = if UserInputService.TouchEnabled then 0.6 else 1
-	local rungs = ladder(tier)
+	local rungs = Ladder.rungs(tier)
 	local last = #rungs
 	local climbing = FIRST + (last - 1) * STEP
 	local might = if tier == Hybrids.ULTRA_TIER then #HOLD else last -- how wild it gets
@@ -255,7 +236,8 @@ function Climb.act(stage: Stage, core: Core.Core, tier: number, target: number):
 
 			-- The number climbs through every rarity to its goal and swells at the end.
 			local from, to =
-				goal(rungs[step - 1]), if step == last then target else goal(rungs[step])
+				Ladder.goal(rungs[step - 1]),
+				if step == last then target else Ladder.goal(rungs[step])
 			local long = if step == 1 then FIRST else STEP
 			local value = if landed
 				then target

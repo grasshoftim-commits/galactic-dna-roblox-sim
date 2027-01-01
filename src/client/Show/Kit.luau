@@ -63,6 +63,7 @@ export type Stage = {
 	view: CFrame, -- where the camera is now
 	ready: boolean, -- everything is told; the next tap closes the show
 	hurry: boolean, -- tapped before that: straight to the end
+	fresh: boolean, -- nobody has seen the creature in that place yet
 	-- Set when the creature stands in a place instead of floating in space.
 	ground: number?, -- height of its feet
 	backdrop: (() -> ())?, -- moves that place in every frame
