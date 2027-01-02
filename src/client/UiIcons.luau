@@ -18,6 +18,10 @@ export type Kind =
 	| "Rocket"
 	| "Gun"
 	| "Ufo"
+	| "Gift"
+	| "Coins"
+	| "Hoard"
+	| "Clover"
 
 local WHITE = Color3.new(1, 1, 1)
 local INK = Color3.fromRGB(34, 22, 66)
@@ -225,6 +229,136 @@ local function coin(model: Model)
 	add(model, BLOCK, Vector3.new(0.24, 1.8, 0.28), Vector3.new(0, 0, 0.34), WHITE)
 end
 
+-- Stacks of coins side by side, as high as the numbers say; some lean against them.
+local function heap(model: Model, stacks: { { x: number, z: number, count: number } })
+	local dark = Color3.fromRGB(222, 130, 12)
+	for index, stack in stacks do
+		for level = 1, stack.count do
+			-- No stack is perfectly straight.
+			local shift = Vector3.new(
+				math.sin(level * 2.3 + index),
+				0,
+				math.cos(level * 1.7 + index)
+			) * 0.06
+			local at = Vector3.new(stack.x, level * 0.34, stack.z) + shift
+			local upright = Vector3.new(0, 0, 90)
+			add(
+				model,
+				TUBE,
+				Vector3.new(0.3, 1.5, 1.5),
+				at,
+				if level % 2 == 0 then GOLD else dark,
+				upright
+			)
+			if level == stack.count then
+				add(
+					model,
+					TUBE,
+					Vector3.new(0.34, 1.1, 1.1),
+					at,
+					Color3.fromRGB(255, 236, 120),
+					upright
+				)
+			end
+		end
+	end
+end
+
+-- Bundle of green notes with a white band.
+local function notes(model: Model, at: Vector3, turn: number)
+	local facing = Vector3.new(0, turn, 0)
+	add(model, BLOCK, Vector3.new(2, 0.6, 1.1), at, Color3.fromRGB(70, 200, 95), facing)
+	add(model, BLOCK, Vector3.new(0.5, 0.66, 1.16), at, WHITE, facing)
+end
+
+local function gem(model: Model, at: Vector3, size: number, color: Color3)
+	add(model, BLOCK, Vector3.one * size, at, color, Vector3.new(45, 30, 45))
+	add(
+		model,
+		BLOCK,
+		Vector3.one * size * 0.62,
+		at + Vector3.new(0, 0, size * 0.42),
+		color:Lerp(WHITE, 0.55),
+		Vector3.new(45, 30, 45)
+	)
+end
+
+local function coins(model: Model)
+	heap(model, {
+		{ x = -1.1, z = 0, count = 5 },
+		{ x = 0.6, z = -0.4, count = 8 },
+		{ x = 0.1, z = 1.2, count = 3 },
+	})
+	notes(model, Vector3.new(1.9, 0.4, 1), 24)
+end
+
+local function hoard(model: Model)
+	heap(model, {
+		{ x = -2.3, z = 0.2, count = 5 },
+		{ x = -0.9, z = -0.9, count = 10 },
+		{ x = 0.7, z = -1, count = 13 },
+		{ x = 2.2, z = -0.2, count = 7 },
+		{ x = -0.8, z = 0.9, count = 4 },
+		{ x = 1, z = 0.8, count = 5 },
+	})
+	notes(model, Vector3.new(-2.2, 0.4, 1.9), -18)
+	notes(model, Vector3.new(-2.1, 1, 1.9), -6)
+	notes(model, Vector3.new(2.6, 0.4, 1.8), 20)
+	gem(model, Vector3.new(0.1, 0.6, 2.2), 0.95, Color3.fromRGB(70, 220, 255))
+	gem(model, Vector3.new(1.3, 0.5, 2.4), 0.7, Color3.fromRGB(255, 70, 120))
+	gem(model, Vector3.new(-0.9, 0.5, 2.5), 0.62, Color3.fromRGB(190, 90, 255))
+end
+
+-- Four-leaf clover in front of a golden star.
+local function clover(model: Model)
+	for ray = 0, 3 do
+		add(
+			model,
+			BLOCK,
+			Vector3.new(4.1, 1.05, 0.2),
+			Vector3.new(0, 0, -0.9),
+			GOLD,
+			Vector3.new(0, 0, ray * 45)
+		)
+	end
+	local leaf, bright = Color3.fromRGB(24, 170, 70), Color3.fromRGB(70, 225, 105)
+	for index = 0, 3 do
+		-- Every leaf is a heart: two round halves and a tip that points to the middle.
+		local turn = index * 90
+		local out = Vector3.new(math.cos(math.rad(turn)), math.sin(math.rad(turn)), 0)
+		local across = Vector3.new(-out.Y, out.X, 0)
+		add(
+			model,
+			BLOCK,
+			Vector3.new(0.98, 0.98, 0.5),
+			out * 0.78,
+			leaf,
+			Vector3.new(0, 0, turn + 45)
+		)
+		for _, side in { -1, 1 } do
+			local at = out * 1.13 + across * side * 0.35
+			add(model, TUBE, Vector3.new(0.5, 0.98, 0.98), at, leaf, Vector3.new(0, 90, 0))
+			add(
+				model,
+				TUBE,
+				Vector3.new(0.1, 0.56, 0.56),
+				at + Vector3.new(0, 0, 0.26),
+				bright,
+				Vector3.new(0, 90, 0)
+			)
+		end
+	end
+	add(model, BALL, Vector3.one * 0.5, Vector3.new(0, 0, 0.25), bright)
+	add(
+		model,
+		BLOCK,
+		Vector3.new(0.28, 1.5, 0.28),
+		Vector3.new(0.5, -1.6, -0.3),
+		leaf,
+		Vector3.new(0, 0, 24)
+	)
+end
+
 -- Thick book with a paw on its cover.
 local function index(model: Model)
 	add(model, BLOCK, Vector3.new(2.3, 2.9, 0.2), Vector3.new(0, 0, 0.45), PINK)
@@ -292,6 +426,29 @@ local function ufo(model: Model)
 	end
 end
 
+local function gift(model: Model)
+	local red, dark = Color3.fromRGB(255, 62, 92), Color3.fromRGB(205, 30, 66)
+	add(model, BLOCK, Vector3.new(2.3, 1.7, 2.3), Vector3.new(0, -0.5, 0), red)
+	add(model, BLOCK, Vector3.new(2.6, 0.55, 2.6), Vector3.new(0, 0.55, 0), dark)
+	add(model, BLOCK, Vector3.new(0.55, 1.72, 2.36), Vector3.new(0, -0.5, 0), GOLD)
+	add(model, BLOCK, Vector3.new(2.36, 1.72, 0.55), Vector3.new(0, -0.5, 0), GOLD)
+	add(model, BLOCK, Vector3.new(0.6, 0.6, 2.68), Vector3.new(0, 0.56, 0), GOLD)
+	add(model, BLOCK, Vector3.new(2.68, 0.6, 0.6), Vector3.new(0, 0.56, 0), GOLD)
+	for _, side in { -1, 1 } do
+		local turn = Vector3.new(0, 0, side * -32)
+		add(model, BLOCK, Vector3.new(1, 0.62, 0.5), Vector3.new(side * 0.6, 1.25, 0), GOLD, turn)
+		add(
+			model,
+			BLOCK,
+			Vector3.new(0.5, 0.26, 0.54),
+			Vector3.new(side * 0.62, 1.26, 0),
+			ORANGE,
+			turn
+		)
+	end
+	add(model, BLOCK, Vector3.new(0.5, 0.5, 0.6), Vector3.new(0, 1.05, 0), GOLD)
+end
+
 -- What it looks like and from where: to the right of the front, above it.
 local DRAW: { [Kind]: { draw: (Model) -> (), from: Vector3 } } = {
 	Dna = { draw = dna, from = Vector3.new(0.15, 0.2, 1) },
@@ -303,6 +460,10 @@ local DRAW: { [Kind]: { draw: (Model) -> (), from: Vector3 } } = {
 	Rocket = { draw = rocket, from = Vector3.new(0.1, 0.1, 1) },
 	Gun = { draw = gun, from = Vector3.new(0.15, 0.12, 1) },
 	Ufo = { draw = ufo, from = Vector3.new(0.1, 0.38, 1) },
+	Gift = { draw = gift, from = Vector3.new(0.5, 0.32, 1) },
+	Coins = { draw = coins, from = Vector3.new(0.25, 0.42, 1) },
+	Hoard = { draw = hoard, from = Vector3.new(0.2, 0.42, 1) },
+	Clover = { draw = clover, from = Vector3.new(0.22, 0.1, 1) },
 }
 
 -- Moves the camera back until all corners of all parts are in the picture.

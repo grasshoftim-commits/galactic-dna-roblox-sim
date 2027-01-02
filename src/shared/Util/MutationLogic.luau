@@ -57,7 +57,7 @@ end
 function MutationLogic.ultraChance(tierA: number, tierB: number, luck: number?): number
 	local grown = Config.MUTATION_ULTRA_CHANCE
 		* Config.MUTATION_ULTRA_GROWTH ^ (strength(tierA) + strength(tierB) - 2)
-	return grown * (1 + (luck or 0))
+	return math.min(grown * (1 + (luck or 0)), Config.MUTATION_ULTRA_MOST)
 end
 
 -- The rarest regular mutant of two creatures: that of the better planet.
@@ -157,18 +157,8 @@ function MutationLogic.rollTrait(rng: Rng, bonus: TraitBonus?): string
 	return "None"
 end
 
--- A beginner does not stay without a mutation for long: after some fusions in a row without one the
--- next result has one, the usual ones more often than the rare ones.
-function MutationLogic.comfort(
-	trait: string,
-	rng: Rng,
-	bonus: TraitBonus?,
-	unlucky: number,
-	share: number -- of the beginner luck
-): string
-	if trait ~= "None" or share <= 0 or unlucky < Config.STARTER_PATIENCE then
-		return trait
-	end
+-- One of the extra mutations for sure, the usual ones more often than the rare ones.
+function MutationLogic.surely(rng: Rng, bonus: TraitBonus?): string
 	local sum = 0
 	for _, one in Config.TRAITS do
 		sum += MutationLogic.traitChance(one, bonus)
@@ -180,7 +170,22 @@ function MutationLogic.comfort(
 			return one.id
 		end
 	end
-	return Config.TRAITS[1].id
+	return Config.TRAITS[#Config.TRAITS].id
+end
+
+-- A beginner does not stay without a mutation for long: after some fusions in a row without one the
+-- next result has one.
+function MutationLogic.comfort(
+	trait: string,
+	rng: Rng,
+	bonus: TraitBonus?,
+	unlucky: number,
+	share: number -- of the beginner luck
+): string
+	if trait ~= "None" or share <= 0 or unlucky < Config.STARTER_PATIENCE then
+		return trait
+	end
+	return MutationLogic.surely(rng, bonus)
 end
 
 -- The UFO trait is inherited: `parents` says how many of the two have it.
@@ -265,7 +270,8 @@ function MutationLogic.mutate(
 	fusionLevel: number,
 	luck: number?,
 	bonus: TraitBonus?,
-	ufoParents: number? -- how many of the two have the UFO trait
+	ufoParents: number?, -- how many of the two have the UFO trait
+	super: boolean? -- Super-Fuse-Luck: surely an Ultra with an extra mutation
 ): Result
 	local a, b = Creatures.get(idA), Creatures.get(idB)
 
@@ -273,6 +279,9 @@ function MutationLogic.mutate(
 	local quality = worst + rng() * (best - worst)
 	quality = math.round(quality * 100) / 100
 	local trait = MutationLogic.rollTrait(rng, bonus)
+	if super and trait == "None" then
+		trait = MutationLogic.surely(rng, bonus)
+	end
 	local ufo = rng() < MutationLogic.ufoChance(ufoParents or 0)
 	local size = MutationLogic.rollSize(rng)
 
@@ -287,7 +296,9 @@ function MutationLogic.mutate(
 		}
 	end
 
-	local tier = MutationLogic.rollTier(a.tier, b.tier, rng, luck, MutationLogic.bestTier(a, b))
+	local tier = if super
+		then ULTRA_TIER
+		else MutationLogic.rollTier(a.tier, b.tier, rng, luck, MutationLogic.bestTier(a, b))
 	local bodyId, otherId = idA, idB
 	if rng() < 0.5 then
 		bodyId, otherId = idB, idA

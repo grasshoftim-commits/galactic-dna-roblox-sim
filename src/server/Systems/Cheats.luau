@@ -18,6 +18,7 @@ local PlayerState = require(script.Parent.PlayerState)
 local Plots = require(script.Parent.Plots)
 local Training = require(script.Parent.Training)
 local UfoEvent = require(script.Parent.UfoEvent)
+local Visits = require(script.Parent.Visits)
 local Wildlife = require(script.Parent.Wildlife)
 
 local Cheats = {}
@@ -63,6 +64,14 @@ function Cheats.start()
 			Mutation.giveSize(player)
 		elseif command == "Tier" then
 			Mutation.giveTier(player)
+		elseif command == "Luck" then
+			profile.superLuck += 1
+		elseif command == "Gifts" then
+			profile.visitSince -= 300 -- five minutes more in the game
+		elseif command == "Story" then
+			Visits.tellAgain(player)
+		elseif command == "Day" then
+			Visits.nextDay(player)
 		elseif command == "Ufo" then
 			UfoEvent.force()
 		elseif command == "Rare" then

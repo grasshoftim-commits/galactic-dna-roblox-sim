@@ -21,6 +21,7 @@ local Look = require(script.Parent.Look)
 local Paint = require(script.Parent.Paint)
 local Realm = require(script.Parent.Realm)
 local Score = require(script.Parent.Score)
+local Screen = require(script.Parent.Screen)
 local Timing = require(script.Parent.Timing)
 local Title = require(script.Parent.Title)
 local Ui = require(script.Parent.Parent.Ui)
@@ -38,8 +39,6 @@ local GREEN = Config.UFO_COLOR
 local TIMES = Timing.RESULT
 
 local Result = {}
-
-Result.BAR = "Bar" -- black bars of the cinema
 
 function Result.colorOf(reveal: Reveal): Color3
 	local trait = reveal.trait
@@ -145,7 +144,7 @@ function Result.act(stage: Stage, core: Core.Core, reveal: Reveal, rank: number)
 				ZIndex = 4,
 				Parent = stage.root,
 			})
-			moveNumber = Board.number(holder, reveal.odds, first, 1, false)
+			moveNumber = Board.number(holder, reveal.odds, first, 1, false, false)
 			boardAt = time
 			teaser = function()
 				moveNumber = nil
@@ -190,7 +189,7 @@ function Result.act(stage: Stage, core: Core.Core, reveal: Reveal, rank: number)
 		moveNumber = Board.open(stage.root, reveal, color, from)
 		-- The cinema is over: the black bars make room.
 		for _, child in stage.root:GetChildren() do
-			if child.Name == Result.BAR then
+			if child.Name == Screen.BAR then
 				TweenService:Create(child, Ui.FAST, { Size = UDim2.fromScale(1, 0) }):Play()
 			end
 		end

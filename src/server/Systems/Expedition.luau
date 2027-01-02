@@ -202,6 +202,10 @@ local function fly(player: Player, target: Planets.Planet?)
 	end
 	profile.location = "Flying"
 	profile.planet = planetId
+	if profile.holding then
+		profile.holding = nil
+		Plots.refresh(player)
+	end
 	removeGun(player)
 	awayLab[player] = lab
 	character:PivotTo(CFrame.new(rocket:GetPivot().Position))

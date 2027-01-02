@@ -549,7 +549,7 @@ end
 function Flight.init()
 	fadeGui = Instance.new("ScreenGui")
 	fadeGui.Name = "FlightFade"
-	fadeGui.IgnoreGuiInset = true
+	fadeGui.ScreenInsets = Enum.ScreenInsets.None -- also beside the notch of a phone
 	fadeGui.ResetOnSpawn = false
 	fadeGui.DisplayOrder = 1000
 	fadeGui.Enabled = false

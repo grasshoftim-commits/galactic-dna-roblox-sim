@@ -3,11 +3,12 @@
 -- workspace:GetServerTimeNow().
 --
 -- TAG_CREATURE   BasePart, invisible anchored hitbox (wild or in a pen). Attributes:
---                CreatureId: string, State: "Wander" | "Stunned" | "Chase" | "Pen",
+--                CreatureId: string, State: "Wander" | "Stunned" | "Chase" | "Pen" |
+--                "Held" (not anchored, in the hand of a player),
 --                WakeAt: number? (server time, while Stunned),
---                Trait: string? / Quality: number? / Income: number? (while Pen),
+--                Trait: string? / Quality: number? / Income: number? (while Pen or Held),
 --                Ufo: boolean? (has the UFO trait, wild or in a pen),
---                SizeId: string? (while Pen: id in Config.SIZES)
+--                SizeId: string? (while Pen or Held: id in Config.SIZES)
 -- TAG_MACHINE    BasePart, core of a mutation machine. Attributes:
 --                OwnerUserId: number (0 = nobody), ActiveUntil: number? (server time),
 --                Level: number. Beside it is the model "Skin" with the look of the level.
@@ -68,9 +69,14 @@
 --   Knock(velocity: Vector3)                  a rolling ball or a tornado hit the player
 -- Remotes, client -> server:
 --   Shoot(target: Vector3)   Mutate(uidA: string, uidB: string)
+--   WheelDone()              the wheel of fortune has stopped or was skipped: mix now
+--   ClaimReward(kind: "Play" | "Day", index: number)   index in Rewards.PLAY or Rewards.DAYS
+--   StoryDone()              the newcomer has seen the story
 --   EquipCreature(uid: string)   from the inventory into the enclosure
 --   StoreCreature(uid: string)   back into the inventory
 --   EquipBest()
+--   HoldCreature(uid: string?)   takes it into the hand, nil puts it away; only at home
+--   GiveCreature(userId: number)   gives the one in the hand to a player nearby
 --   SellCreatures(uids: { string })   of the inventory, only at the stand
 --   SellDna(uids: { string })   from the shelf, only at the stand
 --   ReleaseCreature(uid: string)   SelectGun(id: string)   buys it, or equips an owned one
@@ -85,7 +91,8 @@
 --   SelectSkin(planetId: string)   skin of the lab, only of a planet that is complete in the
 --                                             index; an empty text takes it off
 --   Cheat(command: "Money" | "Dna" | "Speed" | "ClearCreatures" | "Ultra" | "Look" | "Tier" |
---         "Ufo" | "Rare" | "Title" | "Fusion" | "Index" | "Size" | "Fill")   Studio only
+--         "Ufo" | "Rare" | "Title" | "Fusion" | "Index" | "Size" | "Fill" | "Luck" |
+--         "Gifts" | "Day" | "Story")   Studio only
 
 return table.freeze({
 	TAG_CREATURE = "Creature",
@@ -110,4 +117,5 @@ return table.freeze({
 	PEN_SIZE = "PenSize",
 	BACKDROP = "Backdrop", -- model with parts named Planet and Asteroid, turned by clients
 	TOOL_NAME = "StunGun",
+	HELD_NAME = "Creature", -- tool with the creature in the hand
 })

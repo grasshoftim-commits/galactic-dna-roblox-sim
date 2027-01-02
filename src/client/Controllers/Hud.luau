@@ -44,6 +44,7 @@ local TOAST_COLORS: { [string]: Color3 } = {
 local SPEED_GREEN = Color3.fromRGB(44, 196, 84)
 local MONEY_ORANGE = Color3.fromRGB(255, 160, 22)
 local PLACE_BLUE = Color3.fromRGB(34, 140, 240)
+local GIFT_ROOM = Ui.GIFT_ROOM
 
 local Hud = {}
 
@@ -251,7 +252,7 @@ local function buildDisplay(
 	size: number,
 	color: Color3
 ): Frame
-	local panel = Ui.tile({ Name = name, Parent = gui }, color)
+	local panel = Ui.tile({ Name = name, Parent = gui }, color, true)
 	local holder = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
@@ -267,7 +268,7 @@ local function buildMoney(gui: ScreenGui)
 	-- Speed sits right above the money.
 	local speedPanel = buildDisplay(gui, "Speed", "Speed", 38, SPEED_GREEN)
 	speedPanel.Size = UDim2.new(0.22, 0, 0, 50)
-	Ui.pinLeft(speedPanel, 8)
+	Ui.pinLeft(speedPanel, 8 + GIFT_ROOM)
 	Ui.sizeLimit(Vector2.new(166, 50), Vector2.new(250, 50)).Parent = speedPanel
 	Ui.tileLabel("TEMPO", 12, {
 		Position = UDim2.fromOffset(60, 3),
@@ -282,7 +283,7 @@ local function buildMoney(gui: ScreenGui)
 
 	local panel = buildDisplay(gui, "Money", "Coin", 46, MONEY_ORANGE)
 	panel.Size = UDim2.fromScale(0.22, 0.12)
-	Ui.pinLeft(panel, 68)
+	Ui.pinLeft(panel, 68 + GIFT_ROOM)
 	Ui.sizeLimit(Vector2.new(166, 56), Vector2.new(250, 68)).Parent = panel
 	moneyLabel = Ui.tileLabel("0", 34, {
 		Position = UDim2.new(0, 60, 0.04, 0),
@@ -302,7 +303,7 @@ local function buildMoney(gui: ScreenGui)
 		Position = UDim2.new(0, 0, 1, 10),
 		Size = UDim2.new(1, 0, 0, 24),
 		Parent = panel,
-	}, PLACE_BLUE)
+	}, PLACE_BLUE, true)
 	locationLabel = Ui.tileLabel("", 14, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.45),

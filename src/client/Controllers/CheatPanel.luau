@@ -27,6 +27,10 @@ local COMMANDS = {
 	{ command = "Index", text = "Index voll" },
 	{ command = "Treadmill", text = "Laufband +1" },
 	{ command = "Rocket", text = "Rakete voll" },
+	{ command = "Luck", text = "Super-Fuse-Luck" },
+	{ command = "Gifts", text = "+5 Minuten" },
+	{ command = "Day", text = "Nächster Tag" },
+	{ command = "Story", text = "Vorgeschichte" },
 }
 
 local CheatPanel = {}
@@ -49,7 +53,7 @@ function CheatPanel.init()
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	Ui.pinLeft(column, 246) -- below the music button and the regulator
+	Ui.pinLeft(column, 246 + Ui.GIFT_ROOM) -- below the music button and the regulator
 
 	local commandButtons: { TextButton } = {}
 	Ui.button("TEST", Ui.COLORS.raised, {

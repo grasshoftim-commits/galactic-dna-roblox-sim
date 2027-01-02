@@ -108,7 +108,7 @@ function Music.init()
 		Size = UDim2.fromOffset(50, 50),
 		Parent = gui,
 	}, toggle)
-	Ui.pinLeft(button, 183)
+	Ui.pinLeft(button, 183 + Ui.GIFT_ROOM)
 end
 
 function Music.start()

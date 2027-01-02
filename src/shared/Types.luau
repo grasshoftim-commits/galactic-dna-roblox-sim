@@ -100,6 +100,9 @@ export type Size = {
 	color: Color3,
 }
 
+-- A field of the wheel of fortune.
+export type WheelField = { factor: number, chance: number, slices: number, color: Color3 }
+
 export type Recipe = { a: string, b: string, result: string, chance: number }
 
 export type DnaSample = { uid: string, creatureId: string, ufo: boolean? }
@@ -115,6 +118,14 @@ export type OwnedCreature = {
 }
 
 export type Location = "Lab" | "Flying" | "Planet"
+
+export type Wheel = { factor: number, super: boolean }
+-- What is remembered from visit to visit, see server Visits.
+export type Visit = {
+	newcomer: boolean, -- has not seen the story yet
+	daysTaken: number, -- daily gifts ever taken
+	dayOpen: boolean, -- the gift of today is still there
+}
 
 -- Remote "State": full snapshot for the owning player.
 export type Snapshot = {
@@ -144,6 +155,13 @@ export type Snapshot = {
 	discovered: { [string]: boolean }, -- ids of all creatures ever had, see Collection
 	skin: string?, -- of the lab: id of a complete planet
 	starter: number, -- how much beginner luck is left, 1 to 0
+	wheel: Wheel?, -- while the wheel of fortune turns before a fusion
+	superLuck: number, -- fusions for which the wheel surely brings the best
+	visitSince: number, -- server time at which this visit began, for the gifts
+	playTaken: { boolean }, -- by index in Rewards.PLAY
+	visit: Visit?, -- nil until it is known
+	knownRocket: number, -- the best level of the rocket ever reached
+	holding: string?, -- uid of the creature in the hand
 }
 
 return {}

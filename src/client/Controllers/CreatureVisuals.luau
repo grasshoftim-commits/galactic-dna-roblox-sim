@@ -103,6 +103,11 @@ type Visual = {
 
 local CreatureVisuals = {}
 
+-- Does it belong to a player?
+local function isOwned(visual: { state: string? }): boolean
+	return visual.state == "Pen" or visual.state == "Held"
+end
+
 local visuals: { [BasePart]: Visual } = {}
 local folder: Folder
 
@@ -149,7 +154,7 @@ local function clearModel(visual: Visual)
 end
 
 local function labelDistance(visual: Visual): number
-	if visual.state == "Pen" then
+	if isOwned(visual) then
 		return PEN_LABEL_DISTANCE + visual.halfWidth + visual.halfHeight * 2
 	elseif visual.state == "Stunned" or visual.state == "Chase" then
 		return ACTIVE_LABEL_DISTANCE
@@ -220,7 +225,7 @@ end
 -- Height of the ground on the planet of a wild creature.
 local function groundOf(visual: Visual): ((position: Vector3) -> number)?
 	local def = visual.def
-	local planet = if def and visual.state ~= "Pen" then Planets.find(def.planet) else nil
+	local planet = if def and not isOwned(visual) then Planets.find(def.planet) else nil
 	if not planet then
 		return nil
 	end
@@ -238,10 +243,12 @@ local function buildModel(visual: Visual)
 	end
 
 	local trait = if visual.trait then MutationLogic.traitInfo(visual.trait) else nil
+	local held = visual.state == "Held"
 	local own = if visual.state == "Pen"
 		then Creatures.penScale(def) * visual.size.scale
+		elseif held then Creatures.heldScale(def, visual.size.scale)
 		else def.scale
-	local scale = own * (if trait then trait.scale else 1)
+	local scale = own * (if trait and not held then trait.scale else 1)
 	local model, limbs, skins, sculpts = CreatureModel.build(def, scale, trait)
 	local core = model.PrimaryPart :: BasePart
 	if visual.ufo then
@@ -399,7 +406,7 @@ local function updateText(visual: Visual)
 	if visual.ufo then
 		text ..= `\n<font color="#{Config.UFO_COLOR:ToHex()}" size="19">🛸 UFO x{Config.UFO_MULTIPLIER}</font>`
 	end
-	if visual.state ~= "Pen" then
+	if not isOwned(visual) then
 		text ..= speedTip(visual)
 	end
 	if visual.state == "Stunned" and visual.wakeAt then
@@ -415,7 +422,7 @@ local function updateText(visual: Visual)
 		text = `{visual.header}\n<font color="#FF4632">Despawnt in {left} s</font>{text:sub(
 			#visual.header + 1
 		)}`
-	elseif visual.state == "Pen" then
+	elseif isOwned(visual) then
 		local trait = if visual.trait then MutationLogic.traitInfo(visual.trait) else nil
 		if trait then
 			text ..= `\n<font color="#{trait.color:ToHex()}">{trait.name} x{trait.multiplier}</font>`
@@ -515,7 +522,7 @@ local function showLife(visual: Visual, motion: Motion.Motion, core: BasePart, c
 		Dust.kick(dust, place, motion.length, landing)
 	end
 	if cry then
-		Cries.play(cry, core, motion.weight, visual.state == "Pen")
+		Cries.play(cry, core, motion.weight, isOwned(visual))
 	end
 end
 
@@ -578,7 +585,13 @@ local function animate(visual: Visual, frameTime: number, time: number, camera: 
 	senses.roar = visual.roar
 	senses.prey = preyOf(visual)
 	local target = hitbox.CFrame * CFrame.new(0, -hitbox.Size.Y / 2, 0)
+	if visual.state == "Held" then
+		motion.placed = false -- it must not lag behind the hand, nor run in it
+	end
 	local place, height = Motion.update(motion, target, time, dt, senses)
+	if visual.state == "Held" then
+		place = hitbox.CFrame -- it cannot walk, the hand carries it
+	end
 	core.CFrame = place
 	showLife(visual, motion, core, close)
 	if close then
@@ -640,7 +653,7 @@ local function updateOutlines(sorted: { Entry }, most: number)
 		if used >= most or entry.distance > OUTLINE_DISTANCE then
 			break
 		end
-		if visual.state ~= "Pen" and visual.model and visual.def then
+		if not isOwned(visual) and visual.model and visual.def then
 			used += 1
 			local outline = outlines[used]
 			if not outline then
@@ -878,7 +891,7 @@ function CreatureVisuals.start()
 		while true do
 			task.wait(TIP_INTERVAL)
 			for _, visual in visuals do
-				if visual.state ~= "Pen" and visual.state ~= "Stunned" then
+				if not isOwned(visual) and visual.state ~= "Stunned" then
 					updateText(visual)
 				end
 			end

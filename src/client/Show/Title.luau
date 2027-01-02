@@ -4,6 +4,7 @@
 
 local TweenService = game:GetService("TweenService")
 
+local Fancy = require(script.Parent.Parent.Fancy)
 local Ui = require(script.Parent.Parent.Ui)
 
 export type Handle = {
@@ -36,6 +37,10 @@ function Title.new(root: Frame): Handle
 		Parent = root,
 	})
 	local scale = Ui.new("UIScale", { Parent = holder })
+	-- Light behind the letters, as soon as they say something.
+	local rays = Fancy.rays(holder, WHITE, 3.2, 24)
+	rays.Position = UDim2.fromScale(0.5, 0.62)
+	rays.ImageTransparency = 1
 	local function line(
 		maxSize: number,
 		y: number,
@@ -64,6 +69,8 @@ function Title.new(root: Frame): Handle
 		small.Text = word
 		local fade = ColorSequence.new(color:Lerp(WHITE, 0.7), color)
 		bigTint.Color, smallTint.Color = fade, fade
+		rays.ImageColor3 = color:Lerp(WHITE, 0.2)
+		rays.ImageTransparency = 0.3
 		kickedAt = os.clock()
 	end
 	return {

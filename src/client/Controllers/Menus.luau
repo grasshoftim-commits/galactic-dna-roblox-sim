@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local GunModel = require(Shared.GunModel)
 local Guns = require(Shared.Guns)
@@ -25,13 +26,24 @@ local FusionShow = require(script.Parent.Parent.FusionShow)
 local Index = require(script.Parent.Parent.Menus.Index)
 local Panel = require(script.Parent.Parent.Menus.Panel)
 local Rebirth = require(script.Parent.Parent.Menus.Rebirth)
+local Rewards = require(script.Parent.Parent.Menus.Rewards)
 local Sell = require(script.Parent.Parent.Menus.Sell)
 local Sfx = require(script.Parent.Parent.Sfx)
 local TileArt = require(script.Parent.Parent.TileArt)
 local Ui = require(script.Parent.Parent.Ui)
+local UiIcons = require(script.Parent.Parent.UiIcons)
+local WheelShow = require(script.Parent.Parent.WheelShow)
 
 type Snapshot = Types.Snapshot
-type MenuName = "Mutation" | "Creatures" | "Shop" | "Planets" | "Rebirth" | "Index" | "Sell"
+type MenuName =
+	"Mutation"
+	| "Creatures"
+	| "Shop"
+	| "Planets"
+	| "Rebirth"
+	| "Index"
+	| "Sell"
+	| "Rewards"
 type Tab = Panel.Tab
 type Menu = Panel.Menu
 type GunCard = {
@@ -58,9 +70,12 @@ local Menus = {}
 
 local menus: { [MenuName]: Menu } = {}
 local openName: MenuName? = nil
+local resultCame = false -- of the fusion for which the wheel turns
 local menuGui: ScreenGui
 local popupGui: ScreenGui
 local indexBadge: Frame
+local giftBadge: Frame
+local giftText: TextLabel
 local seen: { [string]: boolean } = {} -- creatures that were in the index when it was last looked at
 
 local function closeMenu()
@@ -478,6 +493,67 @@ local function buildMenuButtons(gui: ScreenGui): { [MenuName]: Tab }
 	}
 end
 
+-- The button above the displays at the left edge, with the time until the next gift.
+local function buildGiftButton(): Tab
+	local gui = Ui.screen("GiftButton", 10)
+	local color = Color3.fromRGB(244, 62, 108)
+	local tile = Ui.tile({ Name = "Gifts", Size = UDim2.new(0.22, 0, 0, 50), Parent = gui }, color)
+	Ui.pinLeft(tile, 8)
+	Ui.sizeLimit(Vector2.new(166, 50), Vector2.new(250, 50)).Parent = tile
+	local socket = Ui.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 31, 0.45, 0),
+		Size = UDim2.fromOffset(48, 48),
+		Parent = tile,
+	})
+	UiIcons.build("Gift", socket)
+	Ui.tileLabel("Belohnungen", 19, {
+		Position = UDim2.fromOffset(60, 3),
+		Size = UDim2.new(1, -68, 0, 22),
+		Parent = tile,
+	})
+	giftText = Ui.tileLabel("", 14, {
+		Position = UDim2.fromOffset(60, 24),
+		Size = UDim2.new(1, -68, 0, 17),
+		TextColor3 = Color3.fromRGB(255, 240, 160),
+		Parent = tile,
+	})
+	local button = Ui.button("", color, {
+		AutoButtonColor = false,
+		BackgroundTransparency = 1,
+		Name = "Open",
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 5,
+		Parent = tile,
+	}, function()
+		if openName == "Rewards" then
+			closeMenu()
+		else
+			openMenu("Rewards")
+		end
+	end)
+	button:ClearAllChildren()
+	giftBadge = buildBadge(button)
+	giftBadge.Size = UDim2.fromOffset(24, 24)
+	giftBadge.Position = UDim2.new(1, -4, 0, 4)
+	return function(active)
+		Ui.tintTile(tile, if active then COLORS.orange else color)
+	end
+end
+
+local function updateGifts(snapshot: Snapshot)
+	local count, left = Rewards.waiting(snapshot)
+	if count > 0 and not giftBadge.Visible then
+		Ui.popIn(giftBadge, 0.3)
+	end
+	giftBadge.Visible = count > 0
+	giftText.Text = if count > 0
+		then "Jetzt abholen!"
+		elseif left then `Nächste in {Rewards.clock(left)}`
+		else "Alles abgeholt!"
+end
+
 ---------------------------------------------------------------------------
 -- Mutation result popup
 
@@ -517,6 +593,9 @@ local function onResult(
 	ufo: boolean?,
 	size: string?
 )
+	-- The wheel may still be there when the way to the server takes long.
+	resultCame = true
+	WheelShow.cancel()
 	local def, a, b = Creatures.find(creatureId), Creatures.find(parentA), Creatures.find(parentB)
 	if not def or not a or not b then
 		FusionShow.cancelMix()
@@ -544,15 +623,22 @@ end
 
 function Menus.init()
 	FusionShow.init()
+	WheelShow.init()
 	local buttonGui = Ui.screen("MenuButtons", 15)
 	menuGui = Ui.screen("Menus", 20)
 	popupGui = Ui.screen("MutationResult", 35)
 	popupGui.IgnoreGuiInset = true
 
 	local tabs = buildMenuButtons(buttonGui)
-	menus.Mutation = Fusion.build(hostOf("Mutation"), tabs.Mutation, function(a, b, seconds)
+	menus.Mutation = Fusion.build(hostOf("Mutation"), tabs.Mutation, function(a, b, wheel)
 		closeMenu()
-		FusionShow.mix(a, b, seconds)
+		WheelShow.spin(wheel, function()
+			Net.event("WheelDone"):FireServer()
+			if not resultCame then
+				FusionShow.mix(a, b, Config.MUTATION_SECONDS)
+			end
+		end)
+		resultCame = false
 	end)
 	menus.Creatures = CreatureMenu.build(hostOf("Creatures"), tabs.Creatures)
 	menus.Sell = Sell.build(hostOf("Sell"))
@@ -560,6 +646,7 @@ function Menus.init()
 	menus.Rebirth = Rebirth.build(hostOf("Rebirth"), tabs.Rebirth)
 	menus.Index = Index.build(hostOf("Index"), tabs.Index)
 	watchIndex(menus.Index)
+	menus.Rewards = Rewards.build(hostOf("Rewards"), buildGiftButton())
 	menus.Planets = Destinations.build(hostOf("Planets"))
 end
 
@@ -587,6 +674,7 @@ function Menus.start()
 			burstConfetti(flash, 60, { COLORS.gold, COLORS.orange, COLORS.text })
 			task.delay(2.2, flash.Destroy, flash)
 		end
+		updateGifts(snapshot)
 		updateIndexBadge(snapshot)
 		if openName then
 			menus[openName].refresh(snapshot)

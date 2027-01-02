@@ -13,6 +13,7 @@ local Net = require(Shared.Net)
 local Stock = require(Shared.Util.Stock)
 local Types = require(Shared.Types)
 
+local ClientState = require(script.Parent.Parent.ClientState)
 local Panel = require(script.Parent.Panel)
 local Picture = require(script.Parent.Picture)
 local Ui = require(script.Parent.Parent.Ui)
@@ -26,6 +27,7 @@ type Card = {
 	picture: Picture.Picture,
 	move: TextButton,
 	release: TextButton,
+	hold: TextButton,
 	place: Place,
 	movingUntil: number,
 	stage: Stage, -- of the release button
@@ -39,7 +41,7 @@ local CENTER = Enum.TextXAlignment.Center
 local REQUEST_TIMEOUT = 2 -- seconds until an unanswered request may be repeated
 local CONFIRM_SECONDS = 4
 local TOP = 58 -- pixels above the list
-local CARD_HEIGHT = 108
+local CARD_HEIGHT = 138
 local STORAGE_ORDER = 1000 -- everything of the inventory comes after the enclosure
 
 local CreatureMenu = {}
@@ -168,7 +170,7 @@ function CreatureMenu.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.25),
 			Position = UDim2.new(0, 8, 0.5, 0),
-			Size = UDim2.fromOffset(74, 74),
+			Size = UDim2.fromOffset(78, 92),
 			Parent = holder,
 		}, { Ui.corner(14) })
 		local function line(y: number, height: number, size: number, text: string, tint: Color3)
@@ -180,17 +182,17 @@ function CreatureMenu.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 				Parent = holder,
 			})
 		end
-		line(7, 28, 22, def.name, COLORS.text)
+		line(14, 30, 22, def.name, COLORS.text)
 		local quality = Ui.percent(creature.quality)
-		line(36, 19, 16, `{Creatures.RARITY_NAMES[def.tier]} ⭐ {quality}`, color)
-		line(56, 19, 16, CreatureMenu.traitText(creature), COLORS.text)
-		line(77, 23, 18, `💰 +{Ui.income(creature.income)} $/s`, COLORS.gold)
+		line(46, 20, 16, `{Creatures.RARITY_NAMES[def.tier]} ⭐ {quality}`, color)
+		line(68, 20, 16, CreatureMenu.traitText(creature), COLORS.text)
+		line(93, 26, 19, `💰 +{Ui.income(creature.income)} $/s`, COLORS.gold)
 
 		local card: Card
 		local move = Ui.button("", COLORS.sky, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -8, 0, 9),
-			Size = UDim2.new(0.32, -10, 0, 50),
+			Size = UDim2.new(0.32, -10, 0, 44),
 			Parent = holder,
 		}, function()
 			if os.clock() >= card.movingUntil then
@@ -214,12 +216,27 @@ function CreatureMenu.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 				Net.event("ReleaseCreature"):FireServer(creature.uid)
 			end
 		end)
+		local hold = Ui.button("", COLORS.pink, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -8, 0, 57),
+			Size = UDim2.new(0.32, -10, 0, 34),
+			Parent = holder,
+		}, function()
+			local snapshot = ClientState.get()
+			if snapshot and snapshot.holding == creature.uid then
+				Net.event("HoldCreature"):FireServer()
+			else
+				Net.event("HoldCreature"):FireServer(creature.uid)
+				host.close()
+			end
+		end)
 		card = {
 			frame = holder,
 			def = def,
 			picture = Picture.create({ Size = UDim2.fromScale(1, 1), Parent = stage }),
 			move = move,
 			release = release,
+			hold = hold,
 			place = place,
 			movingUntil = 0,
 			stage = "Idle",
@@ -241,7 +258,9 @@ function CreatureMenu.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 		creatures: { Types.OwnedCreature },
 		place: Place,
 		order: number,
-		present: { [string]: boolean }
+		present: { [string]: boolean },
+		holding: string?,
+		atHome: boolean
 	)
 		-- Best ones first.
 		local sorted = Stock.arrange(creatures, {}, #creatures)
@@ -257,6 +276,11 @@ function CreatureMenu.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 				card.movingUntil = 0
 			end
 			card.frame.LayoutOrder = order + 1 + index
+			if creature.uid == holding then
+				Ui.setButton(card.hold, true, "✋ Weglegen", COLORS.orange)
+			else
+				Ui.setButton(card.hold, atHome, "🎁 In die Hand", COLORS.pink)
+			end
 			local waiting = os.clock() < card.movingUntil
 			if place == "Pen" then
 				Ui.setButton(card.move, not waiting, "Ins Inventar", COLORS.orange)
@@ -268,8 +292,9 @@ function CreatureMenu.build(host: Panel.Host, tab: Panel.Tab): Panel.Menu
 
 	local function refresh(snapshot: Snapshot)
 		local present: { [string]: boolean } = {}
-		showSection(snapshot.creatures, "Pen", 0, present)
-		showSection(snapshot.storage, "Storage", STORAGE_ORDER, present)
+		local holding, atHome = snapshot.holding, snapshot.location == "Lab"
+		showSection(snapshot.creatures, "Pen", 0, present, holding, atHome)
+		showSection(snapshot.storage, "Storage", STORAGE_ORDER, present, holding, atHome)
 		for uid, card in cards do
 			if not present[uid] then
 				Picture.show(card.picture, nil)

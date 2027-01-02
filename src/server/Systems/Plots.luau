@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local HeldPet = require(script.Parent.Parent.Build.HeldPet)
 local Lab = require(script.Parent.Parent.Build.Lab)
 local LabSkins = require(script.Parent.Parent.Build.LabSkins)
 local Machine = require(script.Parent.Parent.Build.Machine)
@@ -62,6 +63,19 @@ function Plots.refresh(player: Player)
 		return
 	end
 
+	-- The one in the hand is not in the enclosure; it may have been sold or given away meanwhile.
+	local held = if profile.holding then Stock.find(profile, profile.holding) else nil
+	if not held then
+		profile.holding = nil
+	end
+	HeldPet.show(player, held, function()
+		if held and profile.holding == held.uid and PlayerState.get(player) == profile then
+			profile.holding = nil
+			Plots.refresh(player)
+			PlayerState.push(player)
+		end
+	end)
+
 	-- Pen creatures are kept while they exist, otherwise every client would rebuild its models.
 	local existing: { [string]: Instance } = {}
 	for _, child in lab.props:GetChildren() do
@@ -90,6 +104,9 @@ function Plots.refresh(player: Player)
 
 	local pen = lab.pen
 	for _, creature in profile.creatures do
+		if creature == held then
+			continue
+		end
 		local known = existing[creature.uid]
 		if known then
 			existing[creature.uid] = nil
@@ -158,6 +175,10 @@ local function onCharacter(player: Player, character: Model)
 		return
 	end
 	local profile = PlayerState.get(player)
+	if profile and profile.holding then
+		profile.holding = nil -- it went home when the player fell
+		Plots.refresh(player)
+	end
 	humanoid.WalkSpeed = if profile then PlayerState.walkSpeed(profile) else Balance.walkSpeed(0)
 	humanoid.Died:Once(function()
 		task.wait(RESPAWN_DELAY)

@@ -162,7 +162,8 @@ local RARITIES: { Rarity } = {
 	},
 }
 
-local ULTRA_FACTOR, ULTRA_LEAST = 12, 300 -- times the income of the better parent
+local INCOME_BOOST = 1.9 -- times all numbers below, see incomeOf
+local ULTRA_FACTOR, ULTRA_LEAST = 12, 300 * INCOME_BOOST -- times the income of the better parent
 local GRADE_STEP = 0.18 -- between two creatures of the same rarity
 -- Creatures of farther planets wake up sooner, because the players have better guns there.
 local PLANET_STUN: { [string]: number } = {
@@ -205,7 +206,7 @@ local SECRET_INCOME: { [string]: number } =
 local SIGNATURE_FACTOR = 10000 -- times the Epic: the best one of a later planet
 local SIGNATURE_GROWTH = 1.25 -- for mutants with the signature rarity of another planet
 
-local function incomeOf(planet: Planets.Planet, tier: number): number
+local function plainIncome(planet: Planets.Planet, tier: number): number
 	local steps = PLANET_INCOME[planet.id]
 	if steps[tier] then
 		return steps[tier]
@@ -215,6 +216,10 @@ local function incomeOf(planet: Planets.Planet, tier: number): number
 		return steps[4] * SIGNATURE_FACTOR * SIGNATURE_GROWTH ^ (tier - planet.bestTier)
 	end
 	return steps[#steps] * SIGNATURE_GROWTH ^ (tier - #steps)
+end
+
+local function incomeOf(planet: Planets.Planet, tier: number): number
+	return plainIncome(planet, tier) * INCOME_BOOST
 end
 
 -- Every farther planet has a larger share of the rare ones: factor for every tier.
@@ -234,6 +239,7 @@ local LEAST_HEIGHT = 5.5 -- studs; no wild creature is smaller than a player
 
 -- Mutants of the normal size in the enclosure. The largest size is eight times as large: it looks over
 -- the glass and just fits between the walls.
+local HELD_LENGTH, HELD_MOST = 2.8, 6 -- studs
 local PEN_LENGTH, PEN_LENGTH_STEP = 5, 0.16
 local PEN_ROOM = 5.2 -- studs that one may take up there with its wings and tail
 
@@ -1119,6 +1125,11 @@ function Creatures.penScale(def: CreatureDef): number
 		(PEN_LENGTH + PEN_LENGTH_STEP * rank) / longest(def.size),
 		PEN_ROOM / widthOf(def)
 	)
+end
+
+-- Scale in the hand of a player: large ones are larger there, too, but nobody vanishes behind them.
+function Creatures.heldScale(def: CreatureDef, growth: number): number
+	return math.min(HELD_LENGTH * math.sqrt(growth), HELD_MOST) / longest(def.size)
 end
 
 -- How long creatures of a planet sleep, compared with the same rarity of the first planet.

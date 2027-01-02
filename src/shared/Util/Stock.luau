@@ -17,6 +17,45 @@ function Stock.hasRoom(inPen: number, inStorage: number, labLevel: number): bool
 	return inPen < Balance.penCapacity(labLevel) or inStorage < Config.STORAGE_CAPACITY
 end
 
+-- What both a profile on the server and a snapshot on the client have.
+export type Owner = { creatures: List, storage: List }
+
+-- The creature with this uid and the list it is in.
+function Stock.find(owner: Owner, uid: string): (Types.OwnedCreature?, List?)
+	for _, list in { owner.creatures, owner.storage } do
+		for _, creature in list do
+			if creature.uid == uid then
+				return creature, list
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- Moves a creature to another player, into the enclosure or, if that is full, the inventory. It gets a
+-- new uid, so that nothing that still knows the old one can touch it. Returns nil if it is not
+-- there or does not fit.
+function Stock.give(
+	from: Owner & { storageChanged: boolean },
+	to: Owner & { storageChanged: boolean, labLevel: number },
+	uid: string,
+	newUid: string
+): Types.OwnedCreature?
+	local creature, list = Stock.find(from, uid)
+	if not creature or not list then
+		return nil
+	end
+	if not Stock.hasRoom(#to.creatures, #to.storage, to.labLevel) then
+		return nil
+	end
+	table.remove(list, table.find(list, creature))
+	creature.uid = newUid
+	local full = #to.creatures >= Balance.penCapacity(to.labLevel)
+	table.insert(if full then to.storage else to.creatures, creature)
+	from.storageChanged, to.storageChanged = true, true
+	return creature
+end
+
 -- Position of the creature that earns least, nil in an empty list.
 function Stock.weakest(list: List): number?
 	local found: number? = nil

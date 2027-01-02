@@ -1,6 +1,6 @@
 --!strict
--- The fusion menu: DNA samples on the left, the gene splicer in the middle, everything that can come
--- out of it on the right. Upright phones show the samples until both capsules are full.
+-- The fusion menu: DNA samples on the left, the gene splicer in the middle, the chances of sizes and
+-- mutations on the right. Upright phones show the samples until both capsules are full.
 -- Only requests and previews; the server decides.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientState = require(script.Parent.Parent.ClientState)
+local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local MutationLogic = require(Shared.Util.MutationLogic)
 local Net = require(Shared.Net)
@@ -100,11 +101,11 @@ local function buildSample(
 	return { button = button, color = color, picture = picture, def = def, mark = mark }
 end
 
--- onMix: the server has begun to mix these two, `seconds` until the result is there.
+-- onMix: the server takes these two; first the wheel of fortune turns.
 function Fusion.build(
 	host: Panel.Host,
 	tab: Panel.Tab,
-	onMix: (a: Types.CreatureDef, b: Types.CreatureDef, seconds: number) -> ()
+	onMix: (a: Types.CreatureDef, b: Types.CreatureDef, wheel: Types.Wheel) -> ()
 ): Panel.Menu
 	local frame, content = Panel.build(host, "Kreaturen mixen", COLORS.pink, true, "Dna")
 
@@ -354,28 +355,28 @@ function Fusion.build(
 		local worst, best = MutationLogic.qualityRange(snapshot.fusionLevel)
 		levelFact.Text = `⚙️ Maschine Stufe {snapshot.fusionLevel}`
 		qualityFact.Text = `💎 Qualität {math.round(worst * 100)} bis {Ui.percent(best)}`
-		luckFact.Text = if snapshot.starter > 0
-			then `🍀 Anfängerglück! +{Ui.percent(luck)}`
+		luckFact.Text = if snapshot.superLuck > 0
+			then `⭐ {Config.SUPER_NAME}: {snapshot.superLuck}x`
+			elseif snapshot.starter > 0 then `🍀 Anfängerglück! +{Ui.percent(luck)}`
 			else `🍀 Glück +{Ui.percent(luck)}`
 		badges.update(traits, ufoParents, #parents == 2)
-		if #parents == 2 then
-			outcomes.show(parents[1], parents[2], luck)
-		else
-			outcomes.free()
-		end
+		outcomes.show(#parents == 2, snapshot.superLuck)
 		showAreas()
 
-		local mutatingUntil = snapshot.mutatingUntil
-		if mutatingUntil and #asked == 2 then
-			-- The machine has started: watch the DNA mix instead of waiting here.
+		local wheel = snapshot.wheel
+		if wheel and #asked == 2 then
+			-- The machine has started: watch the wheel and the DNA instead of waiting here.
 			local a, b = asked[1], asked[2]
 			asked = {}
 			pendingUntil = 0
-			onMix(a, b, mutatingUntil - Workspace:GetServerTimeNow())
+			onMix(a, b, wheel)
 			return
 		end
 		local reason, waiting = blocker(snapshot)
-		reasonLabel.Text = reason or "Bereit!"
+		reasonLabel.Text = reason
+			or if snapshot.superLuck > 0
+				then `⭐ {Config.SUPER_NAME}: garantiert ULTRA!`
+				else "Bereit! Das Glücksrad macht bis zu x20 draus."
 		reasonLabel.TextColor3 = if waiting
 			then COLORS.text
 			elseif reason then COLORS.gold
@@ -405,7 +406,6 @@ function Fusion.build(
 			end
 			-- Nothing of it stays in memory while the menu is closed.
 			splicer.free()
-			outcomes.free()
 			for _, card in cards do
 				Picture.show(card.picture, nil)
 			end

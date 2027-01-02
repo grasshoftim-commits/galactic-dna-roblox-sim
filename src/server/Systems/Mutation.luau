@@ -10,11 +10,14 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
 local Hybrids = require(ReplicatedStorage.Shared.Hybrids)
 local Index = require(script.Parent.Index)
+local LuckWheel = require(ReplicatedStorage.Shared.Util.LuckWheel)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
 local Plots = require(script.Parent.Plots)
 local Types = require(ReplicatedStorage.Shared.Types)
+
+local WHEEL_DELAY = 1.5 -- seconds for the way to the player and back
 
 local Mutation = {}
 
@@ -36,7 +39,7 @@ type Result = { creatureId: string, quality: number, trait: string, ufo: boolean
 type Parents = { a: string, b: string } -- creature ids, for the show on the client
 
 -- Into the enclosure, or into the inventory when that is full.
-local function keep(profile: PlayerState.Profile, result: Result)
+function Mutation.keep(profile: PlayerState.Profile, result: Result)
 	local full = #profile.creatures >= Balance.penCapacity(profile.labLevel)
 	if full then
 		profile.storageChanged = true
@@ -64,7 +67,7 @@ local function deliver(
 	result: Result,
 	parents: Parents
 )
-	keep(profile, result)
+	Mutation.keep(profile, result)
 	Index.discover(player, result.creatureId)
 	Plots.refresh(player)
 	PlayerState.push(player)
@@ -118,7 +121,7 @@ function Mutation.fill(player: Player)
 		if Plots.hasRoom(profile) then
 			local a, b =
 				parents[random:NextInteger(1, #parents)], parents[random:NextInteger(1, #parents)]
-			keep(profile, MutationLogic.mutate(a, b, rng, profile.fusionLevel))
+			Mutation.keep(profile, MutationLogic.mutate(a, b, rng, profile.fusionLevel))
 		end
 	end
 end
@@ -234,6 +237,15 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 		Research.traitBonus(profile.research),
 		beginner
 	)
+	-- The wheel of fortune multiplies all of it.
+	local super = profile.superLuck > 0
+	local factor = LuckWheel.roll(rng, profile.dry, super)
+	if super then
+		profile.superLuck -= 1
+	else
+		profile.dry = LuckWheel.dryAfter(profile.dry, factor)
+	end
+	luck, traits = LuckWheel.apply(luck, traits, factor)
 	local result = MutationLogic.mutate(
 		a.creatureId,
 		b.creatureId,
@@ -241,14 +253,30 @@ local function onMutate(player: Player, uidA: unknown, uidB: unknown)
 		profile.fusionLevel,
 		luck,
 		traits,
-		(if a.ufo then 1 else 0) + (if b.ufo then 1 else 0)
+		(if a.ufo then 1 else 0) + (if b.ufo then 1 else 0),
+		super
 	)
 	result.trait = MutationLogic.comfort(result.trait, rng, traits, profile.unlucky, beginner)
 	profile.unlucky = if result.trait == "None" then profile.unlucky + 1 else 0
+	-- The machine waits until the wheel has stopped on the screen of the player.
+	local wheel = { factor = factor, super = super }
+	local patience = Config.WHEEL_SECONDS + LuckWheel.showSeconds(factor) + WHEEL_DELAY
+	profile.wheel = wheel
+	profile.mutatingUntil = Workspace:GetServerTimeNow() + patience + Config.MUTATION_SECONDS
+	Plots.refresh(player)
+	PlayerState.push(player)
+	local deadline = os.clock() + patience
+	while profile.wheel == wheel and os.clock() < deadline do
+		task.wait()
+	end
+	if PlayerState.get(player) ~= profile then
+		return
+	end
+	profile.wheel = nil
+
 	local readyAt = Workspace:GetServerTimeNow() + Config.MUTATION_SECONDS
 	profile.mutatingUntil = readyAt
 	lab.machine.core:SetAttribute("ActiveUntil", readyAt)
-	Plots.refresh(player)
 	PlayerState.push(player)
 
 	task.wait(Config.MUTATION_SECONDS)
@@ -262,6 +290,12 @@ end
 
 function Mutation.start()
 	Net.handle("Mutate", 2, 3, onMutate)
+	Net.handle("WheelDone", 2, 3, function(player)
+		local profile = PlayerState.get(player)
+		if profile then
+			profile.wheel = nil
+		end
+	end)
 end
 
 return Mutation

@@ -7,9 +7,6 @@
 -- else, and the camera is taken there.
 -- When the camera must stay where it is, sparks and a card above the running game replace it.
 
-local Lighting = game:GetService("Lighting")
-local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -22,7 +19,6 @@ local Hybrids = require(Shared.Hybrids)
 local MutationLogic = require(Shared.Util.MutationLogic)
 local Types = require(Shared.Types)
 
-local Air = require(script.Parent.Air)
 local BrickMesh = require(script.Parent.BrickMesh)
 local Catalog = require(script.Parent.Show.Catalog)
 local Core = require(script.Parent.Show.Core)
@@ -35,6 +31,7 @@ local Place = require(script.Parent.Show.Place)
 local Result = require(script.Parent.Show.Result)
 local Route = require(script.Parent.Show.Route)
 local Score = require(script.Parent.Show.Score)
+local Screen = require(script.Parent.Show.Screen)
 local Timing = require(script.Parent.Show.Timing)
 local Title = require(script.Parent.Show.Title)
 local Ui = require(script.Parent.Ui)
@@ -44,14 +41,10 @@ type Act = Kit.Act
 export type Reveal = Result.Reveal
 
 local BASE, WHITE, BLACK = Kit.BASE, Kit.WHITE, Kit.BLACK
-local FIELD_OF_VIEW = 60
-local ROOM = 450 -- not farther: on weak devices Roblox leaves out what is more than about 500 away
+local FIELD_OF_VIEW = Screen.FIELD_OF_VIEW
 local FOLLOW = 7 -- how quickly the camera follows
-local AMBIENT = Color3.fromRGB(150, 140, 155) -- so that rocks in space are not just black
-local STARS = { WHITE, WHITE, Color3.fromRGB(170, 205, 255), Color3.fromRGB(255, 220, 170) }
 local TAP_PAUSE = 0.6 -- the tap that skips the scenes must not close the result as well
 local MIX_RANK = 4 -- how strong the elements are while nobody knows the result
-local KEEP_GUIS = { FusionShow = true, MutationResult = true, Toasts = true }
 
 local FusionShow = {}
 
@@ -63,109 +56,6 @@ local wanted: string? = nil -- the test panel chooses the next one
 
 local function apart(a: Color3, b: Color3): number
 	return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B)
-end
-
--- Six walls that take the colour of the sky, and stars. Returns the walls.
-local function buildRoom(folder: Folder, sky: Color3): { Part }
-	local walls: { Part } = {}
-	for _, axis in { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis } do
-		for _, side in { -1, 1 } do
-			local size = Vector3.one * ROOM * 2 - axis * (ROOM * 2 - 1)
-			local wall = Kit.part(folder, size, BLACK)
-			wall.Color = sky
-			wall.CFrame = BASE * CFrame.new(axis * ROOM * side)
-			table.insert(walls, wall)
-		end
-	end
-	local random = Random.new(7)
-	for _ = 1, 260 do
-		local bright = random:NextNumber(0.25, 1)
-		local tint = STARS[random:NextInteger(1, #STARS)]
-		local star = Kit.part(folder, Vector3.one * bright * 4.2, BLACK:Lerp(tint, bright), true)
-		star.CFrame = BASE * CFrame.new(random:NextUnitVector() * ROOM * 0.95)
-	end
-	return walls
-end
-
-local function setControls(enabled: boolean)
-	local scripts = Players.LocalPlayer:FindFirstChild("PlayerScripts")
-	local module = scripts and scripts:FindFirstChild("PlayerModule")
-	if module and module:IsA("ModuleScript") then
-		local controls = (require :: any)(module):GetControls()
-		if enabled then
-			controls:Enable()
-		else
-			controls:Disable()
-		end
-	end
-end
-
--- Hides every other screen; returns what brings them back. `keep`: one more that stays.
-local function hideScreens(keep: string?): () -> ()
-	local hidden: { ScreenGui } = {}
-	for _, screen in Players.LocalPlayer:WaitForChild("PlayerGui"):GetChildren() do
-		if
-			screen:IsA("ScreenGui")
-			and screen.Enabled
-			and not KEEP_GUIS[screen.Name]
-			and screen.Name ~= keep
-		then
-			screen.Enabled = false
-			table.insert(hidden, screen)
-		end
-	end
-	return function()
-		for _, screen in hidden do
-			screen.Enabled = true
-		end
-	end
-end
-
--- The ships and comets of the real sky would fly through the show.
-local function hideSky(): () -> ()
-	local sky = Workspace:FindFirstChild("SkyFx")
-	if sky then
-		sky.Parent = nil
-	end
-	return function()
-		if sky then
-			sky.Parent = Workspace
-		end
-	end
-end
-
--- Remembers the camera; returns what gives it back.
-local function takeCamera(): () -> ()
-	local camera = Workspace.CurrentCamera
-	local kind, frame, focus, view =
-		camera.CameraType, camera.CFrame, camera.Focus, camera.FieldOfView
-	return function()
-		local current = Workspace.CurrentCamera
-		current.CFrame, current.Focus = frame, focus
-		current.FieldOfView = view
-		current.CameraType = kind
-	end
-end
-
--- Black bars above and below, as in the cinema.
-local function buildBars(root: Frame)
-	for _, edge in { 0, 1 } do
-		local bar = Ui.new("Frame", {
-			AnchorPoint = Vector2.new(0, edge),
-			BackgroundColor3 = BLACK,
-			BorderSizePixel = 0,
-			Name = Result.BAR,
-			Position = UDim2.fromScale(0, edge),
-			Size = UDim2.fromScale(1, 0),
-			ZIndex = 4,
-			Parent = root,
-		})
-		TweenService:Create(
-			bar,
-			TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-			{ Size = UDim2.fromScale(1, 0.075) }
-		):Play()
-	end
 end
 
 -- How the sparks of both parents find each other; share runs from 0 to 1.
@@ -275,7 +165,7 @@ local function runActs(
 ): Runner
 	local room = Instance.new("Folder")
 	room.Name = "Room"
-	local walls = buildRoom(room, stage.sky)
+	local walls = Screen.room(room, stage.sky)
 	-- Written only while it changes: a wall that is written in every frame is never drawn anew.
 	local sky = stage.sky
 	room.Parent = stage.home
@@ -508,7 +398,7 @@ local function playQuick(reveal: Reveal, done: (() -> ())?)
 	local session = openSession(reveal.def.id)
 	orderBricks(reveal)
 	-- The player can still walk, so the touch controls stay.
-	session.onEnd(hideScreens("TouchGui"))
+	session.onEnd(Screen.hideOthers("TouchGui"))
 	session.run(playSpark(session.root, reveal, Result.colorOf(reveal), function()
 		session.cancel()
 		if done then
@@ -533,17 +423,7 @@ local function open(
 		end
 	end
 
-	local home = Instance.new("Folder")
-	home.Name = "FusionShow"
-	home.Parent = Workspace
-	local tone = Instance.new("ColorCorrectionEffect")
-	tone.Name = "FusionTone"
-	tone.Parent = Workspace.CurrentCamera
-	-- Everything that shines gets a wide glow; the one of the game is much weaker.
-	local bloom = Instance.new("BloomEffect")
-	bloom.Name = "FusionBloom"
-	bloom.Intensity, bloom.Size, bloom.Threshold = 0.9, 30, 1.1
-	bloom.Parent = Workspace.CurrentCamera
+	local home, tone, bloom, clear = Screen.home("FusionShow")
 	local themes = { Kit.themeOf(parents[1]), Kit.themeOf(parents[2]) }
 	if parents[1].id == parents[2].id then
 		-- Two of a kind: the second one in brighter colours.
@@ -551,43 +431,9 @@ local function open(
 		twin.accent = twin.accent:Lerp(WHITE, 0.45)
 		twin.glow = twin.glow:Lerp(WHITE, 0.45)
 	end
-	local stage: Stage = {
-		home = home,
-		folder = home,
-		root = root,
-		flash = Ui.new("Frame", {
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			ZIndex = 3,
-			Parent = root,
-		}),
-		tone = tone,
-		themes = themes,
-		color = themes[1].glow,
-		shards = {},
-		push = 0,
-		orbit = 0,
-		zoom = 0,
-		tremble = 0,
-		joltAt = 0,
-		jolt = 0,
-		view = BASE,
-		lift = 0,
-		roll = 0,
-		look = Vector3.zero,
-		lens = FIELD_OF_VIEW,
-		calm = false,
-		mirror = math.random() < 0.5,
-		sky = BLACK,
-		glow = 0.9,
-		ready = false,
-		hurry = false,
-		fresh = false,
-		ground = nil,
-		backdrop = nil,
-	}
+	local stage = Screen.stage(home, root, tone, themes)
 
-	buildBars(root)
+	Screen.bars(root)
 	local hint = Ui.label("Tippen zum Überspringen", 14, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.9625),
@@ -614,24 +460,9 @@ local function open(
 		Parent = root,
 	}, runner.tap):ClearAllChildren()
 	Score.open()
-	local releaseAir = Air.hold()
-	local ambient = Lighting.Ambient
-	Lighting.Ambient = AMBIENT
-	ProximityPromptService.Enabled = false
-	setControls(false)
 	session.onEnd(Score.close)
-	session.onEnd(hideSky())
-	session.onEnd(hideScreens())
-	session.onEnd(takeCamera())
-	session.onEnd(function()
-		Lighting.Ambient = ambient
-		releaseAir()
-		home:Destroy()
-		tone:Destroy()
-		bloom:Destroy()
-		ProximityPromptService.Enabled = true
-		setControls(true)
-	end)
+	session.onEnd(Screen.take())
+	session.onEnd(clear)
 	local known = false
 	local latest = os.clock() + math.max(expected, Timing.MIX.least) + Timing.MIX.patience
 	session.run(function()
@@ -749,7 +580,7 @@ end
 
 function FusionShow.init()
 	gui = Ui.screen("FusionShow", 34)
-	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None -- also beside the notch of a phone
 	Fx.preload()
 	Paint.start()
 end

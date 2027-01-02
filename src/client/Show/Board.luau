@@ -9,9 +9,11 @@ local Config = require(Shared.Config)
 local Creatures = require(Shared.Creatures)
 local Types = require(Shared.Types)
 
+local Fancy = require(script.Parent.Parent.Fancy)
 local Kit = require(script.Parent.Kit)
 local Score = require(script.Parent.Score)
 local Title = require(script.Parent.Title)
+local BigText = require(script.Parent.Parent.BigText)
 local Ui = require(script.Parent.Parent.Ui)
 local UiIcons = require(script.Parent.Parent.UiIcons)
 
@@ -30,7 +32,6 @@ type Step = (time: number) -> ()
 
 local WHITE, BLACK = Kit.WHITE, Kit.BLACK
 local COLORS = Ui.COLORS
-local INK = Ui.INK
 local CENTER = Enum.TextXAlignment.Center
 local COUNT_SECONDS = 0.8
 -- When everything lands, in seconds.
@@ -60,23 +61,68 @@ local function landed(time: number, at: number): number
 	return if time < at then 0 else math.max(Kit.overshoot((time - at) / 0.32), 0)
 end
 
-local function rainbow(time: number): ColorSequence
-	local points: { ColorSequenceKeypoint } = {}
-	for index = 0, 4 do
-		local hue = (time * 0.3 + index * 0.16) % 1
-		points[index + 1] = ColorSequenceKeypoint.new(index / 4, Color3.fromHSV(hue, 0.6, 1))
+-- How breathtaking a number is: 0 for everyday ones up to 5 for one in billions.
+local function levelOf(odds: number): number
+	local level = 0
+	for _, least in { 50, 1000, 1e5, 1e7, 1e9 } do
+		if odds >= least then
+			level += 1
+		end
 	end
-	return ColorSequence.new(points)
+	return level
 end
 
--- The final number on top of the screen. Returns what moves it.
+-- The number has stopped: the rarer, the more happens.
+local function celebrate(parent: Frame, level: number, color: Color3)
+	if level == 0 then
+		Score.play("bell", 0.4, 1.4)
+		return
+	end
+	local at = UDim2.fromScale(0.5, 0.11)
+	for index = 1, level do
+		task.delay((index - 1) * 0.1, function()
+			if parent.Parent then
+				local tint = if index % 2 == 0 then WHITE else color
+				Fancy.ring(parent, at, tint, 0.6 + index * 0.25, 0.7)
+			end
+		end)
+	end
+	Fancy.burst(parent, at, level * 16, 0.2 + level * 0.07, { color, WHITE, COLORS.gold })
+	Score.play("slam", 0.3 + level * 0.14)
+	Score.play("bell", 0.5, 1 + level * 0.12)
+	if level >= 2 then
+		Score.play("glass", 0.5, 1.2)
+	end
+	if level >= 3 then
+		Score.play("thunder", 0.3 + level * 0.12)
+		for index = 1, level * 2 do
+			task.delay(index * 0.08, function()
+				if parent.Parent then
+					local goal = Vector2.new(math.random(), 0.25 + math.random() * 0.4)
+					Fancy.bolt(parent, Vector2.new(0.5, 0.11), goal, color, 0.12)
+				end
+			end)
+		end
+	end
+	if level >= 4 then
+		Score.play("stingTrait", 0.9)
+	end
+	if level >= 5 then
+		Score.play("nova", 0.7)
+	end
+end
+
+-- The final number on top of the screen. Returns what moves it. `party`: with everything that belongs
+-- to a rare one; without it only the number is shown.
 function Board.number(
-	parent: Instance,
+	parent: Frame,
 	odds: number,
 	color: Color3,
 	from: number,
-	colorful: boolean
+	colorful: boolean,
+	party: boolean
 ): Step
+	local level = if party then levelOf(odds) else 0
 	local holder = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
@@ -86,29 +132,59 @@ function Board.number(
 		Parent = parent,
 	})
 	local scale: UIScale = Ui.new("UIScale", { Parent = holder })
-	local label = Ui.tileLabel("1 zu 1", 100, {
+	local lights: { ImageLabel } = {}
+	if level >= 2 then
+		lights[1] = Fancy.light(holder, "glow", color, 3 + level * 0.5)
+		lights[2] = Fancy.rays(holder, color:Lerp(WHITE, 0.35), 3 + level * 0.9, 12 + level * 6)
+		if level >= 4 then
+			lights[3] = Fancy.rays(holder, COLORS.gold, 4 + level * 0.8, -25)
+		end
+		for _, light in lights do
+			light.ImageTransparency = 1
+		end
+		Fancy.sparkles(holder, color, level * 3, 20 + level * 7, 7)
+	end
+	local label = BigText.new({
 		Size = UDim2.fromScale(1, 1),
-		TextColor3 = WHITE,
-		TextXAlignment = CENTER,
 		ZIndex = 6,
 		Parent = holder,
 	})
-	local gradient: UIGradient = Ui.new("UIGradient", {
-		Color = ColorSequence.new(color:Lerp(WHITE, 0.75), color),
-		Rotation = 90,
-		Parent = label,
-	})
+	if colorful or level >= 4 then
+		-- The rarest numbers shine in all colours.
+		Fancy.rainbow(label.frame, 0.62)
+	elseif level >= 2 then
+		Fancy.shine(label.frame, color:Lerp(WHITE, 0.15))
+	else
+		Ui.new("UIGradient", {
+			Color = ColorSequence.new(color:Lerp(WHITE, 0.75), color),
+			Rotation = 90,
+			Parent = label.frame,
+		})
+	end
+	local seconds = COUNT_SECONDS + level * 0.18
+	local nextTick, done = 0, false
 	return function(time)
 		holder.Visible = time >= 0
-		local share = math.clamp(time / COUNT_SECONDS, 0, 1)
-		label.Text = `1 zu {Ui.dots(Title.between(from, odds, share))}`
-		local since = math.max(time - COUNT_SECONDS, 0)
-		scale.Scale = 0.6 + 0.4 * share + 0.28 * math.exp(-7 * since) * share ^ 6
+		local share = math.clamp(time / seconds, 0, 1)
+		label.set(`1 zu {Ui.dots(Title.between(from, odds, share))}`)
+		if party and time >= nextTick and share > 0 and share < 1 then
+			nextTick = time + 0.075
+			Score.play("pop", 0.22 + share * 0.2, 0.8 + share * (0.5 + level * 0.12))
+		end
+		if party and share >= 1 and not done then
+			done = true
+			celebrate(parent, level, color)
+		end
+		local since = math.max(time - seconds, 0)
+		local crash = (0.28 + level * 0.07) * math.exp(-7 * since) * share ^ 6
+		local beat = math.abs(math.sin(since * 4)) ^ 6 * 0.012 * level
+		scale.Scale = 0.6 + 0.4 * share + crash + beat
+		local wild = level * 9 * math.exp(-6 * since) * share ^ 6
+		holder.Position =
+			UDim2.new(0.5, math.noise(time * 22, 1) * wild, 0.095, math.noise(time * 22, 5) * wild)
 		holder.Rotation = math.sin(time * 1.7) * 0.8
-		if colorful then
-			-- The rarest numbers shine in all colours.
-			gradient.Rotation = 0
-			gradient.Color = rainbow(time)
+		for index, light in lights do
+			light.ImageTransparency = 1 - share ^ 2 * (if index == 1 then 0.75 else 0.65)
 		end
 	end
 end
@@ -294,7 +370,7 @@ local function buildRibbon(parent: Instance, text: string, color: Color3): (Fram
 			Size = UDim2.fromScale(0.16, 0.78),
 			ZIndex = 5,
 			Parent = holder,
-		}, { Ui.corner(5), Ui.stroke(INK, 4) })
+		}, { Ui.corner(5), Ui.stroke(color:Lerp(BLACK, 0.65), 3) })
 	end
 	local tile = Ui.tile({ Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = holder }, color)
 	Ui.tileLabel(text, 40, {
@@ -324,14 +400,14 @@ function Board.open(parent: Instance, reveal: Reveal, color: Color3, from: numbe
 	local def, trait = reveal.def, reveal.trait
 	local rarity = Creatures.RARITY_COLORS[def.tier]
 	local colorful = def.tier >= COLORFUL_TIER or (trait ~= nil and trait.look == "Rainbow")
-	local root = Ui.new("Frame", {
+	local root: Frame = Ui.new("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 4,
 		Parent = parent,
 	})
 	local steps: { Step } = { buildEdges(root, color) }
-	table.insert(steps, Board.number(root, reveal.odds, color, from, colorful))
+	table.insert(steps, Board.number(root, reveal.odds, color, from, colorful, true))
 	if def.tier >= CONFETTI_TIER or trait then
 		table.insert(steps, buildConfetti(root, color))
 	end
@@ -339,11 +415,16 @@ function Board.open(parent: Instance, reveal: Reveal, color: Color3, from: numbe
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.19),
 		Size = UDim2.fromScale(0.8, 0.05),
-		TextColor3 = (if trait then trait.color else color):Lerp(WHITE, 0.45),
 		TextXAlignment = CENTER,
 		ZIndex = 6,
 		Parent = root,
 	})
+	local tone = if trait then trait.color else color
+	if colorful then
+		Fancy.rainbow(headline, 0.5)
+	else
+		Fancy.shine(headline, tone:Lerp(WHITE, 0.3))
+	end
 	local headlineScale: UIScale = Ui.new("UIScale", { Scale = 0, Parent = headline })
 
 	local area = Board.area()

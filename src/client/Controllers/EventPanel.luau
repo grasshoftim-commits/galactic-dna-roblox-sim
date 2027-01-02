@@ -67,7 +67,7 @@ function EventPanel.init()
 		Size = UDim2.fromOffset(WIDTH, HEIGHT),
 		Visible = false,
 		Parent = gui,
-	}, WAITING)
+	}, WAITING, true)
 	text = Ui.tileLabel("", 14, {
 		Position = UDim2.fromOffset(ICON + 14, 4),
 		Size = UDim2.new(1, -ICON - 24, 1, -13),

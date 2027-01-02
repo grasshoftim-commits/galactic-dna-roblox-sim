@@ -4,13 +4,13 @@
 
 local Types = require(script.Parent.Types)
 
--- Extra mutations: share of all fusions without upgrades; whatever is left over has none. The more
--- money one brings, the rarer it is. Rarest first. The UFO trait comes on top of them, see UFO_*.
+-- Extra mutations: share of all fusions without upgrades and without the wheel; whatever is left over
+-- has none. The more money one brings, the rarer it is. Rarest first. The UFO trait comes on top of them, see UFO_*.
 local TRAITS: { Types.Trait } = {
 	{
 		id = "Rainbow",
 		name = "Rainbow",
-		chance = 0.008,
+		chance = 0.004,
 		hype = 100,
 		multiplier = 10,
 		scale = 1.1,
@@ -20,7 +20,7 @@ local TRAITS: { Types.Trait } = {
 	{
 		id = "Diamond",
 		name = "Diamant",
-		chance = 0.025,
+		chance = 0.0125,
 		hype = 50,
 		multiplier = 5,
 		scale = 1.08,
@@ -30,7 +30,7 @@ local TRAITS: { Types.Trait } = {
 	{
 		id = "Gold",
 		name = "Gold",
-		chance = 0.06,
+		chance = 0.035,
 		hype = 25,
 		multiplier = 3,
 		scale = 1.05,
@@ -44,7 +44,7 @@ local SIZES: { Types.Size } = {
 	{
 		id = "Normal",
 		name = "Normal",
-		chance = 1 / 32,
+		chance = 33 / 64,
 		scale = 1,
 		multiplier = 1,
 		color = Color3.fromRGB(190, 200, 220),
@@ -52,7 +52,7 @@ local SIZES: { Types.Size } = {
 	{
 		id = "Big",
 		name = "Groß",
-		chance = 1 / 2,
+		chance = 1 / 4,
 		scale = 1.5,
 		multiplier = 1.5,
 		color = Color3.fromRGB(110, 230, 120),
@@ -60,7 +60,7 @@ local SIZES: { Types.Size } = {
 	{
 		id = "Huge",
 		name = "Riesig",
-		chance = 1 / 4,
+		chance = 1 / 8,
 		scale = 2,
 		multiplier = 3,
 		color = Color3.fromRGB(80, 180, 255),
@@ -68,7 +68,7 @@ local SIZES: { Types.Size } = {
 	{
 		id = "Mega",
 		name = "Mega",
-		chance = 1 / 8,
+		chance = 1 / 16,
 		scale = 3,
 		multiplier = 5,
 		color = Color3.fromRGB(195, 115, 255),
@@ -76,7 +76,7 @@ local SIZES: { Types.Size } = {
 	{
 		id = "Titan",
 		name = "Titan",
-		chance = 1 / 16,
+		chance = 1 / 32,
 		scale = 5,
 		multiplier = 8,
 		color = Color3.fromRGB(255, 155, 45),
@@ -84,7 +84,7 @@ local SIZES: { Types.Size } = {
 	{
 		id = "Colossus",
 		name = "Koloss",
-		chance = 1 / 32,
+		chance = 1 / 64,
 		scale = 8,
 		multiplier = 15,
 		color = Color3.fromRGB(255, 80, 85),
@@ -93,6 +93,16 @@ local SIZES: { Types.Size } = {
 
 local SECRET_RECIPES: { Types.Recipe } = {
 	{ a = "ember_scorpion", b = "volcano_turtle", result = "ember_cerberus", chance = 0.05 },
+}
+
+-- "x5 luck" and so on. The chances are also the sizes of the fields on the wheel.
+local WHEEL: { Types.WheelField } = {
+	{ factor = 1, chance = 0.24, slices = 2, color = Color3.fromRGB(112, 124, 156) },
+	{ factor = 2, chance = 0.34, slices = 3, color = Color3.fromRGB(70, 200, 95) },
+	{ factor = 3, chance = 0.21, slices = 3, color = Color3.fromRGB(45, 150, 255) },
+	{ factor = 5, chance = 0.13, slices = 2, color = Color3.fromRGB(168, 84, 255) },
+	{ factor = 10, chance = 0.05, slices = 1, color = Color3.fromRGB(255, 72, 92) },
+	{ factor = 20, chance = 0.03, slices = 1, color = Color3.fromRGB(255, 200, 30) },
 }
 
 return table.freeze({
@@ -104,37 +114,38 @@ return table.freeze({
 	SELL_SECONDS = 120, -- a sold creature brings what it earns in this time
 	SELL_DNA_SECONDS = 60, -- the same for DNA; two of them bring as much as the creature they make
 	SELL_RANGE = 26, -- how close to the stand you must be to sell
+	GIVE_RANGE = 14, -- how close to another player you must be to give a creature away
 	-- Price of lab level 2, 3, ...
 	LAB_COSTS = { 400, 6000, 2e5, 1.5e8, 1e12, 1e17, 1e21, 1e25, 1e29, 1e33 },
 	-- All prices follow one plan that was played through with a model: the first rebirth after about five
 	-- minutes, the second planet after 20 to 30, every further one later than the one before, and the
 	-- last one after ten hours or more. In between there is always a smaller goal.
 	-- Price of rocket level 2, 3, ...; Planets says which level reaches which planet.
-	ROCKET_COSTS = { 2.5e6, 8e9, 1.1e14, 1.1e19, 5.5e23, 2e28, 3.6e32, 1.5e37, 2e42 },
+	ROCKET_COSTS = { 1e7, 5e10, 5e14, 3e19, 1.2e24, 4e28, 7e32, 2.5e37, 3e42 },
 
 	-- A rebirth takes everything but the upgrade tree and gives more income and a title for ever.
 	-- Four on the first planet, then two on every planet.
 	REBIRTH_COSTS = {
 		2500,
 		5e4,
-		3e5,
-		1e6,
-		1.2e8,
-		3e9,
-		5e12,
-		3e13,
-		2e17,
-		5e18,
-		6e22,
-		4e23,
-		6e26,
-		9e27,
-		3e31,
-		2.5e32,
-		1.4e36,
-		6e36,
-		1.3e41,
-		1e45,
+		4e5,
+		2e6,
+		4e8,
+		1e10,
+		1.2e13,
+		8e13,
+		4e17,
+		1e19,
+		1.2e23,
+		8e23,
+		1.2e27,
+		1.8e28,
+		6e31,
+		5e32,
+		2.5e36,
+		1.2e37,
+		2e41,
+		1.5e45,
 	},
 	REBIRTH_BONUS = 0.5, -- x1.5 after the first one, x2 after the second one, ...
 
@@ -287,22 +298,23 @@ return table.freeze({
 	WANDER_RADIUS = 12,
 	SPAWN_SPACING = 40, -- wanted distance between two creatures
 
-	-- Mutation
+	-- Mutation. All chances are those without the wheel of fortune, which multiplies them.
 	MUTATION_SECONDS = 4,
 	-- Beginners are lucky: for the first minutes the better rarities and mutations come more often.
 	STARTER_SECONDS = 600,
 	STARTER_FADE_SECONDS = 300, -- then the luck fades away slowly
-	STARTER_LUCK = 3, -- added to the luck of the upgrade tree: 3 = 300 % more
-	STARTER_TRAITS = 5, -- the same for Gold, Diamond and Rainbow
+	STARTER_LUCK = 1, -- added to the luck of the upgrade tree: 1 = 100 % more
+	STARTER_TRAITS = 1.5, -- the same for Gold, Diamond and Rainbow
 	STARTER_PATIENCE = 2, -- after so many fusions without a mutation a beginner surely gets one
 	MUTATION_MOST = 0.85, -- no chance for a better rarity grows above this
-	MUTATION_UPGRADE_CHANCE = { 0, 0.22, 0.17, 0.13, 0.07, 0.03, 0.015, 0.01, 0.01 }, -- chance to reach tier N
-	MUTATION_SIGNATURE_CHANCE = 0.007, -- the same for the own rarity of a later planet
+	MUTATION_UPGRADE_CHANCE = { 0, 0.14, 0.11, 0.08, 0.04, 0.015, 0.008, 0.005, 0.005 }, -- chance to reach tier N
+	MUTATION_SIGNATURE_CHANCE = 0.0035, -- the same for the own rarity of a later planet
 	MUTATION_MIXED_UPGRADE_FACTOR = 0.5, -- applied when the two tiers differ
 	MUTATION_KEEP_HIGH_CHANCE = 0.35, -- mixed tiers: chance to get the better one
 	-- Chance of an ultra creature of two commons, and its growth with every tier of a parent.
-	MUTATION_ULTRA_CHANCE = 0.001,
+	MUTATION_ULTRA_CHANCE = 0.0005,
 	MUTATION_ULTRA_GROWTH = 1.3,
+	MUTATION_ULTRA_MOST = 0.3, -- however lucky somebody is
 	-- Income factor when the body, the biggest part, comes from the rarer parent.
 	MUTATION_BODY_BONUS = 1.5,
 	QUALITY_MIN = 0.8,
@@ -310,4 +322,19 @@ return table.freeze({
 	TRAITS = TRAITS,
 	SIZES = SIZES,
 	SECRET_RECIPES = SECRET_RECIPES,
+
+	-- Wheel of fortune before every fusion, see Util.LuckWheel
+	WHEEL = WHEEL,
+	WHEEL_SECONDS = 4.6, -- the wheel turns
+	WHEEL_SHOW_SECONDS = 1.5, -- at least; then everybody can read where it has stopped
+	WHEEL_GOOD = 3, -- less than this is a dry turn
+	WHEEL_PATIENCE = 3, -- after so many dry turns in a row ...
+	WHEEL_COMFORT = 5, -- ... the next one brings at least this
+
+	-- Super-Fuse-Luck, a gift: the wheel stops at the best field and the mutant is an Ultra for sure.
+	-- It always has an extra mutation, too.
+	SUPER_NAME = "Super-Fuse-Luck",
+
+	-- Gifts, see Rewards
+	REWARD_ULTRA_PARENT = 5, -- rarity of the parents of an Ultra that is a gift
 })

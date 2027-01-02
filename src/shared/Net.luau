@@ -36,6 +36,11 @@ export type RemoteName =
 	| "SetPace"
 	| "RareSpawn"
 	| "SelectSkin"
+	| "WheelDone"
+	| "ClaimReward"
+	| "HoldCreature"
+	| "GiveCreature"
+	| "StoryDone"
 	| "Cheat"
 
 local NAMES: { RemoteName } = {
@@ -71,6 +76,11 @@ local NAMES: { RemoteName } = {
 	"Rebirth",
 	"SetPace",
 	"SelectSkin",
+	"WheelDone",
+	"ClaimReward",
+	"HoldCreature",
+	"GiveCreature",
+	"StoryDone",
 	"Cheat",
 }
 

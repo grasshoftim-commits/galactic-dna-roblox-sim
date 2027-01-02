@@ -1,8 +1,9 @@
 --!strict
--- Owns every player's progress for this session. Nothing is saved yet.
+-- Owns every player's progress for this session. It is not saved yet, apart from what Visits remembers.
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Collection = require(ReplicatedStorage.Shared.Collection)
@@ -11,6 +12,7 @@ local Guns = require(ReplicatedStorage.Shared.Guns)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Research = require(ReplicatedStorage.Shared.Research)
+local Rewards = require(ReplicatedStorage.Shared.Rewards)
 local Stock = require(ReplicatedStorage.Shared.Util.Stock)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -42,6 +44,14 @@ export type Profile = {
 	skin: string?, -- of the lab, a planet id; a rebirth does not change it either
 	played: number, -- seconds since the first visit, for the luck of a beginner
 	unlucky: number, -- fusions in a row without a mutation
+	dry: number, -- turns of the wheel in a row that brought little
+	superLuck: number, -- turns that surely bring the best
+	wheel: Types.Wheel?,
+	visitSince: number, -- server time
+	playTaken: { boolean },
+	visit: Types.Visit?, -- see Visits
+	knownRocket: number, -- the best level ever; a rebirth does not change it
+	holding: string?, -- uid of the creature in the hand, see Presents
 }
 
 local PlayerState = {}
@@ -71,6 +81,11 @@ function PlayerState.create(player: Player): Profile
 		discovered = {},
 		played = 0,
 		unlucky = 0,
+		dry = 0,
+		superLuck = 0,
+		visitSince = Workspace:GetServerTimeNow(),
+		playTaken = table.create(#Rewards.PLAY, false),
+		knownRocket = 1,
 	}
 	profiles[player] = profile
 	return profile
@@ -144,6 +159,7 @@ function PlayerState.push(player: Player)
 		profile.storageChanged = false
 		Net.event("Storage"):FireClient(player, profile.storage)
 	end
+	profile.knownRocket = math.max(profile.knownRocket, profile.rocketLevel)
 	local snapshot: Types.Snapshot = {
 		money = profile.money,
 		income = PlayerState.incomeOf(profile),
@@ -171,6 +187,13 @@ function PlayerState.push(player: Player)
 		discovered = profile.discovered,
 		skin = profile.skin,
 		starter = MutationLogic.starterShare(profile.played),
+		wheel = profile.wheel,
+		superLuck = profile.superLuck,
+		visitSince = profile.visitSince,
+		playTaken = profile.playTaken,
+		visit = profile.visit,
+		knownRocket = profile.knownRocket,
+		holding = profile.holding,
 	}
 	Net.event("State"):FireClient(player, snapshot)
 end

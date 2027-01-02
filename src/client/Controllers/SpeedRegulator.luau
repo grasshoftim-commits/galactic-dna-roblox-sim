@@ -84,14 +84,14 @@ function SpeedRegulator.init()
 		Size = UDim2.new(0.22, 0, 0, 52),
 		Parent = gui,
 	}, { Ui.sizeLimit(Vector2.new(166, 52), Vector2.new(250, 52)) })
-	Ui.pinLeft(holder, 182)
+	Ui.pinLeft(holder, 182 + Ui.GIFT_ROOM)
 	-- The music button sits in front of it.
 	local panel = Ui.tile({
 		Active = true, -- taps must not fire the stun gun
 		Position = UDim2.fromOffset(62, 0),
 		Size = UDim2.new(1, -62, 1, 0),
 		Parent = holder,
-	}, Color3.fromRGB(138, 84, 236))
+	}, Color3.fromRGB(138, 84, 236), true)
 	note = Ui.tileLabel("REGLER", 10, {
 		Position = UDim2.fromOffset(10, 5),
 		Size = UDim2.new(0.66, -10, 0, 11),

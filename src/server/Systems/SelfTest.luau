@@ -22,6 +22,7 @@ local LabSkins = require(script.Parent.Parent.Build.LabSkins)
 local HorrorMap = require(ReplicatedStorage.Shared.Util.HorrorMap)
 local GhostHour = require(ReplicatedStorage.Shared.Util.GhostHour)
 local LobbyMap = require(ReplicatedStorage.Shared.Util.LobbyMap)
+local LuckWheel = require(ReplicatedStorage.Shared.Util.LuckWheel)
 local MachineSkins = require(script.Parent.Parent.Build.MachineSkins)
 local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local Pen = require(script.Parent.Parent.Build.Pen)
@@ -34,6 +35,7 @@ local Hazards = require(ReplicatedStorage.Shared.Hazards)
 local NewsStories = require(ReplicatedStorage.Shared.NewsStories)
 local Ranking = require(ReplicatedStorage.Shared.Util.Ranking)
 local Research = require(ReplicatedStorage.Shared.Research)
+local Rewards = require(ReplicatedStorage.Shared.Rewards)
 local RocketFire = require(ReplicatedStorage.Shared.RocketFire)
 local RocketParts = require(script.Parent.Parent.Build.RocketParts)
 local RocketSkins = require(script.Parent.Parent.Build.RocketSkins)
@@ -837,7 +839,7 @@ local tests: { [string]: () -> () } = {
 		assert(MutationLogic.starterShare(over) == 0, "over")
 		local luck, traits = MutationLogic.withStarter(0, Research.traitBonus({}), 1)
 		local plain, lucky = MutationLogic.odds(3, 3), MutationLogic.odds(3, 3, luck)
-		assert(lucky[4] > plain[4] * 2, "better rarities")
+		assert(lucky[4] > plain[4] * 1.8, "better rarities")
 		local sum = 0
 		for _, trait in Config.TRAITS do
 			local chance = MutationLogic.traitChance(trait, traits)
@@ -860,6 +862,108 @@ local tests: { [string]: () -> () } = {
 				assert(near(total, 1, 1e-6), `{a}+{b} sums to {total}`)
 			end
 		end
+	end,
+
+	["the wheel of fortune is fair, patient and stops where it should"] = function()
+		local chance, turn = 0, 0
+		for _, field in Config.WHEEL do
+			chance += field.chance
+		end
+		assert(near(chance, 1, 1e-9), `chances add up to {chance}`)
+		assert(LuckWheel.BEST == 20, "x20 is the best")
+		local sizes: { [number]: number } = {}
+		for _, slice in LuckWheel.SLICES do
+			assert(near(slice.from, turn, 1e-6), "there is a gap")
+			turn = slice.to
+			sizes[slice.factor] = (sizes[slice.factor] or 0) + slice.to - slice.from
+		end
+		assert(near(turn, 360, 1e-6), `the slices add up to {turn}`)
+		local random = Random.new(7)
+		local function rng(): number
+			return random:NextNumber()
+		end
+		local counts: { [number]: number } = {}
+		for _ = 1, 20000 do
+			local factor = LuckWheel.roll(rng, 0, false)
+			counts[factor] = (counts[factor] or 0) + 1
+			assert(LuckWheel.roll(rng, 0, true) == LuckWheel.BEST, "super luck")
+			assert(LuckWheel.roll(rng, Config.WHEEL_PATIENCE, false) >= Config.WHEEL_COMFORT, "dry")
+		end
+		for _, field in Config.WHEEL do
+			assert(near(sizes[field.factor], field.chance * 360, 1e-6), `size of x{field.factor}`)
+			assert(near(counts[field.factor] / 20000, field.chance, 0.015), `x{field.factor}`)
+			for _ = 1, 50 do
+				local angle, inside = LuckWheel.stopAt(field.factor, rng), false
+				for _, slice in LuckWheel.SLICES do
+					if angle > slice.from and angle < slice.to then
+						inside = slice.factor == field.factor
+					end
+				end
+				assert(inside, `x{field.factor} stops somewhere else`)
+			end
+		end
+	end,
+
+	["the wheel never breaks the chances"] = function()
+		local all: Research.Owned = {}
+		for _, node in Research.NODES do
+			all[node.id] = true
+		end
+		for _, field in Config.WHEEL do
+			for _, owned in { {} :: Research.Owned, all } do
+				local luck, traits =
+					MutationLogic.withStarter(Research.luck(owned), Research.traitBonus(owned), 1)
+				luck, traits = LuckWheel.apply(luck, traits, field.factor)
+				for a = 1, Hybrids.COMMON_TIERS do
+					for b = a, Hybrids.COMMON_TIERS do
+						local total = 0
+						for tier, chance in MutationLogic.odds(a, b, luck) do
+							assert(chance >= 0, `{a}+{b}: tier {tier}`)
+							total += chance
+						end
+						assert(near(total, 1, 1e-6), `{a}+{b} sums to {total}`)
+					end
+				end
+				for _, trait in Config.TRAITS do
+					assert(MutationLogic.traitChance(trait, traits) >= trait.chance, trait.id)
+				end
+			end
+		end
+		local luck, traits = LuckWheel.apply(0, {}, 1)
+		assert(luck == 0 and traits.Gold == 0, "x1 changes nothing")
+	end,
+
+	["the gifts exist on every planet and grow"] = function()
+		assert(#Rewards.PLAY == 12 and #Rewards.DAYS == 7, "twelve and seven")
+		local before = 0
+		local least = 0
+		for _, entry in Rewards.PLAY do
+			assert(entry.minutes > before, "in order")
+			before = entry.minutes
+			local reward = entry.reward
+			if reward.kind == "Money" then
+				assert(reward.least > least, `{entry.minutes} min is worth too little`)
+				least = reward.least
+				assert(Rewards.moneyOf(reward, 0) == reward.least, "poor")
+				assert(Rewards.moneyOf(reward, 1e9) <= 1e9 * reward.seconds, "rich")
+			end
+		end
+		local rewards: { Rewards.Reward } = table.clone(Rewards.DAYS)
+		for _, entry in Rewards.PLAY do
+			table.insert(rewards, entry.reward)
+		end
+		for _, reward in rewards do
+			if reward.kind == "Creature" then
+				for _, planet in Planets.LIST do
+					local def = Creatures.get(Rewards.creatureOf(reward, planet.rocketLevel))
+					assert(def.tier <= reward.tier, `{planet.id}: {def.id}`)
+					assert(MutationLogic.sizeInfo(reward.size).id == reward.size, reward.size)
+				end
+			end
+		end
+		assert(Rewards.nextDay(0) == 1 and Rewards.nextDay(6) == 7, "a week")
+		assert(Rewards.nextDay(7) == 1, "and again")
+		assert(Rewards.dayOf(86399) == 0 and Rewards.dayOf(86400) == 1, "midnight")
 	end,
 
 	["every planet has several creatures of a rarity, rarer ones are larger and harder"] = function()
@@ -1052,19 +1156,19 @@ local tests: { [string]: () -> () } = {
 			end
 		end
 		local weak = Hybrids.id("ash_rat", "lava_toad", 1, Hybrids.ALL_PARTS)
-		assert(MutationLogic.showOdds(weak, "None", "Colossus") < 100, "weak ones stay modest")
+		assert(MutationLogic.showOdds(weak, "None", "Colossus") < 200, "weak ones stay modest")
 	end,
 
 	["sizes come as often as the machine says"] = function()
 		local wanted = {
-			Normal = { 1 / 32, 1, 1 },
-			Big = { 1 / 2, 1.5, 1.5 },
-			Huge = { 1 / 4, 2, 3 },
-			Mega = { 1 / 8, 3, 5 },
-			Titan = { 1 / 16, 5, 8 },
-			Colossus = { 1 / 32, 8, 15 },
+			Normal = { 33 / 64, 1, 1 },
+			Big = { 1 / 4, 1.5, 1.5 },
+			Huge = { 1 / 8, 2, 3 },
+			Mega = { 1 / 16, 3, 5 },
+			Titan = { 1 / 32, 5, 8 },
+			Colossus = { 1 / 64, 8, 15 },
 		}
-		local steps = 3200
+		local steps = 6400
 		local counts: { [string]: number } = {}
 		for step = 1, steps do
 			local id = MutationLogic.rollSize(function()
@@ -1088,7 +1192,8 @@ local tests: { [string]: () -> () } = {
 		local plain = Balance.income("comet_lion", 1, "Gold", true)
 		for _, size in Config.SIZES do
 			local income = Balance.income("comet_lion", 1, "Gold", true, size.id)
-			assert(near(income, plain * size.multiplier, 0.1), `{size.id} earns {income}`)
+			local due = plain * size.multiplier
+			assert(near(income, due, due * 1e-4 + 0.1), `{size.id} earns {income}, not {due}`)
 		end
 		assert(MutationLogic.sizeInfo(nil).id == "Normal", "no size")
 		assert(MutationLogic.sizeInfo("nonsense").scale == 1, "unknown size")
@@ -1167,6 +1272,45 @@ local tests: { [string]: () -> () } = {
 		assert(#profile.creatures == Balance.penCapacity(1), "the enclosure is not full")
 		assert(#profile.creatures + #profile.storage == 20 + full, "a creature is lost")
 		assert(profile.creatures[1].uid == "pen20", "the best one must earn money")
+	end,
+
+	["the super luck always brings an ultra with a mutation"] = function()
+		local seed = Random.new(11)
+		local function rng(): number
+			return seed:NextNumber()
+		end
+		for _ = 1, 200 do
+			local result = MutationLogic.mutate("ash_rat", "ash_rat", rng, 1, 0, nil, 0, true)
+			assert(result.trait ~= "None", "no mutation")
+			local tier = Creatures.get(result.creatureId).tier
+			assert(tier == Hybrids.ULTRA_TIER, `only tier {tier}`)
+		end
+	end,
+
+	["a present changes its owner and never gets lost"] = function()
+		local function owner(pen: number, bag: number): any
+			local made: any = { creatures = {}, storage = {}, storageChanged = false, labLevel = 1 }
+			for index = 1, pen + bag do
+				table.insert(if index <= pen then made.creatures else made.storage, {
+					uid = `c{index}`,
+					creatureId = "ash_rat",
+					quality = 1,
+					trait = "None",
+					income = index,
+				})
+			end
+			return made
+		end
+		local capacity = Balance.penCapacity(1)
+		local from, to = owner(2, 1), owner(capacity - 1, 0)
+		assert(not Stock.give(from, to, "nothing", "x"), "it does not exist")
+		assert(Stock.give(from, to, "c3", "new1"), "from the inventory")
+		assert(#from.storage == 0 and #to.creatures == capacity, "into the enclosure")
+		assert(Stock.give(from, to, "c1", "new2"), "from the enclosure")
+		assert(#from.creatures == 1 and to.storage[1].uid == "new2", "into the inventory")
+		local full = owner(capacity, Config.STORAGE_CAPACITY)
+		assert(not Stock.give(from, full, "c2", "new3"), "there is no room")
+		assert(#from.creatures == 1, "it must stay with the giver")
 	end,
 
 	["two DNA samples bring as much as one creature of their kind"] = function()

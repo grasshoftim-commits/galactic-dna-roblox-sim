@@ -1,28 +1,17 @@
 --!strict
--- What a fusion can bring: the sizes with their chances, every possible rarity with a picture, name
--- and chance, and the chances of the four extra mutations.
+-- Beside the fusion machine: the chances of the sizes and of the extra mutations, and the advertisement
+-- for the super luck. Which creature comes out stays a secret.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Util.Balance)
 local Config = require(Shared.Config)
-local Creatures = require(Shared.Creatures)
-local Hybrids = require(Shared.Hybrids)
+local Fancy = require(script.Parent.Parent.Fancy)
 local MutationLogic = require(Shared.Util.MutationLogic)
-local Picture = require(script.Parent.Picture)
-local Types = require(Shared.Types)
 local Ui = require(script.Parent.Parent.Ui)
 
 type Props = { [string]: any }
-type CreatureDef = Types.CreatureDef
-type Row = {
-	card: Frame,
-	picture: Picture.Picture,
-	name: TextLabel,
-	setBar: (share: number) -> (),
-	percent: TextLabel,
-}
 type Badge = { card: Frame, percent: TextLabel, parts: { TextLabel } }
 
 export type Badges = {
@@ -30,17 +19,14 @@ export type Badges = {
 	update: (bonus: MutationLogic.TraitBonus, ufoParents: number, ready: boolean) -> (),
 }
 export type Outcomes = {
-	list: ScrollingFrame, -- only the sizes until two parents are known
-	show: (a: CreatureDef, b: CreatureDef, luck: number) -> (),
-	free: () -> (), -- throws the pictures away
+	list: ScrollingFrame,
+	show: (ready: boolean, superLuck: number) -> (),
 }
 
 local COLORS = Ui.COLORS
 local WHITE = Color3.new(1, 1, 1)
 local CENTER = Enum.TextXAlignment.Center
 local RIGHT = Enum.TextXAlignment.Right
-local ULTRA_TIER = Hybrids.ULTRA_TIER
-local ROW_HEIGHT = 78
 local RAINBOW = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 95, 110)),
 	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 205, 70)),
@@ -148,108 +134,35 @@ function Outcomes.badges(props: Props): Badges
 end
 
 ---------------------------------------------------------------------------
--- Possible creatures
-
-local function buildRow(
-	parent: Instance,
-	order: number,
-	rarity: string,
-	color: Color3,
-	placeholder: string?
-): Row
-	local card = Ui.card({
-		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
-		Visible = false,
-		Parent = parent,
-	}, color:Lerp(COLORS.dark, 0.25))
-	-- Spotlight behind the creature.
-	local stage = Ui.new("Frame", {
-		BackgroundColor3 = WHITE,
-		Position = UDim2.fromOffset(5, 5),
-		Size = UDim2.fromOffset(ROW_HEIGHT - 10, ROW_HEIGHT - 10),
-		Parent = card,
-	}, {
-		Ui.corner(10),
-		Ui.new("UIGradient", {
-			Color = ColorSequence.new(color:Lerp(COLORS.dark, 0.35), COLORS.dark),
-			Rotation = 90,
-		}),
-	})
-	local picture = Picture.create({ Size = UDim2.fromScale(1, 1), Parent = stage }, placeholder)
-	local name = Ui.label("", 21, {
-		Font = Enum.Font.FredokaOne,
-		Position = UDim2.fromOffset(ROW_HEIGHT + 2, 5),
-		Size = UDim2.new(1, -ROW_HEIGHT - 76, 0, 27),
-		Parent = card,
-	})
-	Ui.label(rarity, 17, {
-		Position = UDim2.fromOffset(ROW_HEIGHT + 2, 33),
-		Size = UDim2.new(1, -ROW_HEIGHT - 76, 0, 20),
-		TextColor3 = color,
-		Parent = card,
-	})
-	local percent = Ui.label("", 26, {
-		AnchorPoint = Vector2.new(1, 0),
-		Font = Enum.Font.FredokaOne,
-		Position = UDim2.new(1, -8, 0, 8),
-		Size = UDim2.fromOffset(66, 34),
-		TextColor3 = color:Lerp(WHITE, 0.45),
-		TextXAlignment = RIGHT,
-		Parent = card,
-	})
-	local track = Ui.new("Frame", {
-		BackgroundColor3 = COLORS.dark,
-		Position = UDim2.fromOffset(ROW_HEIGHT + 2, 58),
-		Size = UDim2.new(1, -ROW_HEIGHT - 11, 0, 11),
-		Parent = card,
-	}, { Ui.round() })
-	local bar = Ui.new("Frame", {
-		BackgroundColor3 = WHITE,
-		Parent = track,
-	}, {
-		Ui.round(),
-		Ui.new("UIGradient", {
-			Color = ColorSequence.new(color:Lerp(COLORS.dark, 0.3), color:Lerp(WHITE, 0.3)),
-		}),
-	})
-	return {
-		card = card,
-		picture = picture,
-		name = name,
-		percent = percent,
-		setBar = function(share)
-			-- Even the smallest chance stays visible.
-			bar.Size = UDim2.new(math.clamp(share, 0, 1), if share < 0.05 then 8 else 0, 1, 0)
-		end,
-	}
-end
+-- Sizes, the big secret and the super luck
 
 -- One line for each size: how large, how much money, how likely.
-local function buildSizes(parent: Instance): Frame
-	local HEAD, LINE = 27, 22
+local function buildSizes(parent: Instance)
+	local HEAD, LINE = 31, 25
 	local card: Frame = Ui.new("Frame", {
 		BackgroundColor3 = COLORS.dark,
 		BackgroundTransparency = 0.25,
-		LayoutOrder = 0,
+		LayoutOrder = 1,
 		Size = UDim2.new(1, 0, 0, HEAD + LINE * #Config.SIZES + 6),
 		Parent = parent,
-	}, { Ui.corner(10) })
-	Ui.label("Größe ist Glückssache!", 17, {
-		Position = UDim2.fromOffset(6, 3),
-		Size = UDim2.new(1, -12, 0, HEAD - 5),
+	}, { Ui.corner(12) })
+	Ui.label("Größe ist Glückssache!", 19, {
+		Position = UDim2.fromOffset(6, 4),
+		Size = UDim2.new(1, -12, 0, HEAD - 6),
 		TextColor3 = COLORS.gold,
 		TextXAlignment = CENTER,
 		Parent = card,
 	})
 	for index, size in Config.SIZES do
+		-- The rarer, the more its name shines.
+		local level = index - #Config.SIZES
 		local line = Ui.new("Frame", {
 			BackgroundColor3 = size.color,
-			BackgroundTransparency = if index % 2 == 0 then 0.8 else 0.9,
+			BackgroundTransparency = if index % 2 == 0 then 0.74 else 0.84,
 			Position = UDim2.fromOffset(5, HEAD + (index - 1) * LINE),
 			Size = UDim2.new(1, -10, 0, LINE - 2),
 			Parent = card,
-		}, { Ui.corner(5) })
+		}, { Ui.corner(6) })
 		local scale, money = Balance.formatFactor(size.scale), Balance.formatFactor(size.multiplier)
 		local cells = {
 			{ text = size.name, from = 0.02, to = 0.19, color = size.color:Lerp(WHITE, 0.25) },
@@ -263,111 +176,100 @@ local function buildSizes(parent: Instance): Frame
 			},
 		}
 		for column, cell in cells do
-			Ui.label(cell.text, 15, {
+			local label = Ui.label(cell.text, 16, {
 				Position = UDim2.fromScale(cell.from, 0.02),
 				Size = UDim2.fromScale(cell.to - cell.from, 0.96),
 				TextColor3 = cell.color,
 				TextXAlignment = if column == 4 then RIGHT else Enum.TextXAlignment.Left,
 				Parent = line,
 			})
+			if column == 1 and level == 0 then
+				label.TextColor3 = WHITE
+				Fancy.rainbow(label)
+			elseif column == 1 and level >= -2 then
+				label.TextColor3 = WHITE
+				Fancy.shine(label, size.color)
+			end
 		end
 	end
-	return card
+end
+
+-- Nobody is told what will come out.
+local function buildSecret(parent: Instance): TextLabel
+	local tile = Ui.tile({
+		LayoutOrder = 2,
+		Size = UDim2.new(1, 0, 0, 104),
+		Parent = parent,
+	}, COLORS.violet)
+	local socket = Fancy.window(tile, 14)
+	socket.Size = UDim2.fromScale(0.3, 0.86)
+	Fancy.rays(socket, WHITE, 1.9, 20)
+	local mark = Ui.tileLabel("?", 80, {
+		Size = UDim2.fromScale(1, 1),
+		TextXAlignment = CENTER,
+		ZIndex = 3,
+		Parent = socket,
+	})
+	Fancy.rainbow(mark, 0.45)
+	Fancy.breathe(mark, 0.09, 3.4, 9)
+	Ui.tileLabel("WAS KOMMT RAUS?", 27, {
+		Position = UDim2.fromScale(0.31, 0.06),
+		Size = UDim2.fromScale(0.66, 0.36),
+		ZIndex = 3,
+		Parent = tile,
+	})
+	return Ui.tileLabel("", 17, {
+		Position = UDim2.fromScale(0.31, 0.42),
+		Size = UDim2.fromScale(0.66, 0.4),
+		ZIndex = 3,
+		Parent = tile,
+	})
+end
+
+local function buildSuper(parent: Instance): TextLabel
+	local tile = Ui.tile({
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 108),
+		Parent = parent,
+	}, Color3.fromRGB(255, 150, 0))
+	local window = Fancy.window(tile, 14)
+	local rays = Fancy.rays(window, Color3.fromRGB(255, 250, 170), 3.4, 18)
+	rays.ImageTransparency = 0.25
+	local name = Ui.tileLabel(Config.SUPER_NAME:upper(), 40, {
+		Position = UDim2.fromScale(0.04, 0.05),
+		Size = UDim2.fromScale(0.92, 0.42),
+		TextXAlignment = CENTER,
+		ZIndex = 3,
+		Parent = tile,
+	})
+	Fancy.rainbow(name, 0.5)
+	Fancy.breathe(name, 0.035, 4)
+	Fancy.sparkles(window, COLORS.gold, 6, 26)
+	return Ui.tileLabel("", 18, {
+		Position = UDim2.fromScale(0.04, 0.47),
+		Size = UDim2.fromScale(0.92, 0.36),
+		TextXAlignment = CENTER,
+		ZIndex = 3,
+		Parent = tile,
+	})
 end
 
 function Outcomes.build(props: Props): Outcomes
 	local list = Ui.list(props)
 	local layout = list:FindFirstChildOfClass("UIListLayout") :: UIListLayout
-	layout.Padding = UDim.new(0, 11)
-
-	local sizes = buildSizes(list)
-	local invite =
-		Ui.label("Steck zwei DNA in die Kapseln. Dann siehst du, was entstehen kann!", 24, {
-			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 96),
-			TextColor3 = COLORS.muted,
-			TextXAlignment = CENTER,
-			Parent = list,
-		})
-
-	local rows: { [number]: Row } = {}
-	local function add(tier: number)
-		rows[tier] =
-			buildRow(list, tier, Creatures.RARITY_NAMES[tier], Creatures.RARITY_COLORS[tier])
-	end
-	for tier = 1, Hybrids.MAX_REGULAR_TIER do
-		add(tier)
-	end
-	add(ULTRA_TIER)
-	local secret = buildRow(list, ULTRA_TIER + 1, "Streng geheim!", COLORS.violet, "❓")
-	secret.name.Text = "???"
-	secret.percent.Text = "?"
-	secret.setBar(0)
-
-	local hint = Ui.label("", 18, {
-		BackgroundColor3 = COLORS.gold:Lerp(COLORS.dark, 0.82),
-		BackgroundTransparency = 0,
-		LayoutOrder = ULTRA_TIER + 2,
-		Size = UDim2.new(1, 0, 0, 84),
-		TextColor3 = COLORS.gold,
-		TextXAlignment = CENTER,
-		Parent = list,
-	})
-	Ui.corner(10).Parent = hint
-	Ui.padding(6).Parent = hint
-	hint.Visible = false
-
-	local shown = "" -- the pair and the luck it was drawn for
+	layout.Padding = UDim.new(0, 12)
+	buildSizes(list)
+	local secret = buildSecret(list)
+	local super = buildSuper(list)
 	return {
 		list = list,
-		show = function(a, b, luck)
-			local key = `{a.id}|{b.id}|{luck}`
-			if key == shown then
-				return
-			end
-			shown = key
-			invite.Visible = false
-			secret.card.Visible, hint.Visible = true, true
-			-- Small screens have no room for both, there the creatures matter more now.
-			local top = sizes.AbsoluteSize.Y
-			local small = list.AbsoluteSize.Y < top * 2
-			list.CanvasPosition = Vector2.new(0, if small then top else 0)
-			-- The example has the body of the better parent and everything else from the other one.
-			local body, other = a, b
-			if b.tier > a.tier then
-				body, other = b, a
-			end
-			local odds = MutationLogic.odds(a.tier, b.tier, luck, MutationLogic.bestTier(a, b))
-			for tier, row in rows do
-				local chance = odds[tier] or 0
-				local possible = chance > 0
-				row.card.Visible = possible
-				local def = if possible
-					then Creatures.find(Hybrids.id(body.id, other.id, tier, Hybrids.ALL_PARTS))
-					else nil
-				Picture.show(row.picture, def)
-				if possible then
-					row.name.Text = if def then def.name else "Mutant"
-					row.setBar(chance)
-					row.percent.Text = Ui.percent(chance)
-				end
-			end
-			local text = "Die Bilder sind Beispiele: Der Zufall wählt Körper und Teile."
-			if a.tier ~= b.tier then
-				text ..= ` Kommt der Körper vom {body.name}: x{Ui.income(
-					Config.MUTATION_BODY_BONUS
-				)} Geld!`
-			end
-			hint.Text = text
-		end,
-		free = function()
-			shown = ""
-			for _, row in rows do
-				Picture.show(row.picture, nil)
-				row.card.Visible = false
-			end
-			secret.card.Visible, hint.Visible = false, false
-			invite.Visible = true
+		show = function(ready, superLuck)
+			secret.Text = if ready
+				then "Das verrät dir keiner! Drück auf MIXEN und lass dich überraschen."
+				else "Steck zwei DNA in die Kapseln und finde es heraus!"
+			super.Text = if superLuck > 0
+				then `Noch {superLuck}x bereit: GARANTIERT ein ULTRA mit Mutation!`
+				else "GARANTIERT ein ULTRA mit Mutation! Hol es dir bei den Belohnungen."
 		end,
 	}
 end

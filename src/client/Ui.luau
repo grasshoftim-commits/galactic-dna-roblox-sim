@@ -1,7 +1,8 @@
 --!strict
 -- Small UI toolkit in the style of a toy: bright colours, round corners and large round letters with a
--- dark outline, so that children can read everything. Only buttons have an outline; panels and cards
--- are plain dark surfaces. Colours, element factory and the building blocks every screen shares.
+-- dark outline, so that children can read everything. Surfaces have studs like a toy brick. Buttons
+-- have a thin rim in a darker tone of their own colour; only the displays of the game
+-- are rimmed black. Colours, element factory and the building blocks every screen shares.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Util.Balance)
 local Sfx = require(script.Parent.Sfx)
+local Studs = require(script.Parent.Studs)
 
 type Props = { [string]: any }
 
@@ -37,6 +39,7 @@ Ui.COLORS = table.freeze({
 
 Ui.FAST = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 Ui.BOUNCY = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+Ui.GIFT_ROOM = 58 -- pixels for the gift button above the displays at the left edge
 
 local COLORS = Ui.COLORS
 local BLACK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
@@ -157,8 +160,10 @@ function Ui.label(text: string, maxSize: number, props: Props): TextLabel
 	return label
 end
 
-local OUTLINE = 3 -- pixels
--- Almost black rim around tiles, buttons and their letters, as on the painted menu buttons.
+local OUTLINE = 2.5 -- pixels
+local STUD, PANEL_STUD = 19, 34 -- pixels from one stud to the next
+local LIP = 0.86 -- share of a button above its thick lower edge
+-- Almost black: letters, and the displays that belong to the painted menu buttons.
 Ui.INK = Color3.fromRGB(10, 12, 28)
 
 -- Lighter than the fill of the button, so that it stands out from it.
@@ -166,13 +171,18 @@ local function outlineOf(color: Color3): Color3
 	return color:Lerp(WHITE, 0.4)
 end
 
+-- A darker tone of the fill.
+local function rimOf(color: Color3): Color3
+	return color:Lerp(BLACK, 0.42)
+end
+
 -- Calm coloured outline of a button. Everything else gets one that is switched off, so that callers
 -- can treat both alike.
-function Ui.neon(target: GuiObject, _color: Color3, thickness: number?, _glow: number?): UIStroke
+function Ui.neon(target: GuiObject, color: Color3, thickness: number?, _glow: number?): UIStroke
 	return Ui.new("UIStroke", {
 		Name = "Neon",
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Color = Ui.INK,
+		Color = rimOf(color),
 		Enabled = target:IsA("GuiButton"),
 		Thickness = thickness or OUTLINE,
 		Parent = target,
@@ -188,7 +198,7 @@ end
 local function paint(target: GuiObject, color: Color3)
 	local line = target:FindFirstChild("Neon")
 	if line and line:IsA("UIStroke") then
-		line.Color = if target:GetAttribute("Accent") then outlineOf(color) else Ui.INK
+		line.Color = if target:GetAttribute("Accent") then outlineOf(color) else rimOf(color)
 	end
 	local fill = target:FindFirstChild("PanelFill")
 	if fill and fill:IsA("UIGradient") then
@@ -232,6 +242,7 @@ function Ui.panel(props: Props, accent: Color3): Frame
 			panel[key] = value
 		end
 	end
+	Studs.add(panel, PANEL_STUD, 20, 0.62)
 	panel.Parent = props.Parent
 	return panel
 end
@@ -246,12 +257,12 @@ local function tileFill(color: Color3): ColorSequence
 	})
 end
 
--- Shiny coloured surface with a thick dark rim, a darker lower edge and a glint at the top left: the
+-- Shiny coloured surface with studs, a rim, a darker lower edge and a glint at the top left: the
 -- same look as the painted buttons of the menus.
-function Ui.tile(props: Props, color: Color3): Frame
+-- `display`: with the thick black rim, for what always lies over the game.
+function Ui.tile(props: Props, color: Color3, display: boolean?): Frame
 	local tile = Ui.new("Frame", { BackgroundColor3 = WHITE }, {
 		Ui.corner(14),
-		Ui.stroke(Ui.INK, 4),
 		Ui.new("UIGradient", { Name = "TileFill", Color = tileFill(color), Rotation = 90 }),
 		Ui.new("Frame", {
 			Name = "Glint",
@@ -267,6 +278,13 @@ function Ui.tile(props: Props, color: Color3): Frame
 			tile[key] = value
 		end
 	end
+	local rim = Ui.stroke(if display then Ui.INK else rimOf(color), if display then 4 else 3)
+	rim.Name = if display then "BlackRim" else "Rim"
+	rim.Parent = tile
+	local studs = Studs.add(tile, STUD, 14, 0)
+	if studs then
+		studs.Size = UDim2.fromScale(1, LIP)
+	end
 	tile.Parent = props.Parent
 	return tile
 end
@@ -275,6 +293,10 @@ function Ui.tintTile(tile: GuiObject, color: Color3)
 	local fill = tile:FindFirstChild("TileFill")
 	if fill and fill:IsA("UIGradient") then
 		fill.Color = tileFill(color)
+	end
+	local rim = tile:FindFirstChild("Rim")
+	if rim and rim:IsA("UIStroke") then
+		rim.Color = rimOf(color)
 	end
 end
 
@@ -373,7 +395,45 @@ end
 
 local PRESS = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
--- Toy button: bright fill with a thick lower edge and a calm outline in its own colour.
+-- What the letters of a button take over from it.
+local MIRRORED = { "Text", "TextColor3", "RichText", "TextXAlignment", "TextYAlignment", "Font" }
+
+-- Studs and letters of a button.
+local function dress(button: TextButton)
+	local studs = Studs.add(button, STUD, 16, 0)
+	if studs then
+		-- Over the padding, too.
+		studs.Position = UDim2.fromOffset(-5, -3)
+		studs.Size = UDim2.new(1, 10, LIP, 5)
+		local function show()
+			studs.Visible = button.BackgroundTransparency < 1
+		end
+		button:GetPropertyChangedSignal("BackgroundTransparency"):Connect(show)
+		show()
+	end
+	local words: TextLabel = Ui.new("TextLabel", {
+		Name = "Words",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		TextScaled = true,
+		TextWrapped = true,
+		Parent = button,
+	}, {
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 34, MinTextSize = 7 }),
+		Ui.new("UIStroke", { Name = "TextRim", Color = COLORS.dark, Thickness = 2.4 }),
+	})
+	button.TextTransparency = 1
+	for _, name in MIRRORED do
+		local function copy()
+			(words :: any)[name] = (button :: any)[name]
+		end
+		button:GetPropertyChangedSignal(name):Connect(copy)
+		copy()
+	end
+end
+
+-- Toy button: bright fill with studs, a thick lower edge and a calm outline in its own colour. Its
+-- letters lie in a label of their own, because the studs would cover them.
 -- Every button clicks, grows under the mouse and gives way when it is pressed.
 -- With AutoButtonColor = false it stays a plain surface, e.g. for cards.
 function Ui.button(text: string, color: Color3, props: Props, onActivated: (() -> ())?): TextButton
@@ -388,10 +448,10 @@ function Ui.button(text: string, color: Color3, props: Props, onActivated: (() -
 		TextWrapped = true,
 	}, {
 		Ui.corner(16),
-		Ui.new("UITextSizeConstraint", { MaxTextSize = 34, MinTextSize = 7 }),
 	})
 	local line: UIStroke? = nil
 	if plain then
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 34, MinTextSize = 7, Parent = button })
 		Ui.stroke(color:Lerp(BLACK, 0.55), 3).Parent = button
 	else
 		line = Ui.neon(button, color)
@@ -413,12 +473,6 @@ function Ui.button(text: string, color: Color3, props: Props, onActivated: (() -
 			}),
 			Parent = button,
 		})
-		Ui.new("UIStroke", {
-			Name = "TextRim",
-			Color = COLORS.dark,
-			Thickness = 2.4,
-			Parent = button,
-		})
 		button:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
 			local accent = button:GetAttribute("Accent")
 			paint(button, if typeof(accent) == "Color3" then accent else button.BackgroundColor3)
@@ -430,6 +484,7 @@ function Ui.button(text: string, color: Color3, props: Props, onActivated: (() -
 		end
 	end
 	if line then
+		dress(button)
 		local scale: UIScale = Ui.new("UIScale", { Parent = button })
 		local function react(to: number, thickness: number)
 			return function()
