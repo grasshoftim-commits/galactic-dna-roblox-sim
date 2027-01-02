@@ -14,31 +14,73 @@ export type RemoteName =
 	| "Shoot"
 	| "Mutate"
 	| "ReleaseCreature"
+	| "Storage"
+	| "EquipCreature"
+	| "StoreCreature"
+	| "EquipBest"
+	| "SellCreatures"
+	| "SellDna"
 	| "SelectGun"
 	| "Teleport"
 	| "Launch"
+	| "SkipFlight"
 	| "Lightning"
+	| "Strike"
+	| "Knock"
 	| "TrainPress"
 	| "TrainStop"
+	| "BuyResearch"
+	| "LeaveComputer"
+	| "Rebirth"
+	| "TrainGain"
+	| "SetPace"
+	| "RareSpawn"
+	| "SelectSkin"
+	| "WheelDone"
+	| "ClaimReward"
+	| "HoldCreature"
+	| "GiveCreature"
+	| "StoryDone"
 	| "Cheat"
 
 local NAMES: { RemoteName } = {
 	-- server -> client
 	"State",
+	"Storage",
 	"Notify",
 	"Flight",
 	"Shot",
 	"MutationResult",
 	"Lightning",
+	"Strike",
+	"Knock",
+	"TrainGain",
+	"RareSpawn",
 	-- client -> server
 	"Shoot",
 	"Mutate",
 	"ReleaseCreature",
+	"EquipCreature",
+	"StoreCreature",
+	"EquipBest",
+	"SellCreatures",
+	"SellDna",
 	"SelectGun",
 	"Teleport",
 	"Launch",
+	"SkipFlight",
 	"TrainPress",
 	"TrainStop",
+	"BuyResearch",
+	"LeaveComputer",
+	"Rebirth",
+	"SetPace",
+	"SelectSkin",
+	"WheelDone",
+	"ClaimReward",
+	"HoldCreature",
+	"GiveCreature",
+	"StoryDone",
 	"Cheat",
 }
 

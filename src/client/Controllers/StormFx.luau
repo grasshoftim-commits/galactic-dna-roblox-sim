@@ -1,6 +1,7 @@
 --!strict
--- Thunderstorm on the electric planet: arcs between the Tesla coils, a mark on the ground two
--- seconds before lightning strikes, the bolt itself and a warning for whoever stands below.
+-- Thunderstorm on the electric planet: arcs between the Tesla coils, energy rings around the giant
+-- one, a mark on the ground two seconds before lightning strikes, the bolt itself and a warning
+-- for whoever stands below.
 -- Only draws; the server decides where lightning strikes and who is hurt.
 
 local Lighting = game:GetService("Lighting")
@@ -29,6 +30,12 @@ local ARC_RANGE = 280
 local ARC_PAUSE = 0.16
 local SHAKE_RANGE = 70
 local BEAM_HEIGHT = 70
+local GIANT_PAUSE = 0.2
+local GIANT_REACH = 160 -- to the coils that the giant sends arcs to
+local RINGS = 3 -- of energy, climbing up the mast of the giant
+local RING_PIECES = 20
+local RING_SECONDS = 7 -- from the foot to the head
+local RING_BOTTOM, RING_TOP = 30, ElectroMap.GIANT_HEAD.y - 28
 
 type Mark = {
 	folder: Folder,
@@ -49,6 +56,9 @@ local overlay: Frame
 local coils: { ElectroMap.Coil } = {}
 local shake = 0
 local shaking: Humanoid? = nil
+local ringFolder: Folder
+local rings: { BasePart } = {} -- RING_PIECES for every ring
+local ringFrames: { CFrame } = {}
 
 local function newPart(parent: Instance, size: Vector3, color: Color3, transparency: number): Part
 	local part = Instance.new("Part")
@@ -119,7 +129,7 @@ local function strike(position: Vector3)
 		width = 1.3,
 		color = ARC,
 		seconds = 0.55,
-		pieces = 13,
+		pieces = 15,
 		branches = 4,
 		halo = true,
 	}
@@ -221,6 +231,87 @@ local function drawArc(eye: Vector3)
 	})
 end
 
+-- The giant is seen from everywhere: arcs from its ring and ball, to coils and out of the clouds.
+local function drawGiant()
+	local giant, head = ElectroMap.GIANT, ElectroMap.GIANT_HEAD
+	local foot = ElectroMap.ORIGIN + giant.at
+	local ball = tipOf(giant)
+	local angle = math.random() * math.pi * 2
+	local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local edge = foot + Vector3.new(0, head.y, 0) + out * (head.radius + head.thick / 2)
+	local color = if math.random() < 0.4 then VIOLET else ARC
+	local roll = math.random()
+	if roll < 0.03 then
+		local sky = foot
+			+ Vector3.new(math.random(-70, 70), ElectroMap.CLOUD_HEIGHT + 20, math.random(-70, 70))
+		Bolt.draw(sky, ball, {
+			width = 2.4,
+			color = color,
+			seconds = 0.6,
+			pieces = 10,
+			branches = 3,
+			halo = true,
+		})
+		ShotSound.boom(ball, "thunder", 0.6)
+	elseif roll < 0.25 then
+		local coil = coils[math.random(#coils)]
+		if (coil.at - giant.at).Magnitude < GIANT_REACH then
+			Bolt.draw(edge, tipOf(coil), {
+				width = 1.3,
+				color = VIOLET,
+				seconds = 0.5,
+				halo = true,
+				jitter = 0.7,
+			})
+		end
+	elseif roll < 0.5 then
+		-- Down to the stepped base.
+		local target = foot + out * giant.radius * 0.8 + Vector3.new(0, 9, 0)
+		Bolt.draw(edge, target, { width = 1.1, color = color, seconds = 0.4, halo = true })
+	elseif roll < 0.75 then
+		local target = edge + out * math.random(20, 50) + Vector3.new(0, math.random(-45, 25), 0)
+		Bolt.draw(edge, target, { width = 1, color = color, seconds = 0.35, branches = 2 })
+	else
+		Bolt.draw(ball, edge, { width = 0.9, color = color, seconds = 0.35, halo = true })
+	end
+end
+
+local function buildRings()
+	ringFolder = Instance.new("Folder")
+	ringFolder.Name = "EnergyRings"
+	for ring = 1, RINGS do
+		for _ = 1, RING_PIECES do
+			local piece = newPart(ringFolder, Vector3.one, if ring == 2 then VIOLET else ARC, 0)
+			table.insert(rings, piece)
+			table.insert(ringFrames, CFrame.identity)
+		end
+	end
+end
+
+-- The rings climb up around the mast, turn and fade at both ends.
+local function updateRings(time: number)
+	local foot = ElectroMap.ORIGIN + ElectroMap.GIANT.at
+	for ring = 1, RINGS do
+		local share = (time / RING_SECONDS + ring / RINGS) % 1
+		local radius = 30 - 8 * math.sin(share * math.pi)
+		local y = RING_BOTTOM + (RING_TOP - RING_BOTTOM) * share
+		local spin = time * (if ring % 2 == 0 then -0.8 else 0.8)
+		local centre = CFrame.new(foot + Vector3.new(0, y, 0))
+			* CFrame.Angles(0.12 * math.sin(time + ring), 0, 0.12 * math.cos(time + ring))
+		local size = Vector3.new(2 * math.pi * radius / RING_PIECES * 0.8, 1.6, 1.2)
+		local transparency = 1 - math.min(1, math.sin(share * math.pi) * 3) * 0.9
+		for i = 1, RING_PIECES do
+			local index = (ring - 1) * RING_PIECES + i
+			ringFrames[index] = centre
+				* CFrame.Angles(0, spin + i / RING_PIECES * math.pi * 2, 0)
+				* CFrame.new(0, 0, -radius)
+			rings[index].Size = size
+			rings[index].Transparency = transparency
+		end
+	end
+	Workspace:BulkMoveTo(rings, ringFrames, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
 -- Lightning far behind the rim.
 local function drawDistant()
 	local angle = math.random() * math.pi * 2
@@ -305,6 +396,7 @@ function StormFx.init()
 	coils = table.clone(ElectroMap.COILS)
 	table.insert(coils, ElectroMap.TOWER)
 	table.insert(coils, ElectroMap.TOWER) -- crackles twice as often
+	buildRings()
 
 	flash = Instance.new("ColorCorrectionEffect")
 	flash.Name = "LightningFlash"
@@ -333,7 +425,7 @@ end
 
 function StormFx.start()
 	Net.event("Lightning").OnClientEvent:Connect(addMark)
-	local nextArc, nextDistant = 0, 0
+	local nextArc, nextGiant, nextDistant = 0, 0, 0
 	local active = false
 	RunService.PreRender:Connect(function(dt)
 		updateShake(dt)
@@ -344,17 +436,26 @@ function StormFx.start()
 		if not here then
 			if active then
 				active = false
+				ringFolder.Parent = nil
 				clearMarks()
 			end
 			return
 		end
-		active = true
+		if not active then
+			active = true
+			ringFolder.Parent = folder
+		end
 		updateMarks(Workspace:GetServerTimeNow())
 		local time = os.clock()
 		local camera = Workspace.CurrentCamera
 		if camera and time >= nextArc then
 			nextArc = time + ARC_PAUSE * (0.5 + math.random())
 			drawArc(camera.CFrame.Position)
+		end
+		updateRings(time)
+		if time >= nextGiant then
+			nextGiant = time + GIANT_PAUSE * (0.5 + math.random())
+			drawGiant()
 		end
 		if time >= nextDistant then
 			nextDistant = time + 2 + math.random() * 4

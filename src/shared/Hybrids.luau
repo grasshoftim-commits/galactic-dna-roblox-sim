@@ -3,6 +3,7 @@
 -- Every creature has something typical for each of them, and it keeps its own colours.
 
 local Body = require(script.Parent.Body)
+local Regalia = require(script.Parent.Regalia)
 local Types = require(script.Parent.Types)
 
 type BodyPart = Types.BodyPart
@@ -25,13 +26,34 @@ type Graft = {
 	onBack: { BodyPart }, -- seen from `back`
 	onSide: { BodyPart }, -- left one, seen from `side`
 	asTail: { BodyPart }, -- seen from `tail`
+	face: { BodyPart }?, -- head to give away
 }
 
 local V = Vector3.new
 local ORIGIN = Vector3.zero
+-- Parts that several creatures give away.
+local SPIKES, FLAME = "Mesh:crest_spikes", "Mesh:crest_flame"
+local BOLT, HORN = "Mesh:crest_bolt", "Mesh:crest_horn"
+local ICE, GOLD = "Mesh:crest_ice", "Mesh:crest_gold"
+local CRESTS: { [string]: string } = {
+	magma = SPIKES,
+	electro = BOLT,
+	ice = ICE,
+	desert = GOLD,
+	jungle = SPIKES,
+	dino = HORN,
+	horror = FLAME,
+	medieval = HORN,
+	olympus = GOLD,
+	shadow = FLAME,
+}
+local TIPPED = CFrame.Angles(math.rad(65), 0, 0) -- points backwards
 
-local ULTRA_TIER = 8
-local ORBIT_PIECES = 12
+-- Every planet can have the first nine rarities; the later ones have one of their own on top.
+local COMMON_TIERS = 9
+local MAX_REGULAR_TIER = 15
+local SECRET_TIER = 16 -- only from the secret recipes
+local ULTRA_TIER = 17
 
 -- Bits that say which parts come from the second creature.
 local HEAD, BACK, SIDES, TAIL = 1, 2, 4, 8
@@ -39,403 +61,13 @@ local ALL_PARTS = HEAD + BACK + SIDES + TAIL
 
 local Hybrids = {}
 
+Hybrids.MAX_REGULAR_TIER = MAX_REGULAR_TIER
+Hybrids.COMMON_TIERS = COMMON_TIERS
+Hybrids.SECRET_TIER = SECRET_TIER
 Hybrids.ULTRA_TIER = ULTRA_TIER
 Hybrids.ALL_PARTS = ALL_PARTS
 
-local function namedHead(part: BodyPart): boolean
-	return part[6] == "head"
-end
-
-local GRAFTS: { [string]: Graft } = {
-	ember_beetle = {
-		first = "Glut",
-		last = "käfer",
-		isHead = namedHead,
-		neck = V(0, 0.5, -3.3),
-		headSize = 2.9,
-		back = CFrame.new(0, 1.7, 0.7),
-		side = V(-1.9, 1.3, 0.2),
-		tail = V(0, 0.2, 3.1),
-		scale = 1,
-		headAt = V(0, 0, -3.2),
-		headFrom = 2.5,
-		-- Shell with glowing dots.
-		onBack = Body.build({
-			{ "Block", V(0.25, 0.5, 4), V(0, 0.75, 0.2), "accent" },
-		}, {
-			{ "Sphere", V(2.4, 2, 4.4), V(-1, 0, 0.2), "main", 12 },
-			{ "Sphere", V(0.8, 0.45, 0.8), V(-1.15, 0.95, -0.7), "accent", 20 },
-			{ "Sphere", V(0.7, 0.45, 0.7), V(-1.3, 0.85, 0.6), "accent", 25 },
-			{ "Sphere", V(0.55, 0.4, 0.55), V(-0.95, 0.8, 1.6), "accent", 15 },
-		}),
-		-- Arm with pincers.
-		onSide = {
-			{ "Sphere", V(2.2, 0.8, 0.8), V(-0.9, 0, -0.3), "main", 14, "crawlA", ORIGIN },
-			{ "Sphere", V(1.4, 1.2, 2), V(-1.9, -0.3, -1.3), "dark", 0, "crawlA", ORIGIN },
-			{ "Sphere", V(0.7, 0.7, 0.7), V(-1.9, 0.2, -1), "accent", 0, "crawlA", ORIGIN },
-			{ "Sphere", V(0.45, 0.6, 1.5), V(-2.3, -0.3, -2.6), "accent", 0, "crawlA", ORIGIN },
-			{ "Sphere", V(0.4, 0.5, 1.2), V(-1.5, -0.3, -2.5), "accent", 0, "crawlA", ORIGIN },
-		},
-		-- Sting that bends upwards.
-		asTail = {
-			{ "Sphere", V(1.7, 1.5, 1.7), V(0, 0.2, 0.6), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.4, 1.3, 1.4), V(0, 0.9, 1.7), "dark", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.2, 1.2, 1.2), V(0, 1.9, 2.3), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.1, 1.3, 1.1), V(0, 2.9, 2.2), "accent", 0, "tail", ORIGIN },
-			{ "Wedge", V(0.4, 1, 1), V(0, 3.6, 1.6), "bone", 0, "tail", ORIGIN },
-		},
-	},
-	ash_hopper = {
-		first = "Asche",
-		last = "hopser",
-		isHead = function(part)
-			return part[6] == "ear" or part[6] == "head"
-		end,
-		neck = V(0, 1.4, -0.9),
-		headSize = 2.9,
-		back = CFrame.new(0, 0.5, 1.3) * CFrame.Angles(math.rad(40), 0, 0),
-		side = V(-1.7, 0.2, 0.4),
-		tail = V(0, -0.6, 1.9),
-		scale = 0.8,
-		headAt = V(0, 1, -0.7),
-		headFrom = 2.7,
-		-- Tufts of fur and a glowing pompom.
-		onBack = Body.build({
-			{ "Sphere", V(1.6, 1.2, 1.6), V(0, 0.2, -0.6), "main" },
-			{ "Sphere", V(1.3, 1, 1.3), V(0, 0.25, 0.7), "accent" },
-		}, {
-			{ "Sphere", V(1.2, 1, 1.4), V(-0.9, 0, 0.2), "main" },
-		}),
-		-- Second pair of long ears, flapping.
-		onSide = {
-			{ "Sphere", V(4, 0.7, 1.3), V(-1.8, 0.7, 0), "main", -24, "wingL", ORIGIN },
-			{ "Sphere", V(3, 0.4, 0.8), V(-1.9, 0.9, -0.35), "accent", -24, "wingL", ORIGIN },
-			{ "Sphere", V(1.2, 0.8, 1), V(-3.4, 1.4, 0), "dark", -24, "wingL", ORIGIN },
-		},
-		asTail = {
-			{ "Sphere", V(1.2, 1.2, 1.6), V(0, 0.1, 0.4), "dark", 0, "tail", ORIGIN },
-			{ "Sphere", V(2.6, 2.6, 2.6), V(0, 0.6, 1.7), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.7, 1.7, 1.7), V(0, 1.5, 2.3), "light", 0, "tail", ORIGIN },
-			{ "Sphere", V(1, 1, 1), V(-0.8, 1.2, 1.2), "accent", 0, "tail", ORIGIN },
-			{ "Sphere", V(1, 1, 1), V(0.8, 0.9, 2.5), "accent", 0, "tail", ORIGIN },
-		},
-	},
-	lava_wolf = {
-		first = "Lava",
-		last = "wolf",
-		isHead = namedHead,
-		neck = V(0, 2, -3.7),
-		headSize = 2.9,
-		back = CFrame.new(0, 1.8, 0.2),
-		side = V(-1.3, 1.3, -0.5),
-		tail = V(0, 1, 3.5),
-		scale = 0.8,
-		headAt = V(0, 1.7, -3.8),
-		headFrom = 2.5,
-		-- Burning spikes and a flame tail.
-		onBack = {
-			{ "Wedge", V(0.6, 1.9, 1.4), V(0, 0.7, -1.7), "accent" },
-			{ "Wedge", V(0.6, 1.7, 1.4), V(0, 0.65, -0.3), "accent" },
-			{ "Wedge", V(0.5, 1.4, 1.3), V(0, 0.5, 1), "accent" },
-			{ "Wedge", V(0.45, 1, 1.1), V(0, 0.3, 2.1), "accent" },
-		},
-		-- Shaggy shoulders with flames.
-		onSide = {
-			{ "Sphere", V(1.3, 1.8, 2), V(-0.3, 0, 0), "dark", 24 },
-			{ "Sphere", V(1, 1.4, 1.5), V(-0.7, -0.4, 0.2), "main", 40 },
-			{ "Wedge", V(0.4, 1.9, 1.2), V(-0.9, 0.9, 0.1), "accent", 38 },
-			{ "Wedge", V(0.4, 1.4, 1), V(-1.2, 0.2, 0.3), "accent", 66 },
-		},
-		asTail = {
-			{ "Sphere", V(1.2, 1.2, 2.6), V(0, 0.3, 1), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.3, 1.3, 1.4), V(0, 0.6, 2), "dark", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.1, 1.1, 2.6), V(0, 1, 3), "flame", 0, "tail", ORIGIN },
-		},
-	},
-	magma_golem = {
-		first = "Magma",
-		last = "golem",
-		isHead = namedHead,
-		neck = V(0, 4.9, -0.7),
-		headSize = 3.6,
-		back = CFrame.new(0, 3.4, 1.6) * CFrame.Angles(math.rad(35), 0, 0),
-		side = V(-1.9, 3.2, 1.6),
-		tail = V(0, -0.8, 1.6),
-		scale = 1.15,
-		headAt = V(0, 4.6, -0.6),
-		headFrom = 2.8,
-		-- Glowing crystals and boulders on the shoulders.
-		onBack = Body.build({
-			{ "Block", V(1.5, 1.1, 1.8), V(0, 0.2, 0.2), "main", 8 },
-			{ "Wedge", V(0.9, 2, 1.1), V(0, 1.2, 0.1), "accent" },
-		}, {
-			{ "Block", V(0.6, 1.5, 0.6), V(-0.8, 0.7, -0.7), "accent", 22 },
-			{ "Block", V(0.5, 1.2, 0.5), V(-0.8, 0.6, 1), "accent", 28 },
-		}),
-		onSide = {
-			{ "Block", V(1.7, 1.5, 1.9), V(-0.5, 0.2, 0), "main", 16 },
-			{ "Block", V(1.8, 0.3, 2), V(-0.5, 0, 0), "accent", 16 },
-			{ "Wedge", V(0.6, 1, 1), V(-0.7, 1.3, 0.1), "accent", 14 },
-		},
-		-- Chain of rocks with a club.
-		asTail = Body.build({
-			{ "Block", V(1.1, 1, 1.1), V(0, 0.1, 0.5), "main", 12, "tail", ORIGIN },
-			{ "Block", V(0.7, 0.7, 0.5), V(0, 0.2, 1.2), "accent", 0, "tail", ORIGIN },
-			{ "Block", V(1, 0.9, 1), V(0, 0.4, 1.8), "dark", -14, "tail", ORIGIN },
-			{ "Block", V(0.6, 0.6, 0.5), V(0, 0.5, 2.4), "accent", 0, "tail", ORIGIN },
-			{ "Block", V(1.7, 1.6, 1.6), V(0, 0.7, 3.3), "main", 45, "tail", ORIGIN },
-			{ "Wedge", V(0.5, 1, 0.8), V(0, 1.9, 3.3), "accent", 0, "tail", ORIGIN },
-		}, {
-			{ "Block", V(1, 0.5, 0.5), V(-1.2, 0.7, 3.3), "accent", 0, "tail", ORIGIN },
-		}),
-	},
-	solar_phoenix = {
-		first = "Sonnen",
-		last = "phönix",
-		isHead = namedHead,
-		neck = V(0, 2.6, -2.7),
-		headSize = 2.5,
-		back = CFrame.new(0, 1.5, 0.4),
-		side = V(-1, 1, 0.4),
-		tail = V(0, 0, 2.2),
-		scale = 0.7,
-		headAt = V(0, 2.5, -2.75),
-		headFrom = 2,
-		-- Fan of feathers on the back, wings and tail feathers.
-		onBack = Body.build({
-			{ "Sphere", V(0.9, 3.6, 0.35), V(0, 1.6, 0.2), "accent" },
-			{ "Sphere", V(0.5, 1.2, 0.4), V(0, 2.8, 0.15), "dark" },
-		}, {
-			{ "Sphere", V(0.9, 3.4, 0.35), V(-0.75, 1.45, 0.3), "main", 24 },
-			{ "Sphere", V(0.8, 3, 0.35), V(-1.35, 1.1, 0.4), "accent", 48 },
-		}),
-		onSide = {
-			{ "Sphere", V(3.6, 0.9, 1.9), V(-1.4, 0.5, 0), "main", -20, "wingL", ORIGIN },
-			{ "Sphere", V(3.2, 0.7, 1.6), V(-3.7, 1.5, 0), "main", -28, "wingL", ORIGIN },
-			{ "Sphere", V(1.3, 0.25, 3.2), V(-1.4, 0.4, 1.7), "accent", -20, "wingL", ORIGIN },
-			{ "Sphere", V(1.2, 0.25, 3.4), V(-2.4, 0.8, 1.7), "main", -22, "wingL", ORIGIN },
-			{ "Sphere", V(1.2, 0.25, 3.3), V(-3.4, 1.25, 1.6), "accent", -25, "wingL", ORIGIN },
-			{ "Sphere", V(1.1, 0.25, 2.9), V(-4.4, 1.75, 1.4), "main", -28, "wingL", ORIGIN },
-			{ "Sphere", V(1, 0.25, 2.4), V(-5.2, 2.15, 1.1), "accent", -28, "wingL", ORIGIN },
-		},
-		asTail = Body.build({
-			{ "Sphere", V(0.8, 0.3, 4.6), V(0, 0.2, 2), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.1, 0.4, 1.4), V(0, 0.2, 4.2), "flame", 0, "tail", ORIGIN },
-		}, {
-			{ "Sphere", V(0.6, 0.25, 3.8), V(-0.7, 0.1, 1.7), "accent", 0, "tail", ORIGIN },
-		}),
-	},
-	spark_mouse = {
-		first = "Funken",
-		last = "maus",
-		isHead = function(part)
-			return part[6] == "ear" or part[6] == "head"
-		end,
-		neck = V(0, 0.6, -2.2),
-		headSize = 2.6,
-		back = CFrame.new(0, 1.1, 0.6),
-		side = V(-1.4, 0.7, 0),
-		tail = V(0, -0.1, 2.3),
-		scale = 0.75,
-		headAt = V(0, 0.7, -2.2),
-		headFrom = 2.7,
-		-- Three glowing stripes with sparks on the tips of the fur.
-		onBack = Body.build({
-			{ "Sphere", V(2.4, 1, 0.8), V(0, 0.1, -1), "accent" },
-			{ "Sphere", V(2.6, 1.1, 0.8), V(0, 0.15, 0.2), "main" },
-			{ "Sphere", V(2.2, 1, 0.8), V(0, 0.1, 1.3), "accent" },
-		}, {
-			{ "Wedge", V(0.3, 1.4, 0.8), V(-0.6, 1, 0.1), "accent", 18 },
-		}),
-		-- Big round ears as sails.
-		onSide = {
-			{ "Sphere", V(2.8, 2.6, 0.5), V(-1.6, 0.9, 0), "main", 20, "wingL", ORIGIN },
-			{ "Sphere", V(1.9, 1.8, 0.3), V(-1.6, 0.9, -0.25), "accent", 20, "wingL", ORIGIN },
-			{ "Sphere", V(0.7, 0.7, 0.6), V(-2.9, 1.7, 0), "light", 0, "wingL", ORIGIN },
-		},
-		-- Tail like a flash of lightning.
-		asTail = {
-			{
-				"Block",
-				V(0.45, 2.2, 0.8),
-				V(0, 0.8, 0.7),
-				"accent",
-				CFrame.Angles(0.7, 0, 0),
-				"tail",
-				ORIGIN,
-			},
-			{
-				"Block",
-				V(0.45, 1.8, 0.8),
-				V(0, 1.7, 1.4),
-				"accent",
-				CFrame.Angles(-0.6, 0, 0),
-				"tail",
-				ORIGIN,
-			},
-			{
-				"Block",
-				V(0.45, 2.6, 1),
-				V(0, 3, 2.2),
-				"accent",
-				CFrame.Angles(0.7, 0, 0),
-				"tail",
-				ORIGIN,
-			},
-			{ "Sphere", V(0.9, 0.9, 1.2), V(0, 0.1, 0.1), "main", 0, "tail", ORIGIN },
-		},
-	},
-	shock_eel = {
-		first = "Zitter",
-		last = "aal",
-		isHead = namedHead,
-		neck = V(0, 0.5, -3.3),
-		headSize = 2.6,
-		back = CFrame.new(0, 1, -0.6),
-		side = V(-1, 0.3, -0.8),
-		tail = V(0, 0.1, 5.6),
-		scale = 0.75,
-		headAt = V(0, 0.5, -3.5),
-		headFrom = 2.7,
-		-- High fin with glowing rays.
-		onBack = {
-			{ "Sphere", V(0.35, 2.4, 3.8), V(0, 0.9, 0.2), "main" },
-			{ "Block", V(0.45, 2.2, 0.3), V(0, 1.2, -0.9), "accent" },
-			{ "Block", V(0.45, 2.4, 0.3), V(0, 1.3, 0.1), "accent" },
-			{ "Block", V(0.45, 2, 0.3), V(0, 1.1, 1.1), "accent" },
-		},
-		-- Broad fins of a ray.
-		onSide = {
-			{ "Sphere", V(3.8, 0.35, 2.4), V(-1.8, 0.2, 0.1), "main", -12, "wingL", ORIGIN },
-			{ "Sphere", V(3.4, 0.4, 0.4), V(-1.8, 0.35, -0.7), "accent", -12, "wingL", ORIGIN },
-			{ "Sphere", V(2.6, 0.4, 0.4), V(-1.8, 0.35, 0.5), "accent", -12, "wingL", ORIGIN },
-		},
-		asTail = {
-			{ "Sphere", V(1.6, 1.6, 1.9), V(0, 0.1, 0.6), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.7, 1.7, 0.4), V(0, 0.1, 1.1), "accent", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.3, 1.3, 1.9), V(0, 0.4, 2), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.4, 1.4, 0.4), V(0, 0.4, 2.6), "accent", 0, "tail", ORIGIN },
-			{ "Sphere", V(0.35, 2.4, 1.8), V(0, 0.7, 3.6), "accent", 0, "tail", ORIGIN },
-		},
-	},
-	thunder_ram = {
-		first = "Donner",
-		last = "widder",
-		isHead = namedHead,
-		neck = V(0, 1.9, -3.4),
-		headSize = 2.8,
-		back = CFrame.new(0, 2.4, 0.5),
-		side = V(-1.9, 1.2, -0.4),
-		tail = V(0, 0.9, 3),
-		scale = 0.85,
-		headAt = V(0, 2, -3.4),
-		headFrom = 2.8,
-		-- A small thundercloud with a bolt.
-		onBack = Body.build({
-			{ "Sphere", V(2.4, 1.7, 2.6), V(0, 0.4, 0), "main" },
-			{ "Block", V(0.4, 1.7, 0.7), V(0, 1.7, -0.2), "accent", CFrame.Angles(0.6, 0, 0) },
-			{ "Block", V(0.4, 1.7, 0.7), V(0, 2.7, 0.2), "accent", CFrame.Angles(-0.5, 0, 0) },
-		}, {
-			{ "Sphere", V(1.7, 1.3, 1.9), V(-1, 0.2, 0.3), "light" },
-		}),
-		-- Curled horns on the shoulders.
-		onSide = {
-			{ "Sphere", V(1.3, 1.3, 1.3), V(-0.4, 0.3, 0), "bone" },
-			{ "Sphere", V(1.2, 1.2, 1.2), V(-1.1, 0.9, 0.2), "accent" },
-			{ "Sphere", V(1, 1, 1), V(-1.9, 1, -0.1), "main" },
-			{ "Sphere", V(0.8, 0.8, 0.8), V(-2.4, 0.6, -0.6), "accent" },
-			{ "Sphere", V(0.6, 0.6, 0.6), V(-2.4, 0.2, -1.1), "main" },
-		},
-		asTail = {
-			{ "Sphere", V(1.9, 1.9, 1.9), V(0, 0.3, 0.8), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.5, 1.5, 1.5), V(0, 0.9, 1.9), "light", 0, "tail", ORIGIN },
-			{ "Sphere", V(1.1, 1.1, 1.1), V(0, 1.5, 2.8), "accent", 0, "tail", ORIGIN },
-		},
-	},
-	tesla_colossus = {
-		first = "Tesla",
-		last = "koloss",
-		isHead = namedHead,
-		neck = V(0, 4.9, -0.5),
-		headSize = 3.2,
-		back = CFrame.new(0, 3.6, 1.8) * CFrame.Angles(math.rad(35), 0, 0),
-		side = V(-2.5, 3.2, 1),
-		tail = V(0, -1, 1.6),
-		scale = 1.1,
-		headAt = V(0, 4.8, -0.5),
-		headFrom = 2.7,
-		-- Tesla coil.
-		onBack = {
-			{ "Sphere", V(1.7, 0.7, 1.7), V(0, 0.2, 0), "main" },
-			{ "Sphere", V(1.2, 0.45, 1.2), V(0, 0.7, 0), "accent" },
-			{ "Sphere", V(1.2, 0.45, 1.2), V(0, 1.1, 0), "dark" },
-			{ "Sphere", V(1.2, 0.45, 1.2), V(0, 1.5, 0), "accent" },
-			{ "Sphere", V(1.2, 0.45, 1.2), V(0, 1.9, 0), "dark" },
-			{ "Sphere", V(2, 0.7, 2), V(0, 2.4, 0), "main" },
-			{ "Sphere", V(0.9, 0.9, 0.9), V(0, 3, 0), "accent" },
-		},
-		-- Iron shoulders with glowing rings.
-		onSide = {
-			{ "Sphere", V(1.9, 1.8, 2), V(-0.5, 0.2, 0), "main" },
-			{ "Sphere", V(2, 0.4, 2.1), V(-0.5, 0.2, 0), "accent" },
-			{ "Block", V(0.4, 1.3, 0.4), V(-0.7, 1.4, 0), "dark" },
-			{ "Sphere", V(0.8, 0.8, 0.8), V(-0.7, 2.2, 0), "accent" },
-		},
-		-- Cable with a plug.
-		asTail = Body.build({
-			{ "Block", V(0.7, 0.7, 1.4), V(0, 0.1, 0.6), "dark", 0, "tail", ORIGIN },
-			{ "Block", V(0.9, 0.9, 0.4), V(0, 0.2, 1.4), "accent", 0, "tail", ORIGIN },
-			{ "Block", V(0.7, 0.7, 1.4), V(0, 0.4, 2.1), "dark", 0, "tail", ORIGIN },
-			{ "Block", V(1.7, 1.4, 1.4), V(0, 0.6, 3.3), "main", 0, "tail", ORIGIN },
-		}, {
-			{ "Block", V(0.3, 0.3, 1.2), V(-0.45, 0.6, 4.4), "bone", 0, "tail", ORIGIN },
-		}),
-	},
-	storm_dragon = {
-		first = "Gewitter",
-		last = "drache",
-		isHead = namedHead,
-		neck = V(0, 2.7, -3.6),
-		headSize = 2.5,
-		back = CFrame.new(0, 1.4, 0.4),
-		side = V(-1.2, 1, 0),
-		tail = V(0, 0.1, 2.6),
-		scale = 0.75,
-		headAt = V(0, 2.7, -3.9),
-		headFrom = 2.4,
-		-- Row of spikes.
-		onBack = {
-			{ "Wedge", V(0.5, 1.7, 1.4), V(0, 0.6, -1.6), "accent" },
-			{ "Wedge", V(0.6, 2.2, 1.5), V(0, 0.9, -0.2), "main" },
-			{ "Wedge", V(0.5, 1.9, 1.4), V(0, 0.8, 1.2), "accent" },
-			{ "Wedge", V(0.4, 1.3, 1.1), V(0, 0.5, 2.3), "main" },
-		},
-		-- Wings of skin.
-		onSide = {
-			{ "Sphere", V(4.6, 0.5, 0.6), V(-2.1, 1.1, -0.6), "dark", -26, "wingL", ORIGIN },
-			{ "Sphere", V(1.4, 0.18, 3.8), V(-1.1, 0.6, 1.1), "main", -26, "wingL", ORIGIN },
-			{ "Sphere", V(1.4, 0.18, 3.4), V(-2.2, 1.1, 0.9), "main", -26, "wingL", ORIGIN },
-			{ "Sphere", V(1.4, 0.18, 2.8), V(-3.3, 1.6, 0.7), "main", -26, "wingL", ORIGIN },
-			{ "Sphere", V(0.3, 0.3, 3.8), V(-1.7, 1, 1), "accent", -26, "wingL", ORIGIN },
-			{ "Sphere", V(0.3, 0.3, 3.2), V(-2.8, 1.5, 0.8), "accent", -26, "wingL", ORIGIN },
-		},
-		asTail = {
-			{ "Sphere", V(1.3, 1.3, 1.8), V(0, 0, 0.6), "main", 0, "tail", ORIGIN },
-			{ "Sphere", V(1, 1, 1.8), V(0, 0.2, 1.9), "main", 0, "tail", ORIGIN },
-			{ "Wedge", V(0.25, 0.9, 0.8), V(0, 0.9, 0.9), "accent", 0, "tail", ORIGIN },
-			{ "Wedge", V(0.25, 0.8, 0.8), V(0, 0.9, 2.1), "accent", 0, "tail", ORIGIN },
-			{
-				"Block",
-				V(1.4, 0.3, 1.4),
-				V(0, 0.4, 3.4),
-				"flame",
-				CFrame.Angles(0, math.rad(45), 0),
-				"tail",
-				ORIGIN,
-			},
-		},
-	},
-}
+local grafts: { [string]: Graft } = {} -- worked out when they are needed
 
 -- Two of a kind: the mutation shows in poisonous green.
 local TOXIC = Color3.fromRGB(130, 255, 60)
@@ -455,8 +87,318 @@ function Hybrids.parse(id: string): (string?, string?, number?, number?)
 	return body, other, tonumber(tier), mask
 end
 
-function Hybrids.canMix(id: string): boolean
-	return GRAFTS[id] ~= nil
+-- Halves of the names.
+local HALVES: { [string]: { string } } = {
+	spark_hedgehog = { "Stachel", "igel" },
+	volcano_turtle = { "Panzer", "kröte" },
+	ember_scorpion = { "Glut", "skorpion" },
+	inferno_shark = { "Inferno", "hai" },
+	comet_lion = { "Kometen", "löwe" },
+	volcano_dragon = { "Vulkan", "lindwurm" },
+	spark_mouse = { "Funken", "maus" },
+	shock_eel = { "Zitter", "aal" },
+	thunder_ram = { "Donner", "widder" },
+	tesla_colossus = { "Tesla", "koloss" },
+	storm_dragon = { "Gewitter", "drache" },
+	ash_rat = { "Asche", "ratte" },
+	cinder_bat = { "Flatter", "fledermaus" },
+	lava_toad = { "Lava", "unke" },
+	magma_crab = { "Magma", "krabbe" },
+	smoke_vulture = { "Rauch", "geier" },
+	coal_wolf = { "Kohlen", "wolf" },
+	slag_golem = { "Schlacken", "golem" },
+	obsidian_spider = { "Obsidian", "spinne" },
+	ember_cobra = { "Gift", "kobra" },
+	magma_bull = { "Horn", "stier" },
+	lava_mantis = { "Sichel", "mantis" },
+	hell_horse = { "Höllen", "ross" },
+	fire_phoenix = { "Feuer", "phönix" },
+	magma_titan = { "Titanen", "titan" },
+	lava_hydra = { "Hydra", "hydra" },
+	inferno_demon = { "Dämonen", "dämon" },
+	ember_leviathan = { "Leviathan", "leviathan" },
+	sun_devourer = { "Sonnen", "fresser" },
+	volt_beetle = { "Volt", "käfer" },
+	spark_gecko = { "Gecko", "gecko" },
+	plasma_jelly = { "Plasma", "qualle" },
+	chrome_fox = { "Chrom", "fuchs" },
+	storm_raven = { "Raben", "rabe" },
+	neon_viper = { "Neon", "viper" },
+	thunder_panther = { "Panther", "panther" },
+	tesla_spider = { "Spulen", "weberin" },
+	cyber_rhino = { "Cyber", "nashorn" },
+	robo_rex = { "Robo", "rex" },
+	storm_mammoth = { "Mammut", "mammut" },
+	volt_griffin = { "Greifen", "greif" },
+	storm_kraken = { "Sturm", "kraken" },
+	mecha_gorilla = { "Mecha", "gorilla" },
+	volt_wyvern = { "Wyvern", "wyvern" },
+	thunder_reaper = { "Schnitter", "schnitter" },
+	omega_guard = { "Omega", "wächter" },
+	galaxy_serpent = { "Galaxie", "schlange" },
+	storm_god = { "Götter", "gott" },
+	snow_hare = { "Schnee", "hase" },
+	ice_penguin = { "Pinguin", "pinguin" },
+	polar_fox = { "Polar", "pfote" },
+	ice_seal = { "Robben", "robbe" },
+	snow_owl = { "Eulen", "eule" },
+	frost_wolf = { "Frost", "heuler" },
+	saber_tiger = { "Säbel", "tiger" },
+	polar_bear = { "Bären", "bär" },
+	woolly_rhino = { "Woll", "brecher" },
+	yeti = { "Yeti", "yeti" },
+	giant_mammoth = { "Riesen", "stampfer" },
+	crystal_stag = { "Kristall", "hirsch" },
+	ice_dragon = { "Eis", "schwinge" },
+	glacier_kraken = { "Gletscher", "schlinger" },
+	ice_king = { "Königs", "könig" },
+	aurora_leviathan = { "Polarlicht", "wal" },
+	scarab = { "Skarabäus", "skarabäus" },
+	jerboa = { "Spring", "springer" },
+	sand_cobra = { "Sand", "natter" },
+	desert_camel = { "Kamel", "kamel" },
+	tomb_scorpion = { "Grab", "stecher" },
+	desert_jackal = { "Schakal", "schakal" },
+	mummy_warrior = { "Mumien", "mumie" },
+	sand_worm = { "Wurm", "wurm" },
+	nile_crocodile = { "Nil", "krokodil" },
+	temple_lion = { "Tempel", "pranke" },
+	sandstone_golem = { "Sandstein", "riese" },
+	sphinx = { "Sphinx", "sphinx" },
+	anubis_guard = { "Anubis", "anubis" },
+	horus_falcon = { "Falken", "falke" },
+	storm_djinn = { "Dschinn", "dschinn" },
+	pharaoh_titan = { "Pharao", "pharao" },
+	sun_god_ra = { "Ra", "herrscher" },
+	poison_frog = { "Pfeilgift", "frosch" },
+	rainbow_toucan = { "Tukan", "tukan" },
+	jungle_chameleon = { "Chamäleon", "chamäleon" },
+	moss_sloth = { "Moos", "faultier" },
+	thorn_boar = { "Dornen", "keiler" },
+	snap_plant = { "Schnapp", "schnapper" },
+	jungle_jaguar = { "Jaguar", "jaguar" },
+	orchid_spider = { "Orchideen", "orchidee" },
+	swamp_lurker = { "Sumpf", "lauerer" },
+	silverback = { "Silber", "rücken" },
+	giant_anaconda = { "Anakonda", "anakonda" },
+	paradise_peacock = { "Paradies", "pfau" },
+	ancient_treant = { "Baum", "baumriese" },
+	temple_golem = { "Golem", "statue" },
+	feathered_serpent = { "Feder", "gefieder" },
+	monkey_god = { "Affen", "affe" },
+	jungle_titan = { "Dschungel", "urwald" },
+	jungle_god = { "Balamor", "balamor" },
+	compy = { "Compy", "flitzer" },
+	egg_hatchling = { "Schlüpf", "schlüpfer" },
+	pachycephalosaurus = { "Dickkopf", "dickkopf" },
+	dilophosaurus = { "Dilo", "dilo" },
+	parasaur = { "Para", "trompeter" },
+	pterodactyl = { "Flug", "segler" },
+	ankylosaurus = { "Keulen", "panzer" },
+	stegosaurus = { "Stego", "stego" },
+	raptor = { "Raptor", "raptor" },
+	triceratops = { "Trice", "horn" },
+	brachiosaurus = { "Langhals", "langhals" },
+	spinosaurus = { "Spino", "spino" },
+	mosasaurus = { "Mosa", "mosa" },
+	t_rex = { "Rex", "tyrann" },
+	bone_rex = { "Knochen", "knochen" },
+	meteor_dragon = { "Meteor", "meteor" },
+	primeval_god = { "Urzeit", "urgott" },
+	pangaea_titan = { "Pangäa", "urtitan" },
+	crawling_hand = { "Krabbel", "hand" },
+	pumpkin_imp = { "Kürbis", "kürbis" },
+	creepy_doll = { "Puppen", "puppe" },
+	mimic_chest = { "Truhen", "truhe" },
+	scarecrow = { "Scheuchen", "scheuche" },
+	zombie = { "Zombie", "zombie" },
+	horror_clown = { "Clown", "clown" },
+	weeping_lady = { "Tränen", "weinerin" },
+	mothman = { "Motten", "motte" },
+	haunted_piano = { "Klavier", "klavier" },
+	werewolf = { "Werwolf", "werwolf" },
+	witch_hut = { "Hexen", "hütte" },
+	pumpkin_rider = { "Reiter", "reiter" },
+	lighthouse_beast = { "Leuchtturm", "turm" },
+	bogeyman = { "Finster", "butzemann" },
+	el_silbon = { "Pfeif", "pfeifer" },
+	krampus = { "Krampus", "krampus" },
+	teke_teke = { "Teke", "teke" },
+	skinwalker = { "Wandler", "hautwandler" },
+	tall_stranger = { "Fremden", "fremder" },
+	nachtmahr = { "Nachtmahr", "nachtmahr" },
+	battle_rooster = { "Hahnen", "hahn" },
+	squire_pig = { "Knappen", "schwein" },
+	dungeon_rat = { "Kerker", "kerkerratte" },
+	jester_frog = { "Narren", "narr" },
+	armored_warhorse = { "Ross", "schlachtross" },
+	goblin_archer = { "Goblin", "goblin" },
+	silver_knight = { "Ritter", "ritter" },
+	club_ogre = { "Oger", "oger" },
+	stone_gargoyle = { "Gargoyle", "gargoyle" },
+	rune_wizard = { "Zauber", "zauberer" },
+	royal_unicorn = { "Einhorn", "einhorn" },
+	black_knight = { "Schwarz", "klinge" },
+	moss_wyvern = { "Lindwurm", "flugechse" },
+	siege_bear = { "Belagerungs", "rammbär" },
+	castle_golem = { "Burg", "burg" },
+	crown_dragon = { "Kronen", "kronendrache" },
+	dragon_king = { "Drachen", "drachenkönig" },
+	high_king = { "Artus", "hochkönig" },
+	winged_sandal = { "Flügel", "sandale" },
+	amphora_crab = { "Amphoren", "krebs" },
+	wisdom_owl = { "Weisheits", "kauz" },
+	satyr = { "Satyr", "satyr" },
+	golden_ram = { "Goldvlies", "bock" },
+	harpy = { "Harpyien", "harpyie" },
+	centaur = { "Zentauren", "zentaur" },
+	minotaur = { "Mino", "taurus" },
+	medusa = { "Medusen", "medusa" },
+	pegasus = { "Pega", "pegasus" },
+	chimera = { "Chimären", "chimäre" },
+	cyclops = { "Zyklopen", "zyklop" },
+	hippocampus = { "Hippo", "kamp" },
+	bronze_talos = { "Bronze", "talos" },
+	hermes = { "Boten", "hermes" },
+	ares_warlord = { "Kriegs", "ares" },
+	artemis = { "Mond", "artemis" },
+	athena = { "Schild", "athene" },
+	poseidon = { "Meeres", "poseidon" },
+	hades = { "Unterwelts", "hades" },
+	kronos_titan = { "Kronos", "kronos" },
+	zeus = { "Zeus", "göttervater" },
+	shadow_imp = { "Kobold", "kobold" },
+	eye_bat = { "Augen", "flatterer" },
+	night_cat = { "Nacht", "katze" },
+	lantern_ghost = { "Laternen", "geist" },
+	plague_crow = { "Krähen", "krähe" },
+	bone_hound = { "Gerippe", "hund" },
+	shade_weaver = { "Weber", "netzhexe" },
+	wraith = { "Gespenster", "gespenst" },
+	shadow_stag = { "Hirsch", "geweih" },
+	mirror_knight = { "Spiegel", "recke" },
+	void_worm = { "Leeren", "bohrer" },
+	nightmare = { "Düster", "mähre" },
+	shadow_demon = { "Schemen", "schemen" },
+	rune_gargoyle = { "Runen", "wasserspeier" },
+	soul_reaper = { "Seelen", "sammler" },
+	void_dragon = { "Abgrund", "leerendrache" },
+	shadow_king = { "Schatten", "gebieter" },
+	abyss_lord = { "Tiefsee", "abgrundherr" },
+}
+
+local function select(parts: { BodyPart }, test: (part: BodyPart) -> boolean): { BodyPart }
+	local found: { BodyPart } = {}
+	for _, part in parts do
+		if test(part) then
+			table.insert(found, part)
+		end
+	end
+	return found
+end
+
+-- The creatures consist of named pieces, so what they give away can be derived from those.
+local function derive(def: CreatureDef): Graft
+	local halves = HALVES[def.id]
+	local length = math.max(def.size.X, def.size.Y, def.size.Z)
+	local main = def.body[1] -- the trunk is always the first piece
+	local trunk, middle = main[2] :: Vector3, main[3] :: Vector3
+	local function motionIs(...: string): { BodyPart }
+		local wanted = { ... }
+		return select(def.body, function(part)
+			return table.find(wanted, part[6]) ~= nil
+		end)
+	end
+	local function centered(part: BodyPart, motion: string, turn: any?): BodyPart
+		local copy = table.clone(part)
+		local joint = (part[7] :: Vector3?) or (part[3] :: Vector3)
+		copy[3] = (part[3] :: Vector3) - joint
+		copy[5] = turn or part[5]
+		copy[6], copy[7] = motion, ORIGIN
+		return copy
+	end
+
+	local heads = motionIs("head")
+	local ownHead = main[6] == "head" -- kraken and jellyfish are nothing but a head
+	local headAt, headFrom = middle, math.max(trunk.X, trunk.Y, trunk.Z)
+	if #heads > 0 and not ownHead then
+		local biggest = heads[1]
+		headAt = biggest[3]
+		local size = biggest[2] :: Vector3
+		headFrom = math.max(size.X, size.Y, size.Z)
+	end
+
+	local crest = CRESTS[def.planet]
+	local bulk = length * 0.24
+	local fins = motionIs("wingL")
+	local arms = motionIs("clawL", "strideA")
+	local side: { BodyPart }
+	if #fins > 0 then
+		side = { centered(fins[1], "wingL") }
+	elseif #arms > 0 then
+		side = { centered(arms[1], arms[1][6]) }
+	else
+		side = { { crest, V(0.7, 1, 0.8) * bulk, V(-0.3, 0.2, 0) * bulk, "skin", 60 } }
+	end
+	local tails = motionIs("tail")
+	local tail = if #tails > 0
+		then { centered(tails[1], "tail") }
+		else {
+			{
+				crest,
+				V(0.7, 1.3, 0.7) * bulk,
+				V(0, 0.1, 0.5) * bulk,
+				"skin",
+				TIPPED,
+				"tail",
+				ORIGIN,
+			},
+		}
+	return {
+		first = halves[1],
+		last = halves[2],
+		isHead = function(part)
+			return part[6] == "head" and not ownHead
+		end,
+		face = if ownHead or #heads == 0
+			then { { main[1], trunk, middle, "skin", main[5], "head" } }
+			else nil,
+		neck = headAt,
+		headSize = headFrom * (if ownHead then 0.6 else 1),
+		back = CFrame.new(middle.X, middle.Y + trunk.Y * 0.36, middle.Z + trunk.Z * 0.1),
+		side = V(-trunk.X * 0.36, middle.Y + trunk.Y * 0.18, middle.Z),
+		tail = V(0, middle.Y - trunk.Y * 0.1, middle.Z + trunk.Z * 0.42),
+		scale = length / 9,
+		headAt = headAt,
+		headFrom = headFrom,
+		onBack = { { crest, V(0.8, 1, 1.2) * bulk, V(0, 0.25, 0) * bulk, "skin" } },
+		onSide = side,
+		asTail = tail,
+	}
+end
+
+-- Grafts are kept for bodies nine units long, the derived ones are measured in their own.
+local function graftOf(def: CreatureDef): Graft
+	local known = grafts[def.id]
+	if known then
+		return known
+	end
+	local graft = derive(def)
+	local unit = 9 / math.max(def.size.X, def.size.Y, def.size.Z)
+	for _, list in { graft.onBack, graft.onSide, graft.asTail } do
+		for index, part in list do
+			local copy = table.clone(part)
+			copy[2] = (part[2] :: Vector3) * unit
+			copy[3] = (part[3] :: Vector3) * unit
+			list[index] = copy
+		end
+	end
+	grafts[def.id] = graft
+	return graft
+end
+
+function Hybrids.canMix(def: CreatureDef): boolean
+	return HALVES[def.id] ~= nil
 end
 
 local function rotationOf(part: BodyPart): CFrame
@@ -489,18 +431,7 @@ local function transplant(
 	end
 end
 
-local function select(parts: { BodyPart }, test: (part: BodyPart) -> boolean): { BodyPart }
-	local found: { BodyPart } = {}
-	for _, part in parts do
-		if test(part) then
-			table.insert(found, part)
-		end
-	end
-	return found
-end
-
--- Golden crown and a ring of light around the body.
-local function addRegalia(body: { BodyPart }, graft: Graft, size: Vector3, joint: Vector3)
+local function addCrown(body: { BodyPart }, graft: Graft, joint: Vector3)
 	local radius = graft.headSize * 0.32
 	local top = graft.neck + V(0, graft.headSize * 0.62, 0.2)
 	for index = 1, 6 do
@@ -510,20 +441,6 @@ local function addRegalia(body: { BodyPart }, graft: Graft, size: Vector3, joint
 		table.insert(body, { "Block", band, spike.Position, "gold", turn, "head", joint })
 		local tip = spike * V(0, 0.45, 0)
 		table.insert(body, { "Block", V(0.28, 0.8, 0.2), tip, "gold", turn, "head", joint })
-	end
-
-	local orbit = math.clamp(math.max(size.X, size.Z) / 2 + 0.8, 3, 5)
-	local length = 2 * orbit * math.tan(math.pi / ORBIT_PIECES) * 0.7
-	local tilt = CFrame.Angles(math.rad(12), 0, 0)
-	for index = 1, ORBIT_PIECES do
-		local piece = tilt
-			* CFrame.Angles(0, index * 2 * math.pi / ORBIT_PIECES, 0)
-			* CFrame.new(0, 0, -orbit)
-		local block = V(length, 0.3, 0.3)
-		table.insert(
-			body,
-			{ "Block", block, piece.Position, "rainbow", piece.Rotation, "orbit", ORIGIN }
-		)
 	end
 end
 
@@ -535,8 +452,8 @@ function Hybrids.build(
 	income: number,
 	parts: number
 ): CreatureDef
-	local graft, gift = GRAFTS[base.id], GRAFTS[other.id]
-	assert(graft and gift, `cannot mix {base.id} and {other.id}`)
+	assert(Hybrids.canMix(base) and Hybrids.canMix(other), `cannot mix {base.id} and {other.id}`)
+	local graft, gift = graftOf(base), graftOf(other)
 	local double = base.id == other.id
 	local function takes(part: number): boolean
 		return bit32.band(parts, part) ~= 0
@@ -547,7 +464,7 @@ function Hybrids.build(
 		return not (newHead and graft.isHead(part)) and not (takes(TAIL) and part[6] == "tail")
 	end)
 
-	local head = select(other.body, gift.isHead)
+	local head = gift.face or select(other.body, gift.isHead)
 	local scale = graft.headSize / gift.headFrom
 	local joint = graft.neck + V(0, -0.3, 0.45) * graft.headSize
 	if double then
@@ -576,7 +493,8 @@ function Hybrids.build(
 
 	local ultra = tier == ULTRA_TIER
 	if ultra then
-		addRegalia(body, graft, base.size, joint)
+		addCrown(body, graft, joint)
+		Regalia.add(body, base.size, base.planet, other.planet)
 	end
 
 	local def = table.clone(base)
@@ -592,6 +510,7 @@ function Hybrids.build(
 		accent = if double then TOXIC else other.accent,
 		material = other.material,
 		gloss = other.gloss,
+		tint = if double then TOXIC else nil,
 	}
 	def.ultra = ultra
 	def.strongBody = base.tier > other.tier

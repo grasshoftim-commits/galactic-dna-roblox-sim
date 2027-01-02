@@ -1,6 +1,7 @@
 --!strict
 -- Treadmill in the lab: running raises the training value, well-timed presses raise it faster.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -9,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerState = require(script.Parent.PlayerState)
 local Plots = require(script.Parent.Plots)
+local Research = require(ReplicatedStorage.Shared.Research)
 local Treadmill = require(script.Parent.Parent.Build.Treadmill)
 local TrainingLogic = require(ReplicatedStorage.Shared.Util.TrainingLogic)
 local World = require(script.Parent.World)
@@ -17,19 +19,38 @@ local MOUNT_RANGE = 18 -- prompt distance plus some tolerance for latency
 local MAX_DELAY = 0.7 -- a press may arrive this many seconds late
 local CLOCK_TOLERANCE = 0.15
 
-type Session = { character: Model, root: BasePart, lab: World.Lab, lastSweep: number }
+type Session = {
+	character: Model,
+	root: BasePart,
+	lab: World.Lab,
+	lastSweep: number,
+	nextGain: number,
+}
 
 local Training = {}
 
 local sessions: { [Player]: Session } = {}
+
+-- Treadmill and upgrade tree together.
+local function gainOf(profile: PlayerState.Profile): number
+	return Balance.trainGain(profile.treadmillLevel, Research.speed(profile.research))
+end
+
+-- Factors of the speed pads.
+local boosts: { [Player]: number } = {}
 
 function Training.applySpeed(player: Player)
 	local profile = PlayerState.get(player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if profile and humanoid then
-		humanoid.WalkSpeed = Balance.walkSpeed(profile.speed)
+		humanoid.WalkSpeed = PlayerState.walkSpeed(profile) * (boosts[player] or 1)
 	end
+end
+
+function Training.setBoost(player: Player, factor: number)
+	boosts[player] = if factor ~= 1 then factor else nil
+	Training.applySpeed(player)
 end
 
 function Training.stop(player: Player)
@@ -55,7 +76,7 @@ local function begin(player: Player, lab: World.Lab)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not profile or profile.location ~= "Lab" or sessions[player] then
+	if not profile or profile.location ~= "Lab" or profile.atComputer or sessions[player] then
 		return
 	end
 	if not character or not humanoid or humanoid.Health <= 0 then
@@ -71,7 +92,13 @@ local function begin(player: Player, lab: World.Lab)
 	local height = humanoid.HipHeight + root.Size.Y / 2
 	character:PivotTo(lab.treadmill.stand * CFrame.new(0, height, 0))
 	root.Anchored = true
-	sessions[player] = { character = character, root = root, lab = lab, lastSweep = -1 }
+	sessions[player] = {
+		character = character,
+		root = root,
+		lab = lab,
+		lastSweep = -1,
+		nextGain = os.clock() + Config.TRAIN_TICK_SECONDS,
+	}
 	profile.trainingSince = Workspace:GetServerTimeNow()
 	lab.treadmill.model:SetAttribute("Active", true)
 	PlayerState.push(player)
@@ -130,14 +157,23 @@ local function onPress(player: Player, seconds: unknown)
 	end
 	session.lastSweep = sweep
 	if TrainingLogic.isHit(seconds) then
-		profile.speed += Config.TRAIN_HIT_BONUS * Balance.treadmillMultiplier(
-			profile.treadmillLevel
-		)
+		profile.speed += Config.TRAIN_HIT_BONUS * gainOf(profile)
 		PlayerState.push(player)
 	end
 end
 
+local function onPace(player: Player, share: unknown)
+	local profile = PlayerState.get(player)
+	if typeof(share) ~= "number" or share ~= share or not profile then
+		return
+	end
+	profile.pace = math.clamp(share, Config.PACE_MIN, 1)
+	Training.applySpeed(player)
+	PlayerState.push(player)
+end
+
 function Training.start()
+	Net.handle("SetPace", 10, 15, onPace)
 	for _, lab in World.labs do
 		lab.treadmill.prompt.Triggered:Connect(function(player)
 			if Plots.labOf(player) == lab then
@@ -155,12 +191,13 @@ function Training.start()
 		Training.stop(player)
 	end)
 
-	local last = os.clock()
+	Players.PlayerRemoving:Connect(function(player)
+		boosts[player] = nil
+	end)
+
 	while true do
-		task.wait(0.5)
+		task.wait(0.05)
 		local now = os.clock()
-		local elapsed = now - last
-		last = now
 		for player, session in table.clone(sessions) do
 			local profile = PlayerState.get(player)
 			local humanoid = session.character:FindFirstChildOfClass("Humanoid")
@@ -171,10 +208,11 @@ function Training.start()
 				or player.Character ~= session.character
 			then
 				Training.stop(player)
-			else
-				profile.speed += Config.TRAIN_PER_SECOND * Balance.treadmillMultiplier(
-					profile.treadmillLevel
-				) * elapsed
+			elseif now >= session.nextGain then
+				session.nextGain = math.max(session.nextGain + Config.TRAIN_TICK_SECONDS, now)
+				local gain = gainOf(profile)
+				profile.speed += gain
+				Net.event("TrainGain"):FireClient(player, gain)
 			end
 		end
 	end

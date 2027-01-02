@@ -10,11 +10,24 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Build = script.Parent.Parent.Build
 local Board = require(Build.Board)
 local Hub = require(Build.Hub)
+local Island = require(Build.Island)
 local Lab = require(Build.Lab)
+local NewsScreen = require(Build.NewsScreen)
 local Planet = require(Build.Planet)
+local DesertPlanet = require(Build.DesertPlanet)
 local ElectroPlanet = require(Build.ElectroPlanet)
+local IcePlanet = require(Build.IcePlanet)
+local JunglePlanet = require(Build.JunglePlanet)
+local HorrorPlanet = require(Build.HorrorPlanet)
+local OlympusPlanet = require(Build.OlympusPlanet)
+local MedievalPlanet = require(Build.MedievalPlanet)
+local ShadowPlanet = require(Build.ShadowPlanet)
+local DinoPlanet = require(Build.DinoPlanet)
 local Planets = require(ReplicatedStorage.Shared.Planets)
 local Plaza = require(Build.Plaza)
+local SafeZone = require(Build.SafeZone)
+local SellStand = require(Build.SellStand)
+local Strata = require(Build.Strata)
 
 export type Lab = Lab.Lab
 
@@ -26,7 +39,9 @@ local ROWS = {
 	{ z = 84, height = 0 },
 }
 local PLAZA_CENTRE = Vector3.new(0, 0, -28)
-local BOARD = CFrame.new(0, 0, 138) -- other end of the avenue, looks at the gun trader
+
+-- Between the eastern leaderboard and the rocket of lab 6, turned towards the avenue.
+local SELL_STAND = CFrame.new(48, 0, 151) * CFrame.Angles(0, math.rad(32), 0)
 
 local BLACK_SKY = "rbxasset://textures/blackBkg_square.png"
 local LAB_COLORS = {
@@ -43,7 +58,8 @@ local World = {}
 World.LAB_DISTANCE = LAB_DISTANCE
 World.RIM = 25 -- creatures stay this far away from the edge of a planet
 World.shop = (nil :: any) :: Plaza.Shop -- set in init()
-World.board = (nil :: any) :: Board.Board -- set in init()
+World.boards = (nil :: any) :: Board.Boards -- set in init()
+World.sellStand = Vector3.zero -- where the buyer stands, set in init()
 World.labs = {} :: { Lab }
 World.creatureFolder = Instance.new("Folder")
 
@@ -82,6 +98,7 @@ function World.init()
 	-- of station and planet is set by the clients, see Flight. LightingStyle cannot be set by
 	-- scripts, it is in default.project.json.
 	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.2
 	Lighting.ClockTime = 9.5
 	Lighting.GeographicLatitude = 25
 	Lighting.Brightness = 3
@@ -105,14 +122,36 @@ function World.init()
 	sky.CelestialBodiesShown = false
 	sky.Parent = Lighting
 
+	Island.build(root)
 	Hub.build(root)
 	World.shop = Plaza.build(root, PLAZA_CENTRE)
-	World.board = Board.build(root, BOARD, Config.LEADERBOARD_SIZE)
+	World.boards = Board.buildAll(root, Hub.STAGE, Config.LEADERBOARD_SIZE)
+	World.sellStand = SellStand.build(root, SELL_STAND)
+	NewsScreen.build(root, Hub.STAGE)
 	for index = 1, Config.LAB_COUNT do
 		table.insert(World.labs, buildLab(root, index))
 	end
 	Planet.build(root)
 	ElectroPlanet.build(root)
+	IcePlanet.build(root)
+	DesertPlanet.build(root)
+	JunglePlanet.build(root)
+	HorrorPlanet.build(root)
+	OlympusPlanet.build(root)
+	MedievalPlanet.build(root)
+	ShadowPlanet.build(root)
+	DinoPlanet.build(root)
+	-- Before the safe zones and creatures come, so that only the landscape gets it.
+	for index, planet in Planets.LIST do
+		local folder =
+			root:FindFirstChild(planet.id:sub(1, 1):upper() .. planet.id:sub(2) .. "Planet")
+		if folder then
+			Strata.add(folder, planet.origin, index)
+		end
+	end
+	for _, planet in Planets.LIST do
+		SafeZone.build(root, planet)
+	end
 
 	World.creatureFolder.Name = "Creatures"
 	World.creatureFolder.Parent = root

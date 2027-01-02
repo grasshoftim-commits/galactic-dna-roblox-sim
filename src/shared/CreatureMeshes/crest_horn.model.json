@@ -1,0 +1,22 @@
+{
+	"className": "MeshPart",
+	"properties": {
+		"MeshId": "rbxassetid://120521966588379",
+		"InitialSize": [1.5, 1.549, 0.431],
+		"Size": [1.5, 1.549, 0.431],
+		"CollisionFidelity": "Box",
+		"DoubleSided": true
+	},
+	"children": [
+		{
+			"name": "Skin",
+			"className": "SurfaceAppearance",
+			"properties": {
+				"ColorMap": "rbxassetid://77992276242421",
+				"EmissiveMaskContent": { "Content": { "Uri": "rbxassetid://77992276242421" } },
+				"EmissiveStrength": 1,
+				"EmissiveTint": [1, 0.75, 0.1]
+			}
+		}
+	]
+}

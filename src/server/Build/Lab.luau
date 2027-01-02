@@ -1,13 +1,17 @@
 --!strict
 -- One lab on its terrace: sign, mutation machine, treadmill, shelf, rocket pad, and one big
--- enclosure in the rear. Every lab level makes the enclosure longer and moves the back wall.
+-- enclosure in the rear, below the open sky. Every lab level gives the enclosure a mightier look and room for more
+-- creatures; the lab itself keeps its size.
 -- Built in local space: the open front looks to -Z, the main avenue lies beyond it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Decor = require(script.Parent.Decor)
+local ControlPanel = require(script.Parent.ControlPanel)
 local Kit = require(script.Parent.Kit)
+local LabCrown = require(script.Parent.LabCrown)
+local LaunchPad = require(script.Parent.LaunchPad)
 local Machine = require(script.Parent.Machine)
 local Paving = require(script.Parent.Paving)
 local Pen = require(script.Parent.Pen)
@@ -15,14 +19,15 @@ local Reactor = require(script.Parent.Reactor)
 local Rocket = require(script.Parent.Rocket)
 local Treadmill = require(script.Parent.Treadmill)
 local UpgradeButton = require(script.Parent.UpgradeButton)
+local Workstation = require(script.Parent.Workstation)
 
 export type Lab = {
 	index: number,
 	origin: CFrame,
-	height: number, -- of the terrace
 	color: Color3,
 	folder: Folder,
 	spawn: SpawnLocation,
+	doorstep: CFrame, -- in front of the entrance, for whoever fell off the island
 	sign: TextLabel,
 	labPad: CFrame, -- both pads look to the side where the rocket hatch is
 	planetPads: { [string]: CFrame }, -- by planet id
@@ -31,12 +36,11 @@ export type Lab = {
 	launchPrompt: ProximityPrompt,
 	returnPrompts: { ProximityPrompt },
 	rocketUpgrade: UpgradeButton.Button,
-	machine: BasePart,
+	machine: Machine.Machine,
 	treadmill: Treadmill.Treadmill,
 	prompts: { ProximityPrompt },
 	upgrade: UpgradeButton.Button,
-	hall: Model, -- room around the enclosure
-	back: Model, -- end of the lab with the back wall
+	computer: Workstation.Workstation,
 	pen: Pen.Pen,
 	penLevel: number,
 	jars: { CFrame },
@@ -51,30 +55,33 @@ Lab.FRONT = -42 -- edge of the terrace towards the avenue
 -- The hall with the enclosure starts behind the machine.
 local PENS_START = 13.5
 local END_LENGTH = 8 -- free space between the enclosure and the back wall
-local BEAM_STEP = 16
 local HALF = Reactor.HALF_WIDTH
 local WALL, ROOF = Reactor.WALL_HEIGHT, Reactor.ROOF_HEIGHT
 
--- Where the inside of a lab of this level ends.
-function Lab.depth(level: number): number
-	return PENS_START + Pen.FRONT_SPACE + Pen.length(level) + END_LENGTH
-end
+local HALL_LENGTH = Pen.FRONT_SPACE + Pen.LENGTH
+local DEPTH = PENS_START + HALL_LENGTH + END_LENGTH -- where the inside ends
 
-Lab.BACK = Lab.depth(1) + 2 -- edge of the terrace; larger labs reach beyond it
+Lab.BACK = DEPTH + 2 -- edge of the terrace, the ridge begins there
 Lab.RAMP = 20 -- length of the ramp in front of the terrace
 
-local METAL, PANEL, DARK, FLOOR = Kit.METAL, Kit.PANEL, Kit.DARK, Kit.FLOOR
-local PLATE = Color3.fromRGB(104, 110, 132)
-local HULL = Color3.fromRGB(70, 75, 94)
+local METAL, PANEL, DARK = Kit.METAL, Kit.PANEL, Kit.DARK
+local FLOOR_STEEL = Color3.fromRGB(30, 34, 50)
+local PLATE = Color3.fromRGB(106, 122, 200)
+local HULL = Color3.fromRGB(74, 86, 152)
 local part, neon, disc = Kit.part, Kit.neon, Kit.disc
-local STEEL = Enum.Material.Metal
+local STEEL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
 
 local ENTRANCE = -32
+local START = -33 -- here the hall begins
 local GATE = 14 -- half width of the entrance
 local GATE_HEIGHT = 12.2
 local MACHINE = CFrame.new(0, 0.4, -4)
 local PAD = 40 -- sideways distance of the rocket pad
+local FRONT_BLOCKS, SIDE_BLOCKS = 5, 7 -- along the edges of the terrace, 16 studs each
+
+local WALLS = 2 -- pieces of a side wall
+local WALL_PIECE = 50 -- length of it in tools/worlds/lobby.py
 
 -- Raised platform with railing and a ramp down to the avenue.
 local function buildTerrace(
@@ -107,9 +114,30 @@ local function buildTerrace(
 	neon(folder, Vector3.new(width, 0.25, 0.4), front * CFrame.new(0, 0.05, -0.1), color)
 	if height > 0 then
 		neon(folder, Vector3.new(width, 0.4, 0.3), front * CFrame.new(0, -height + 1, -0.1), color)
+		-- Blocks on all sides that can be seen; the things look to +X.
+		local tall = Vector3.new(1, height / 8, 1)
+		for i = 1, FRONT_BLOCKS do
+			local x = from + (to - from) * (i - 0.5) / FRONT_BLOCKS
+			local place = CFrame.new(x, -height - 0.25, Lab.FRONT)
+				* CFrame.Angles(0, math.pi / 2, 0)
+			Kit.skin(folder, "plinth", origin * place, tall)
+		end
+		for i = 1, SIDE_BLOCKS do
+			local z = Lab.FRONT + depth * (i - 0.5) / SIDE_BLOCKS
+			for _, x in { from, to } do
+				local turn = if x < middle then math.pi else 0
+				local place = CFrame.new(x, -height - 0.25, z) * CFrame.Angles(0, turn, 0)
+				Kit.skin(
+					folder,
+					"plinth",
+					origin * place,
+					tall + Vector3.zAxis * (depth / SIDE_BLOCKS / 16 - 1)
+				)
+			end
+		end
 		local ramp = Vector3.new(28, height, Lab.RAMP)
 		local rampAt = origin * CFrame.new(0, -height / 2, Lab.FRONT - Lab.RAMP / 2)
-		Kit.wedge(folder, ramp, rampAt, FLOOR, Enum.Material.DiamondPlate)
+		Kit.wedge(folder, ramp, rampAt, Kit.FLOOR, Enum.Material.DiamondPlate)
 	end
 	for _, x in { -14, 14 } do
 		local a = origin * Vector3.new(x, -height + 0.15, Lab.FRONT - Lab.RAMP)
@@ -130,11 +158,12 @@ local function buildTerrace(
 	rail(Vector3.new(from, 0, Lab.BACK - 0.5), Vector3.new(-corner, 0, Lab.BACK - 0.5))
 end
 
--- Piece of the room: floor with tiles, both side walls and the roof. It starts at `at` and runs
--- to +Z.
+-- Piece of the room: floor with tiles and both side walls. It starts at `at` and runs to +Z.
 -- `hiddenFrom`: from this distance on the enclosure hides the floor, except along the walls.
+-- `walls` holds what things out of Blender replace.
 local function buildSegment(
 	parent: Instance,
+	walls: Instance,
 	at: CFrame,
 	length: number,
 	color: Color3,
@@ -142,44 +171,58 @@ local function buildSegment(
 )
 	local width = HALF * 2
 	local middle = at * CFrame.new(0, 0, length / 2)
-	part(parent, Vector3.new(width, 0.22, length), middle * CFrame.new(0, 0.11, 0), DARK, STEEL)
-	local paving = Paving.glowing(Paving.LAB, Reactor.LIQUID)
+	part(
+		parent,
+		Vector3.new(width, 0.22, length),
+		middle * CFrame.new(0, 0.11, 0),
+		FLOOR_STEEL,
+		Enum.Material.Metal
+	)
+	local paving = Paving.glowing(Paving.LAB, color)
+
 	local seed = math.round(math.abs(at.X * 3 + at.Z * 7))
-	Paving.lay(parent, at * CFrame.new(0, 0.4, 0), width, length, paving, seed, function(x, z)
+	local top = at * CFrame.new(0, 0.4, 0)
+	Paving.lay(parent, top, width, length, paving, seed, function(x, z)
 		return hiddenFrom ~= nil and z > hiddenFrom and math.abs(x) < 20
 	end, function(x)
 		return math.abs(x) < 1 -- grates all along the middle
 	end)
-	Reactor.walls(parent, at, length, color)
+	Reactor.walls(parent, walls, at, length, color)
 end
 
--- Block that carries the floor where the lab is longer than its terrace.
-local function buildBase(parent: Instance, at: CFrame, length: number, height: number)
-	local size = Vector3.new(HALF * 2 + 1, height + 2, length)
-	part(parent, size, at * CFrame.new(0, -height / 2 - 0.95, length / 2), METAL, STEEL)
+-- The side walls from the entrance to the back; +X of a piece is outside. One of them holds all the
+-- simple parts.
+local function buildWalls(folder: Folder, origin: CFrame): Instance
+	local length = (DEPTH - START) / WALLS
+	local first: Instance = folder
+	for _, side in { -1, 1 } do
+		for i = 1, WALLS do
+			local at = origin
+				* CFrame.new(side * HALF, 0, START + (i - 0.5) * length)
+				* CFrame.Angles(0, if side < 0 then math.pi else 0, 0)
+			first = Kit.skin(folder, "wall", at, Vector3.new(1, 1, length / WALL_PIECE))
+		end
+	end
+	return first
 end
 
--- End of the lab: free space, back wall and a big DNA helix. Moves when the lab grows.
-local function buildBack(folder: Folder, origin: CFrame, height: number, color: Color3): Model
+-- End of the lab: free space, back wall and a big DNA helix.
+local function buildBack(folder: Folder, walls: Instance, origin: CFrame, color: Color3)
 	local model = Instance.new("Model")
 	model.Name = "Back"
-	model.WorldPivot = origin
-	buildSegment(model, origin, END_LENGTH, color)
-	Reactor.roof(model, origin, END_LENGTH, color)
-	buildBase(model, origin, END_LENGTH + 1.9, height)
+	buildSegment(model, walls, origin, END_LENGTH, color)
 	Decor.back(model, origin, END_LENGTH, color)
 	local wall = origin * CFrame.new(0, 0, END_LENGTH)
 	local shell = part(model, Vector3.new(HALF * 2, WALL, 1), wall, HULL, STEEL)
 	shell.CFrame = wall * CFrame.new(0, WALL / 2, 0)
 	shell.CastShadow = false
-	Reactor.gable(model, wall)
 	for i = -2, 2 do
 		local at = wall * CFrame.new(i * 10, 7, -0.6)
-		local panel = part(model, Vector3.new(9, 11, 0.4), at, PLATE, Enum.Material.DiamondPlate)
+		local panel = part(model, Vector3.new(9, 11, 0.4), at, PLATE, Enum.Material.SmoothPlastic)
 		panel.CanCollide = false
 		neon(model, Vector3.new(0.25, 11, 0.3), at * CFrame.new(4.9, 0, -0.2), color)
 	end
-	Reactor.window(model, wall * CFrame.new(0, 6, -1), 3.4)
+	Reactor.window(model, wall * CFrame.new(0, 6, -1), 3.4, color)
 	for i = 0, 18 do
 		local x, angle = -18 + i * 2, i * 0.55
 		local rise = math.sin(angle) * 1.7
@@ -188,7 +231,7 @@ local function buildBack(folder: Folder, origin: CFrame, height: number, color: 
 				model,
 				Vector3.one * 0.9,
 				wall * CFrame.new(x, 13.6 + rise * side, -1.4 + math.cos(angle) * 0.4 * side),
-				if side < 0 then Kit.CYAN else color,
+				if side < 0 then Kit.tones(color).light else color,
 				NEON
 			)
 		end
@@ -196,55 +239,36 @@ local function buildBack(folder: Folder, origin: CFrame, height: number, color: 
 		part(model, rung, wall * CFrame.new(x, 13.6, -1.4), PANEL)
 	end
 	model.Parent = folder
-	return model
 end
 
--- Room around the enclosure of this level.
-local function buildHall(
-	folder: Folder,
-	origin: CFrame,
-	level: number,
-	height: number,
-	color: Color3
-): Model
+-- Room around the enclosure, without a roof: the largest mutants tower above the walls.
+local function buildHall(folder: Folder, walls: Instance, origin: CFrame, color: Color3)
 	local model = Instance.new("Model")
 	model.Name = "Hall"
 	local at = origin * CFrame.new(0, 0, PENS_START)
-	local length = Pen.FRONT_SPACE + Pen.length(level)
-	buildSegment(model, at, length, color, Pen.FRONT_SPACE)
-	Reactor.roof(model, at, length, color)
-	local beyond = Lab.depth(level) - Lab.depth(1)
-	if beyond > 0 then
-		buildBase(model, origin * CFrame.new(0, 0, Lab.depth(1) - END_LENGTH), beyond, height)
-	end
-	local beams = math.round(length / BEAM_STEP)
-	for i = 1, beams do
-		Reactor.crossbeam(model, at * CFrame.new(0, 0, length * i / (beams + 0.5)), color)
-	end
+	local length = HALL_LENGTH
+	buildSegment(model, walls, at, length, color, Pen.FRONT_SPACE)
+	LabCrown.build(model, at, length + END_LENGTH, Pen.FRONT_SPACE + Pen.LENGTH / 2, color)
 	Reactor.hazard(
 		model,
 		at * CFrame.new(0, 0.4, 1) * CFrame.Angles(0, math.rad(90), 0),
 		HALF * 2 - 6
 	)
 	model.Parent = folder
-	return model
 end
 
 local function buildPen(folder: Folder, origin: CFrame, level: number, color: Color3): Pen.Pen
 	return Pen.build(folder, origin * CFrame.new(0, 0, PENS_START + Pen.FRONT_SPACE), level, color)
 end
 
--- Grows or shrinks the lab to a level and shows the price of the next one.
+-- Gives the enclosure the look of a level and shows the price of the next one.
 function Lab.setLevel(lab: Lab, level: number)
 	if level ~= lab.penLevel then
-		lab.hall:Destroy()
 		lab.pen.model:Destroy()
-		lab.hall = buildHall(lab.folder, lab.origin, level, lab.height, lab.color)
 		lab.pen = buildPen(lab.folder, lab.origin, level, lab.color)
 		lab.penLevel = level
 	end
-	lab.back:PivotTo(lab.origin * CFrame.new(0, 0, Lab.depth(level) - END_LENGTH))
-	UpgradeButton.show(lab.upgrade, "UPGRADE\nLABOR", Balance.labCost(level), true)
+	UpgradeButton.show(lab.upgrade, level, Balance.labCost(level))
 end
 
 -- Changes the look of the rockets and what the prompt at the launch pad does.
@@ -253,16 +277,20 @@ function Lab.setRocketLevel(lab: Lab, level: number)
 	for _, rocket in lab.planetRockets do
 		Rocket.setLevel(rocket, level)
 	end
-	local choice = level > 1
-	lab.launchPrompt.ActionText = if choice then "Ziel auswählen" else "Zum Magma-Planeten"
-	lab.launchPrompt:SetAttribute("Menu", if choice then "Planets" else nil)
-	UpgradeButton.show(lab.rocketUpgrade, "UPGRADE\nRAKETE", Balance.rocketCost(level), true)
+	lab.launchPrompt.ActionText = "Ziel auswählen"
+	lab.launchPrompt:SetAttribute("Menu", "Planets")
+	UpgradeButton.show(
+		lab.rocketUpgrade,
+		level,
+		Balance.rocketCost(level),
+		Rocket.nameOf(level + 1)
+	)
 end
 
 -- Entrance hall with front wall, sign and beams. Returns the sign.
-local function buildShell(folder: Folder, origin: CFrame, color: Color3): TextLabel
-	local start = -33
-	buildSegment(folder, origin * CFrame.new(0, 0, start), PENS_START - start, color)
+local function buildShell(folder: Folder, walls: Instance, origin: CFrame, color: Color3): TextLabel
+	local start = START
+	buildSegment(folder, walls, origin * CFrame.new(0, 0, start), PENS_START - start, color)
 	-- The tallest treadmills need the glass above them.
 	local glassEnd = -9
 	Reactor.roof(folder, origin * CFrame.new(0, 0, start), glassEnd - start, color, 1)
@@ -282,19 +310,20 @@ local function buildShell(folder: Folder, origin: CFrame, color: Color3): TextLa
 
 	-- Front wall around the entrance.
 	local gate = origin * CFrame.new(0, 0, ENTRANCE)
+	local skin = Kit.skin(folder, "gate", gate)
 	local function slab(size: Vector3, at: CFrame, tint: Color3, material: Enum.Material?): Part
-		local p = part(folder, size, gate * at, tint, material or STEEL)
+		local p = part(skin, size, gate * at, tint, material or STEEL)
 		p.CastShadow = false
 		return p
 	end
-	Reactor.gable(folder, gate)
+	Reactor.gable(skin, gate)
 	local above = WALL - GATE_HEIGHT
 	slab(Vector3.new(GATE * 2, above, 1), CFrame.new(0, WALL - above / 2, 0), HULL)
 	for _, side in { -1, 1 } do
 		local width = HALF - GATE
 		local at = CFrame.new(side * (GATE + width / 2), WALL / 2, 0)
 		slab(Vector3.new(width, WALL, 1), at, HULL)
-		slab(Vector3.new(width - 3, 8, 1.3), at, PLATE, Enum.Material.DiamondPlate)
+		slab(Vector3.new(width - 3, 8, 1.3), at, PLATE, Enum.Material.SmoothPlastic)
 		neon(folder, Vector3.new(width - 3, 0.25, 1.4), gate * at * CFrame.new(0, 4.4, 0), color)
 		neon(folder, Vector3.new(width - 3, 0.25, 1.4), gate * at * CFrame.new(0, -4.4, 0), color)
 		-- Warning stripes beside the entrance, readable from the avenue.
@@ -337,40 +366,66 @@ function Lab.build(
 	folder.Parent = root
 
 	buildTerrace(folder, origin, side, height, color)
-	local sign = buildShell(folder, origin, color)
+	local walls = buildWalls(folder, origin)
+	local sign = buildShell(folder, walls, origin, color)
+	buildHall(folder, walls, origin, color)
+	buildBack(folder, walls, origin * CFrame.new(0, 0, DEPTH - END_LENGTH), color)
 	Decor.hall(folder, origin, MACHINE, color)
 	sign.Text = `Labor {index}\nfrei`
 
 	-- New arrivals look out over the avenue.
+	-- Nobody sees or touches it.
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Size = Vector3.new(7, 0.3, 7)
-	spawn.Color = color
-	spawn.Material = NEON
+	spawn.Transparency = 1
+	spawn.CastShadow = false
+	spawn.CanCollide = false
+	spawn.CanQuery = false
 	spawn.CFrame = origin * CFrame.new(-8.6, 0.5, -22)
 	spawn.Parent = folder
 
-	local machine = Machine.build(folder, origin * MACHINE)
+	-- The players stand here in front of the consoles: one has its back on the machine, the other one
+	-- stands before the treadmill, left of the entrance, and looks at whoever comes in.
+	local machine = Machine.build(
+		folder,
+		origin * MACHINE,
+		origin * CFrame.new(-9.7, 0.4, -4) * CFrame.Angles(0, math.rad(90), 0),
+		color
+	)
 	local mutatePrompt =
-		Kit.ownedPrompt(machine, "DNA verschmelzen", "Verschmelzungsmaschine", "Mutation")
+		Kit.ownedPrompt(machine.core, "DNA verschmelzen", "Verschmelzungsmaschine", "Mutation")
 	mutatePrompt.MaxActivationDistance = 16
 	local treadmill = Treadmill.build(
 		folder,
 		origin * CFrame.new(17.2, 0.4, -18.5),
-		origin * CFrame.new(7, 0.4, -21.5)
+		origin * CFrame.new(14.6, 0.4, -29.2) * CFrame.Angles(0, math.rad(50), 0),
+		color
 	)
 
-	-- DNA shelf: three boards with four slots each.
+	-- In the corner beside the entrance, facing the front wall.
+	local computer = Workstation.build(
+		folder,
+		origin * CFrame.new(-19.2, 0.4, -29.2) * CFrame.Angles(0, math.pi, 0),
+		color
+	)
+
+	-- DNA shelf: three boards with ten slots each, the front row first.
 	local jars: { CFrame } = {}
 	for row = 0, 2 do
 		local y = 1.8 + row * 3
 		part(folder, Vector3.new(3, 0.4, 19), origin * CFrame.new(23, y, -3), PLATE, STEEL)
 		neon(folder, Vector3.new(0.1, 0.12, 19), origin * CFrame.new(21.45, y, -3), color)
-		for column = 0, 3 do
-			table.insert(jars, origin * CFrame.new(23, y + 1.3, -10 + column * 4.6))
+	end
+	for _, x in { 22.2, 24 } do
+		for row = 0, 2 do
+			for column = 0, 4 do
+				local spot = CFrame.new(x, 3.1 + row * 3, -10.4 + column * 3.7)
+				table.insert(jars, origin * spot)
+			end
 		end
 	end
 	for _, z in { -12.4, 6.4 } do
@@ -416,12 +471,14 @@ function Lab.build(
 		planetRockets[id] = rocket
 		table.insert(returnPrompts, prompt)
 	end
+	LaunchPad.build(folder, labPad, side, color)
 	-- In front of the launch pad, beside the way to the hatch.
-	local rocketUpgrade = UpgradeButton.build(
+	local rocketUpgrade = ControlPanel.build(
 		folder,
-		origin * CFrame.new(side * 46, 0.05, -36),
+		origin * CFrame.new(side * 45.2, 0.1, -30.6) * CFrame.Angles(0, math.rad(side * 45), 0),
 		"Rakete",
-		Vector2.new(8, 4)
+		color,
+		origin * Vector3.new(side * 43, 0.4, -23.4)
 	)
 
 	local props = Instance.new("Folder")
@@ -431,10 +488,10 @@ function Lab.build(
 	local lab: Lab = {
 		index = index,
 		origin = origin,
-		height = height,
 		color = color,
 		folder = folder,
 		spawn = spawn,
+		doorstep = origin * CFrame.new(0, 4, ENTRANCE - 5) * CFrame.Angles(0, math.pi, 0),
 		sign = sign,
 		labPad = labPad,
 		planetPads = planetPads,
@@ -446,17 +503,18 @@ function Lab.build(
 		machine = machine,
 		treadmill = treadmill,
 		upgrade = upgrade,
+		computer = computer,
 		prompts = {
 			upgrade.prompt,
 			mutatePrompt,
+			computer.prompt,
 			treadmill.prompt,
 			treadmill.upgrade.prompt,
 			launchPrompt,
 			rocketUpgrade.prompt,
+			machine.upgrade.prompt,
 			table.unpack(returnPrompts),
 		},
-		hall = buildHall(folder, origin, 1, height, color),
-		back = buildBack(folder, origin, height, color),
 		pen = buildPen(folder, origin, 1, color),
 		penLevel = 1,
 		jars = jars,

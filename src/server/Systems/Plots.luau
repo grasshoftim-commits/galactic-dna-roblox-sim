@@ -8,9 +8,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Balance = require(ReplicatedStorage.Shared.Util.Balance)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Creatures = require(ReplicatedStorage.Shared.Creatures)
+local HeldPet = require(script.Parent.Parent.Build.HeldPet)
 local Lab = require(script.Parent.Parent.Build.Lab)
+local LabSkins = require(script.Parent.Parent.Build.LabSkins)
+local Machine = require(script.Parent.Parent.Build.Machine)
+local MutationLogic = require(ReplicatedStorage.Shared.Util.MutationLogic)
 local PlayerState = require(script.Parent.PlayerState)
 local Pen = require(script.Parent.Parent.Build.Pen)
+local Stock = require(ReplicatedStorage.Shared.Util.Stock)
 local Treadmill = require(script.Parent.Parent.Build.Treadmill)
 local World = require(script.Parent.World)
 
@@ -26,15 +31,20 @@ function Plots.labOf(player: Player): World.Lab?
 	return labByPlayer[player]
 end
 
-local function setOwner(lab: World.Lab, player: Player?)
-	local userId = if player then player.UserId else 0
-	lab.sign.Text = `Labor {lab.index}\n{if player then player.DisplayName else "frei"}`
-	-- A new owner starts from scratch.
+function Plots.showFirstLevels(lab: World.Lab)
 	Treadmill.showLevel(lab.treadmill, 1)
 	Lab.setLevel(lab, 1)
 	Lab.setRocketLevel(lab, 1)
-	lab.machine:SetAttribute("OwnerUserId", userId)
-	lab.machine:SetAttribute("ActiveUntil", nil)
+	Machine.setLevel(lab.machine, 1)
+end
+
+local function setOwner(lab: World.Lab, player: Player?)
+	local userId = if player then player.UserId else 0
+	lab.sign.Text = `Labor {lab.index}\n{if player then player.DisplayName else "frei"}`
+	Plots.showFirstLevels(lab) -- a new owner starts from scratch
+	LabSkins.show(lab, nil)
+	lab.machine.core:SetAttribute("OwnerUserId", userId)
+	lab.machine.core:SetAttribute("ActiveUntil", nil)
 	for _, prompt in lab.prompts do
 		prompt:SetAttribute("OwnerUserId", userId)
 	end
@@ -52,6 +62,19 @@ function Plots.refresh(player: Player)
 	if not lab or not profile then
 		return
 	end
+
+	-- The one in the hand is not in the enclosure; it may have been sold or given away meanwhile.
+	local held = if profile.holding then Stock.find(profile, profile.holding) else nil
+	if not held then
+		profile.holding = nil
+	end
+	HeldPet.show(player, held, function()
+		if held and profile.holding == held.uid and PlayerState.get(player) == profile then
+			profile.holding = nil
+			Plots.refresh(player)
+			PlayerState.push(player)
+		end
+	end)
 
 	-- Pen creatures are kept while they exist, otherwise every client would rebuild its models.
 	local existing: { [string]: Instance } = {}
@@ -81,12 +104,16 @@ function Plots.refresh(player: Player)
 
 	local pen = lab.pen
 	for _, creature in profile.creatures do
+		if creature == held then
+			continue
+		end
 		local known = existing[creature.uid]
 		if known then
 			existing[creature.uid] = nil
 			setArea(known, pen)
 		else
-			local size = Creatures.get(creature.creatureId).size
+			local growth = MutationLogic.sizeInfo(creature.size).scale
+			local size = Creatures.penSize(Creatures.get(creature.creatureId), growth)
 			local hitbox = Instance.new("Part")
 			hitbox.Name = creature.uid
 			hitbox.Anchored = true
@@ -96,7 +123,7 @@ function Plots.refresh(player: Player)
 			hitbox.Transparency = 1
 			hitbox.Size = size
 			-- Clients let it roam from here, see PenLife.
-			local room = pen.areaSize / 2 - Vector2.new(6, 6)
+			local room = (pen.areaSize / 2 - Vector2.new(size.X, size.Z) / 2):Max(Vector2.zero)
 			hitbox.CFrame = pen.area
 				* CFrame.new(
 					rng:NextNumber(-room.X, room.X),
@@ -108,6 +135,8 @@ function Plots.refresh(player: Player)
 			hitbox:SetAttribute("CreatureId", creature.creatureId)
 			hitbox:SetAttribute("State", "Pen")
 			hitbox:SetAttribute("Trait", creature.trait)
+			hitbox:SetAttribute("Ufo", creature.ufo or nil)
+			hitbox:SetAttribute("SizeId", creature.size)
 			hitbox:SetAttribute("Quality", creature.quality)
 			hitbox:SetAttribute("Income", creature.income)
 			CollectionService:AddTag(hitbox, Contract.TAG_CREATURE)
@@ -121,9 +150,9 @@ function Plots.refresh(player: Player)
 	Pen.show(pen, #profile.creatures, capacity, PlayerState.incomeOf(profile))
 end
 
--- Is there room for another creature in the enclosure?
+-- Is there room for another creature, in the enclosure or in the inventory?
 function Plots.hasRoom(profile: PlayerState.Profile): boolean
-	return #profile.creatures < Balance.penCapacity(profile.labLevel)
+	return Stock.hasRoom(#profile.creatures, #profile.storage, profile.labLevel)
 end
 
 -- CharacterAutoLoads is off, so a failed load must be retried here.
@@ -146,7 +175,11 @@ local function onCharacter(player: Player, character: Model)
 		return
 	end
 	local profile = PlayerState.get(player)
-	humanoid.WalkSpeed = Balance.walkSpeed(if profile then profile.speed else 0)
+	if profile and profile.holding then
+		profile.holding = nil -- it went home when the player fell
+		Plots.refresh(player)
+	end
+	humanoid.WalkSpeed = if profile then PlayerState.walkSpeed(profile) else Balance.walkSpeed(0)
 	humanoid.Died:Once(function()
 		task.wait(RESPAWN_DELAY)
 		if player.Character == character or player.Character == nil then
@@ -177,6 +210,7 @@ local function onJoin(player: Player)
 
 	labByPlayer[player] = free
 	PlayerState.create(player)
+	player:SetAttribute(Contract.REBIRTHS, 0)
 	setOwner(free, player)
 	player.RespawnLocation = free.spawn
 	player.CharacterAdded:Connect(function(character)

@@ -5,6 +5,8 @@ local Types = require(script.Parent.Types)
 
 type BodyPart = Types.BodyPart
 
+local V = Vector3.new
+
 -- Other half of a mirrored pair: opposite legs and wings move in turn.
 local OPPOSITE: { [string]: string } = {
 	legA = "legB",
@@ -13,6 +15,12 @@ local OPPOSITE: { [string]: string } = {
 	crawlB = "crawlA",
 	wingL = "wingR",
 	wingR = "wingL",
+	strideA = "strideB",
+	strideB = "strideA",
+	skitterA = "skitterB",
+	skitterB = "skitterA",
+	clawL = "clawR",
+	clawR = "clawL",
 }
 
 local Body = {}
@@ -37,13 +45,44 @@ function Body.build(single: { BodyPart }, pairs: { BodyPart }): { BodyPart }
 		local motion, joint = left[6], left[7]
 		table.insert(body, left)
 		table.insert(body, {
-			left[1],
+			((left[1] :: string):gsub("_l$", "_r")),
 			left[2],
 			mirrorX(left[3]),
 			left[4],
 			mirrorTurn(left[5]),
 			if motion then OPPOSITE[motion] or motion else nil,
 			if joint then mirrorX(joint) else nil,
+		})
+	end
+	return body
+end
+
+-- "Mesh:<name>" is a shape like "Block"; the slot "skin" keeps the texture of the mesh.
+function Body.mesh(
+	name: string,
+	size: Vector3,
+	offset: Vector3,
+	motion: string?,
+	joint: Vector3?,
+	turn: CFrame?
+): BodyPart
+	return { `Mesh:{name}`, size, offset, "skin", turn or 0, motion, joint }
+end
+
+-- The meshes are measured from their common middle; `lift` puts the feet on the bottom of the hitbox.
+function Body.place(scale: number, lift: number, parts: { BodyPart }): { BodyPart }
+	local up = V(0, lift, 0)
+	local body: { BodyPart } = {}
+	for _, part in parts do
+		local joint = part[7] :: Vector3?
+		table.insert(body, {
+			part[1],
+			(part[2] :: Vector3) * scale,
+			(part[3] :: Vector3) * scale + up,
+			part[4],
+			part[5],
+			part[6],
+			if joint then joint * scale + up else nil,
 		})
 	end
 	return body

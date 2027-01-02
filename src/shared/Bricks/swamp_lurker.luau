@@ -1,0 +1,36 @@
+--!strict
+-- The same shape as in Plates as coarse cells, see BrickGrid. Made by the workshop.
+return {
+	width = 0.41115,
+	palette = {
+		"4a6a34",
+		"2c3e28",
+		"b8a878",
+		"6a8a34",
+		"50f0e0",
+		"6a4424",
+		"2a6a2c",
+		"5cb82c",
+		"e0d4b0",
+		"f060b0",
+		"17131c",
+		"ff6a30",
+		"f4ead0",
+		"5c1020",
+		"c0303a",
+		"e6d8b0",
+	},
+	glow = { 5, 12 },
+	exact = true,
+	face = 12,
+	pieces = {
+		swamp_lurker_body = "-7 -12 -10 15 25 21 5.8981 8.4371 8.6291|34.6c9.6c9.6c339.6c9.6c9.6c9.6c9.6c308.8a7.a6ca7.a6ca7.a6ca7.a6ca7.8a278.6c8.a6ca7.a6ca7.8a7.a6ca7.a6ca7.8a278.6c8.a6ca7.a6ca7.8a7.8a7.8a7.a6da8.6d8.2b4db8.b6.b7.b6.b218.6c8.a6ca7.a6ca7.8a7.8a7.8a7.a6da8.6d8.2b4d2b6.3b4.3b5.2b6.2b98.h118.6c8.a6ca7.a6ca7.8a7.8a7.8a7.a6da8.6d9.6d8.b6.b6.2b6.2b5.2e6.2e5.e8.e35.4g11.2g4h9.2g4h9.2g4h101.6c8.a6ca7.a6ca7.8a7.8a7.8a7.a6da8.6d9.6d9.2f13.2f13.f14.f42.4g11.2g4h9.2g4h9.6h9.4h88.6c8.a6ca7.a6ca7.8a7.8a7.8a7.a6da8.6d9.6d8.b2f4.b7.3f4.b7.3f12.3f12.2f13.2f12.4g10.2hg4h8.7h8.7h9.4h88.6c8.a6ca7.a6ca7.a6ba7.a6ba7.a6ba7.a6da8.6d8.2b4d2b6.2b2f3.3b5.2b2f.j2.2b7.f2.j10.2f13.2f13.2f12.4g10.3h2g10.3hg2h9.5h11.4h88.6c8.a6ca7.a6ca7.a6ba7.a6ba7.a6ba7.a6da8.6d9.3di2d7.2b3.i2.2b5.2b2.3j.2b5.2e2.j2e.2e5.e4.2e2.e35.4g10.3h2g10.3h2g10.5h11.4h88.6c8.a6ca7.a6ca7.a6ba7.a6ba7.a6ba7.a6da8.6d9.3di2d12.i13.3j12.3j53.4g10.3h2g10.3h2g10.3h2g21.h14.h14.h51.6c9.6c9.6c9.6b9.6b9.6b9.6d9.6d9.6d23.b2.2j13.3j104.5g10.2g4h9.2g4h9.2g4h50.6c9.6c9.6c9.6b9.6b9.6b9.6d9.6d8.2b4d2b6.3b4.3b5.2b6.2b116.5g10.2g4h9.2g4h9.g5h10.3h37.6c8.a6ca7.a6ca7.8a7.8a7.8a7.a6da8.6d8.b6d7.3b4.3b5.2b4.2f2b5.2e4.2f2e5.e5.3fe12.2f13.2f13.2f13.2f27.5g10.hg4h9.hg4h9.6h9.4h37.6c8.a6ca7.a6ca7.8a7.8a7.8a7.a6da8.6d9.6d28.2f13.2f13.3f13.2f13.2f13.2f13.2f27.5g8.8h7.8h7.8h9.4h37.6c8.a6ca7.a6ca7.8a7.8a7.8a7.a6da8.6d9.6d148.5g8.4h3g8.4h3g8.6hg10.4h37.6c8.a6ca7.a6ca7.8a7.8a7.8a7.a6da8.6d8.2b4d2b6.3b4.3b5.2b6.2b116.5g8.4h3g8.4h3g8.6hg10.4h37.6c8.a6ca7.a6ca7.8a7.8a7.8a7.a6da8.6d8.2b4d2b6.3b4.3b5.2b6.2b5.2e6.2e5.e8.e86.5g8.4h3g8.4h3g8.4h2g66.8a7.8a7.8a7.8a7.8a7.8a8.6d23.b6.b247.8a7.8a7.8a7.8a7.8a7.8a259.",
+		swamp_lurker_front_left_leg = "-3 -6 -6 7 13 13 2.5548 3.9596 4.6054|189.2p.p.2p84.2pcpc2pcpcpcpc.c.c.c71.21c70.21c37.4a3.4a23.5a2.5a2.5a3.3b4.3b4.3ba3.4a3.4a3.4a3.4a23.5a2.5a2.5a3.3b4.3b4.3ba3.4a3.4a3.4a3.4a23.5a2.5a2.5a3.3b4.3b4.3ba3.4a3.4a3.4a3.4a23.5a2.5a2.5a3.3b4.3b4.3ba3.4a3.4a3.4a3.4a23.5a2.5a2.5a3.3b4.3b4.3ba3.4a3.4a3.4a3.4a59.4a3.4a3.4a3.4a3.4a106.",
+		swamp_lurker_front_right_leg = "-3 -6 -6 7 13 13 2.5548 3.9596 4.6054|189.2p.p.2p84.2pcpc2pcpcpcpc.c.c.c71.21c70.21c36.4a3.4a24.5a2.5a2.5a3.3b4.3b3.a3b3.4a3.4a3.4a3.4a24.5a2.5a2.5a3.3b4.3b3.a3b3.4a3.4a3.4a3.4a24.5a2.5a2.5a3.3b4.3b3.a3b3.4a3.4a3.4a3.4a24.5a2.5a2.5a3.3b4.3b3.a3b3.4a3.4a3.4a3.4a24.5a2.5a2.5a3.3b4.3b3.a3b3.4a3.4a3.4a3.4a59.4a3.4a3.4a3.4a3.4a107.",
+		swamp_lurker_head = "-5 -6 -10 11 13 21 4.0906 4.5076 8.4644|48.3a7.5a7.k.k8.a.a95.5n6.5n6.5a7.3a8.a.a84.m3.m6.5n6.5n6.5a6.5a105.5n6.5n6.5a6.5a105.5n6.5n6.5a6.5a104.m5nm5.5n6.5a6.5a71.h5.h4.h5.h4.h5.h4.h5nh5.5n6.5a6.5a104.m5nm5.5n6.5a6.5a17.2k.2k6.2k.2k71.m5nm5.5n6.5a6.5a5.kl3.lk4.3k.3k4.3k.3k3.2k5.2k59.5n6.5n6.5a6.5a4.2lk3ak2l2.2l2ka2k2l2.l3k.3kl2.2k5.2k59.5n6.5n6.5a6.5a5.k5ak3.2k5a2k2.2k5.2k2.k7.k70.5a6.5a6.5a6.5a6.5a94.5a6.5a6.5a6.5a6.5a94.5a6.5a6.5a6.5a6.5a6.b3ab5.2b3.2b4.b5.b49.5a6.5a6.5a6.5a6.5a6.5a6.5a5.b4.2b4.e5.e49.5a6.5a6.5a6.5a6.5a6.5a6.5a72.5a6.5a6.5a6.5a6.5a6.5a6.5a72.5a6.5a6.5a6.5a6.5a6.5a6.5a72.5a6.5a6.5a6.5a6.5a6.5a6.5a72.5a6.5a6.5a6.5a6.5a6.5a6.5a72.5a6.5a6.5a80.",
+		swamp_lurker_hind_left_leg = "-3 -6 -5 7 13 11 2.5635 4.2433 4.4581|p2.p2.p84.p2.p2.p3.p80.2c.p.2c2pcpc2p.c.c.c32.3a3.4a3.4a3.4a3.4a8.21c.5a3.3b4.3b4.4a3.4a3.4a3.4a3.4a3.4a8.21c.5a3.3b4.3b4.4a3.4a3.4a3.4a3.4a3.4a16.5a2.5a2.5a3.3b4.3b4.3ba3.4a3.4a3.4a3.4a3.4a16.5a2.5a2.5a3.3b4.3b4.3ba3.4a3.4a3.4a3.4a3.3a17.5a2.5a2.5a3.3b4.3b4.3ba3.4a3.4a3.4a3.4a3.2a18.5a2.5a2.5a3.3b4.3b4.3ba3.4a3.4a3.4a3.2a25.5a2.5a2.5a18.3a3.4a3.4a3.4a3.a76.4a3.4a22.",
+		swamp_lurker_hind_right_leg = "-3 -6 -5 7 13 11 2.5635 4.2433 4.4581|p2.p2.p84.p2.p2.p3.p80.2c.p.2c2pcpc2p.c.c.c30.3a4.4a3.4a3.4a3.4a9.21c.5a3.3b4.3b3.4a3.4a3.4a3.4a3.4a3.4a9.21c.5a3.3b4.3b3.4a3.4a3.4a3.4a3.4a3.4a17.5a2.5a2.5a3.3b4.3b3.a3b3.4a3.4a3.4a3.4a3.4a17.5a2.5a2.5a3.3b4.3b3.a3b3.4a3.4a3.4a3.4a4.3a17.5a2.5a2.5a3.3b4.3b3.a3b3.4a3.4a3.4a3.4a5.2a17.5a2.5a2.5a3.3b4.3b3.a3b3.4a3.4a3.4a5.2a24.5a2.5a2.5a16.3a4.4a3.4a3.4a6.a73.4a3.4a23.",
+		swamp_lurker_jaws = "-3 -2 -6 7 5 13 2.2230 1.1642 4.5303|43.5c3.m.m24.5c2.2mo2m23.5c2.2mo2m23.5c2.m3om23.5c2.c3oc23.5c2.m3om23.5c2.m3cm2.m3cm16.5c2.5c2.m3om23.5c2.c3oc23.5c2.c3oc23.5c2.5c43.",
+		swamp_lurker_tail = "-3 -6 -10 7 13 21 2.3000 3.8981 8.0446|113.5a2.5a2.5a2.5a2.5a58.5a2.5a2.5a2.5a2.5a58.5a2.5a2.5a2.5a2.5a58.5a2.5a2.5a2.5a2.5a3.b.b52.5a2.5a2.5a2.5a2.5a2.2b.2b2.2b.2b2.e3.e31.3b3.a3ba2.5a2.5a2.5a2.5a23.e3.e24.3b3.a3ba2.a3ba2.a3ba2.5a3.b.b53.3b4.3b4.3b3.a3ba2.5a2.2b.2b2.2b.2b2.b2.2b38.3b4.3b4.3b4.3b13.b3.b2.2b2.2e.2e2.e3.e31.3b4.3b4.3b4.3b67.3b4.3b4.3b4.3b4.3b4.b.b46.3a4.3a4.3a4.3a11.3b4.ebe46.3a4.3a4.3a4.3a67.3a4.3a4.3a4.3a5.b62.a5.3a4.3a4.3b4.3b4.b.b60.3a4.3a4.3a11.e.e4.e.e60.3a5.a83.a6.a6.a83.a6.a143.",
+	},
+}

@@ -1,0 +1,30 @@
+--!strict
+-- The same shape as in Plates as coarse cells, see BrickGrid. Made by the workshop.
+return {
+	width = 0.38988,
+	palette = {
+		"7a38c0",
+		"e0a070",
+		"43207a",
+		"f0b428",
+		"fff0a0",
+		"17131c",
+		"ffe040",
+		"2a1440",
+		"f4ead0",
+		"c89cf0",
+		"e6d8b0",
+	},
+	glow = { 5, 7 },
+	exact = true,
+	face = 7,
+	pieces = {
+		harpy_body = "-4 -7 -5 9 15 11 3.0434 4.3314 3.9246|75.3e6.3e6.3e15.3d96.3e6.3e6.3e14.5d4.5d67.a3ba4.a3ba4.a3ba4.a3ba4.a3ba2.3d3a3d.2d3.2d2.2d3.2d48.a3ba4.2cb2c4.2cb2c4.2cb2c4.5b4.5b4.a3ba2.2d5a4d5a2d47.2ba2b4.5b4.a3ba4.a3ba4.a3ba4.a3ba4.a3ba2.2da3ba4d5a4d5a2d38.5a4.5a4.a3ba4.a3ba4.a3ba4.a3ba4.a3ba4.a3ba2.2da3ba4d5a2d2.5a40.5a4.5a4.a3ba4.a3ba4.a3ba4.a3ba4.5a3.2d3a2d.3d3a6d3a3d2.5a40.5a4.5a4.a3ba4.a3ba4.5a4.5a4.5a4.5d4.5d4.5d4.5a40.5a4.5a4.5a4.5a4.5a4.5a4.5a4.5a4.a3da58.5a4.5a4.5a4.5a4.5a4.5a4.5a4.5a76.5a4.5a4.5a83.",
+		harpy_head = "-5 -11 -6 11 23 13 3.7495 7.1200 4.7341|157.2h.2h204.2fi2f6.i3fi16.fg3.gf4.f2h.2hf3.2h5a2h2.h.5a.h180.5b6.5b6.5b4.2gf3bf2g2.2g5a2g2.2ha3ja2h2.2ha3ja2h6.j162.5a6.5b6.5b6.5b5.f5bf3.2f5a2f2.h.5a.h2.h.ajaja.h5.3j8.3j104.c21.2c5a2c2.2c5a2c2.2c5a2c2.2c5b2c2.2c5b2c2.2c5b2c2.2c5b2c4.5a6.5a6.5a8.a10.j10.e10.e61.c7.c2.c7.c2.2c5.2c2.2c5a2c2.2c5a2c2.2c5a2c2.2c5a2c2.2c5b2c2.2c5b2c2.2c5b2c2.2c5b2c4.5a6.a3ja6.2aj2a7.3a9.a21.e10.e50.c7.c2.2c5.2c2.2c5.2c2.2c5a2c2.2c5a2c2.2c5a2c2.2c5a2c2.2c5b2c2.2c5b2c2.2c5b2c2.2c5b2c4.5a6.a3ja6.a3ja8.j9.aea9.e83.c7.c2.c7.c2.c.5a.c2.2c5a2c2.2c5a2c2.2c5a2c2.2c5a2c2.2c5a2c2.2c5a2c2.2c5a2c4.5a6.5a6.ajaja7.3j20.e10.e65.c8.a.c.a6.a.c.a6.5a4.c.5a.c2.c.5a.c2.c.5a.c2.2c5a2c2.2c5a2c2.2c5a2c2.2c5a2c4.5a6.5a6.5a8.a10.e65.c7.2a.c.a5.2a2c3a4.2a2c3a4.2a2c3a5.5a6.5a6.5a6.5a6.5a6.5a41.a9.3a9.a10.e10.e118.5a6.5a85.a10.e252.e10.e302.",
+		harpy_left_leg = "-3 -7 -4 7 15 9 2.5403 4.7124 3.0540|105.k2.k2.k99.k.k.k2.k.k.k93.5d2.d.3d46.a6.a6.a33.3d4.3d4.3d4.3e4.3e4.3d4.3d11.3a4.3a4.3a4.3a4.3a4.3a11.3d4.3d4.3d4.3e4.3e4.3d4.3d11.3a4.3a4.3a4.3a4.3a4.3a11.3d4.3d4.3d4.3e4.3e25.3a4.3a4.3a4.3a4.3a4.3a12.d6.d61.3a4.3a4.3a4.3a12.d101.",
+		harpy_left_wing = "-14 -10 -3 26 17 13 8.3135 4.0753 2.6615|178.a24.2a414.2a23.4a21.4a22.3a22.3a313.2a23.3a22.3a22.4a21.4a21.4a21.5a20.6a20.2a213.a24.a25.2c23.3c22.3a22.4a21.4a21.3aj21.4a22.3a19.2a.3a20.3a163.2c23.3c23.c49.2a24.2j23.3j21.2a2j21.4a17.a2.4ac17.6a22.3a112.c24.3c23.2c74.2j23.3j23.2j45.a2.2c17.6a3c14.8aj2c16.7a23.3a86.c24.c75.2j23.3j23.2j47.3c22.4c14.2a.4a2jc15.5a2c2j17.4a3.j20.2a191.2j24.j48.3c22.4c19.c3jc15.2a2j3c3j15.ca3j2cj20.2j267.c24.3c21.2j2c16.3j3c3j14.3c3j2cj16.4cj.c20.c294.j.c19.3c3j15.2c3j3cj16.4cj21.2c339.2j.2c.j16.2c.3j20.2c388.2c751.",
+		harpy_right_leg = "-3 -7 -4 7 15 9 2.5403 4.7124 3.0540|105.k2.k2.k99.k.k.k2.k.k.k93.5d2.d.3d46.a6.a6.a33.3d4.3d4.3d4.3e4.3e4.3d4.3d11.3a4.3a4.3a4.3a4.3a4.3a11.3d4.3d4.3d4.3e4.3e4.3d4.3d11.3a4.3a4.3a4.3a4.3a4.3a11.3d4.3d4.3d4.3e4.3e25.3a4.3a4.3a4.3a4.3a4.3a12.d6.d61.3a4.3a4.3a4.3a12.d101.",
+		harpy_right_wing = "-11 -10 -3 26 17 13 8.3135 4.0753 2.6615|159.a25.2a414.2a23.4a23.4a23.3a24.3a306.2a24.3a24.3a23.4a23.4a23.4a22.5a21.6a24.2a200.a26.a24.2c24.3c24.3a23.4a23.4a23.j3a23.4a23.3a24.3a.2a23.3a144.2c24.3c25.c52.2a24.2j24.3j24.2j2a23.4a23.c4a2.a21.6a21.3a92.c24.3c24.2c78.2j24.3j24.2j52.2c2.a21.3c6a18.2cj8a18.7a19.3a66.c26.c78.2j24.3j24.2j52.3c23.4c24.c2j4a.2a18.2j2c5a18.j3.4a22.2a169.2j25.j52.3c23.4c24.c3jc22.3j3c2ja20.j2c3jac22.2j250.c24.3c24.2c2j23.3j3c3j20.j2c3j3c20.c.j4c24.c274.c.j24.3j3c22.j3c3j2c22.j4c24.2c328.j.2c.2j23.3j.2c24.2c388.2c729.",
+		harpy_tail = "-3 -5 -3 7 11 7 2.7110 3.4584 2.2334|65.3a53.3a4.3a4.3a4.3a52.c3a3.c3ac2.c3ac3.3a44.c4j3cj3a2c2.3a4.3a4.3a30.cj2c2j2cjc2j2c2.2cj52.j2c2j4.c129.",
+	},
+}

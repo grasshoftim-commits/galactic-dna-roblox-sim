@@ -1,6 +1,6 @@
 --!strict
 -- The mutant reactor look of the labs: heavy walls, a roof with a skylight, pipes full of glowing
--- liquid, tanks, warning stripes, steam and sparks.
+-- liquid in the colour of the lab, tanks, warning stripes, steam and sparks.
 -- Uses the local space of the lab. Pieces that repeat start at `at` and run to +Z.
 
 local Kit = require(script.Parent.Kit)
@@ -10,22 +10,20 @@ local Reactor = {}
 Reactor.HALF_WIDTH = 26 -- middle of the side walls
 Reactor.WALL_HEIGHT = 17
 Reactor.ROOF_HEIGHT = 22 -- of the flat glass in the middle
-Reactor.LIQUID = Color3.fromRGB(165, 255, 60)
 
 local HALF, WALL, ROOF = Reactor.HALF_WIDTH, Reactor.WALL_HEIGHT, Reactor.ROOF_HEIGHT
-local LIQUID = Reactor.LIQUID
 local SKYLIGHT = 8 -- half width of the glass in the roof
 local WINDOW_FROM, WINDOW_TO = 3, 8.5
 local RIB_STEP = 7
 local STRIPE_STEP = 1.5
 
-local STEEL = Enum.Material.Metal
+local STEEL = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
 local GLASS = Enum.Material.Glass
-local DIAMOND = Enum.Material.DiamondPlate
+local DIAMOND = Enum.Material.SmoothPlastic
 local DARK = Kit.DARK
-local PLATE = Color3.fromRGB(104, 110, 132)
-local HULL = Color3.fromRGB(70, 75, 94) -- walls and roof
+local PLATE = Color3.fromRGB(106, 122, 200)
+local HULL = Color3.fromRGB(74, 86, 152) -- walls and roof
 local BLACK = Color3.fromRGB(18, 19, 24)
 local YELLOW = Color3.fromRGB(240, 180, 25)
 local WHITE = Color3.new(1, 1, 1)
@@ -65,9 +63,15 @@ function Reactor.pipe(
 end
 
 -- Glass pipe filled with glowing liquid, held by a dark collar at both ends.
-local function liquidPipe(parent: Instance, from: Vector3, to: Vector3, radius: number)
-	Reactor.pipe(parent, from, to, radius * 0.72, LIQUID, NEON)
-	Reactor.pipe(parent, from, to, radius, LIQUID, GLASS).Transparency = 0.7
+local function liquidPipe(
+	parent: Instance,
+	from: Vector3,
+	to: Vector3,
+	radius: number,
+	color: Color3
+)
+	Reactor.pipe(parent, from, to, radius * 0.72, color, NEON)
+	Reactor.pipe(parent, from, to, radius, color, GLASS).Transparency = 0.7
 	local direction = (to - from).Unit
 	for _, foot in { from, to - direction * 0.7 } do
 		Reactor.pipe(parent, foot, foot + direction * 0.7, radius * 1.22, DARK, STEEL)
@@ -79,11 +83,12 @@ function Reactor.pipeline(
 	parent: Instance,
 	points: { Vector3 },
 	liquid: { boolean },
-	radius: number
+	radius: number,
+	color: Color3
 )
 	for i = 1, #points - 1 do
 		if liquid[i] then
-			liquidPipe(parent, points[i], points[i + 1], radius)
+			liquidPipe(parent, points[i], points[i + 1], radius, color)
 		else
 			Reactor.pipe(parent, points[i], points[i + 1], radius, DARK, STEEL)
 		end
@@ -149,8 +154,9 @@ function Reactor.sparks(parent: Instance, position: Vector3)
 	})
 end
 
--- Both side walls: steel with a band of windows, ribs and pipes on the inside.
-function Reactor.walls(parent: Instance, at: CFrame, length: number, color: Color3)
+-- Both side walls: steel with a band of windows, ribs and pipes on the inside. `skin` holds what the
+-- blocks of Lab.buildWalls replace.
+function Reactor.walls(parent: Instance, skin: Instance, at: CFrame, length: number, color: Color3)
 	local middle = at * CFrame.new(0, 0, length / 2)
 	local ribs = math.max(1, math.round(length / RIB_STEP))
 	local step = length / ribs
@@ -159,7 +165,7 @@ function Reactor.walls(parent: Instance, at: CFrame, length: number, color: Colo
 		local inside = -side
 		local function slab(thickness: number, from: number, to: number, tint: Color3): BasePart
 			local size = Vector3.new(thickness, to - from, length)
-			return shell(part(parent, size, wall * CFrame.new(0, (from + to) / 2, 0), tint, STEEL))
+			return shell(part(skin, size, wall * CFrame.new(0, (from + to) / 2, 0), tint, STEEL))
 		end
 		slab(1.4, 0, WINDOW_FROM, HULL)
 		slab(1, WINDOW_TO, WALL, HULL)
@@ -179,11 +185,9 @@ function Reactor.walls(parent: Instance, at: CFrame, length: number, color: Colo
 		for i = 1, ribs do
 			local z = -length / 2 + (i - 0.5) * step
 			local rib = Vector3.new(1.9, WALL, 1)
-			shell(
-				part(parent, rib, wall * CFrame.new(0, WALL / 2, z - step / 2 + 0.5), DARK, STEEL)
-			)
+			shell(part(skin, rib, wall * CFrame.new(0, WALL / 2, z - step / 2 + 0.5), DARK, STEEL))
 			local sheet = wall * CFrame.new(inside * 0.55, 11.4, z + 0.5)
-			ghost(part(parent, Vector3.new(0.15, 4, step - 2), sheet, PLATE, DIAMOND))
+			ghost(part(skin, Vector3.new(0.15, 4, step - 2), sheet, PLATE, DIAMOND))
 		end
 
 		-- Thick pipe with a piece of liquid, and a thin one below it.
@@ -195,7 +199,8 @@ function Reactor.walls(parent: Instance, at: CFrame, length: number, color: Colo
 			parent,
 			{ along(0), along(a), along(b), along(length) },
 			{ false, true, false },
-			0.75
+			0.75,
+			color
 		)
 		local lower = Vector3.new(inside * 1.4, 13.4, -length / 2)
 		local from = wall * lower
@@ -224,7 +229,8 @@ function Reactor.roof(
 		if side == glassSide then
 			shell(part(parent, size, frame, color, GLASS)).Transparency = 0.8
 		else
-			shell(part(parent, size, frame, HULL, STEEL))
+			local skin = Kit.skin(parent, "roof", frame, Vector3.new(1, 1, length / 24))
+			shell(part(skin, size, frame, HULL, STEEL))
 		end
 		local frameBar = middle * CFrame.new(side * SKYLIGHT, ROOF, 0)
 		shell(part(parent, Vector3.new(0.9, 1, length), frameBar, DARK, STEEL))
@@ -277,14 +283,14 @@ function Reactor.crossbeam(parent: Instance, at: CFrame, color: Color3)
 end
 
 -- Big tank of bubbling liquid. Returns the point on its lid where a pipe can arrive.
-function Reactor.tank(parent: Instance, foot: Vector3): Vector3
+function Reactor.tank(parent: Instance, foot: Vector3, color: Color3): Vector3
 	local function up(y: number): Vector3
 		return foot + Vector3.new(0, y, 0)
 	end
 	disc(parent, 2.9, 1.8, up(0.9), DARK, STEEL)
 	disc(parent, 2.95, 0.3, up(1.5), YELLOW, STEEL)
-	ghost(disc(parent, 2.2, 8, up(5.8), LIQUID, NEON))
-	local glass = disc(parent, 2.5, 8, up(5.8), LIQUID, GLASS)
+	ghost(disc(parent, 2.2, 8, up(5.8), color, NEON))
+	local glass = disc(parent, 2.5, 8, up(5.8), color, GLASS)
 	glass.Transparency = 0.8
 	glass.CastShadow = false
 	for _, y in { 4.2, 7.4 } do
@@ -292,9 +298,9 @@ function Reactor.tank(parent: Instance, foot: Vector3): Vector3
 	end
 	disc(parent, 2.9, 1.6, up(10.6), DARK, STEEL)
 	disc(parent, 1.6, 1, up(11.8), PLATE, STEEL)
-	Kit.light(glass, LIQUID, 18, 0.8)
+	Kit.light(glass, color, 18, 0.8)
 
-	local bottom = ghost(part(parent, Vector3.new(4.2, 0.2, 4.2), CFrame.new(up(2)), LIQUID))
+	local bottom = ghost(part(parent, Vector3.new(4.2, 0.2, 4.2), CFrame.new(up(2)), color))
 	bottom.Transparency = 1
 	Kit.emitter(bottom, {
 		Name = "Bubbles",
@@ -306,23 +312,23 @@ function Reactor.tank(parent: Instance, foot: Vector3): Vector3
 		LightEmission = 1,
 		ZOffset = 1.5,
 		Size = NumberSequence.new(0.6),
-		Color = ColorSequence.new(WHITE, LIQUID),
+		Color = ColorSequence.new(WHITE, color),
 	})
 	return up(12.2)
 end
 
 -- Barrel with leaking toxic waste.
-function Reactor.barrel(parent: Instance, foot: Vector3)
+function Reactor.barrel(parent: Instance, foot: Vector3, color: Color3)
 	disc(parent, 1, 2.6, foot + Vector3.new(0, 1.3, 0), YELLOW, STEEL)
 	for _, y in { 0.7, 1.9 } do
 		ghost(disc(parent, 1.06, 0.18, foot + Vector3.new(0, y, 0), BLACK, STEEL))
 	end
-	ghost(disc(parent, 0.8, 0.1, foot + Vector3.new(0, 2.62, 0), LIQUID, NEON))
-	ghost(disc(parent, 1.7, 0.05, foot + Vector3.new(0, 0.04, 0), LIQUID, NEON))
+	ghost(disc(parent, 0.8, 0.1, foot + Vector3.new(0, 2.62, 0), color, NEON))
+	ghost(disc(parent, 1.7, 0.05, foot + Vector3.new(0, 0.04, 0), color, NEON))
 end
 
 -- Round window into the core of the reactor, facing -Z.
-function Reactor.window(parent: Instance, at: CFrame, radius: number)
+function Reactor.window(parent: Instance, at: CFrame, radius: number, color: Color3)
 	local axis = at * CFrame.Angles(0, math.rad(90), 0)
 	local function round(r: number, thickness: number, tint: Color3, material: Enum.Material)
 		local size = Vector3.new(thickness, r * 2, r * 2)
@@ -332,7 +338,7 @@ function Reactor.window(parent: Instance, at: CFrame, radius: number)
 	end
 	round(radius + 0.8, 0.6, YELLOW, STEEL)
 	round(radius + 0.5, 0.9, DARK, STEEL)
-	round(radius, 1.1, LIQUID, NEON)
+	round(radius, 1.1, color, NEON)
 	for i = 0, 2 do
 		local bar = at * CFrame.Angles(0, 0, i * math.pi / 3)
 		ghost(part(parent, Vector3.new(0.35, radius * 2, 1.3), bar, DARK, STEEL))

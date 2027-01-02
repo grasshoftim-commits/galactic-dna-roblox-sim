@@ -4,7 +4,6 @@
 
 local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
-local TweenService = game:GetService("TweenService")
 
 local ClientState = require(script.Parent.Parent.ClientState)
 local Ui = require(script.Parent.Parent.Ui)
@@ -14,7 +13,7 @@ local COLORS = Ui.COLORS
 local HealthBar = {}
 
 local panel: Frame
-local fill: Frame
+local setBar: (share: number, color: Color3?) -> ()
 local label: TextLabel
 local humanoid: Humanoid? = nil
 
@@ -28,13 +27,11 @@ local function update()
 	local share = math.clamp(current.Health / math.max(current.MaxHealth, 1), 0, 1)
 	panel.Visible = snapshot.location == "Planet" or share < 0.995
 	label.Text = `Leben {math.ceil(share * 100)} %`
-	TweenService:Create(fill, Ui.FAST, {
-		Size = UDim2.fromScale(share, 1),
-		BackgroundColor3 = if share > 0.6
-			then COLORS.green
-			elseif share > 0.3 then COLORS.gold
-			else COLORS.red,
-	}):Play()
+	local color = if share > 0.6
+		then COLORS.green
+		elseif share > 0.3 then COLORS.gold
+		else COLORS.red
+	setBar(share, color)
 end
 
 local function onCharacter(character: Model)
@@ -48,23 +45,24 @@ end
 
 function HealthBar.init()
 	local gui = Ui.screen("HealthBar", 11)
-	panel = Ui.panel({
+	panel = Ui.new("Frame", {
 		Name = "Health",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -76), -- above the hotbar
 		Size = UDim2.new(0.5, 0, 0, 28),
+		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
-	}, COLORS.red)
+	})
 	Ui.sizeLimit(Vector2.new(160, 28), Vector2.new(320, 28)).Parent = panel
-	fill = Ui.new("Frame", {
-		BackgroundColor3 = COLORS.green,
+	setBar = Ui.ledBar(20, COLORS.green, {
 		Size = UDim2.fromScale(1, 1),
 		Parent = panel,
-	}, { Ui.corner(12) })
+	})
 	label = Ui.label("", 16, {
 		Size = UDim2.fromScale(1, 1),
-		TextStrokeTransparency = 0.4,
+		Font = Enum.Font.FredokaOne,
+		TextStrokeTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 2,
 		Parent = panel,

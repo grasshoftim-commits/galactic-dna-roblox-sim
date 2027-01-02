@@ -28,6 +28,7 @@ function GunModel.build(def: Types.GunDef): Model
 	handle.Name = "Handle"
 	handle.Size = Vector3.new(0.34, 0.95, 0.42)
 	handle.Color = GRIP
+	handle.Material = Enum.Material.SmoothPlastic
 	handle.CanCollide = false
 	handle.Massless = true
 	handle.CastShadow = false
@@ -44,7 +45,7 @@ function GunModel.build(def: Types.GunDef): Model
 		local part = Instance.new("Part")
 		part.Shape = shape
 		part.Size = size
-		part.Material = material or Enum.Material.Metal
+		part.Material = material or Enum.Material.SmoothPlastic
 		part.Color = if material == Enum.Material.Neon then neonColor(color) else color
 		part.CanCollide = false
 		part.CanTouch = false
@@ -76,6 +77,15 @@ function GunModel.build(def: Types.GunDef): Model
 		ball = function(size, at, color, material)
 			return add(Enum.PartType.Ball, Vector3.one * size, at, color, material)
 		end,
+		disc = function(width, thick, at, color, material)
+			return add(
+				Enum.PartType.Cylinder,
+				Vector3.new(thick, width, width),
+				at,
+				color,
+				material
+			)
+		end,
 		tube = function(from, to, width, color, material, x, y)
 			local at = CFrame.new(x or 0, AXIS + (y or 0), (from + to) / 2) * ALONG_Z
 			local size = Vector3.new(math.abs(to - from), width, width)
@@ -88,6 +98,11 @@ function GunModel.build(def: Types.GunDef): Model
 		end,
 	})
 	return model
+end
+
+-- Tip of the barrel, seen from the handle.
+function GunModel.muzzle(def: Types.GunDef): Vector3
+	return Vector3.new(0, AXIS, -FRONT - def.length)
 end
 
 -- For stands and viewports, where nothing may fall down.

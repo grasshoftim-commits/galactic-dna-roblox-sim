@@ -1,0 +1,29 @@
+--!strict
+-- The same shape as in Plates as coarse cells, see BrickGrid. Made by the workshop.
+return {
+	width = 0.27344,
+	palette = {
+		"b02418",
+		"e8a070",
+		"541220",
+		"17131c",
+		"ffe050",
+		"f4ead0",
+		"e8641c",
+		"c8401c",
+		"ff8a2a",
+		"e6d8b0",
+	},
+	glow = { 5, 9 },
+	exact = true,
+	face = 5,
+	pieces = {
+		cinder_bat_body = "-5 -8 -6 11 17 13 2.7000 3.8933 3.4643|102.5b6.5b6.5b138.5b6.5b5.a5ba4.a5ba4.a5ba4.7a4.7a92.a5ba5.5b5.ac3bca4.ac3bca4.7b4.7b4.7b4.7a4.7a81.a5ba4.ac3bca4.3cb3c4.3cb3c4.3cb3c4.a5ba4.a5ba4.a5ba4.7a4.7a4.7a38.b3.b6.b3.b5.3ba3b4.7b4.a5ba4.a5ba4.ac3bca4.ac3bca4.a5ba4.a5ba4.a5ba4.7a4.7a4.7a48.7a4.7a4.a5ba4.a5ba4.a5ba4.a5ba4.a5ba4.a5ba4.a5ba4.a5ba4.7a4.7a4.7a48.7a4.7a4.a5ba4.a5ba4.a5ba4.a5ba4.a5ba4.a5ba4.a5ba4.7a4.7a4.7a4.7a48.7a4.7a4.a5ba4.a5ba4.a5ba4.a5ba4.a5ba4.7a4.7a4.7a4.7a4.7a4.7a48.7a4.7a4.a5ba4.a5ba4.7a4.7a4.7a4.7a4.7a4.7a4.7a4.7a4.7a48.7a4.7a4.7a4.7a4.7a4.7a4.7a4.7a4.7a4.7a4.7a4.7a59.7a4.7a4.7a4.7a4.7a4.7a4.7a4.7a4.7a4.7a4.7a81.7a4.7a4.7a4.7a4.7a4.7a4.7a114.7a4.7a4.7a4.7a112.",
+		cinder_bat_ears = "-5 -7 -2 11 15 5 2.5355 3.4782 0.9144|178.2a3.2a3.3a3.3a2.a2g3.2ga2.a2g3.2ga2.a2g3.2ga2.a2g3.2ga3.g5.g92.2a3.2a3.3a3.3a2.3a3.3a2.3a3.3a2.3a3.3a2.3a3.3a13.aga3.aga3.g5.g4.g5.g70.2a3.2a4.2a3.2a3.3a3.3a2.3a3.3a2.3a3.3a13.3a3.3a2.3a3.3a2.3a3.3a2.2a5.2a2.2a5.2a188.",
+		cinder_bat_head = "-7 -8 -7 15 17 15 4.0906 3.7366 3.7059|382.b14.b55.3d3.3d6.2d5.2d128.5f9.f2df2df8.2f3b2f10.3b10.2d3b2d7.ded3.ded6.ded3.ded5.4d3.4d3.4d5.4d2.2d9.2d110.a5da8.a5da8.a2db2da8.2a3b2a5.5daba5d2.2eded3aded2e2.2eded3aded2e2.2e3d3a3d2e2.5d3.5d2.2d9.2d95.7a8.7a8.7a8.7a8.7a5.5d3a5d2.2e3d3a3d2e2.2e3d3a3d2e2.2e2d5a2d2e2.3d7.3d2.2d9.2d50.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a6.d.7a.d4.d.7a.d3.2d.7a.2d2.2d.7a.2d2.d11.d2.d11.d50.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a83.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a83.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a83.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a83.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a83.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a98.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a8.7a98.7a8.7a8.7a8.7a218.7a184.",
+		cinder_bat_left_leg = "-4 -10 -5 9 21 11 2.1169 4.5247 2.5450|189.j3.j3.j181.j2.j2.j2.j2.j2.j173.j2.j2.j2.jc.j.cj2.2c.c.2c173.7c3.c.c.c77.3a6.3a6.3a6.3a6.3a6.3a6.3a6.3a32.5c4.5c14.3i6.3i6.3c6.3c6.3c6.3c15.3a6.3a6.3a6.3a6.3a6.3a6.3a6.3a33.3c6.3c15.3i6.3i6.3c6.3c6.3c6.3c15.3a6.3a6.3a6.3a6.3a6.3a6.3a6.3a33.3c6.3c15.3i6.3i6.3c6.3c7.c25.3a6.3a6.3a6.3a6.3a6.3a6.3a6.3a34.c8.c26.i70.3a6.3a6.3a6.3a6.3a6.3a34.c8.c124.3a6.3a6.3a210.",
+		cinder_bat_left_wing = "-12 -11 -4 24 21 13 6.2475 4.1582 2.0540|644.2c21.3c21.2c454.3c20.4c19.5c18.5c19.3c20.2c209.j176.cgc19.3cgc18.3cg2c18.2c2gc18.3cg19.4c19.4c20.2c115.2j22.j153.g23.g22.2gc20.2g2c18.2c2gc18.2c2gc18.2c2gc18.5c19.4c20.3c17.2c22.2c23.2j22.2j199.2g22.g22.2g21.2g21.2g21.2cg21.3c19.2h2c19.4hc13.6c.2c15.5c20.4c24.j268.2g21.2cg21.2c20.2h2c19.4h19.c2h18.2g2ch14.9c.c14.7c20.4c268.hg22.2i20.3h20.4h19.3h18.2g2ch15.h2c3g2c13.c3.2c3g17.4c21.4c271.i22.hi20.h.2h19.3h17.3gc2h15.hc4g2c13.4h2c3g14.2c3h2c17.2c301.i42.gh19.3gi2h15.2h5gh15.2hc4g14.2i4hc17.c2h367.i18.ig2.gi17.h2ig.g.i12.i3.2h18.i369.i23.i18.i23.h455.i450.",
+		cinder_bat_right_leg = "-4 -10 -5 9 21 11 2.1169 4.5247 2.5450|189.j3.j3.j181.j2.j2.j2.j2.j2.j173.j2.j2.j2.jc.j.cj2.2c.c.2c173.7c3.c.c.c77.3a6.3a6.3a6.3a6.3a6.3a6.3a6.3a32.5c4.5c14.3i6.3i6.3c6.3c6.3c6.3c15.3a6.3a6.3a6.3a6.3a6.3a6.3a6.3a33.3c6.3c15.3i6.3i6.3c6.3c6.3c6.3c15.3a6.3a6.3a6.3a6.3a6.3a6.3a6.3a33.3c6.3c15.3i6.3i6.3c6.3c7.c25.3a6.3a6.3a6.3a6.3a6.3a6.3a6.3a34.c8.c26.i70.3a6.3a6.3a6.3a6.3a6.3a34.c8.c124.3a6.3a6.3a210.",
+		cinder_bat_right_wing = "-11 -11 -4 24 21 13 6.2475 4.1582 2.0540|626.2c22.3c22.2c453.3c21.4c20.5c20.5c21.3c23.2c220.j156.cgc21.cg3c19.2cg2c20.c2g2c21.g3c21.4c21.4c21.3c121.2j23.j133.g23.g22.c2g21.2c2g21.c2g2c20.c2g2c20.c2g2c20.5c20.4c21.3c26.2c22.2c21.2j22.2j181.2g23.g23.2g23.2g23.2g22.g2c21.3c22.2c2h20.c4h21.2c.6c19.5c19.4c19.j257.2g22.g2c22.2c22.2c2h21.4h22.2hc22.h2c2g18.c.9c16.7c17.4c254.gh22.2i23.3h21.4h22.3h22.h2c2g20.2c3g2ch18.3g2c3.c18.4c19.4c252.i23.ih22.2h.h22.3h22.h2c3g19.2c3g2ch18.3g2c4h18.2c3h2c22.2c272.i51.hg21.2hi3g19.h5g2h18.4gc2h21.4h2i21.2hc349.i23.ig.2gi17.i.g.g2ih22.2h3.i23.i349.i23.i28.i23.h455.i437.",
+	},
+}

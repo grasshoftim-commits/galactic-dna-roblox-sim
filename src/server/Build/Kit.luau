@@ -8,10 +8,10 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 
 local Kit = {}
 
-Kit.METAL = Color3.fromRGB(66, 72, 108)
+Kit.METAL = Color3.fromRGB(84, 98, 164)
 Kit.PANEL = Color3.fromRGB(225, 232, 245)
 Kit.FLOOR = Color3.fromRGB(104, 108, 150)
-Kit.DARK = Color3.fromRGB(30, 34, 50)
+Kit.DARK = Color3.fromRGB(36, 42, 86)
 Kit.CYAN = Color3.fromRGB(70, 225, 255)
 Kit.VIOLET = Color3.fromRGB(165, 95, 255)
 Kit.GOLD = Color3.fromRGB(255, 200, 70)
@@ -20,13 +20,51 @@ Kit.FIRE = "rbxasset://textures/particles/fire_main.dds"
 Kit.SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 Kit.SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 
+local GLOW = 0.6 -- of all neon parts
+local LIGHT = 0.8 -- of all lamps
+
 -- Neon is drawn much brighter than its colour, which turns orange into yellow and violet into
 -- pink. Darker, purer colours come out as intended.
 function Kit.neonColor(color: Color3): Color3
 	local function channel(value: number): number
-		return value ^ 1.6 * 0.78
+		return value ^ 1.6 * GLOW
 	end
 	return Color3.new(channel(color.R), channel(color.G), channel(color.B))
+end
+
+export type Tones = { light: Color3, deep: Color3, cool: Color3, warm: Color3 }
+
+-- Shades of one colour, so that everything in a lab matches without looking flat.
+function Kit.tones(color: Color3): Tones
+	local hue, saturation, value = color:ToHSV()
+	return {
+		light = color:Lerp(Color3.new(1, 1, 1), 0.4),
+		deep = Color3.fromHSV(hue, saturation, value * 0.65),
+		cool = Color3.fromHSV((hue + 0.045) % 1, saturation, value),
+		warm = Color3.fromHSV((hue - 0.045) % 1, saturation, value),
+	}
+end
+
+-- Folder for the simple parts of one thing. On the clients the thing `name` out of Shared.WorldPlates
+-- takes their place, with its foot at `frame`; players still bump into the parts. Parts that shall
+-- stay visible get the attribute Keep.
+function Kit.look(parent: Instance, name: string, frame: CFrame, scale: Vector3?): Model
+	local model = Instance.new("Model")
+	model.Name = name
+	model:SetAttribute("Look", name)
+	model:SetAttribute("Frame", frame)
+	model:SetAttribute("Scale", scale or Vector3.one)
+	CollectionService:AddTag(model, Contract.TAG_LOOK)
+	model.Parent = parent
+	return model
+end
+
+-- The same for the lobby, where many parts shine in the colour of a lab: neon, glass and everything
+-- with writing on it stays visible. Names begin with "lobby_".
+function Kit.skin(parent: Instance, name: string, frame: CFrame, scale: Vector3?): Model
+	local model = Kit.look(parent, `lobby_{name}`, frame, scale)
+	model:SetAttribute("KeepLight", true)
+	return model
 end
 
 function Kit.part(
@@ -52,6 +90,37 @@ function Kit.neon(parent: Instance, size: Vector3, cframe: CFrame, color: Color3
 	local p = Kit.part(parent, size, cframe, color, Enum.Material.Neon)
 	p.CanCollide = false
 	p.CastShadow = false
+	return p
+end
+
+-- Small decoration: never in the way of players, shots or the camera, and without a shadow.
+function Kit.trim(
+	parent: Instance,
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local p = Kit.part(parent, size, cframe, color, material)
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	return p
+end
+
+-- Cylinder along the X axis of `cframe`.
+function Kit.tube(
+	parent: Instance,
+	length: number,
+	radius: number,
+	cframe: CFrame,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local size = Vector3.new(length, radius * 2, radius * 2)
+	local p = Kit.part(parent, size, cframe, color, material)
+	p.Shape = Enum.PartType.Cylinder
 	return p
 end
 
@@ -128,16 +197,40 @@ function Kit.beam(
 	return p
 end
 
+-- Cable that hangs down by `sag` in its middle, glowing in every second piece.
+function Kit.cable(
+	parent: Instance,
+	from: Vector3,
+	to: Vector3,
+	sag: number,
+	thickness: number,
+	pieces: number,
+	glow: Color3
+)
+	local last = from
+	for i = 1, pieces do
+		local share = i / pieces
+		local point = from:Lerp(to, share) - Vector3.new(0, sag * 4 * share * (1 - share), 0)
+		local lit = i % 2 == 0
+		local color = if lit then glow else Kit.DARK
+		local material = if lit then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		local p = Kit.beam(parent, last, point, thickness, color, material)
+		p.CanCollide = false
+		p.CastShadow = false
+		last = point
+	end
+end
+
 -- Railing with posts and a glowing handrail; `from` and `to` lie on the floor.
 function Kit.rail(parent: Instance, from: Vector3, to: Vector3, color: Color3)
 	local up = Vector3.yAxis
 	local count = math.max(1, math.round((to - from).Magnitude / 12))
 	for i = 0, count do
 		local foot = from:Lerp(to, i / count)
-		Kit.beam(parent, foot, foot + up * 3, 0.5, Kit.DARK, Enum.Material.Metal)
+		Kit.beam(parent, foot, foot + up * 3, 0.5, Kit.DARK, Enum.Material.SmoothPlastic)
 	end
 	Kit.beam(parent, from + up * 3, to + up * 3, 0.3, color, Enum.Material.Neon)
-	Kit.beam(parent, from + up * 1.6, to + up * 1.6, 0.25, Kit.METAL, Enum.Material.Metal)
+	Kit.beam(parent, from + up * 1.6, to + up * 1.6, 0.25, Kit.METAL, Enum.Material.SmoothPlastic)
 	local barrier = Kit.beam(parent, from + up * 1.7, to + up * 1.7, 0.4, Kit.METAL)
 	barrier.Size = Vector3.new(0.4, 3.4, barrier.Size.Z)
 	barrier.Transparency = 1
@@ -198,7 +291,7 @@ function Kit.light(parent: Instance, color: Color3, range: number, brightness: n
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = range
-	light.Brightness = brightness
+	light.Brightness = brightness * LIGHT
 	light.Shadows = false
 	light.Parent = parent
 	return light

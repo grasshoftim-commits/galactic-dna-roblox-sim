@@ -13,6 +13,7 @@ local PlayerState = require(script.Parent.PlayerState)
 
 local PLANET = "electro"
 local EDGE = 22 -- no strikes on the rim
+local VIEW_RANGE = 200 -- the other strikes come down within sight of a player
 
 local Lightning = {}
 
@@ -48,7 +49,7 @@ local function around(centre: Vector3, distance: number): Vector3
 	return centre + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
 end
 
--- Anywhere on the island; some come down near a player, otherwise nobody would ever meet one.
+-- Somewhere around a player; some come down close by, otherwise nobody would ever meet one.
 local function pickSpot(players: { Player }): Vector3?
 	local time = os.clock()
 	local target = players[rng:NextInteger(1, #players)]
@@ -62,7 +63,8 @@ local function pickSpot(players: { Player }): Vector3?
 		pausedUntil[target] = time + Config.LIGHTNING_PLAYER_PAUSE
 		spot = around(flat(position), rng:NextNumber(0, Config.LIGHTNING_NEAR_RANGE))
 	else
-		spot = around(Vector3.zero, math.sqrt(rng:NextNumber()) * (ElectroMap.RADIUS - EDGE))
+		local centre = if position then flat(position) else Vector3.zero
+		spot = around(centre, math.sqrt(rng:NextNumber()) * VIEW_RANGE)
 	end
 	if spot.Magnitude > ElectroMap.RADIUS - EDGE then
 		return nil

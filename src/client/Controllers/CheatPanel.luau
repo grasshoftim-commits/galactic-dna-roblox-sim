@@ -7,15 +7,30 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 
+local FusionShow = require(script.Parent.Parent.FusionShow)
 local Ui = require(script.Parent.Parent.Ui)
 
 local COMMANDS = {
 	{ command = "Money", text = "Geld" },
 	{ command = "Dna", text = "DNA" },
 	{ command = "Speed", text = "Tempo" },
-	{ command = "ClearCreatures", text = "Gehege leeren" },
+	{ command = "ClearCreatures", text = "Kreaturen löschen" },
+	{ command = "Fill", text = "+10 Kreaturen" },
 	{ command = "Ultra", text = "Ultra-Pet" },
-	{ command = "Look", text = "Gold & Co." },
+	{ command = "Look", text = "Gold, UFO ..." },
+	{ command = "Tier", text = "Fusions-Show" },
+	{ command = "Size", text = "Größe +1" },
+	{ command = "Ufo", text = "UFO-Event" },
+	{ command = "Rare", text = "Kosmisch rufen" },
+	{ command = "Title", text = "Titel +1" },
+	{ command = "Fusion", text = "Maschine +1" },
+	{ command = "Index", text = "Index voll" },
+	{ command = "Treadmill", text = "Laufband +1" },
+	{ command = "Rocket", text = "Rakete voll" },
+	{ command = "Luck", text = "Super-Fuse-Luck" },
+	{ command = "Gifts", text = "+5 Minuten" },
+	{ command = "Day", text = "Nächster Tag" },
+	{ command = "Story", text = "Vorgeschichte" },
 }
 
 local CheatPanel = {}
@@ -28,7 +43,7 @@ function CheatPanel.init()
 	local gui = Ui.screen("CheatPanel", 5)
 	local column = Ui.new("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(226, 184),
+		Size = UDim2.fromOffset(226, 320),
 		Parent = gui,
 	}, {
 		Ui.new("UIListLayout", {
@@ -38,7 +53,7 @@ function CheatPanel.init()
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	Ui.pinLeft(column, 206) -- below the music button
+	Ui.pinLeft(column, 246 + Ui.GIFT_ROOM) -- below the music button and the regulator
 
 	local commandButtons: { TextButton } = {}
 	Ui.button("TEST", Ui.COLORS.raised, {
@@ -62,6 +77,18 @@ function CheatPanel.init()
 		end)
 		table.insert(commandButtons, button)
 	end
+
+	-- Every animation of the fusion show in turn; the button says which one it was.
+	local gallery: TextButton
+	gallery = Ui.button("Show-Galerie", Ui.COLORS.violet, {
+		LayoutOrder = #COMMANDS + 1,
+		Size = UDim2.fromOffset(110, 40),
+		Visible = false,
+		Parent = column,
+	}, function()
+		gallery.Text = FusionShow.preview()
+	end)
+	table.insert(commandButtons, gallery)
 end
 
 return CheatPanel

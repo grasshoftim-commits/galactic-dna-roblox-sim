@@ -16,6 +16,9 @@ Einmalig in Studio einstellen: maximal **6 Spieler** pro Server (es gibt sechs L
 - `src/shared` → ReplicatedStorage/Shared: Typen, Konfiguration, Hilfsfunktionen
 - `src/server` → ServerScriptService/Server: Spiellogik, Daten, Validierung
 - `src/client` → StarterPlayerScripts/Client: Darstellung, Eingabe, UI
+- `src/client/Show` → Fusionsshow: jeder Ort in `Places` ist eine ganze Show mit einem Thema
+- `tools/worlds` → Blender-Skripte für Welten und Show-Modelle (`show.py`); `sh build.sh show emit`
+  schreibt sie nach `src/shared/WorldPlates`
 
 ## Prüfungen
 

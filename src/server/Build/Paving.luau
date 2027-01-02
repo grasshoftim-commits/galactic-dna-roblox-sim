@@ -16,7 +16,7 @@ export type Style = {
 }
 
 local GAP = 0.16
-local DARK = Kit.DARK
+local DARK = Color3.fromRGB(30, 34, 50)
 local STEEL = Enum.Material.Metal
 local DIAMOND = Enum.Material.DiamondPlate
 

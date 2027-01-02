@@ -19,20 +19,30 @@ local ClientState = {}
 
 local current: Snapshot? = nil
 local listeners: { Listener } = {}
+local storage: { Types.OwnedCreature } = {} -- comes on its own, right before a snapshot
 
 function ClientState.get(): Snapshot?
 	return current
 end
 
--- Close enough to the gun trader to buy something?
-function ClientState.nearTrader(): boolean
-	local trader = CollectionService:GetTagged(Contract.TAG_TRADER)[1]
+local function near(tag: string, range: number): boolean
+	local trader = CollectionService:GetTagged(tag)[1]
 	local character = Players.LocalPlayer.Character
 	if not trader or not trader:IsA("Model") or not character then
 		return false
 	end
 	local distance = (character:GetPivot().Position - trader:GetPivot().Position).Magnitude
-	return distance <= Config.SHOP_RANGE
+	return distance <= range
+end
+
+-- Close enough to the gun trader to buy something?
+function ClientState.nearTrader(): boolean
+	return near(Contract.TAG_TRADER, Config.SHOP_RANGE)
+end
+
+-- Close enough to the stand to sell creatures?
+function ClientState.nearBuyer(): boolean
+	return near(Contract.TAG_SELLER, Config.SELL_RANGE)
 end
 
 -- Turns the camera to where the character looks, e.g. after a teleport.
@@ -46,6 +56,17 @@ function ClientState.lookAhead()
 	end
 end
 
+-- The server time when the running UFO event began, nil without one, and the seconds until it ends or
+-- the next one starts.
+function ClientState.ufoEvent(): (number?, number)
+	local started = Workspace:GetAttribute(Contract.UFO_STARTED)
+	local changesAt = Workspace:GetAttribute(Contract.UFO_CHANGES_AT)
+	local left = if typeof(changesAt) == "number"
+		then changesAt - Workspace:GetServerTimeNow()
+		else 0
+	return if typeof(started) == "number" then started else nil, math.max(left, 0)
+end
+
 -- Runs the listener now if a snapshot exists, then on every update.
 function ClientState.observe(listener: Listener)
 	table.insert(listeners, listener)
@@ -54,7 +75,12 @@ function ClientState.observe(listener: Listener)
 	end
 end
 
+Net.event("Storage").OnClientEvent:Connect(function(creatures: { Types.OwnedCreature })
+	storage = creatures
+end)
+
 Net.event("State").OnClientEvent:Connect(function(snapshot: Snapshot)
+	snapshot.storage = storage
 	local previous = current
 	current = snapshot
 	for _, listener in listeners do

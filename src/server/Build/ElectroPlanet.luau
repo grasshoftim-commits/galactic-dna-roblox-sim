@@ -1,13 +1,17 @@
 --!strict
 -- The electric planet: a dark island under thunderclouds, full of Tesla coils, humming machines,
 -- glowing conductors and crystals. ElectroMap decides where coils and hills are; everything else
--- is scattered around them. Arcs and lightning are drawn by the clients, see StormFx.
+-- is scattered around them. ElectroGiant adds the gigantic coil. Arcs and lightning are drawn by
+-- the clients, see StormFx.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ElectroGadgets = require(script.Parent.ElectroGadgets)
+local ElectroGiant = require(script.Parent.ElectroGiant)
 local ElectroMap = require(ReplicatedStorage.Shared.Util.ElectroMap)
 local Kit = require(script.Parent.Kit)
 local PlanetMap = require(ReplicatedStorage.Shared.Util.PlanetMap)
+local TeslaCoil = require(script.Parent.TeslaCoil)
 
 local ElectroPlanet = {}
 
@@ -27,6 +31,7 @@ local PLATE = Enum.Material.DiamondPlate
 local NEON = Enum.Material.Neon
 
 local part, neon, disc = Kit.part, Kit.neon, Kit.disc
+local sparks = TeslaCoil.sparks
 
 local function ghost(p: BasePart): BasePart
 	p.CanCollide = false
@@ -39,85 +44,11 @@ local function up(foot: Vector3, y: number): Vector3
 	return foot + Vector3.new(0, y, 0)
 end
 
-local function sparks(parent: Instance, rate: number, size: number, speed: number)
-	Kit.emitter(parent, {
-		Name = "Sparks",
-		Texture = Kit.SPARKLE,
-		Rate = rate,
-		Lifetime = NumberRange.new(0.4, 1),
-		Speed = NumberRange.new(speed * 0.4, speed),
-		SpreadAngle = Vector2.new(180, 180),
-		Acceleration = Vector3.new(0, -8, 0),
-		LightEmission = 1,
-		LightInfluence = 0,
-		Size = NumberSequence.new(size, 0),
-		Color = ColorSequence.new(Color3.fromRGB(225, 245, 255), ARC),
-	})
-end
-
--- Flat ring of balls: the toroid on top of a Tesla coil.
-local function toroid(parent: Instance, centre: Vector3, radius: number, thick: number)
-	local count = 14
-	for i = 1, count do
-		local at = CFrame.new(centre)
-			* CFrame.Angles(0, i / count * math.pi * 2, 0)
-			* CFrame.new(0, 0, -radius)
-		local size = Vector3.new(2 * math.pi * radius / count * 1.35, thick, thick)
-		local bead = Kit.ellipsoid(parent, size, at, PORCELAIN, STEEL)
-		bead.Reflectance = 0.25
-		bead.CastShadow = false
-	end
-	disc(parent, radius * 0.9, thick * 0.35, centre, IRON, STEEL)
-end
-
--- Tesla coil: stepped base, copper winding, toroid and a glowing tip.
-local function buildCoil(root: Instance, coil: ElectroMap.Coil, index: number)
-	local foot = ElectroMap.ORIGIN + coil.at
-	local radius, height = coil.radius, coil.height
-	local glow = if index % 3 == 0 then VIOLET else ARC
-	disc(root, radius, 1.6, up(foot, 0.8), IRON, PLATE)
-	ghost(disc(root, radius + 0.06, 0.3, up(foot, 1.2), glow, NEON))
-	disc(root, radius * 0.72, 1.6, up(foot, 2.4), Kit.DARK, STEEL)
-	-- Short copper coil around the foot of the long one.
-	for i = 0, 3 do
-		Kit.ring(root, up(foot, 4 + i * 0.9), radius * 0.62, 16, 0.4, 0.4, COPPER, STEEL)
-	end
-	local column = height - 6
-	disc(root, radius * 0.26, column, up(foot, 3 + column / 2), Kit.DARK, STEEL)
-	local turns = math.floor(column / 2.2)
-	for i = 1, turns do
-		local at = up(foot, 3.4 + i * (column - 1) / turns)
-		ghost(
-			disc(
-				root,
-				radius * 0.31,
-				1.1,
-				at,
-				if i % 4 == 0 then glow else COPPER,
-				if i % 4 == 0 then NEON else STEEL
-			)
-		)
-	end
-	local top = up(foot, height - 2)
-	toroid(root, top, radius * 0.62, radius * 0.34)
-	local tip =
-		Kit.ellipsoid(root, Vector3.one * radius * 0.42, CFrame.new(up(foot, height)), glow, NEON)
-	sparks(tip, 6, 0.8, 9)
-	Kit.light(tip, glow, 46, 1.8)
-	for i = 0, 3 do
-		-- Porcelain insulators around the foot.
-		local side = CFrame.new(foot) * CFrame.Angles(0, math.rad(45 + i * 90), 0)
-		local stand = (side * CFrame.new(0, 0, -radius * 0.86)).Position
-		for ring = 0, 2 do
-			disc(root, 0.7 - ring * 0.1, 0.5, up(stand, 2 + ring * 0.7), PORCELAIN)
-		end
-	end
-end
-
--- The great tower: a lattice mast on eight legs that carries a huge dome.
-local function buildTower(root: Instance)
+-- The smaller tower: a lattice mast on eight legs that carries a huge dome.
+local function buildTower(parent: Instance)
 	local tower = ElectroMap.TOWER
 	local foot = ElectroMap.ORIGIN + tower.at
+	local root = Kit.look(parent, "electro_tower", CFrame.new(foot))
 	local radius, height = tower.radius, tower.height
 	disc(root, radius, 2.4, up(foot, 1.2), IRON, PLATE)
 	ghost(disc(root, radius + 0.08, 0.5, up(foot, 1.6), ARC, NEON))
@@ -190,12 +121,16 @@ local function buildTower(root: Instance)
 	Kit.light(ghost(disc(root, 4, 0.4, up(foot, 5), ARC, NEON)), ARC, 60, 2)
 end
 
-local function buildHill(root: Instance, hill: PlanetMap.Hill, index: number)
+local function buildHill(parent: Instance, hill: PlanetMap.Hill, index: number)
 	for layer = 1, hill.layers do
 		local at = ElectroMap.ORIGIN + hill.at
 		local radius = PlanetMap.layerRadius(hill, layer)
 		local y = (layer - 0.5) * PlanetMap.HILL_STEP
 		local tint = ROCK:Lerp(IRON, layer / hill.layers)
+		local base = CFrame.new(up(at, y - PlanetMap.HILL_STEP / 2))
+			* CFrame.Angles(0, layer * 1.3 + index, 0)
+		local wide = Vector3.new(radius / 20, 1, radius / 20)
+		local root = Kit.look(parent, "electro_step", base, wide)
 		disc(
 			root,
 			radius,
@@ -219,18 +154,23 @@ local function buildHill(root: Instance, hill: PlanetMap.Hill, index: number)
 	end
 end
 
--- Conductors in the ground: glowing lines that run out from the tower and bend by 45 degrees.
-local function buildCircuits(root: Instance, rng: Random)
+-- Conductors in the ground: glowing lines that run out from a tower and bend by 45 degrees.
+local function buildCircuits(
+	root: Instance,
+	rng: Random,
+	tower: ElectroMap.Coil,
+	lines: number,
+	steps: number
+)
 	local origin = ElectroMap.ORIGIN
-	for i = 1, 16 do
-		local angle = i / 16 * math.pi * 2
-		local at = ElectroMap.TOWER.at
-			+ Vector3.new(math.cos(angle), 0, math.sin(angle)) * (ElectroMap.TOWER.radius - 1)
+	for i = 1, lines do
+		local angle = i / lines * math.pi * 2
+		local at = tower.at + Vector3.new(math.cos(angle), 0, math.sin(angle)) * (tower.radius - 1)
 		local tint = if i % 4 == 0 then VIOLET else ARC
-		for step = 1, 9 do
+		for step = 1, steps do
 			local bend = angle + math.rad(45) * rng:NextInteger(-1, 1)
 			local direction = Vector3.new(math.cos(bend), 0, math.sin(bend))
-			local nextAt = at + direction * rng:NextNumber(12, 26)
+			local nextAt = at + direction * rng:NextNumber(18, 38)
 			if nextAt.Magnitude > ElectroMap.RADIUS - 14 or ElectroMap.isSafe(nextAt) then
 				break
 			end
@@ -241,8 +181,8 @@ local function buildCircuits(root: Instance, rng: Random)
 			line.Size = Vector3.new(0.7, 0.12, line.Size.Z)
 			line.CanQuery = false
 			ghost(disc(root, 1.1, 0.16, b, tint, NEON))
-			ghost(disc(root, 0.6, 0.2, b, Kit.DARK, STEEL))
-			if step % 4 == 0 then
+			if step % 3 == 0 then
+				ghost(disc(root, 0.6, 0.2, b, Kit.DARK, STEEL))
 				ghost(disc(root, 2.4, 0.12, b, IRON, STEEL))
 			end
 			at = nextAt
@@ -251,8 +191,9 @@ local function buildCircuits(root: Instance, rng: Random)
 end
 
 -- Humming machine: a row of glass tubes with plasma on an iron block.
-local function buildGenerator(root: Instance, at: Vector3, turn: number)
+local function buildGenerator(parent: Instance, at: Vector3, turn: number)
 	local frame = CFrame.new(at) * CFrame.Angles(0, turn, 0)
+	local root = Kit.look(parent, "electro_generator", frame)
 	part(root, Vector3.new(10, 2.4, 5), frame * CFrame.new(0, 1.2, 0), IRON, PLATE)
 	neon(root, Vector3.new(10.1, 0.25, 5.1), frame * CFrame.new(0, 1.9, 0), ARC)
 	for i = -1, 1 do
@@ -275,9 +216,31 @@ local function buildGenerator(root: Instance, at: Vector3, turn: number)
 	sparks(pipe, 4, 0.5, 8)
 end
 
+-- Tall column of iron drums with plasma glowing in the gaps between them.
+local function buildColumn(parent: Instance, at: Vector3, glow: Color3)
+	local root = Kit.look(parent, "electro_column", CFrame.new(at))
+	disc(root, 5, 1.4, up(at, 0.7), IRON, PLATE)
+	ghost(disc(root, 2.4, 21, up(at, 11.5), glow, NEON))
+	for i = 0, 3 do
+		disc(
+			root,
+			3.6 - i * 0.3,
+			3.8,
+			up(at, 3.6 + i * 5.2),
+			if i % 2 == 0 then IRON else COPPER,
+			STEEL
+		)
+	end
+	disc(root, 3.8, 0.8, up(at, 22.4), BRASS, STEEL)
+	local ball = Kit.ellipsoid(root, Vector3.one * 4, CFrame.new(up(at, 25)), glow, NEON)
+	sparks(ball, 5, 0.8, 9)
+	Kit.light(ball, glow, 36, 1.6)
+end
+
 -- Mast with cross arms and insulators.
-local function buildPylon(root: Instance, foot: Vector3, turn: number): { Vector3 }
+local function buildPylon(parent: Instance, foot: Vector3, turn: number): { Vector3 }
 	local frame = CFrame.new(foot) * CFrame.Angles(0, turn, 0)
+	local root = Kit.look(parent, "electro_pylon", frame)
 	local hooks: { Vector3 } = {}
 	for _, x in { -1, 1 } do
 		for _, z in { -1, 1 } do
@@ -307,7 +270,7 @@ local function hangCable(root: Instance, a: Vector3, b: Vector3)
 	local last = a
 	for i = 1, 6 do
 		local t = i / 6
-		local point = a:Lerp(b, t) - Vector3.new(0, math.sin(t * math.pi) * 5, 0)
+		local point = a:Lerp(b, t) - Vector3.new(0, math.sin(t * math.pi) * 9, 0)
 		ghost(
 			Kit.beam(
 				root,
@@ -327,6 +290,11 @@ function ElectroPlanet.build(parent: Instance)
 	local root = Instance.new("Folder")
 	root.Name = "ElectroPlanet"
 	local rng = Random.new(11)
+	local looks = Random.new(5) -- only turns the finished shapes
+	local function look(name: string, at: Vector3, size: Vector3): Model
+		local turn = CFrame.Angles(0, looks:NextNumber(0, math.pi * 2), 0)
+		return Kit.look(root, `electro_{name}`, CFrame.new(at) * turn, size)
+	end
 
 	local function shade(): Color3
 		return ROCK:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.35))
@@ -351,22 +319,25 @@ function ElectroPlanet.build(parent: Instance)
 
 	disc(root, radius, 6, origin - Vector3.new(0, 3, 0), GROUND, SLATE)
 	-- Steel plates break up the rock.
-	for i = 1, 46 do
+	for i = 1, 38 do
 		local at = spot(8)
 		if at then
 			local size = Vector3.new(rng:NextNumber(7, 15), 0.16, rng:NextNumber(7, 15))
 			local frame = CFrame.new(up(at, 0.02)) * CFrame.Angles(0, math.rad(45) * i, 0)
 			local tint = IRON:Lerp(GROUND, rng:NextNumber(0.2, 0.7))
-			part(root, size, frame, tint, PLATE).CastShadow = false
+			local wide = Vector3.new(size.X / 11, 1, size.Z / 11)
+			local base = CFrame.new(at) * frame.Rotation
+			local board = Kit.look(root, "electro_board", base, wide)
+			part(board, size, frame, tint, PLATE).CastShadow = false
 		end
 	end
 	table.clear(taken)
 
 	-- Rim: jagged rock with crystals between the peaks.
-	local segments = 48
+	local segments = 63
 	for i = 1, segments do
 		for row = 0, 1 do
-			local height = rng:NextNumber(20, 42) + row * 18
+			local height = rng:NextNumber(24, 48) + row * 18
 			local frame = CFrame.new(origin)
 				* CFrame.Angles(0, (i + row * 0.5) / segments * math.pi * 2, 0)
 				* CFrame.new(0, height / 2 - 1, -(radius - 5 + row * 13))
@@ -380,10 +351,17 @@ function ElectroPlanet.build(parent: Instance)
 		end
 	end
 
-	buildCircuits(root, rng)
+	buildCircuits(root, rng, ElectroMap.TOWER, 8, 7)
+	buildCircuits(root, rng, ElectroMap.GIANT, 12, 9)
 	buildTower(root)
+	ElectroGiant.build(root)
+	ElectroGadgets.build(root)
 	for index, coil in ElectroMap.COILS do
-		buildCoil(root, coil, index)
+		local glow = if index % 3 == 0 then VIOLET else ARC
+		local name = if glow == VIOLET then "electro_coil2" else "electro_coil1"
+		local size = Vector3.new(coil.radius / 9, coil.height / 40, coil.radius / 9)
+		local group = Kit.look(root, name, CFrame.new(origin + coil.at), size)
+		TeslaCoil.build(group, origin + coil.at, coil.radius, coil.height, glow)
 	end
 	for index, hill in ElectroMap.HILLS do
 		buildHill(root, hill, index)
@@ -410,19 +388,9 @@ function ElectroPlanet.build(parent: Instance)
 		end
 	end
 
-	-- Shield around the rockets.
+	-- Edge of the shield against lightning, right inside the ring of the safe zone (SafeZone).
 	local safe = origin + ElectroMap.SAFE_CENTRE
-	Kit.ring(
-		root,
-		up(safe, 0.1),
-		ElectroMap.SAFE_RADIUS,
-		72,
-		0.25,
-		0.8,
-		Color3.fromRGB(90, 255, 170),
-		NEON
-	)
-	Kit.ring(root, up(safe, 0.08), ElectroMap.SAFE_RADIUS - 1.8, 72, 0.2, 0.3, ARC, NEON)
+	Kit.ring(root, up(safe, 0.1), ElectroMap.SAFE_RADIUS, 48, 0.2, 0.35, ARC, NEON)
 	for i = -1, 1, 2 do
 		local at = safe + Vector3.new(i * 26, 0, -ElectroMap.SAFE_RADIUS + 9)
 		Kit.beam(root, at, up(at, 7), 0.6, IRON, STEEL)
@@ -432,20 +400,29 @@ function ElectroPlanet.build(parent: Instance)
 		Kit.text(sign, "BLITZSCHUTZ\nHier bist du sicher", Color3.fromRGB(90, 255, 170), true)
 	end
 
+	-- Reactor columns: landmarks between the coils.
+	for index = 1, 6 do
+		local at = spot(60)
+		if at then
+			buildColumn(root, at, if index % 3 == 0 then VIOLET else ARC)
+		end
+	end
+
 	-- Crystals charged with electricity.
 	local colors = { ARC, VIOLET, Color3.fromRGB(120, 150, 255) }
-	for index = 1, 34 do
-		local at = spot(13)
+	for index = 1, 32 do
+		local at = spot(18)
 		if at then
-			for i = 1, 6 do
-				local height = rng:NextNumber(3, 10)
+			local group = look("crystal", at, Vector3.one * looks:NextNumber(0.8, 1.3))
+			for i = 1, 5 do
+				local height = rng:NextNumber(3, 11)
 				local frame = CFrame.new(at)
-					* CFrame.Angles(0, i / 6 * math.pi * 2, 0)
+					* CFrame.Angles(0, i / 5 * math.pi * 2, 0)
 					* CFrame.Angles(rng:NextNumber(0.1, 0.55), 0, 0)
 					* CFrame.new(0, height * 0.4, 0)
 				local size = Vector3.new(height * 0.2, height, height * 0.2)
 				local shard = part(
-					root,
+					group,
 					size,
 					frame,
 					colors[index % 3 + 1],
@@ -456,33 +433,34 @@ function ElectroPlanet.build(parent: Instance)
 			end
 			if index % 4 == 0 then
 				local heart =
-					ghost(Kit.ellipsoid(root, Vector3.one * 1.6, CFrame.new(up(at, 1)), ARC, NEON))
+					ghost(Kit.ellipsoid(group, Vector3.one * 1.6, CFrame.new(up(at, 1)), ARC, NEON))
 				Kit.light(heart, colors[index % 3 + 1], 22, 1.6)
 				sparks(heart, 4, 0.5, 7)
 			end
 		end
 	end
-	for index = 1, 12 do
-		local at = spot(20)
+	for index = 1, 9 do
+		local at = spot(30)
 		if at then
 			buildGenerator(root, at, index * 0.8)
 		end
 	end
 	-- Lightning rods with a ball on top.
-	for _ = 1, 16 do
-		local at = spot(16)
+	for _ = 1, 14 do
+		local at = spot(18)
 		if at then
 			local height = rng:NextNumber(9, 17)
-			disc(root, 1.6, 0.8, up(at, 0.4), IRON, STEEL)
-			disc(root, 0.3, height, up(at, height / 2), COPPER, STEEL)
+			local rod = look("rod", at, Vector3.new(1, height / 13, 1))
+			disc(rod, 1.6, 0.8, up(at, 0.4), IRON, STEEL)
+			disc(rod, 0.3, height, up(at, height / 2), COPPER, STEEL)
 			for ring = 1, 3 do
-				ghost(disc(root, 0.9, 0.25, up(at, height * ring / 4), PORCELAIN))
+				ghost(disc(rod, 0.9, 0.25, up(at, height * ring / 4), PORCELAIN))
 			end
-			Kit.ellipsoid(root, Vector3.one * 1.5, CFrame.new(up(at, height)), VIOLET, NEON)
+			Kit.ellipsoid(rod, Vector3.one * 1.5, CFrame.new(up(at, height)), VIOLET, NEON)
 		end
 	end
-	for _ = 1, 26 do
-		local at = spot(9)
+	for _ = 1, 30 do
+		local at = spot(10)
 		if at then
 			local size = rng:NextNumber(3, 7.5)
 			local frame = CFrame.new(up(at, size * 0.2))
@@ -491,15 +469,16 @@ function ElectroPlanet.build(parent: Instance)
 					rng:NextNumber(0, 6),
 					rng:NextNumber(-0.5, 0.5)
 				)
-			part(root, Vector3.new(size, size * 0.9, size * 0.8), frame, shade(), SLATE)
+			local group = look("boulder", at, Vector3.one * size / 6)
+			part(group, Vector3.new(size, size * 0.9, size * 0.8), frame, shade(), SLATE)
 		end
 	end
 
 	-- Thunderclouds, low enough to feel heavy; the lightning comes out of them.
-	for i = 1, 40 do
+	for i = 1, 44 do
 		local angle = i * 2.4
-		local distance = math.sqrt(i / 40) * (radius + 150)
-		local size = rng:NextNumber(90, 170)
+		local distance = math.sqrt(i / 44) * (radius + 170)
+		local size = rng:NextNumber(110, 200)
 		local at = Vector3.new(
 			math.cos(angle) * distance,
 			ElectroMap.CLOUD_HEIGHT + rng:NextNumber(0, 34),

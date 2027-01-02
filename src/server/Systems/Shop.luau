@@ -35,12 +35,17 @@ local function onSelectGun(player: Player, id: unknown)
 		return
 	end
 	if not table.find(profile.guns, gun.id) then
+		if not Guns.isOpen(gun.id, profile.knownGun) then
+			PlayerState.notify(player, "Kauf zuerst die Waffe davor.", "Bad")
+			return
+		end
 		if profile.money < gun.cost then
 			PlayerState.notify(player, "Dafür reicht dein Geld noch nicht.", "Bad")
 			return
 		end
 		profile.money -= gun.cost
 		table.insert(profile.guns, gun.id)
+		profile.knownGun = math.max(profile.knownGun, Guns.indexOf(gun.id))
 		PlayerState.notify(player, `{gun.name} gekauft! Viel Erfolg bei der Jagd.`, "Good")
 	end
 	profile.gun = gun.id
@@ -50,7 +55,7 @@ end
 local function onTeleport(player: Player, target: unknown)
 	local profile = PlayerState.get(player)
 	local lab = Plots.labOf(player)
-	if not profile or not lab or profile.location ~= "Lab" then
+	if not profile or not lab or profile.location ~= "Lab" or profile.atComputer then
 		return
 	end
 	if target ~= "Shop" and target ~= "Lab" then

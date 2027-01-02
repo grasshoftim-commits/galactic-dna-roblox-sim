@@ -7,14 +7,23 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Contract = require(ReplicatedStorage:WaitForChild("Shared").Contract)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Contract = require(Shared.Contract)
+local Air = require(script.Parent.Parent.Air)
+local Glow = require(script.Parent.Parent.Ufo.Glow)
+local SkyArt = require(script.Parent.Parent.SkyArt)
 
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new()
-local STAR_COUNT = 260
-local GLINT_COUNT = 34 -- the brightest stars also flash as a cross
-local STAR_DISTANCE = 1700
-local STAR_GROUPS = 4 -- every frame updates one group
+local STAR_COUNT = 340
+local GLINT_COUNT = 52 -- the brightest stars also flash as a cross
+-- Devices on a low setting do not draw further than about 1400.
+local STAR_DISTANCE = 1380
+local STAR_GROUPS = 5 -- every frame updates one group
+local PICTURE_DISTANCE = 1340 -- of the painted stars, a little in front of the others
+local PIXELS_PER_STUD = 0.6
+local PICTURE_BRIGHTNESS = 2.2
 local DOME_STEP = 25 -- the stars follow the camera in steps of this size
 local BACKDROP_RANGE = 1500
 
@@ -39,7 +48,13 @@ local NEBULA_COLORS = {
 	Color3.fromRGB(30, 120, 255),
 }
 local NEBULA_CLOUDS = 44
-local NEBULA_DISTANCE = 1500
+local NEBULA_DISTANCE = 1300
+-- During the UFO event stars and clouds turn greenish by this share, and the clouds shine more.
+local GREEN_STARS, GREEN_CLOUDS, GREEN_SHINE = 0.5, 0.68, 0.7
+-- Green clouds of the event. Much closer than the band, because weak devices do not draw that far.
+local AURORA_CLOUDS, AURORA_DISTANCE = 40, 520
+local AURORA_ALPHA, AURORA_SHINE = 0.48, 1.8
+local AURORA_GREEN = Color3.fromRGB(40, 220, 90)
 local CLOUD = "rbxasset://textures/particles/smoke_main.dds"
 
 type Star = {
@@ -54,17 +69,25 @@ type Star = {
 -- Something on its way across the sky; `move` gets the progress from 0 to 1.
 type Flyer = { root: Instance, born: number, seconds: number, move: (number, number) -> () }
 type Turner = { part: BasePart, rest: CFrame, centre: Vector3, axis: Vector3, speed: number }
+type Cloud = { beam: Beam, color: Color3 }
 type Tail = { back: Attachment, beam: Beam }
 
 local SkyFx = {}
 
 local folder = Instance.new("Folder")
 local stars: { Star } = {}
+local starFolder: Folder
+-- Painted pieces of the sky; they hang in the folder of the stars.
+local pictures: { { part: Part, offset: CFrame } } = {}
 local flyers: { Flyer } = {}
 local turners: { Turner } = {}
 local domeCentre = Vector3.new(math.huge, 0, 0)
 local group = 0
 local nebula: Part
+local clouds: { Cloud } = {}
+local aurora: Part
+local auroraBeams: { Beam } = {}
+local green = 0 -- share of the UFO event
 
 local function newPart(
 	parent: Instance,
@@ -96,7 +119,7 @@ local function buildStars()
 		local direction = random:NextUnitVector()
 		direction = Vector3.new(direction.X, math.abs(direction.Y) * 0.9 + 0.02, direction.Z).Unit
 		local bright = i <= GLINT_COUNT
-		local size = if bright then random:NextNumber(13, 17) else random:NextNumber(5, 11)
+		local size = if bright then random:NextNumber(11, 14) else random:NextNumber(4, 9)
 		local color = STAR_COLORS[random:NextInteger(1, #STAR_COLORS)]
 		local part = newPart(sky, Vector3.one * size, color)
 		part.Shape = Enum.PartType.Ball
@@ -117,6 +140,74 @@ local function buildStars()
 		table.insert(stars, star)
 	end
 	sky.Parent = folder
+	starFolder = sky
+end
+
+-- `across` and `up` in degrees say where it hangs, `roll` turns it in its own plane.
+local function hang(
+	art: Content,
+	size: Vector2,
+	across: number,
+	up: number,
+	roll: number,
+	dim: number?
+)
+	local part = newPart(starFolder, Vector3.new(size.X, size.Y, 1), WHITE)
+	part.Name = "Picture"
+	part.Transparency = 1
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Back -- looks at the camera in the middle
+	surface.LightInfluence = 0
+	surface.Brightness = PICTURE_BRIGHTNESS
+	surface.MaxDistance = math.huge
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = PIXELS_PER_STUD
+	local label = Instance.new("ImageLabel")
+	label.BackgroundTransparency = 1
+	label.ImageContent = art
+	label.ImageTransparency = dim or 0
+	label.Size = UDim2.fromScale(1, 1)
+	label.Parent = surface
+	surface.Parent = part
+	local offset = CFrame.Angles(0, math.rad(across), 0)
+		* CFrame.Angles(math.rad(up), 0, 0)
+		* CFrame.new(0, 0, -PICTURE_DISTANCE)
+		* CFrame.Angles(0, 0, math.rad(roll))
+	part.CFrame = nebula.CFrame * offset
+	table.insert(pictures, { part = part, offset = offset })
+end
+
+-- Yields while the pictures are painted.
+local function buildPictures()
+	local field = SkyArt.paint("Field")
+	if field then
+		for i = 1, 8 do
+			hang(field, Vector2.one * 1020, i * 45, 24, i % 4 * 90)
+		end
+		for i = 1, 4 do
+			hang(field, Vector2.one * 1020, i * 90 + 20, 64, i * 90 + 45)
+		end
+	end
+	local way = SkyArt.paint("MilkyWay")
+	if way then
+		-- An arc from one side of the horizon over the top to the other one.
+		for i = -2, 2 do
+			local along = CFrame.Angles(0, math.rad(40), 0)
+				* CFrame.Angles(0, 0, math.rad(-38))
+				* CFrame.Angles(0, math.rad(i * 33), 0)
+				* CFrame.Angles(math.rad(8), 0, 0)
+			hang(way, Vector2.new(1060, 530), 0, 0, if i % 2 == 0 then 0 else 180)
+			local last = pictures[#pictures]
+			last.offset = along * CFrame.new(0, 0, -PICTURE_DISTANCE) * last.offset.Rotation
+			last.part.CFrame = nebula.CFrame * last.offset
+		end
+	end
+	local galaxy = SkyArt.paint("Galaxy")
+	if galaxy then
+		hang(galaxy, Vector2.new(500, 330), 200, 30, 24)
+		hang(galaxy, Vector2.new(270, 245), 318, 40, -40)
+		hang(galaxy, Vector2.new(210, 105), 120, 48, 60, 0.15)
+	end
 end
 
 -- Band of glowing clouds around the horizon. It moves with the stars.
@@ -151,8 +242,62 @@ local function buildNebula()
 		local step = (i - 1) / NEBULA_CLOUDS * #NEBULA_COLORS * 2
 		local first = NEBULA_COLORS[math.floor(step) % #NEBULA_COLORS + 1]
 		local second = NEBULA_COLORS[(math.floor(step) + 1) % #NEBULA_COLORS + 1]
-		cloud.Color = ColorSequence.new(first:Lerp(second, step % 1))
+		local color = first:Lerp(second, step % 1)
+		cloud.Color = ColorSequence.new(color)
 		cloud.Parent = nebula
+		table.insert(clouds, { beam = cloud, color = color })
+	end
+end
+
+local function buildAurora()
+	local random = Random.new(5)
+	aurora = newPart(folder, Vector3.one, WHITE)
+	aurora.Name = "Aurora"
+	aurora.Transparency = 1
+	for i = 1, AURORA_CLOUDS do
+		local angle = i / AURORA_CLOUDS * math.pi * 2
+		-- Every other cloud belongs to a second, higher ring.
+		local height = (if i % 2 == 0 then 150 else 310)
+			+ math.sin(angle * 3) * 45
+			+ random:NextNumber(-30, 30)
+		local middle = Vector3.new(math.cos(angle), 0, math.sin(angle)) * AURORA_DISTANCE
+			+ Vector3.yAxis * height
+		local size = random:NextNumber(280, 400)
+		local way = random:NextUnitVector() * size / 2
+		local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+		from.Position, to.Position = middle - way, middle + way
+		from.Parent, to.Parent = aurora, aurora
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = from, to
+		beam.Width0, beam.Width1 = size, size
+		beam.FaceCamera = true
+		beam.Segments = 1
+		beam.Texture = CLOUD
+		beam.TextureSpeed = 0
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Brightness = AURORA_SHINE
+		beam.Color = ColorSequence.new(Config.UFO_COLOR:Lerp(AURORA_GREEN, 0.7))
+		beam.Enabled = false
+		beam.Parent = aurora
+		table.insert(auroraBeams, beam)
+	end
+end
+
+local function paintNebula()
+	local amount = Glow.amount()
+	if amount == green then
+		return
+	end
+	green = amount
+	for _, cloud in clouds do
+		local color = cloud.color:Lerp(Config.UFO_COLOR, GREEN_CLOUDS * green)
+		cloud.beam.Color = ColorSequence.new(color)
+		cloud.beam.Brightness = 1 + GREEN_SHINE * green
+	end
+	for _, beam in auroraBeams do
+		beam.Enabled = green > 0
+		beam.Transparency = NumberSequence.new(1 - (1 - AURORA_ALPHA) * green)
 	end
 end
 
@@ -161,6 +306,10 @@ local function twinkle(eye: Vector3, time: number)
 	if (eye - domeCentre).Magnitude > DOME_STEP then
 		domeCentre = eye
 		nebula.CFrame = CFrame.new(eye)
+		aurora.CFrame = nebula.CFrame
+		for _, picture in pictures do
+			picture.part.CFrame = nebula.CFrame * picture.offset
+		end
 		for _, star in stars do
 			local at = CFrame.lookAt(eye + star.direction * STAR_DISTANCE, eye)
 			star.part.CFrame = at
@@ -170,6 +319,14 @@ local function twinkle(eye: Vector3, time: number)
 		end
 	end
 
+	local day = Air.isDay()
+	if day == (starFolder.Parent ~= nil) then
+		starFolder.Parent = if day then nil else folder
+	end
+	if day then
+		return
+	end
+
 	group = (group + 1) % STAR_GROUPS
 	for index = group + 1, #stars, STAR_GROUPS do
 		local star = stars[index]
@@ -177,16 +334,17 @@ local function twinkle(eye: Vector3, time: number)
 		local wave = math.sin(time * star.speed + star.phase)
 			+ math.sin(time * star.speed * 1.7 + star.phase * 3)
 		local glow = (wave + 2) / 4 -- 0 to 1
+		local color = star.color:Lerp(Config.UFO_COLOR, GREEN_STARS * green)
 		star.part.Size = Vector3.one * star.size * (0.45 + glow * 0.75)
 		-- Transparent parts are not drawn this far away, so stars get darker instead.
-		star.part.Color = BLACK:Lerp(star.color, 0.15 + glow * 0.85)
+		star.part.Color = BLACK:Lerp(color, 0.15 + glow * 0.85)
 		if #star.cross > 0 then
 			local flash = glow ^ 3
 			local long, thin = star.size * (0.3 + 6.5 * flash), star.size * 0.24
 			star.cross[1].Size = Vector3.new(long, thin, thin)
 			star.cross[2].Size = Vector3.new(thin, long, thin)
 			for _, ray in star.cross do
-				ray.Color = BLACK:Lerp(star.color, math.min(1, flash * 1.5))
+				ray.Color = BLACK:Lerp(color, math.min(1, flash * 1.5))
 			end
 		end
 	end
@@ -529,14 +687,20 @@ local function onBackdropPart(part: Instance)
 	end
 end
 
+local nextTurn = 0
 local function turnBackdrop(eye: Vector3, time: number)
-	if eye.Magnitude > BACKDROP_RANGE then
+	-- They are far away and slow, so 15 steps a second look smooth.
+	if eye.Magnitude > BACKDROP_RANGE or os.clock() < nextTurn then
 		return
 	end
+	nextTurn = os.clock() + 1 / 15
+	local parts: { BasePart }, places: { CFrame } = {}, {}
 	for _, turner in turners do
 		local turn = CFrame.fromAxisAngle(turner.axis, time * turner.speed % (math.pi * 2))
-		turner.part.CFrame = CFrame.new(turner.centre) * turn * (turner.rest - turner.centre)
+		table.insert(parts, turner.part)
+		table.insert(places, CFrame.new(turner.centre) * turn * (turner.rest - turner.centre))
 	end
+	Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 local function update()
@@ -545,6 +709,7 @@ local function update()
 		return
 	end
 	local eye, now = camera.CFrame.Position, Workspace:GetServerTimeNow()
+	paintNebula()
 	twinkle(eye, now % 1000)
 	startEvents(eye, now)
 	moveFlyers(now)
@@ -555,8 +720,10 @@ function SkyFx.start()
 	folder.Name = "SkyFx"
 	buildStars()
 	buildNebula()
+	buildAurora()
 	folder.Parent = Workspace
 	RunService.PreRender:Connect(update)
+	task.spawn(buildPictures)
 
 	local backdrop = Workspace:WaitForChild("GameWorld"):WaitForChild(Contract.BACKDROP)
 	backdrop.ChildAdded:Connect(onBackdropPart)
